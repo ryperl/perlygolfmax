@@ -169,7 +169,8 @@ function PlayersCatalogSession({ client }: { readonly client: CatalogClient }) {
           }} />}
       </div>
     </div>
-    {!creating && busy && <p role="status">Working...</p>}
+    {/* Outside the create form, so messages such as a confirmed deletion are visible while it is closed. */}
+    {!creating && (busy || notice) && <p role="status">{busy ? 'Working...' : notice}</p>}
   </section>;
 }
 

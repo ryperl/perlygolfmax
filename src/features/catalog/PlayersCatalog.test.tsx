@@ -453,6 +453,10 @@ describe('manager player catalog', () => {
     await waitFor(() => { expect(screen.getByRole('button', { name: 'History' })).toBeDisabled(); });
     act(() => { finish?.({ playerId: archived.id, requestId: fictionalId(990), state: 'deleted', checked: 1 }); });
     await waitFor(() => { expect(screen.getByRole('searchbox', { name: 'Search players' })).toHaveFocus(); });
+    // Role queries skip the hidden create form, so this is the status line organizers actually see.
+    const confirmed = screen.getAllByRole('status').filter((status) => status.textContent === 'Player permanently deleted.');
+    expect(confirmed).toHaveLength(1);
+    expect(confirmed[0]).toBeVisible();
     expect(screen.queryByRole('heading', { name: archived.displayName })).not.toBeInTheDocument();
   });
 
