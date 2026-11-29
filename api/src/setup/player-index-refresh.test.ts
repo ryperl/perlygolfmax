@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runWithNinesSupport } from '../nines-negotiation.js';
+import { runWithNinesSupport } from '../game-negotiation.js';
 import { catalogFixture, identifier, manifest, tee } from '../../test/catalog-fixtures.js';
 import { creator, event, member } from '../../test/fixtures.js';
 import { TableScoreStore } from '../scoring/store.js';

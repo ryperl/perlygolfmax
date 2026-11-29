@@ -70,10 +70,10 @@ describe('Ball Drop and Skins editing and saved presentation', () => {
     expect(ranked.unavailable).toHaveLength(1);
     expect(ranked.provisional).toBe(true);
   });
-  it('builds clean versioned definitions and retains foursomes across the three formats', () => {
+  it('builds clean versioned definitions and retains foursomes across every format', () => {
     const f = strokeGameFixture();
     const roster = f.cards.map((card) => card.playerId);
-    for (const format of ['ball-drop-net-gross', 'ball-drop-two-net', 'ball-drop-two-gross'] as const) {
+    for (const format of ['ball-drop-net-gross', 'ball-drop-two-net', 'ball-drop-three-net', 'ball-drop-two-gross'] as const) {
       const draft = { ...draftFromGame(f.ballDrop), format };
       const game = buildGame(draft, roster);
       expect(game).toMatchObject({ kind: 'ball-drop', version: 1, format, teams: f.ballDrop.teams });
@@ -115,6 +115,32 @@ describe('Ball Drop and Skins editing and saved presentation', () => {
     expect(screen.getByLabelText('Points preset')).toHaveValue('standard');
     expect(screen.queryByLabelText('Carry tied skins forward')).not.toBeInTheDocument();
     expect(setGameKind(newGameDraft(), 'ball-drop', 3).teams).toEqual([]);
+  });
+
+  it('offers 3 Net only when the API supports it, as a net-only format that keeps the foursomes', () => {
+    const f = strokeGameFixture();
+    function Fixture({ supported }: { readonly supported: boolean }) {
+      const [draft, setDraft] = useState(draftFromGame(f.ballDrop));
+      return <GameSettings draft={draft} roster={f.cards} disabled={false} saveDisabled={false}
+        cancelDisabled={false} retry={false} onChange={setDraft} onSave={vi.fn()} onCancel={vi.fn()}
+        ballDropThreeNetSupported={supported} />;
+    }
+    const view = render(<Fixture supported={false} />);
+    expect(screen.queryByRole('option', { name: '3 Net' })).not.toBeInTheDocument();
+    view.unmount();
+    render(<Fixture supported />);
+    fireEvent.change(screen.getByLabelText('Game format'), { target: { value: 'ball-drop-three-net' } });
+    expect(screen.getByLabelText('Game format')).toHaveValue('ball-drop-three-net');
+    expect(screen.getByLabelText('Score basis')).toHaveValue('net');
+    expect(screen.getByLabelText('Team 1 member 1')).toHaveValue(f.cards[0]?.playerId);
+  });
+
+  it('keeps a saved 3 Net game readable in the picker even without the capability', () => {
+    const f = strokeGameFixture();
+    const draft = draftFromGame({ ...f.ballDrop, format: 'ball-drop-three-net' });
+    render(<GameSettings draft={draft} roster={f.cards} disabled={false} saveDisabled={false}
+      cancelDisabled={false} retry={false} onChange={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByLabelText('Game format')).toHaveValue('ball-drop-three-net');
   });
 
   it('renders distinct saved units, known zero wins and counting golfers, and uses team scorecards', () => {

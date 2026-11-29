@@ -22,6 +22,7 @@ export function canManageGame(round: RoundScores, game: RoundGameDefinition): bo
   if (game.kind === 'dots' && game.mode === 'individual' && !supportsIndividualDotsPlayerCount(round, game.playerIds.length)) return false;
   if (game.kind === 'dots' && !supportsDotsSpecials(round, game.specials)) return false;
   if (game.kind === 'dots' && game.sweepRule === 'manual-v1' && round.dotsManualSweep !== true) return false;
+  if (game.kind === 'ball-drop' && game.format === 'ball-drop-three-net' && round.ballDropThreeNet !== true) return false;
   if (game.kind === 'churchy' && (round.churchyEnabled !== true || game.version !== 1 && !round.churchyRulesVersions?.includes(game.version))) return false;
   // Money games lock once scoring starts, matching the API's setup lock.
   if (game.kind === 'dots' || game.kind === 'wolf' || game.kind === 'nassau' || game.kind === 'match-play'

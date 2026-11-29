@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { GamePlayerResult, GameTeamResult, RoundGameDefinition, RoundGameResult } from '../../domain/games';
 import { gameResultTotal, gameResultUnit, isTeamGameDefinition } from '../../domain/games';
-import { gameScoringLabel, gameUnavailableMessage } from './game-presentation';
+import { ballDropResultHint, gameScoringLabel, gameUnavailableMessage } from './game-presentation';
 import { ChurchyResults } from '../churchy';
 import { NassauResults } from '../nassau';
 import { WolfResults } from '../wolf';
@@ -72,7 +72,7 @@ export function GameResults({ game, result, holeNumbers, players, stringRulesVer
       <h3>{game.name}</h3>
       <p>{gameScoringLabel(game)}</p>
       {game.kind === 'nines' && <p className="game-hint">{ninesResultHint(result)}</p>}
-      {game.kind === 'ball-drop' ? <p className="game-hint">Lowest two-ball score relative to each golfer&apos;s par, from different golfers. All four saved dispositions are required. Totals are provisional while holes are pending.</p>
+      {game.kind === 'ball-drop' ? <p className="game-hint">{ballDropResultHint(game.format)}</p>
         : game.kind === 'skins' ? <p className="game-hint">Skins wait for every golfer&apos;s saved disposition. Pickup and DNF are ineligible; zero means a resolved hole without a win.
           {' '}{result?.unawardedSkins ?? 0} unawarded · {result?.pendingSkins ?? holeNumbers.length} pending. Final tied skins stay unawarded.</p>
           : teamGame && <p className="game-hint">Team-hole points wait for every teammate&apos;s saved individual points. Blank means pending; zero is a saved points score.</p>}

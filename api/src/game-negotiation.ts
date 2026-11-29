@@ -1,0 +1,116 @@
+/**
+ * Request-scoped game negotiation. Every HTTP route runs inside `withGameNegotiation`, which records
+ * which newer games the caller asked for:
+ * - Nines: `nines=1` (Nines) or `nines=2` (also Dots linked to Nines).
+ * - Ball Drop: `ballDrop=2` (the 3 Net format).
+ * Code deep inside stores and transports can then call `requireGameSupport()` without threading
+ * another flag through every function signature.
+ *
+ * Fails closed: outside a wrapped request (for example a store called directly) these games count
+ * as unsupported, so they can never leak to an older client by accident.
+ */
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { HttpHandler, HttpRequest, HttpResponse, HttpResponseInit, InvocationContext } from '@azure/functions';
+import { ballDropClientUpdateCode, containsNegotiatedBallDrop } from '../../src/contracts/ball-drop-negotiation.js';
+import { containsNinesGame, containsNinesLinkedDots, ninesClientUpdateCode } from '../../src/contracts/nines-negotiation.js';
+import { ApiError } from './errors.js';
+import { response } from './http.js';
+
+/** 0: no Nines; 1: Nines; 2: Nines and Dots linked to Nines. */
+type NinesLevel = 0 | 1 | 2;
+
+interface GameRequestState {
+  readonly ninesLevel: NinesLevel;
+  /** The client understands Ball Drop 3 Net. */
+  readonly ballDropThreeNet: boolean;
+  /** Set when a check refused this request, so the wrapper always answers 426 with this code. */
+  updateCode: string | null;
+}
+
+const requestState = new AsyncLocalStorage<GameRequestState>();
+
+export class GameClientUpdateRequired extends ApiError {
+  constructor(code: string) { super(426, code); }
+}
+
+function ninesLevel(): NinesLevel {
+  return requestState.getStore()?.ninesLevel ?? 0;
+}
+
+function supportsBallDropThreeNet(): boolean {
+  return requestState.getStore()?.ballDropThreeNet ?? false;
+}
+
+/** The client understands Nines games (it may still predate Dots linked to Nines). */
+export function clientSupportsNines(): boolean {
+  return ninesLevel() >= 1;
+}
+
+/** The client understands every negotiated game, so compatibility scans can be skipped. */
+export function clientSupportsAllNegotiatedGames(): boolean {
+  return ninesLevel() >= 2 && supportsBallDropThreeNet();
+}
+
+/** The 426 code for something in the value this client cannot read, or null when it can read it all. */
+function unreadableCode(value: unknown): string | null {
+  const level = ninesLevel();
+  if (level < 1 && containsNinesGame(value)) return ninesClientUpdateCode;
+  if (level < 2 && containsNinesLinkedDots(value)) return ninesClientUpdateCode;
+  if (!supportsBallDropThreeNet() && containsNegotiatedBallDrop(value)) return ballDropClientUpdateCode;
+  return null;
+}
+
+/** Refuses the request before any change is made when it involves a game the client cannot read. */
+export function requireGameSupport(value: unknown): void {
+  const code = unreadableCode(value);
+  if (code === null) return;
+  const state = requestState.getStore();
+  if (state) state.updateCode = code;
+  throw new GameClientUpdateRequired(code);
+}
+
+function requestedNinesLevel(request: HttpRequest): NinesLevel {
+  const values = request.query.getAll('nines');
+  if (values.length !== 1) return 0;
+  if (values[0] === '2') return 2;
+  return values[0] === '1' ? 1 : 0;
+}
+
+function requestedBallDropThreeNet(request: HttpRequest): boolean {
+  const values = request.query.getAll('ballDrop');
+  return values.length === 1 && values[0] === '2';
+}
+
+/** Runs one request with its game support recorded, and guards the response it produces. */
+export function withGameNegotiation(handler: HttpHandler): HttpHandler {
+  return async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit | HttpResponse> => {
+    const state: GameRequestState = {
+      ninesLevel: requestedNinesLevel(request),
+      ballDropThreeNet: requestedBallDropThreeNet(request),
+      updateCode: null,
+    };
+    const result = await requestState.run(state, () => handler(request, context));
+    if (state.updateCode !== null) return response(426, { code: state.updateCode });
+    // Routes here answer with plain response objects; anything else is passed through untouched.
+    const body: unknown = 'jsonBody' in result ? result.jsonBody : undefined;
+    const code = requestState.run(state, () => unreadableCode(body));
+    if (code !== null) return response(426, { code });
+    return result;
+  };
+}
+
+/**
+ * Lets tests call stores directly as a client at a given Nines level (true means the newest).
+ * Any supporting level also understands Ball Drop 3 Net; false understands neither.
+ */
+export function runWithNinesSupport<T>(support: boolean | NinesLevel, run: () => T): T {
+  let level: NinesLevel = 0;
+  if (support === true) level = 2;
+  else if (support !== false) level = support;
+  return requestState.run({ ninesLevel: level, ballDropThreeNet: support !== false, updateCode: null }, run);
+}
+
+/** Lets tests call stores directly as a client that does or does not understand Ball Drop 3 Net. */
+export function runWithBallDropSupport<T>(supported: boolean, run: () => T): T {
+  return requestState.run({ ninesLevel: 2, ballDropThreeNet: supported, updateCode: null }, run);
+}

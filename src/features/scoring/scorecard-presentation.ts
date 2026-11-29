@@ -1,9 +1,9 @@
 import type { CourseHole } from '../../domain/catalog';
 import type { RoundScores, Scorecard } from '../../domain/scoring';
-import type { GamePlayerResult, GameTeamResult, RoundGameDefinition, RoundGameResult } from '../../domain/games';
+import type { BallDropFormat, GamePlayerResult, GameTeamResult, RoundGameDefinition, RoundGameResult } from '../../domain/games';
 import { gameUnavailableMessage } from '../games';
 import { summarizeGross } from '../../domain/scoring';
-import { visibleGames } from '../../domain/games';
+import { ballDropCountingBases, visibleGames } from '../../domain/games';
 import { handicapStrokesForHole } from '../../domain/stableford';
 import { hasStrokeAllocation } from '../../domain/tees';
 import { gameHandicap } from '../../domain/game-handicaps';
@@ -127,13 +127,23 @@ export function ballDropContribution(game: ScorecardGame | undefined, playerId: 
   if (game?.definition.kind !== 'ball-drop' || game.result?.teamSetupRequired) return undefined;
   const team = game.result?.teams?.find((entry) => entry.playerIds.includes(playerId));
   const hole = team?.strokeGame?.holes.find((entry) => entry.number === holeNumber);
+  // One basis per counting ball, in the order the server saved its counting golfers.
+  const bases = ballDropCountingBases(game.definition.format);
   if (!team || team.status === 'unavailable' || hole?.status !== 'complete' || hole.value === null
-    || hole.countingPlayerIds.length !== 2 || new Set(hole.countingPlayerIds).size !== 2
+    || hole.countingPlayerIds.length !== bases.length || new Set(hole.countingPlayerIds).size !== bases.length
     || hole.countingPlayerIds.some((id) => !team.playerIds.includes(id))) return undefined;
-  const position = hole.countingPlayerIds.indexOf(playerId);
-  if (position < 0) return undefined;
-  return { teamName: team.displayName, basis: game.definition.format === 'ball-drop-two-gross' ? 'gross'
-    : game.definition.format === 'ball-drop-two-net' || position === 0 ? 'net' : 'gross' };
+  const basis = bases[hole.countingPlayerIds.indexOf(playerId)];
+  if (basis === undefined) return undefined;
+  return { teamName: team.displayName, basis };
+}
+
+/** The scorecard legend for the markers on counting balls, such as "N net · G gross". */
+export function ballDropCountingLegend(format: BallDropFormat): string {
+  const bases = new Set(ballDropCountingBases(format));
+  const parts: string[] = [];
+  if (bases.has('net')) parts.push('N net');
+  if (bases.has('gross')) parts.push('G gross');
+  return parts.join(' · ');
 }
 
 export function ballDropScoreText(value: number | null | undefined, complete = true): string {

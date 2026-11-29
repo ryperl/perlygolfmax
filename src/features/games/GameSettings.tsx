@@ -65,6 +65,8 @@ interface GameSettingsProps {
   readonly gameHandicapsSupported?: boolean;
   /** The API accepts Dots linked to Nines (`ninesLinkedDots` on the round). */
   readonly ninesLinkedDotsSupported?: boolean;
+  /** The API accepts the Ball Drop 3 Net format (`ballDropThreeNet` on the round). */
+  readonly ballDropThreeNetSupported?: boolean;
   /** Save feedback, shown beside the Save button so it is seen where the scorer acted. */
   readonly notice?: string;
 }
@@ -87,13 +89,15 @@ export function GameSettings({
   churchyCustomNamesSupported = false, holeNumbers = [], defaultGroupNumber,
   wolfHighLowSweepSupported = false, wolfOrderSupported = false, dotsManualSweepSupported = false, dotsHighLowSupported = false,
   dotsV3Supported = false, courseHandicaps = [],
-  gameHandicapsSupported = false, ninesLinkedDotsSupported = false, notice = '',
+  gameHandicapsSupported = false, ninesLinkedDotsSupported = false, ballDropThreeNetSupported = false, notice = '',
 }: GameSettingsProps) {
   const noticeRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     const element = noticeRef.current;
     if (notice && typeof element?.scrollIntoView === 'function') element.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [notice]);
+  // A saved 3 Net game stays selectable so its picker never shows a blank value.
+  const showThreeNet = ballDropThreeNetSupported || draft.format === 'ball-drop-three-net';
   const allowanceHint = useId();
   const netHint = useId();
   const startHint = useId();
@@ -225,7 +229,8 @@ export function GameSettings({
           <select value={draft.format ?? 'individual'} onChange={(event) => {
             const value = event.target.value;
             if (value === 'individual' || value === 'two-net-better-ball' || value === 'two-net-aggregate' || value === 'four-two-net'
-              || value === 'ball-drop-net-gross' || value === 'ball-drop-two-net' || value === 'ball-drop-two-gross') {
+              || value === 'ball-drop-net-gross' || value === 'ball-drop-two-net' || value === 'ball-drop-three-net'
+              || value === 'ball-drop-two-gross') {
               onChange(setFormat(draft, value === 'individual' ? undefined : value, roster.length));
             }
           }}>
@@ -234,7 +239,9 @@ export function GameSettings({
             <option value="four-two-net">4-man 2-net Stableford · Standard or Modified preset</option>
             <option value="two-net-aggregate">2-man net Aggregate · both count</option></> : <>
               <option value="ball-drop-net-gross">1 Net + 1 Gross</option>
-              <option value="ball-drop-two-net">2 Net</option><option value="ball-drop-two-gross"
+              <option value="ball-drop-two-net">2 Net</option>
+              {showThreeNet && <option value="ball-drop-three-net">3 Net</option>}
+              <option value="ball-drop-two-gross"
                 disabled={setupLocked && draft.handicapRule === 'group-low-v1'}>2 Gross</option>
             </>}
           </select>

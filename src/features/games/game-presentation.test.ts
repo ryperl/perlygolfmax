@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gameDisplayName, gameScoringLabel, gameUnavailableMessage } from './game-presentation';
+import { ballDropResultHint, gameDisplayName, gameScoringLabel, gameUnavailableMessage } from './game-presentation';
+import { ballDropFormat, strokeGameFixture } from '../../domain/stroke-games.test-support';
 import { churchyFixture } from '../../domain/churchy.test-support';
 import type { RoundGameDefinition } from '../../domain/games';
 import { stablefordPoints } from '../../domain/stableford';
@@ -35,5 +36,20 @@ describe('shared game availability copy', () => {
     for (const [format, label] of [['two-net-better-ball', '2-man net Better Ball'], ['two-net-aggregate', '2-man net Aggregate'], ['four-two-net', '4-man 2-net Stableford']] as const) {
       expect(gameScoringLabel({ ...game, basis: 'net', format, teams: [] })).toBe(`${label} · Standard Stableford · Net · 95% allowance`);
     }
+  });
+});
+
+describe('Ball Drop presentation', () => {
+  it.each([
+    ['ball-drop-net-gross', '1 Net + 1 Gross'], ['ball-drop-two-net', '2 Net'],
+    ['ball-drop-three-net', '3 Net'], ['ball-drop-two-gross', '2 Gross'],
+  ] as const)('names the %s format as %s', (format, label) => {
+    const game = ballDropFormat(strokeGameFixture().ballDrop, format);
+    expect(gameScoringLabel(game)).toContain(`Ball Drop · ${label} · 4-person teams`);
+  });
+
+  it('says how many balls count in the results hint', () => {
+    expect(ballDropResultHint('ball-drop-two-net')).toMatch(/^Lowest two-ball score/);
+    expect(ballDropResultHint('ball-drop-three-net')).toMatch(/^Lowest three-ball score/);
   });
 });

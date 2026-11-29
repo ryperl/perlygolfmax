@@ -80,7 +80,7 @@ describe('versioned stroke game wire contracts', () => {
 
   it('accepts all new definitions/results with honest units and legacy Stableford alongside them', () => {
     const f = strokeGameFixture();
-    for (const format of ['ball-drop-net-gross', 'ball-drop-two-net', 'ball-drop-two-gross'] as const) {
+    for (const format of ['ball-drop-net-gross', 'ball-drop-two-net', 'ball-drop-three-net', 'ball-drop-two-gross'] as const) {
       const round = strokeGamesRound({ ...f, ballDrop: ballDropFormat(f.ballDrop, format) });
       expect(isRoundGameDefinition(round.games?.configuration.games[0])).toBe(true);
       expect(isRoundGamesView(round.games)).toBe(true);
@@ -98,6 +98,8 @@ describe('versioned stroke game wire contracts', () => {
     ]) expect(isRoundGameDefinition({ ...game, ...patch })).toBe(false);
     expect(isRoundGameDefinition({ ...f.ballDrop, format: 'four-two-net' })).toBe(false);
     expect(isRoundGameDefinition({ ...f.ballDrop, basis: 'gross' })).toBe(false);
+    expect(isRoundGameDefinition({ ...f.ballDrop, format: 'ball-drop-three-net', basis: 'gross' })).toBe(false);
+    expect(isRoundGameDefinition({ ...f.ballDrop, format: 'ball-drop-four-net' })).toBe(false);
     expect(isRoundGameDefinition({ ...f.skins, carryovers: 'yes' })).toBe(false);
     expect(isRoundGameDefinition({ ...f.ballDrop, teams: f.ballDrop.teams.map((team) => ({
       ...team, playerIds: [team.playerIds[0], team.playerIds[0], ...team.playerIds.slice(2)],

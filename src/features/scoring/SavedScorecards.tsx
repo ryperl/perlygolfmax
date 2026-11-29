@@ -9,7 +9,7 @@ import { gameDisplayName, gameScoringLabel } from '../games';
 import { PlayerScorecardRecap } from './PlayerScorecardRecap';
 import { ScorecardNine } from './ScorecardNine';
 import { cardFor } from './entry-state';
-import { scorecardGame, scorecardGameWarnings, scorecardUsesStrokesOff, summarizeCard } from './scorecard-presentation';
+import { ballDropCountingLegend, scorecardGame, scorecardGameWarnings, scorecardUsesStrokesOff, summarizeCard } from './scorecard-presentation';
 import { MatchPlaySummary } from './MatchPlayScorecard';
 
 export function SavedScorecards({ round, groupNumber, busy, onGroupChange, onEnterScores }: {
@@ -73,8 +73,7 @@ export function SavedScorecards({ round, groupNumber, busy, onGroupChange, onEnt
     </div>
     {!player && <MatchPlaySummary game={game} players={round.cards} />}
     {game?.definition.kind === 'ball-drop' && <p className="scorecard-game-context">
-      Counting balls: {game.definition.format === 'ball-drop-two-net' ? 'N net'
-        : game.definition.format === 'ball-drop-two-gross' ? 'G gross' : 'N net · G gross'}
+      Counting balls: {ballDropCountingLegend(game.definition.format)}
     </p>}
     {player ? <>
       <button type="button" className="scorecard-back" onClick={() => { setPlayerId(null); }}>Back to group scorecard</button>
