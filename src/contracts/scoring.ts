@@ -14,6 +14,7 @@ import type { ScoreActor } from '../domain/test-access.js';
 import { isEventTesterIdentity } from './test-access.js';
 import { isPublicScoreIdentity } from './public-access.js';
 import { isStablefordGame, roundGameKinds } from '../domain/games.js';
+import type { RoundGameDefinition } from '../domain/games.js';
 import type { RoundGroup } from '../domain/setup.js';
 import type { RoundGameScoringContext } from '../domain/game-declarations.js';
 import { isNassauHoleRecord } from './nassau.js';
@@ -21,6 +22,8 @@ import { isWolfRecord } from './wolf.js';
 import { wolfOrder } from '../domain/wolf.js';
 import { groupStartingHole } from '../domain/round-navigation.js';
 import { isDotsHoleRecord } from './dots.js';
+import { isSixesHoleRecord, isSixesResult } from './sixes.js';
+import { sixesAnchorPlayerId } from '../domain/sixes.js';
 import { dotsSpecialCatalog } from '../domain/dots.js';
 import { isDotAwardAudit } from './dot-audit.js';
 import { calculateInternalSettlements } from '../domain/internal-games.js';
@@ -69,7 +72,9 @@ export function isHoleScore(value: unknown): value is HoleScore {
     || new Set(value.wolf.map((record) => record.choice.gameId)).size !== value.wolf.length)) return false;
   if (value.dots !== undefined && (!Array.isArray(value.dots) || !value.dots.every(isDotsHoleRecord)
     || new Set(value.dots.map((record) => record.gameId)).size !== value.dots.length)) return false;
-  const count = Object.keys(value).filter((key) => !['churchy', 'kp', 'nassau', 'wolf', 'dots'].includes(key)).length;
+  if (value.sixes !== undefined && (!Array.isArray(value.sixes) || !value.sixes.every(isSixesHoleRecord)
+    || new Set(value.sixes.map((record) => record.gameId)).size !== value.sixes.length)) return false;
+  const count = Object.keys(value).filter((key) => !['churchy', 'kp', 'nassau', 'wolf', 'dots', 'sixes'].includes(key)).length;
   if (value.kind === 'strokes') {
     return count === 2 && positiveInteger(value.strokes, maximumExactHoleStrokes);
   }
@@ -111,7 +116,8 @@ export function isScorecard(value: unknown): value is Scorecard {
   if (!value.holes.every((hole: unknown) => isRecord(hole) && positiveInteger(hole.number, 18) && isHoleScore(hole.score)
     && (hole.score.nassau ?? []).every((record) => record.number === hole.number)
     && (hole.score.wolf ?? []).every((record) => record.number === hole.number)
-    && (hole.score.dots ?? []).every((record) => record.number === hole.number))) return false;
+    && (hole.score.dots ?? []).every((record) => record.number === hole.number)
+    && (hole.score.sixes ?? []).every((record) => record.number === hole.number))) return false;
   const numbers = value.holes.map((hole: { readonly number: number }) => hole.number);
   return (count === 18 || numbers.every((number) => number <= 9) || numbers.every((number) => number >= 10))
     && new Set(numbers).size === count
@@ -351,7 +357,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
   }
   if (groupNumbers.size !== value.groups.length || assigned.length !== ids.length || new Set(assigned).size !== ids.length) return false;
   if (value.games === undefined && cards.some((card) => card.holes.some((hole) =>
-    hole.score.churchy?.version === 2 || hole.score.churchy?.version === 3
+    hole.score.churchy?.version === 2 || hole.score.churchy?.version === 3 || hole.score.sixes !== undefined
     || hole.score.wolf?.some((record) => record.order !== undefined || record.choice.mode === 'order')))) return false;
   if (value.games !== undefined) {
     const context: RoundGameScoringContext = { roundId: value.roundId, groups, layout, cards,
@@ -371,7 +377,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
     }
     if (!isRoundGamesView(value.games, context) || value.games.configuration.eventId !== value.eventId
       || value.games.configuration.roundId !== value.roundId
-      || value.games.results.some((result) => (!['churchy', 'wolf', 'nassau', 'match-play', 'dots', 'nines'].includes(result.kind ?? '') && result.players.length !== cards.length) || result.players.some((player) => {
+      || value.games.results.some((result) => (!['churchy', 'wolf', 'nassau', 'match-play', 'dots', 'nines', 'sixes'].includes(result.kind ?? '') && result.players.length !== cards.length) || result.players.some((player) => {
         const card = cardsById.get(player.playerId);
         if (!card && result.kind === 'churchy') return false;
         return !card || card.displayName !== player.displayName || player.totalHoles !== count
@@ -397,6 +403,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
           anchor.holes.flatMap((hole) => hole.score.wolf ?? []))) return false;
       }
     }
+    if (!sixesRecordsOnAnchorCards(cards, value.games.configuration.games, groups)) return false;
     if (value.churchyCustomNames !== true && value.games.configuration.games.some(hasCustomChurchyName)) return false;
     if (value.games.configuration.games.some((game) => game.kind === 'dots' && game.sweepRule !== undefined
       || game.kind === 'wolf' && game.highLowSweep !== undefined) && value.sweepRulesVersion !== 2) return false;
@@ -423,6 +430,10 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
       if (game.kind === 'wolf' || game.kind === 'nassau' || game.kind === 'match-play' || game.kind === 'dots') continue;
       if (game.kind === 'nines') {
         if (!isNinesResult(result, game, context)) return false;
+        continue;
+      }
+      if (game.kind === 'sixes') {
+        if (!isSixesResult(result, game, context)) return false;
         continue;
       }
       if (game.kind === 'churchy') {
@@ -478,6 +489,20 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
   }
   return value.games !== undefined || value.internalSettlements === undefined
     || Array.isArray(value.internalSettlements) && value.internalSettlements.length === 0;
+}
+
+/** Every Sixes record names a Sixes game in this round and sits on that group's first golfer's card. */
+function sixesRecordsOnAnchorCards(cards: readonly Scorecard[], games: readonly RoundGameDefinition[],
+  groups: readonly RoundGroup[]): boolean {
+  for (const card of cards) {
+    for (const hole of card.holes) {
+      for (const record of hole.score.sixes ?? []) {
+        const game = games.find((entry) => entry.id === record.gameId);
+        if (game?.kind !== 'sixes' || sixesAnchorPlayerId(game, groups) !== card.playerId) return false;
+      }
+    }
+  }
+  return true;
 }
 
 export function isScoreChange(value: unknown): value is ScoreChange {
