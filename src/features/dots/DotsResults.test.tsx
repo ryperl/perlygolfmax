@@ -116,7 +116,7 @@ describe('saved Dots awards and one internal settlement', () => {
     const result: Results = { status: 'in-progress', holes: [], players: [], issues: [], unawarded: [], awards: [] };
     const view = render(<DotsResults game={game} result={result} />);
     expect(screen.getByText('Partner order pending. No sharing is inferred.')).toBeVisible();
-    expect(screen.getByText(/Modified Sixes · 3-hole partners/)).toBeVisible();
+    expect(screen.getByText(/3s · 3-hole partners/)).toBeVisible();
     view.rerender(<DotsResults game={game} result={{ ...result, rotation: {
       firstHole: 8, rotation: { playerIds: f.ids, recordedLate: true }, contexts: [],
     } }} />);

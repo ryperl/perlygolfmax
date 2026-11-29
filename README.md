@@ -715,7 +715,7 @@ press totals, individual game points or money; presses stay in Games.
 For games with dots, tap an existing per-hole dot cell to see a small saved
 breakdown of base dots, specials and total, with named source golfers for shared
 awards. The scorecard layout stays unchanged; close the popover or tap elsewhere
-to dismiss it. Dots-only games have zero base. Rotating Sixes and Modified Sixes
+to dismiss it. Dots-only games have zero base. Rotating Sixes and 3s
 with net High/Low count High, Low and the High/Low Sweep as base, matching the
 cell's combined value. Explicitly Wolf-linked Dots show the linked combined
 breakdown, clearly distinguished from the cell's special-only value; Nines-linked
@@ -839,7 +839,7 @@ actual participants. Fixed, rotating and Wolf-linked modes still require four.
 Smaller individual groups require explicit API capability support; older APIs
 retain four-player individual editing only.
 
-New rotating Dots games use **version 2** for **Modified Sixes** (partners every
+New rotating Dots games use **version 2** for **3s** (partners every
 three played holes) or **Sixes** (every six). Choose P1–P4 on the first played
 hole and save that order with the score. Pairs cycle P1/P2 vs P3/P4,
 P1/P3 vs P2/P4, P1/P4 vs P2/P3. The pairings repeat in blocks of the chosen
@@ -1031,7 +1031,7 @@ distinguish fixed partners, rotating blocks and saved Wolf sides.
 par, without overwriting saved scores, explicit clears, pickups or other
 staged edits. It is an explicit draft action, never an automatic score.
 Adjust exceptions and acknowledge the same Save & Next; no separate Dots save
-or keyboard is required for the common path. Initial Sixes/Modified Sixes
+or keyboard is required for the common path. Initial Sixes/3s
 partner order is above the score fields on the first played hole; once saved,
 entry shows only the current teams, not editable order or a future cycle.
 Group contests remain below score fields, separate from per-golfer declarations

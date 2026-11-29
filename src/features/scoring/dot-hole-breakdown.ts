@@ -132,7 +132,7 @@ function addLinkedWolfBase(draft: Draft, target: HoleTarget, game: ScorecardGame
 }
 
 /**
- * Rotating Sixes and Modified Sixes may score net High/Low beside the specials. The scorecard cell shows
+ * Rotating Sixes and 3s may score net High/Low beside the specials. The scorecard cell shows
  * both together, so the breakdown counts High/Low (and its automatic Sweep) as the base lane.
  */
 function addRotatingHighLowBase(draft: Draft, target: HoleTarget, result: RoundGameResult | undefined) {

@@ -1,5 +1,6 @@
 import type { BallDropFormat, StrokeGameUnavailableReason, RoundGameDefinition } from '../../domain/games';
 import { ballDropCountingBases, isTeamGameDefinition, sameGameDefinitions } from '../../domain/games';
+import type { DotsGameDefinition } from '../../domain/dots';
 import { stablefordPoints } from '../../domain/stableford';
 
 const reasons: Record<StrokeGameUnavailableReason, string> = {
@@ -42,10 +43,16 @@ export function gameDisplayName(game: RoundGameDefinition): string {
     ? 'Churchie' : game.name;
 }
 
+function dotsScoringLabel(game: DotsGameDefinition): string {
+  if (!game.highLow) return 'Dots · Separate earned specials';
+  // Both rotation lengths can score net High/Low, so the name follows the saved rotation.
+  const name = game.rotationHoles === 6 ? 'Sixes' : '3s';
+  const handicap = game.highLow.handicapRule === 'group-low-v1' ? 'SO off lowest in saved group' : 'Full Course Handicap';
+  return `${name} · Net High/Low + gross specials · ${handicap}`;
+}
+
 export function gameScoringLabel(game: RoundGameDefinition): string {
-  if (game.kind === 'dots') return game.highLow
-    ? `Modified Sixes · Net High/Low + gross specials · ${game.highLow.handicapRule === 'group-low-v1' ? 'SO off lowest in saved group' : 'Full Course Handicap'}`
-    : 'Dots · Separate earned specials';
+  if (game.kind === 'dots') return dotsScoringLabel(game);
   const netRule = game.handicapRule === 'group-low-v1' ? 'SO off lowest in saved group' : '100% Course Handicap';
   if (game.kind === 'wolf') return `${game.basis === 'gross' ? 'Gross' : 'Net'} Wolf${game.allowPig ? ' / PIG' : ''} · ${game.version === 2 ? 'Earned dots' : 'Legacy dot balance'}`;
   if (game.kind === 'nassau') return `${game.basis === 'gross' ? 'Gross' : 'Net'} Nassau · Match play · ${game.variant.replaceAll('-', ' ')}`;

@@ -447,7 +447,7 @@ export function dotsDraftProblem(draft: GameDraft, playerIds: readonly string[],
     return 'This Sweep needs a linked Wolf game. Use manual Sweep, or remove it.';
   }
   if (draft.dotsHighLow && mode === 'rotating' && draft.dotsVersion !== 3 && (draft.dotsRotationHoles ?? 3) !== 3) {
-    return 'Under these saved rules, Net High/Low is available only for Modified Sixes (three-hole partners).';
+    return 'Under these saved rules, Net High/Low is available only for 3s (three-hole partners).';
   }
   if (mode === 'linked') return draft.linkedGameId ? null : 'Choose the Wolf or Nines game to link.';
   const stake = draft.stake?.trim() ?? '';

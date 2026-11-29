@@ -62,8 +62,9 @@ Walk or Pickup awards both opponents. Only one Dots game may link to a Nines
 game; a missing, duplicated or changed link makes the combined settlement
 unavailable rather than settling either game alone.
 
-New version-3 Modified Sixes and Sixes may explicitly enable net High/Low
-alongside gross specials. Partners change every three or six played holes.
+New version-3 Sixes and 3s (formerly Modified Sixes) may explicitly enable
+net High/Low alongside gross specials. Partners change every three or six
+played holes.
 High compares each pair's higher numeric ball; Low compares its lower ball.
 Each contest gives one dot to each winning teammate. Ties push with no carry,
 deduction or stake multiplier. Version-2 High/Low additionally awards one
@@ -219,7 +220,7 @@ available; affected old reads and business writes require an update before
 mutation. New full-net Wolf writes require version-2 support even before
 captured inputs could become plus. Full/lean numerical authority is preserved.
 
-Opt-in Modified Sixes High/Low separately negotiates `dotsHighLow=1` and
+Opt-in 3s High/Low separately negotiates `dotsHighLow=1` and
 requires the advertised `dotsHighLowVersion: 1`. Older affected requests must
 update before reading or publishing new definitions/results. Full and lean
 decoders retain separate transmitted base contests, special totals and combined

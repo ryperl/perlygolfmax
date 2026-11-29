@@ -39,7 +39,7 @@ describe('dotsDraftProblem', () => {
     ['duplicate special', { dotsSpecials: [{ kind: 'birdie', units: 1 }, { kind: 'birdie', units: 2 }] }, 'only once'],
     ['individual Assassin', { dotsSpecials: [{ kind: 'assassin', units: 1 }] }, 'Assassin needs partners'],
     ['standalone legacy Sweep', { dotsMode: 'fixed', dotsSpecials: [{ kind: 'sweep', units: 1 }] }, 'needs a linked Wolf game'],
-    ['v2 six-hole High/Low', { dotsMode: 'rotating', dotsVersion: 2, dotsRotationHoles: 6, dotsHighLow: true }, 'only for Modified Sixes'],
+    ['v2 six-hole High/Low', { dotsMode: 'rotating', dotsVersion: 2, dotsRotationHoles: 6, dotsHighLow: true }, 'only for 3s'],
     ['unlinked', { dotsMode: 'linked' }, 'Choose the Wolf or Nines game to link.'],
     ['bad rate', { stake: '1.234' }, 'dollars and cents'],
     ['solo with rate', { dotsPlayers: [ids[0] ?? ''], dotsPlayerIds: [ids[0] ?? ''], stake: '1' }, 'Solo Dots is stats only'],

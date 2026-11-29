@@ -48,7 +48,7 @@ describe('Dots special mode compatibility', () => {
     render(<Editor />);
     fireEvent.change(screen.getByLabelText('Dots playing group'), { target: { value: '1' } });
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ groupNumber: 1, dotsPlayerIds: ids });
-    for (const name of ['Fixed partners', 'Link to earned Wolf', /Modified Sixes/, /^Sixes · Change/]) {
+    for (const name of ['Fixed partners', 'Link to earned Wolf', /^3s · Change/, /^Sixes · Change/]) {
       expect(screen.getByRole('option', { name })).toBeDisabled();
     }
     const calls = onChange.mock.calls.length;
@@ -86,7 +86,7 @@ describe('Dots special mode compatibility', () => {
         onChange={(patch) => { setDraft((previous) => ({ ...previous, ...patch })); onChange(patch); }} />;
     }
     const view = render(<Editor supported={false} />);
-    expect(screen.getByRole('option', { name: /Modified Sixes/ })).toBeDisabled();
+    expect(screen.getByRole('option', { name: /^3s · Change/ })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'rotating-3' } });
     expect(onChange).not.toHaveBeenCalled();
     view.rerender(<Editor />);
@@ -105,7 +105,7 @@ describe('Dots special mode compatibility', () => {
     const f = dotsFixture(), onChange = vi.fn();
     const common = { groups: f.round.groups, players: f.round.cards, wolves: [], v2Supported: true, onChange };
     const view = render(<DotsSettings {...common} draft={{ dotsVersion: 1, dotsMode: 'individual' }} />);
-    expect(screen.getByRole('option', { name: /Modified Sixes/ })).toBeDisabled();
+    expect(screen.getByRole('option', { name: /^3s · Change/ })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'rotating-3' } });
     expect(onChange).not.toHaveBeenCalled();
     view.rerender(<DotsSettings {...common} draft={{ dotsVersion: 2, dotsMode: 'rotating', dotsRotationHoles: 3 }} />);

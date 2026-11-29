@@ -136,7 +136,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       const patch = dotsModeChange(draft, event.target.value,
         { existing, smallGroup, ninesLink: ninesTrio, v2Supported, v3Supported, compatible });
       if (patch) onChange(patch);
-    }}><option value="rotating-3" disabled={smallGroup || !v2Supported || existing && draft.dotsVersion === 1}>Modified Sixes · Change partners every 3 holes</option>
+    }}><option value="rotating-3" disabled={smallGroup || !v2Supported || existing && draft.dotsVersion === 1}>3s · Change partners every 3 holes</option>
       <option value="rotating-6" disabled={smallGroup || !v2Supported || existing && draft.dotsVersion === 1}>Sixes · Change partners every 6 holes</option>
       <option value="individual" disabled={existing && (draft.dotsVersion === 2 || updated)}>Individual</option><option value="fixed" disabled={smallGroup || existing && (draft.dotsVersion === 2 || updated)}>Fixed partners</option>
       <option value="linked" disabled={smallGroup && !ninesTrio || existing && (draft.dotsVersion === 2 || updated)}>
@@ -200,7 +200,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       {!netAvailable && <small>Net High/Low is temporarily unavailable in this app version.</small>}
     </section>}
     {mode === 'rotating' && !draft.dotsHighLow && <small>Specials only · No base match points.</small>}
-    {existing && draft.dotsVersion === 1 && <small>Saved version-1 rules stay unchanged. Create a separate rotating Dots game before scoring to use Modified Sixes or Sixes.</small>}
+    {existing && draft.dotsVersion === 1 && <small>Saved version-1 rules stay unchanged. Create a separate rotating Dots game before scoring to use 3s or Sixes.</small>}
     {!v2Supported && <small>Rotating Dots is temporarily unavailable in this app version.</small>}
     <small>Changing mode clears incompatible specials.</small>
     {draft.dotsMode === 'linked' ? <>
@@ -253,7 +253,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       <small>King of the Hill is an individual round bonus, not a shared hole award.</small>}
     {mode === 'rotating' && <section aria-label="Review Dots setup">
       <h4>5. Review before saving</h4>
-      <p>{(draft.dotsRotationHoles ?? 3) === 3 ? 'Modified Sixes' : 'Sixes'} · Group {draft.groupNumber ?? 'not chosen'}
+      <p>{(draft.dotsRotationHoles ?? 3) === 3 ? '3s' : 'Sixes'} · Group {draft.groupNumber ?? 'not chosen'}
         {' · '}Start: {group?.startingHole ?? defaultStartingHole ?? 'round default'} · Partners change every {draft.dotsRotationHoles ?? 3} played holes.</p>
       {group && <p>{group.playerIds.map(name).join(' · ')}</p>}
       {updated && <p>{draft.dotsOrderMode === 'approach' ? 'Approach ranking: closest + farthest versus middle two.'

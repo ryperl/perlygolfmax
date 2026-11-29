@@ -9,7 +9,7 @@ import { gameScoringLabel } from '../games/game-presentation';
 import { scorecardStrokeHandicap } from '../scoring/scorecard-presentation';
 import type { DotsGameDefinition } from '../../domain/dots';
 
-describe('Modified Sixes net contest setup', () => {
+describe('3s net contest setup', () => {
   it('offers explicit net High/Low and SO, keeps gross specials, and clears the contest on six-hole rotations', () => {
     const f = matchGamesFixture();
     function Editor() {
