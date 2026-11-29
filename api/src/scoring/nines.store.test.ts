@@ -8,7 +8,7 @@ import { isRecord } from '../../../src/contracts/events.js';
 import { scoringFixture } from '../../test/scoring-fixtures.js';
 import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event } from '../../test/fixtures.js';
-import { runWithNinesSupport, withNinesNegotiation } from '../nines-negotiation.js';
+import { runWithNinesSupport, withGameNegotiation } from '../game-negotiation.js';
 import { ninesQuery } from '../../../src/contracts/nines-negotiation.js';
 
 /** Exactly the rules query today's live website sends, copied from before Nines existed. */
@@ -32,7 +32,7 @@ async function fixture(playerCount: 3 | 4 = 3) {
     const query = `?${asksForNines ? newerBrowserQuery : olderBrowserQuery}`;
     const request = new HttpRequest({ method: 'GET', url: `https://fictional.example.test/api/scores${query}`,
       params: { id: event.id, roundId: f.roundId } });
-    return withNinesNegotiation(createScoringHandler(() => api, 'scores'))(request, context);
+    return withGameNegotiation(createScoringHandler(() => api, 'scores'))(request, context);
   }
   const saveAsNewClient = (games: readonly RoundGameDefinition[], etag: string | null, operation: number) =>
     runWithNinesSupport(true, () => f.scores.saveGames(creator, event.id, f.roundId, games, etag, identifier(operation)));
@@ -197,7 +197,7 @@ describe('Nines through the API, without disturbing older browsers', () => {
       await f.saveAsNewClient([f.game, linkedDots(f)], etag, 32005);
       const request = new HttpRequest({ method: 'GET',
         url: `https://fictional.example.test/api/scores?${olderBrowserQuery}&nines=1`, params: { id: event.id, roundId: f.roundId } });
-      const levelOne = await withNinesNegotiation(createScoringHandler(() => f.api, 'scores'))(request,
+      const levelOne = await withGameNegotiation(createScoringHandler(() => f.api, 'scores'))(request,
         new InvocationContext({ invocationId: 'fictional-level-one', logHandler: () => undefined }));
       expect(levelOne.status).toBe(426);
     });

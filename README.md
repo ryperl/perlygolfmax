@@ -94,7 +94,7 @@ from npm installation and must also comply with your machine's policies.
   tee or first-approach partner ordering, actual-circuit rotation and shared
   special-dot configuration with built-in/device-local presets. Saved legacy
   games retain their original rules.
-- Ball Drop foursomes (1 Net + 1 Gross, 2 Net or 2 Gross) and individual Gross/
+- Ball Drop foursomes (1 Net + 1 Gross, 2 Net, 3 Net or 2 Gross) and individual Gross/
   Net Skins with optional carryovers, derived from saved numeric strokes.
   No golfer account, admission or tester link is required in the public app.
   This is not offline recording or a finalized tournament scoreboard.
@@ -616,15 +616,16 @@ competitions share the existing saved cards, conditional settings writes, audit
 receipts and bounded transport; they are not Stableford presets.
 
 **Ball Drop** uses explicitly assigned four-person competition teams, separate
-from playing groups. Choose **1 Net + 1 Gross**, **2 Net**, or **2 Gross**.
-Exactly two different golfers count on each hole. The server automatically
-chooses the lowest valid combination, summing each selected golfer's strokes
-relative to their own captured tee's par: par is 0, birdie −1, bogey +1.
-Lowest cumulative team-to-par wins; equal totals share positions. All four
-golfers must save a disposition before a hole is evaluated. Pickup/`X7`/DNF
-cannot supply a numeric ball. Fewer than two eligible scores makes the team
-result unavailable, not a fabricated penalty. Stale roster assignments stay
-visible for repair and produce no team result.
+from playing groups. Choose **1 Net + 1 Gross**, **2 Net**, **3 Net**, or
+**2 Gross**. Exactly two different golfers count on each hole, or three for
+3 Net. The server automatically chooses the lowest valid combination, summing
+each selected golfer's strokes relative to their own captured tee's par: par
+is 0, birdie −1, bogey +1. Lowest cumulative team-to-par wins; equal totals
+share positions. All four golfers must save a disposition before a hole is
+evaluated. Pickup/`X7`/DNF cannot supply a numeric ball. Fewer eligible scores
+than the format counts makes the team result unavailable, not a fabricated
+penalty. Stale roster assignments stay visible for repair and produce no team
+result.
 
 **Gross Skins** and **Net Skins** are individual, round-wide competitions.
 After every golfer has saved a disposition for a hole, its unique lowest

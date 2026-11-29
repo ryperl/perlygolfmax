@@ -1,5 +1,5 @@
-import type { StrokeGameUnavailableReason, RoundGameDefinition } from '../../domain/games';
-import { isTeamGameDefinition, sameGameDefinitions } from '../../domain/games';
+import type { BallDropFormat, StrokeGameUnavailableReason, RoundGameDefinition } from '../../domain/games';
+import { ballDropCountingBases, isTeamGameDefinition, sameGameDefinitions } from '../../domain/games';
 import type { DotsGameDefinition } from '../../domain/dots';
 import { stablefordPoints } from '../../domain/stableford';
 
@@ -15,6 +15,27 @@ const reasons: Record<StrokeGameUnavailableReason, string> = {
 
 export function gameUnavailableMessage(reason: StrokeGameUnavailableReason | undefined): string {
   return reasons[reason ?? 'missing-score-data'];
+}
+
+const ballDropFormatLabels: Record<BallDropFormat, string> = {
+  'ball-drop-net-gross': '1 Net + 1 Gross',
+  'ball-drop-two-net': '2 Net',
+  'ball-drop-three-net': '3 Net',
+  'ball-drop-two-gross': '2 Gross',
+};
+
+/** The short Ball Drop format name golfers use, such as "2 Net". */
+export function ballDropFormatLabel(format: BallDropFormat): string {
+  return ballDropFormatLabels[format];
+}
+
+const countingBallWords = ['', 'one', 'two', 'three', 'four'];
+
+/** Explains how a Ball Drop team scores each hole, for the results view. */
+export function ballDropResultHint(format: BallDropFormat): string {
+  const count = ballDropCountingBases(format).length;
+  return `Lowest ${countingBallWords[count] ?? String(count)}-ball score relative to each golfer's par, from different golfers.`
+    + ' All four saved dispositions are required. Totals are provisional while holes are pending.';
 }
 
 export function gameDisplayName(game: RoundGameDefinition): string {
@@ -39,8 +60,10 @@ export function gameScoringLabel(game: RoundGameDefinition): string {
   if (game.kind === 'stroke-play') return `${game.basis === 'gross' ? 'Gross' : 'Net'} Stroke Play · Lowest to personal par${game.basis === 'net' ? ` · ${netRule}` : ''}`;
   if (game.kind === 'churchy') return `Group ${String(game.groupNumber)} · Rotating partners · Earned dots`;
   if (game.kind === 'nines') return ninesScoringLabel(game.basis, netRule, game.groupNumber);
-  if (game.kind === 'ball-drop') return `Ball Drop · ${game.format === 'ball-drop-net-gross' ? '1 Net + 1 Gross'
-    : game.format === 'ball-drop-two-net' ? '2 Net' : '2 Gross'} · 4-person teams · Lowest to par${game.basis === 'net' ? ` · ${netRule}` : ''}`;
+  if (game.kind === 'ball-drop') {
+    const netSuffix = game.basis === 'net' ? ` · ${netRule}` : '';
+    return `Ball Drop · ${ballDropFormatLabel(game.format)} · 4-person teams · Lowest to par${netSuffix}`;
+  }
   if (game.kind === 'skins') return `${game.basis === 'gross' ? 'Gross' : 'Net'} Skins · ${game.carryovers ? 'Carryovers on' : 'Carryovers off'}${game.basis === 'net' ? ` · ${netRule}` : ''}${game.carryovers && game.carryOrder ? ' · Shared starting-hole circuit' : ''}`;
   const preset = game.preset === 'standard' ? 'Standard Stableford' : 'Modified Stableford';
   const custom = !sameGameDefinitions([game], [{ ...game, points: stablefordPoints(game.preset) }]);

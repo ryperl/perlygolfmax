@@ -63,7 +63,7 @@ export function isRoundGameDefinition(value: unknown): value is RoundGameDefinit
       && (!Object.hasOwn(value, 'carryOrder') || value.carryOrder === 'shared-group-v1');
     if (!keys(value, ['id', 'name', 'kind', 'version', 'basis', 'format', 'teams'], ['handicapRule'])
       || typeof value.format !== 'string'
-      || !['ball-drop-net-gross', 'ball-drop-two-net', 'ball-drop-two-gross'].includes(value.format)
+      || !['ball-drop-net-gross', 'ball-drop-two-net', 'ball-drop-three-net', 'ball-drop-two-gross'].includes(value.format)
       || value.basis !== (value.format === 'ball-drop-two-gross' ? 'gross' : 'net')
       || !Array.isArray(value.teams) || value.teams.length === 0) return false;
     const ids = new Set<string>();

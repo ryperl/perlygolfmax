@@ -39,7 +39,18 @@ export interface IndividualGameDefinition extends CommonGameDefinition {
 }
 
 export type StablefordTeamFormat = 'two-net-better-ball' | 'two-net-aggregate' | 'four-two-net';
-export type BallDropFormat = 'ball-drop-net-gross' | 'ball-drop-two-net' | 'ball-drop-two-gross';
+export type BallDropFormat = 'ball-drop-net-gross' | 'ball-drop-two-net' | 'ball-drop-three-net' | 'ball-drop-two-gross';
+
+/** Ball Drop formats that only newer clients can read; older ones must update before seeing them. */
+export const ballDropFormatsNeedingNegotiation: readonly BallDropFormat[] = ['ball-drop-three-net'];
+
+/** Which score each counting ball uses, in counting order. Its length is how many balls count per hole. */
+export function ballDropCountingBases(format: BallDropFormat): readonly GameScoreBasis[] {
+  if (format === 'ball-drop-net-gross') return ['net', 'gross'];
+  if (format === 'ball-drop-two-net') return ['net', 'net'];
+  if (format === 'ball-drop-three-net') return ['net', 'net', 'net'];
+  return ['gross', 'gross'];
+}
 export type TeamGameFormat = StablefordTeamFormat;
 export type CompetitionTeamFormat = TeamGameFormat | BallDropFormat;
 

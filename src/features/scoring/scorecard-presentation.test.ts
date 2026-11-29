@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { fictionalRoundScores } from '../../client/scoring.test-support';
-import { ballDropContribution, ballDropScoreText, cardTotalText, pointsTotalText, scorecardBallDropTeams, scorecardGame, scorecardGameWarnings, scorecardHandicapStrokes, scorecardStrokeHandicap, summarizeCard } from './scorecard-presentation';
+import { ballDropContribution, ballDropCountingLegend, ballDropScoreText, cardTotalText, pointsTotalText, scorecardBallDropTeams, scorecardGame, scorecardGameWarnings, scorecardHandicapStrokes, scorecardStrokeHandicap, summarizeCard } from './scorecard-presentation';
 import { scorecardGamesFixture } from './scorecard-games.test-support';
-import { ballDropFormat, strokeGameFixture, strokeGamesRound } from '../../domain/stroke-games.test-support';
+import { ballDropFormat, strokeGameCards, strokeGameFixture, strokeGamesRound } from '../../domain/stroke-games.test-support';
 import { ninesLinkedRound } from '../../domain/nines-linked.test-support';
 
 const card = fictionalRoundScores.cards[0];
@@ -66,6 +66,7 @@ describe('scorecard displayed totals', () => {
   it.each([
     ['ball-drop-net-gross', 'net', 'gross'],
     ['ball-drop-two-net', 'net', 'net'],
+    ['ball-drop-three-net', 'net', 'net'],
     ['ball-drop-two-gross', 'gross', 'gross'],
   ] as const)('uses saved counting IDs and roles for %s rather than selecting scores again', (format, first, second) => {
     const f = strokeGameFixture();
@@ -80,6 +81,21 @@ describe('scorecard displayed totals', () => {
     expect(ballDropContribution(game, ids[0] ?? '', 1)).toBeUndefined();
     expect(scorecardBallDropTeams(game, round.cards)).toHaveLength(1);
     expect(scorecardBallDropTeams(scorecardGame(round, f.skins.id), round.cards)).toEqual([]);
+  });
+  it('marks all three counting golfers for 3 Net and leaves the fourth unmarked', () => {
+    const f = strokeGameFixture();
+    const cards = strokeGameCards(f.cards, 1, [5, 4, 4, 4].map((strokes) => ({ kind: 'strokes' as const, strokes })));
+    const round = strokeGamesRound({ ...f, cards, ballDrop: ballDropFormat(f.ballDrop, 'ball-drop-three-net') });
+    const game = scorecardGame(round);
+    const ids = f.cards.map((entry) => entry.playerId);
+    for (const id of ids.slice(1)) expect(ballDropContribution(game, id, 1)).toEqual({ teamName: 'Fictional team 1', basis: 'net' });
+    expect(ballDropContribution(game, ids[0] ?? '', 1)).toBeUndefined();
+  });
+  it('builds the counting-ball legend from the format', () => {
+    expect(ballDropCountingLegend('ball-drop-net-gross')).toBe('N net · G gross');
+    expect(ballDropCountingLegend('ball-drop-two-net')).toBe('N net');
+    expect(ballDropCountingLegend('ball-drop-three-net')).toBe('N net');
+    expect(ballDropCountingLegend('ball-drop-two-gross')).toBe('G gross');
   });
   it('formats positive, par, negative, pending and incomplete Ball Drop scores honestly', () => {
     expect(ballDropScoreText(1)).toBe('+1');

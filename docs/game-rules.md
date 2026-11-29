@@ -31,6 +31,13 @@ Overall Stableford consumes the selected round game's legitimate points.
 Competition teams remain separate from playing groups; each member's SO uses
 their own saved playing group, even for cross-group Ball Drop teams.
 
+**Ball Drop 3 Net** counts the lowest three net balls from three different
+golfers on each hole, summed relative to each golfer's personal par, lowest
+first. Net uses full CH or SO off the saved group low. A hole waits for all four
+saved dispositions; pickup, `X7` and DNF cannot supply a ball, so a hole with
+fewer than three numeric scores is unavailable. The other formats (1 Net + 1
+Gross, 2 Net, 2 Gross) still count two balls.
+
 **Nines** is played by one saved playing group of exactly three golfers. Each
 hole awards 9 points: 5 for the best score, 3 for second and 1 for the worst.
 Tied golfers share the points of the places they occupy, so every hole totals 9:
@@ -233,6 +240,12 @@ any change; rounds without Nines read exactly as before. `nines=2` adds Dots
 linked to Nines, advertised as `ninesLinkedDots: true` on round scores. A
 `nines=1` client still reads plain Nines but receives 426 for any round with
 Dots linked to Nines.
+
+Ball Drop 3 Net negotiates `ballDrop=2` on every request that also sends
+`nines=2`, and the API advertises `ballDropThreeNet: true` on round scores.
+Older clients reading or writing a round that contains a 3 Net game receive
+426 `BALL_DROP_CLIENT_UPDATE_REQUIRED` before any change; rounds without it read
+exactly as before. Setup offers 3 Net only when the capability is advertised.
 
 First-tee Wolf order separately negotiates `wolfOrders=1`, with advertised
 `wolfOrderVersion: 1`. Affected old reads and score, game, correction and purse

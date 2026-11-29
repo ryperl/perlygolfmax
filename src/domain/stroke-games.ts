@@ -1,9 +1,9 @@
 import type { CourseHole } from './catalog.js';
 import type {
-  GamePlayerResult, GameTeamResult, GameUnavailableReason, NewRoundGameDefinition,
+  GamePlayerResult, GameScoreBasis, GameTeamResult, GameUnavailableReason, NewRoundGameDefinition,
   RoundGameResult, StrokeGameHole, StrokeGameScore,
 } from './games.js';
-import { gameTeamsMatchRoster } from './games.js';
+import { ballDropCountingBases, gameTeamsMatchRoster } from './games.js';
 import type { Scorecard } from './scoring.js';
 import { handicapStrokesForHole } from './stableford.js';
 import { aggregateStrokePlayResults } from './stroke-play.js';
@@ -35,6 +35,44 @@ function outcome(kind: NewRoundGameDefinition['kind'], holes: readonly StrokeGam
     || backTotal === null && holes.some((hole) => hole.number > 9 && hole.value !== null);
   return { kind, version: 1, holes, frontTotal, backTotal, total,
     ...(overflow ? { unavailableReason: 'arithmetic-range' as const } : {}) };
+}
+
+interface BallDropEntry {
+  readonly playerId: string;
+  readonly hole: StrokeGameHole | undefined;
+}
+
+interface BallCombination {
+  readonly total: bigint;
+  readonly playerIds: readonly string[];
+}
+
+function ballToPar(hole: StrokeGameHole | undefined, basis: GameScoreBasis): number | null {
+  if (hole?.status !== 'complete') return null;
+  if (basis === 'net') return hole.netToPar;
+  return hole.grossToPar;
+}
+
+/**
+ * Lowest Ball Drop total using one ball from a different golfer for each counting position.
+ * Golfers are tried in team order and only a strictly lower total replaces the best, so ties
+ * keep the first combination found. Returns null when too few golfers have a numeric ball.
+ */
+function lowestBallCombination(
+  entries: readonly BallDropEntry[], bases: readonly GameScoreBasis[],
+  chosen: readonly string[] = [], total = 0n,
+): BallCombination | null {
+  const basis = bases[chosen.length];
+  if (basis === undefined) return { total, playerIds: chosen };
+  let best: BallCombination | null = null;
+  for (const entry of entries) {
+    if (chosen.includes(entry.playerId)) continue;
+    const ball = ballToPar(entry.hole, basis);
+    if (ball === null) continue;
+    const candidate = lowestBallCombination(entries, bases, [...chosen, entry.playerId], total + BigInt(ball));
+    if (candidate !== null && (best === null || candidate.total < best.total)) best = candidate;
+  }
+  return best;
 }
 
 function summary(score: StrokeGameScore) {
@@ -110,22 +148,15 @@ export function aggregateStrokeGameResults(
         const base = { number, par: null, grossToPar: null, netToPar: null, value: null, countingPlayerIds: [] };
         if (entries.some((entry) => !entry.hole || entry.hole.status === 'unavailable')) return { ...base, status: 'unavailable' };
         if (entries.some((entry) => entry.hole?.status === 'pending')) return { ...base, status: 'pending' };
-        let best: bigint | null = null;
-        let countingPlayerIds: readonly string[] = [];
-        for (const a of entries) for (const b of entries) {
-          if (a.playerId === b.playerId || a.hole?.status !== 'complete' || b.hole?.status !== 'complete') continue;
-          const first = game.format === 'ball-drop-two-gross' ? a.hole.grossToPar : a.hole.netToPar;
-          const second = game.format === 'ball-drop-two-net' ? b.hole.netToPar : b.hole.grossToPar;
-          if (first === null || second === null) continue;
-          const value = BigInt(first) + BigInt(second);
-          if (best === null || value < best) { best = value; countingPlayerIds = [a.playerId, b.playerId]; }
-        }
-        const value = best === null ? null : exact(best);
-        return { ...base, value, countingPlayerIds, status: value === null ? 'unavailable' : 'complete' };
+        const best = lowestBallCombination(entries, ballDropCountingBases(game.format));
+        if (best === null) return { ...base, status: 'unavailable' };
+        const value = exact(best.total);
+        // An out-of-range total keeps its counting golfers so the reason below reads as arithmetic range.
+        return { ...base, value, countingPlayerIds: best.playerIds, status: value === null ? 'unavailable' : 'complete' };
       });
       const score = outcome(game.kind, holes);
       const reason = members.find((member) => member.strokeGame?.unavailableReason)?.strokeGame?.unavailableReason
-        ?? (holes.some((hole) => hole.status === 'unavailable' && hole.countingPlayerIds.length === 2)
+        ?? (holes.some((hole) => hole.status === 'unavailable' && hole.countingPlayerIds.length > 0)
           ? 'arithmetic-range' : holes.some((hole) => hole.status === 'unavailable') ? 'invalid-stroke-score' : undefined);
       return { teamId: team.id, displayName: team.name, playerIds: team.playerIds,
         holes: holes.map((hole) => ({ number: hole.number, points: null })),

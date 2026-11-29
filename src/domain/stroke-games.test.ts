@@ -83,6 +83,55 @@ describe('Ball Drop captured stroke competition', () => {
   });
 });
 
+describe('Ball Drop 3 Net', () => {
+  // Golfers 1 and 3 get four strokes on hole 1 (CH 72 over 18 holes); golfers 2 and 4 are scratch.
+  function threeNetHole(scores: readonly HoleScore[]) {
+    const f = strokeGameFixture(18);
+    const indices = ['72', '0', '72', '0'];
+    const snapshot = { ...f.snapshot, players: f.snapshot.players.map((player, index) => ({
+      ...player, handicapIndex: { ...player.handicapIndex, value: indices[index] ?? '0' },
+    })) };
+    const cards = strokeGameCards(f.cards, 1, scores);
+    const team = calculateGameResults([ballDropFormat(f.ballDrop, 'ball-drop-three-net')], snapshot, cards)[0]?.teams?.[0];
+    const ids = f.cards.map((card) => card.playerId);
+    return { team, hole: team?.strokeGame?.holes[0], ids };
+  }
+
+  it('counts the lowest three net balls from three different golfers', () => {
+    // Net to par: -4, +1, -2, +3. The best three are -4, +1 and -2.
+    const { hole, ids } = threeNetHole(numeric([4, 5, 6, 7]));
+    expect(hole).toMatchObject({ status: 'complete', value: -5 });
+    expect(hole?.countingPlayerIds).toEqual([ids[0], ids[1], ids[2]]);
+  });
+
+  it('still scores a hole when one golfer picks up and three numeric balls remain', () => {
+    const { hole, ids } = threeNetHole([{ kind: 'strokes', strokes: 4 }, { kind: 'picked-up', reportedStrokes: 7 },
+      { kind: 'strokes', strokes: 6 }, { kind: 'strokes', strokes: 7 }]);
+    expect(hole).toMatchObject({ status: 'complete', value: -3 });
+    expect(hole?.countingPlayerIds).toEqual([ids[0], ids[2], ids[3]]);
+  });
+
+  it('is unavailable with fewer than three numeric balls and pending until all four are saved', () => {
+    const twoNumeric = threeNetHole([{ kind: 'strokes', strokes: 4 }, { kind: 'picked-up' },
+      { kind: 'did-not-finish' }, { kind: 'strokes', strokes: 7 }]);
+    expect(twoNumeric.hole).toMatchObject({ status: 'unavailable', value: null, countingPlayerIds: [] });
+    expect(twoNumeric.team).toMatchObject({ status: 'unavailable', strokeGame: { unavailableReason: 'invalid-stroke-score' } });
+    const waiting = threeNetHole([{ kind: 'strokes', strokes: 4 }, { kind: 'strokes', strokes: 5 },
+      { kind: 'strokes', strokes: 6 }, { kind: 'unplayed' }]);
+    expect(waiting.hole?.status).toBe('pending');
+  });
+
+  it('reports a three-ball total beyond exact arithmetic as arithmetic range', () => {
+    const f = strokeGameFixture(18);
+    const cards = f.cards.map((card) => ({ ...card, holes: card.holes.map((hole) => ({
+      ...hole, score: { kind: 'strokes' as const, strokes: maximumExactHoleStrokes },
+    })) }));
+    const team = calculateGameResults([ballDropFormat(f.ballDrop, 'ball-drop-three-net')], f.snapshot, cards)[0]?.teams?.[0];
+    expect(team?.status).toBe('unavailable');
+    expect(team?.strokeGame?.unavailableReason).toBe('arithmetic-range');
+  });
+});
+
 describe('Skins round-wide awards', () => {
   it.each([false, true])('counts consecutive ties with carryovers %s and leaves final tied skins unawarded', (carryovers) => {
     const f = strokeGameFixture();

@@ -1,7 +1,7 @@
 import type { TableClient, TransactionAction } from '@azure/data-tables';
 import { linkedNinesGame, ninesDotsContexts } from '../../../src/domain/linked-dots.js';
 import type { DotHoleContext } from '../../../src/domain/dot-context.js';
-import { clientSupportsAllNinesRules, clientSupportsNines, requireNinesSupport } from '../nines-negotiation.js';
+import { clientSupportsAllNegotiatedGames, clientSupportsNines, requireGameSupport } from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
 import type { ScoreActor } from '../../../src/domain/test-access.js';
@@ -146,7 +146,7 @@ async receiveKp(identity: AccountIdentity, eventId: string, roundId: string, bod
   requireWolfOrders(state.games?.games ?? [], wolfOrders);
   requireWolfOrdersInValue(body, wolfOrders);
   requireDotsRulesV3(state.games?.games ?? [], dotsRulesV3);
-  requireNinesSupport(state.games?.games ?? []);
+  requireGameSupport(state.games?.games ?? []);
   requireDotsHighLow(state.games?.games ?? [], dotsHighLow);
   requireDotsRulesV3InValue(body, dotsRulesV3);
   requireDotsHighLowInValue(body, dotsHighLow);
@@ -168,7 +168,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   const state = await this.snapshot(identity, eventId, roundId, true);
   requireWolfOrders(state.games?.games ?? [], wolfOrders);
   requireDotsRulesV3(state.games?.games ?? [], dotsRulesV3);
-  requireNinesSupport(state.games?.games ?? []);
+  requireGameSupport(state.games?.games ?? []);
   requireDotsHighLow(state.games?.games ?? [], dotsHighLow);
   requireStringRules(state.games?.games ?? [], stringRules);
   requireCategorySweeps(state.games?.games ?? [], categorySweeps);
@@ -357,6 +357,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         dotsHighLowVersion: 2 as const,
         dotsIndividualPlayerCounts: [1, 2, 3, 4] as const,
         dotsManualSweep: true as const, wolfHighLowSweep: true as const, ninesLinkedDots: true as const,
+        ballDropThreeNet: true as const,
         dotsSpecialKinds: dotsSpecialCatalog.map((entry) => entry.kind),
         internalGamesSupported: true, pullyMurphyTargets: true as const } : {}),
       supportedGameKinds: roundGameKinds.filter((kind) => (kind !== 'churchy' || this.churchyEnabled())
@@ -492,7 +493,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     requireStringRules([...state.games?.games ?? [], ...games], stringRules);
     requireWolfOrders([...state.games?.games ?? [], ...games], wolfOrders);
     requireDotsRulesV3([...state.games?.games ?? [], ...games], dotsRulesV3);
-    requireNinesSupport([...state.games?.games ?? [], ...games]);
+    requireGameSupport([...state.games?.games ?? [], ...games]);
     requireDotsHighLow([...state.games?.games ?? [], ...games], dotsHighLow);
     requireCategorySweeps([...state.games?.games ?? [], ...games], categorySweeps);
     requireChurchyNames([...state.games?.games ?? [], ...games], churchyNames);
@@ -636,9 +637,9 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     // Parts are inactive. Check the head revision without repeatedly decoding a large configuration.
     // The final save validates the complete captured workspace and games again.
     const head = await optionalRow(this.table, eventId, gameConfigurationKey(roundId));
-    // Today's live site sends every earlier flag, so clients that did not ask for Nines must enter this check too.
+    // Today's live site sends every earlier flag, so clients that did not ask for Nines or Ball Drop 3 Net must enter this check too.
     if ((!stringRules || !categorySweeps || !churchyNames || !sweepRules || !gameHandicaps || !wolfOrders || !dotsHighLow || !dotsRulesV3
-      || !clientSupportsAllNinesRules()) && head) {
+      || !clientSupportsAllNegotiatedGames()) && head) {
       const current = await readGameConfiguration(this.table, eventId, roundId,
         configuredGameRounds(state.event.gameRoundIds), { row: head });
       requireStringRules(current?.games ?? [], stringRules);
@@ -648,7 +649,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       requireGameHandicapRules(current?.games ?? [], gameHandicaps);
       requireWolfOrders(current?.games ?? [], wolfOrders);
       requireDotsRulesV3(current?.games ?? [], dotsRulesV3);
-      requireNinesSupport(current?.games ?? []);
+      requireGameSupport(current?.games ?? []);
       requireDotsHighLow(current?.games ?? [], dotsHighLow);
     }
     if (isRecord(body) && isRoundGameDefinitions(body.games)) requireChurchyNames(body.games, churchyNames);
@@ -721,7 +722,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     requireDotsRulesV3((state.games?.games ?? []).filter((game) => !state.testerLink || game.kind !== 'dots'), dotsRulesV3);
     // Legacy tester links never see Nines or Dots (including Dots linked to Nines),
     // so their raw score writes stay available.
-    requireNinesSupport((state.games?.games ?? []).filter((game) =>
+    requireGameSupport((state.games?.games ?? []).filter((game) =>
       !state.testerLink || game.kind !== 'nines' && game.kind !== 'dots'));
     requireDotsHighLow((state.games?.games ?? []).filter((game) => !state.testerLink || game.kind !== 'dots'), dotsHighLow);
     requireDotsRulesV3InValue(score, dotsRulesV3);
@@ -1084,7 +1085,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     requireWolfOrders(state.games?.games ?? [], wolfOrders);
     requireWolfOrdersInValue(body, wolfOrders);
     requireDotsRulesV3(state.games?.games ?? [], dotsRulesV3);
-    requireNinesSupport(state.games?.games ?? []);
+    requireGameSupport(state.games?.games ?? []);
     requireDotsHighLow(state.games?.games ?? [], dotsHighLow);
     requireDotsRulesV3InValue(body, dotsRulesV3);
     requireDotsHighLowInValue(body, dotsHighLow);

@@ -193,6 +193,11 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       setMessage('Manual Sweep is temporarily unavailable in this app version. Your draft is retained.');
       return;
     }
+    if (game?.kind === 'ball-drop' && game.format === 'ball-drop-three-net'
+      && (round.ballDropThreeNet !== true || editingRound.ballDropThreeNet !== true)) {
+      setMessage('Ball Drop 3 Net is temporarily unavailable in this app version. Your draft is retained.');
+      return;
+    }
     if (sweepGames.some((entry) => entry.kind === 'wolf' && entry.version === 2 && entry.highLowSweep === true)
       && (round.wolfHighLowSweep !== true || editingRound.wolfHighLowSweep !== true)) {
       setMessage('Wolf High/Low Sweep is temporarily unavailable in this app version. Your draft is retained.');
@@ -458,6 +463,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           holeNumbers={editingRound.layout.map((hole) => hole.number)}
           gameHandicapsSupported={round.gameHandicapRules === 1 && editingRound.gameHandicapRules === 1}
           ninesLinkedDotsSupported={round.ninesLinkedDots === true && editingRound.ninesLinkedDots === true}
+          ballDropThreeNetSupported={round.ballDropThreeNet === true && editingRound.ballDropThreeNet === true}
           setupLocked={round.setupLocked || editingRound.setupLocked}
           allowChurchyCreation={!editor.base.some((game) => game.id === editor.draft.id)}
           saveDisabled={editor.conflict || unsupportedSweep || unsupportedWolfOrder || unsupportedDotsRules} cancelDisabled={working} retry={editor.attempt !== null}

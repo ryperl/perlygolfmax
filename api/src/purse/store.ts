@@ -1,5 +1,5 @@
 import type { TableClient } from '@azure/data-tables';
-import { clientSupportsAllNinesRules, requireNinesSupport } from '../nines-negotiation.js';
+import { clientSupportsAllNegotiatedGames, requireGameSupport } from '../game-negotiation.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { PursePlan, PurseTieResolution } from '../../../src/domain/purse.js';
@@ -110,11 +110,11 @@ export class TablePurseStore {
     requireDotsRulesV3InValue(body, dotsRulesV3);
     requireDotsHighLowInValue(body, dotsHighLow);
     if (!dotsCalls || !stringRules || !categorySweeps || !churchyNames || !sweepRules || !gameHandicaps || !gameCalculations || !wolfOrders || !dotsHighLow || !dotsRulesV3
-      || !clientSupportsAllNinesRules()) {
+      || !clientSupportsAllNegotiatedGames()) {
       const state = await this.source(identity, eventId, chargeRead);
       for (const round of state.roundScores) {
         requireDotsRulesV3(round.games?.configuration.games ?? [], dotsRulesV3);
-        requireNinesSupport(round.games?.configuration.games ?? []);
+        requireGameSupport(round.games?.configuration.games ?? []);
         stringRoundScores(round, stringRules);
         categorySweepRoundScores(round, categorySweeps);
         requireChurchyNames(round.games?.configuration.games ?? [], churchyNames);
@@ -157,7 +157,7 @@ export class TablePurseStore {
     const state = await this.source(identity, eventId, chargeRead);
     for (const round of state.roundScores) {
       requireDotsRulesV3(round.games?.configuration.games ?? [], dotsRulesV3);
-      requireNinesSupport(round.games?.configuration.games ?? []);
+      requireGameSupport(round.games?.configuration.games ?? []);
     }
     if (!dotsCalls) for (const round of state.roundScores) murphyRoundScores(round, true, true, false);
     for (const round of state.roundScores) stringRoundScores(round, stringRules);
