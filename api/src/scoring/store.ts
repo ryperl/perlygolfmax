@@ -1,5 +1,5 @@
 import type { TableClient, TransactionAction } from '@azure/data-tables';
-import { linkedNinesGame, ninesDotsContexts } from '../../../src/domain/linked-dots.js';
+import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts } from '../../../src/domain/linked-dots.js';
 import type { DotHoleContext } from '../../../src/domain/dot-context.js';
 import { clientSupportsAllNegotiatedGames, clientSupportsNines, clientSupportsSixes, requireGameSupport } from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
@@ -113,14 +113,18 @@ function projectChange(change: ScoreChange, includeAudit = true): ScoreChange {
 }
 
 /**
- * The sides a linked Dots declaration is checked against: Wolf's saved pairs (unchanged), or, for
- * Nines, every golfer alone. Unlinked Dots needs none.
+ * The sides a linked Dots declaration is checked against: Wolf's saved pairs (unchanged); for
+ * Nines, every golfer alone; for Sixes, the current partners from the saved order on these cards.
+ * Unlinked Dots needs none.
  */
 function linkedDotsWriteContexts(game: DotsGameDefinition, games: readonly RoundGameDefinition[],
-  results: readonly RoundGameResult[], round: RoundSnapshot): readonly DotHoleContext[] {
+  results: readonly RoundGameResult[], round: RoundSnapshot, cards: readonly Scorecard[]): readonly DotHoleContext[] {
   if (game.mode !== 'linked') return [];
+  const layoutNumbers = round.teeProfile.holes.map((hole) => hole.number);
   const nines = linkedNinesGame(game, games, round.groups);
-  if (nines) return ninesDotsContexts(nines, round.teeProfile.holes.map((hole) => hole.number));
+  if (nines) return ninesDotsContexts(nines, layoutNumbers);
+  const sixes = linkedSixesGame(game, games, round.groups);
+  if (sixes) return sixesDotsContexts(sixes, { layoutNumbers, groups: round.groups, cards });
   return results.find((result) => result.gameId === game.linkedGameId)?.wolf?.contexts ?? [];
 }
 
@@ -359,6 +363,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         dotsHighLowVersion: 2 as const,
         dotsIndividualPlayerCounts: [1, 2, 3, 4] as const,
         dotsManualSweep: true as const, wolfHighLowSweep: true as const, ninesLinkedDots: true as const,
+        sixesLinkedDots: true as const,
         ballDropThreeNet: true as const,
         dotsSpecialKinds: dotsSpecialCatalog.map((entry) => entry.kind),
         internalGamesSupported: true, pullyMurphyTargets: true as const } : {}),
@@ -907,7 +912,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         if (game?.kind !== 'dots') throw new ApiError(409, 'DOTS_SETUP_CHANGED');
         const records = nextCards.find((entry) => entry.playerId === playerId)?.holes
           .flatMap((hole) => hole.score.dots?.filter((item) => item.gameId === game.id) ?? []) ?? [];
-        const contexts = linkedDotsWriteContexts(game, state.games?.games ?? [], results, state.round);
+        const contexts = linkedDotsWriteContexts(game, state.games?.games ?? [], results, state.round, nextCards);
         if (!dotsRecordsMatchGame(records, game, dotRound(state.round, nextCards), contexts,
           { records: dotsRecordsFor(game, state.round.groups, cards), round: dotRound(state.round, cards) })) {
           throw new ApiError(409, 'DOTS_SETUP_CHANGED');
