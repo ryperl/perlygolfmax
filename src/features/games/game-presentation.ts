@@ -1,6 +1,7 @@
 import type { BallDropFormat, StrokeGameUnavailableReason, RoundGameDefinition } from '../../domain/games';
 import { ballDropCountingBases, isTeamGameDefinition, sameGameDefinitions } from '../../domain/games';
 import type { DotsGameDefinition } from '../../domain/dots';
+import type { SixesGameDefinition } from '../../domain/sixes';
 import { stablefordPoints } from '../../domain/stableford';
 
 const reasons: Record<StrokeGameUnavailableReason, string> = {
@@ -60,6 +61,7 @@ export function gameScoringLabel(game: RoundGameDefinition): string {
   if (game.kind === 'stroke-play') return `${game.basis === 'gross' ? 'Gross' : 'Net'} Stroke Play · Lowest to personal par${game.basis === 'net' ? ` · ${netRule}` : ''}`;
   if (game.kind === 'churchy') return `Group ${String(game.groupNumber)} · Rotating partners · Earned dots`;
   if (game.kind === 'nines') return ninesScoringLabel(game.basis, netRule, game.groupNumber);
+  if (game.kind === 'sixes') return sixesScoringLabel(game, netRule);
   if (game.kind === 'ball-drop') {
     const netSuffix = game.basis === 'net' ? ` · ${netRule}` : '';
     return `Ball Drop · ${ballDropFormatLabel(game.format)} · 4-person teams · Lowest to par${netSuffix}`;
@@ -77,4 +79,12 @@ export function gameScoringLabel(game: RoundGameDefinition): string {
 function ninesScoringLabel(basis: 'gross' | 'net', netRule: string, groupNumber: number): string {
   const scoring = basis === 'gross' ? 'Gross' : `Net · ${netRule}`;
   return `Group ${String(groupNumber)} · Nines 5-3-1 · ${scoring}`;
+}
+
+/** For example "Group 1 · 3s · High/Low + Sweep · Net · SO off lowest in saved group". */
+function sixesScoringLabel(game: SixesGameDefinition, netRule: string): string {
+  const name = game.rotationHoles === 3 ? '3s' : 'Sixes';
+  const contests = game.highLowSweep ? 'High/Low + Sweep' : 'High/Low';
+  const scoring = game.basis === 'gross' ? 'Gross' : `Net · ${netRule}`;
+  return `Group ${String(game.groupNumber)} · ${name} · ${contests} · ${scoring}`;
 }

@@ -5,12 +5,15 @@ import type { KpEntry } from '../../domain/kp';
 import type { NassauHoleRecord } from '../../domain/nassau';
 import type { WolfHoleRecord } from '../../domain/wolf';
 import type { DotsHoleRecord } from '../../domain/dots';
+import type { SixesHoleRecord } from '../../domain/sixes';
 import type { ChurchyCountTexts } from '../churchy';
 
 export interface HoleDraft {
   readonly nassau?: readonly NassauHoleRecord[];
   readonly wolf?: readonly WolfHoleRecord[];
   readonly dots?: readonly DotsHoleRecord[];
+  /** A staged Sixes P1-P4 order, on the group-first golfer's draft only. */
+  readonly sixes?: readonly SixesHoleRecord[];
   readonly kp?: KpEntry | null;
   readonly rawEdited?: true;
   readonly churchy?: ChurchySpecials;
@@ -47,6 +50,7 @@ export function editedDraft(text: string, card: Scorecard, previous?: HoleDraft,
     ...(previous?.nassau ? { nassau: previous.nassau } : {}),
     ...(previous?.wolf ? { wolf: previous.wolf } : {}),
     ...(previous?.dots ? { dots: previous.dots } : {}),
+    ...(previous?.sixes ? { sixes: previous.sixes } : {}),
     ...(rawEdited || previous?.rawEdited ? { rawEdited: true } : {}),
     status: previous?.status === 'conflict' ? 'conflict' : 'draft',
     ...(previous?.conflictAt !== undefined ? { conflictAt: previous.conflictAt } : {}),
@@ -64,6 +68,7 @@ export function conflictedDraft(score: HoleScore, card: Scorecard, refreshVersio
     ...(previous?.nassau ? { nassau: previous.nassau } : {}),
     ...(previous?.wolf ? { wolf: previous.wolf } : {}),
     ...(previous?.dots ? { dots: previous.dots } : {}),
+    ...(previous?.sixes ? { sixes: previous.sixes } : {}),
     ...(previous?.rawEdited ? { rawEdited: true } : {}),
     status: 'conflict', conflictAt: refreshVersion,
     ...(previous?.attempt ? { attempt: previous.attempt } : {}),
@@ -81,8 +86,10 @@ export function scoreLabel(score: HoleScore): string {
 }
 
 export function entryScore(text: string, churchy?: ChurchySpecials, kp?: KpEntry | null,
-  nassau?: readonly NassauHoleRecord[], wolf?: readonly WolfHoleRecord[], dots?: readonly DotsHoleRecord[]): HoleScore | null {
+  nassau?: readonly NassauHoleRecord[], wolf?: readonly WolfHoleRecord[], dots?: readonly DotsHoleRecord[],
+  sixes?: readonly SixesHoleRecord[]): HoleScore | null {
   const score = parseScoreEntry(text);
   return score ? { ...score, ...(churchy ? { churchy } : {}), ...(kp !== undefined ? { kp } : {}),
-    ...(nassau ? { nassau } : {}), ...(wolf ? { wolf } : {}), ...(dots ? { dots } : {}) } : null;
+    ...(nassau ? { nassau } : {}), ...(wolf ? { wolf } : {}), ...(dots ? { dots } : {}),
+    ...(sixes ? { sixes } : {}) } : null;
 }

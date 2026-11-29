@@ -50,6 +50,14 @@ export interface OwnerScoresViewProps {
   readonly presetStore?: DotPresetStore | undefined;
 }
 
+/** The game kind a hole declaration edit belongs to, so unsupported kinds are refused. */
+function patchedGameKind(patch: Pick<HoleDraft, 'nassau' | 'wolf' | 'dots' | 'sixes'>): 'nassau' | 'dots' | 'sixes' | 'wolf' {
+  if (patch.nassau !== undefined) return 'nassau';
+  if (patch.dots !== undefined) return 'dots';
+  if (patch.sixes !== undefined) return 'sixes';
+  return 'wolf';
+}
+
 export function OwnerScoresView(props: OwnerScoresViewProps) {
   const [identity, setIdentity] = useState({ client: props.client, generation: 0 });
   if (identity.client !== props.client) setIdentity({ client: props.client, generation: identity.generation + 1 });
@@ -189,10 +197,10 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     update(key, { ...editedDraft(previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false), kp });
     setNotice(null);
   }
-  function editMatch(patch: Pick<HoleDraft, 'nassau' | 'wolf' | 'dots'>) {
+  function editMatch(patch: Pick<HoleDraft, 'nassau' | 'wolf' | 'dots' | 'sixes'>) {
     const playerId = group?.playerIds[0];
     if (!round || !hole || !playerId || busy || saving.current || !canEditGroup
-      || !supportsRoundGame(round, patch.nassau !== undefined ? 'nassau' : patch.dots !== undefined ? 'dots' : 'wolf')) return;
+      || !supportsRoundGame(round, patchedGameKind(patch))) return;
     if (patch.dots?.some((record) => round.games?.configuration.games.some((game) =>
       game.kind === 'dots' && game.id === record.gameId && (!supportsDotsGameRules(round, game)
         || !supportsDotsSpecials(round, game.specials)
@@ -225,7 +233,9 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     if (!local || local.status !== 'conflict' || local.conflictAt === undefined || refreshVersion <= local.conflictAt) return;
     const currentCard = cardFor(round, playerId);
     const gameEtag = round.games?.configuration.etag;
-    if ((local.nassau?.length || local.wolf?.length || local.dots?.length) && (!gameEtag
+    if ((local.nassau?.length || local.wolf?.length || local.dots?.length || local.sixes?.length) && (!gameEtag
+      || local.sixes?.some((record) => !supportsRoundGame(round, 'sixes')
+        || !round.games?.configuration.games.some((game) => game.kind === 'sixes' && game.id === record.gameId))
       || local.nassau?.some((record) => !supportsRoundGame(round, 'nassau')
         || !round.games?.configuration.games.some((game) => game.kind === 'nassau' && game.id === record.gameId))
       || local.wolf?.some((record) => !supportsRoundGame(round, 'wolf')
@@ -235,7 +245,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       setNotice({ kind: 'attention', message: 'A staged game is no longer available. Use the saved value or discard its drafts before continuing.' });
       return;
     }
-    update(key, { text: (local.kp !== undefined || local.nassau !== undefined || local.wolf !== undefined || local.dots !== undefined) && !local.rawEdited
+    update(key, { text: (local.kp !== undefined || local.nassau !== undefined || local.wolf !== undefined || local.dots !== undefined
+      || local.sixes !== undefined) && !local.rawEdited
       ? scoreEntryText(savedHole(currentCard, hole.number)) : local.text,
       baseEtag: currentCard.etag, status: 'draft', mustWrite: true,
       ...(local.rawEdited ? { rawEdited: true } : {}),
@@ -244,6 +255,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       ...(local.churchyCounts ? { churchyCounts: local.churchyCounts } : {}),
       ...(local.nassau ? { nassau: local.nassau.map((record) => ({ ...record, gameEtag: gameEtag ?? record.gameEtag })) } : {}),
       ...(local.dots ? { dots: local.dots.map((record) => ({ ...record, gameEtag: gameEtag ?? record.gameEtag })) } : {}),
+      ...(local.sixes ? { sixes: local.sixes.map((record) => ({ ...record, gameEtag: gameEtag ?? record.gameEtag })) } : {}),
       ...(local.wolf ? { wolf: local.wolf.map((record) => ({ ...record,
         choice: { ...record.choice, gameEtag: gameEtag ?? record.choice.gameEtag } })) } : {}) });
     setNotice(null);
@@ -430,6 +442,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       {screen === 'entry' && group && hole && <GroupHoleEntry groups={round.groups} groupNumber={group.number} layout={round.layout} hole={hole}
         beforeScores={group.playerIds[0] && <RoundGameHoleControls round={round} groupNumber={group.number} holeNumber={hole.number} placement="before"
           playerScores={localPlayerScores}
+          onSixesChange={(records) => { editMatch({ sixes: records }); }}
           saved={savedHole(cardFor(round, group.playerIds[0]), hole.number)}
           draft={drafts.get(entryKey(group.playerIds[0], hole.number))}
           disabled={busy || !canEditGroup || drafts.get(entryKey(group.playerIds[0], hole.number))?.status === 'conflict'}
@@ -480,7 +493,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
             game.kind === 'dots' ? game.groupNumber === group.number && game.highLow?.handicapRule === 'group-low-v1'
             : game.basis === 'net' && game.handicapRule === 'group-low-v1'
             && (game.kind === 'churchy' || game.kind === 'wolf' || game.kind === 'nassau' || game.kind === 'match-play'
-              || game.kind === 'nines' ? game.groupNumber === group.number : true));
+              || game.kind === 'nines' || game.kind === 'sixes' ? game.groupNumber === group.number : true));
           const relative = groupLowGame ? gameHandicap('group-low-v1', playerId,
             round.courseHandicaps?.map((entry) => ({ playerId: entry.playerId,
               handicap: entry.courseHandicap ?? entry.unavailableReason ?? null })) ?? [], round.groups) : null;

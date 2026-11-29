@@ -15,6 +15,7 @@ import type { DotsHoleRecord, DotsPlayerDeclaration } from '../../domain/dots';
 import type { ChurchySpecials } from '../../domain/churchy';
 import { dotsRecordsFor } from '../../domain/game-declarations';
 import type { DotRoundInput } from '../../domain/dot-context';
+import type { SixesHoleRecord } from '../../domain/sixes';
 
 function changedDeclarationConflicts(players: readonly DotsPlayerDeclaration[], previous: readonly DotsPlayerDeclaration[] = []): boolean {
   const canonical = (player: DotsPlayerDeclaration | undefined) => player && JSON.stringify({
@@ -33,6 +34,12 @@ function changedDeclarationConflicts(players: readonly DotsPlayerDeclaration[], 
 function emptyAndUnsaved(record: DotsHoleRecord, saved: HoleScore): boolean {
   const savedRecord = saved.dots?.find((entry) => entry.gameId === record.gameId && entry.number === record.number);
   return savedRecord === undefined && isEmptyDotsRecord(record);
+}
+
+/** A Sixes order with no golfer chosen claims nothing, so it is not sent. */
+function chosenSixesOrders(records: readonly SixesHoleRecord[] | undefined): readonly SixesHoleRecord[] | undefined {
+  const chosen = records?.filter((record) => record.order.playerIds.some((id) => id !== ''));
+  return chosen?.length ? chosen : undefined;
 }
 
 function unlessEmptyAndUnsaved(churchy: ChurchySpecials | undefined, saved: HoleScore): ChurchySpecials | undefined {
@@ -85,7 +92,7 @@ export function planGroup(round: RoundScores, playerIds: readonly string[], hole
       return changedDeclarationConflicts(record.players, previous?.players);
     })) { invalid.push(playerId); continue; }
     const entry = draft ? entryScore(draft.text, draftChurchy ?? saved.churchy, draft.kp !== undefined ? draft.kp : saved.kp,
-      draft.nassau, draft.wolf, draftDots) : saved;
+      draft.nassau, draft.wolf, draftDots, chosenSixesOrders(draft.sixes)) : saved;
     if (!entry || !isHoleScore(entry)) { invalid.push(playerId); continue; }
     const score = preserveScoreExtras(entry, saved);
     if (round.dotsCallTargets !== true && score.dots?.some((record) => record.players.some((player) =>

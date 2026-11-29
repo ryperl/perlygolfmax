@@ -110,7 +110,7 @@ describe('Dots linked to Nines', () => {
     expect(screen.getByRole('option', { name: /^Nines/u })).toBeDisabled();
     expect(screen.getByRole('option', { name: /^Dots/u })).toBeDisabled();
     expect(screen.getByRole('option', { name: 'Stableford' })).toBeEnabled();
-    expect(screen.getByText('To play Nines, Wolf, Dots or Churchie instead, add a separate game.')).toBeVisible();
+    expect(screen.getByText('To play Nines, Sixes, 3s, Wolf, Dots or Churchie instead, add a separate game.')).toBeVisible();
     view.unmount();
     renderSaved(nines);
     expect(screen.getByRole('option', { name: /^Wolf/u })).toBeDisabled();
