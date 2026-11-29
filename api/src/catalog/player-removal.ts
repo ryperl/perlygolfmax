@@ -9,7 +9,9 @@ import { canonical, decode, digest, isConflict, optionalRow, revision, transacti
 import type { StoredRow } from './entities.js';
 import { requireManager } from './courses.js';
 import type { CatalogPermission } from './courses.js';
-import { archivedAt, deletedPlayerKind, isDeletedPlayerRow, player, playerKey, playerPartition } from './players.js';
+import {
+  archivedAt, clearedClaim, deletedPlayerKind, isDeletedPlayerRow, player, playerKey, playerPartition,
+} from './players.js';
 import { scanFinished, scanReferencePage } from './player-references.js';
 import type { FragmentCarry, ReferenceScanPosition } from './player-references.js';
 
@@ -45,12 +47,6 @@ interface DeletionClaim {
   readonly position: ReferenceScanPosition;
   readonly checked: number;
 }
-
-/** Merge cannot remove columns, so clearing a claim writes empty values. */
-const clearedClaim = {
-  deletionRequestId: '', deletionFingerprint: '', deletionState: '', deletionRange: 0,
-  deletionCursor: '', deletionCarry: '', deletionChecked: 0, deletionUsage: '',
-};
 
 function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;

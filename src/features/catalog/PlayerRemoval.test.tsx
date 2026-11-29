@@ -111,5 +111,21 @@ describe('player archive and deletion panel', () => {
     finish?.(active);
     await waitFor(() => { expect(onBusy).toHaveBeenLastCalledWith(false); });
   });
+
+  it('treats Check again as busy until its player read finishes, so it cannot be cancelled into a late deletion', async () => {
+    const client = fakeCatalog();
+    vi.mocked(client.deletePlayer).mockResolvedValueOnce(result('in-use', { usedBy: [], moreMayExist: true }));
+    let finishRead: ((player: PlayerProfile) => void) | undefined;
+    vi.mocked(client.player).mockImplementation(() => new Promise((resolve) => { finishRead = resolve; }));
+    renderRemoval(archived, client);
+    confirmDeletion();
+    const checkAgain = await screen.findByRole('button', { name: 'Check again' });
+    await waitFor(() => { expect(checkAgain).toBeEnabled(); });
+    fireEvent.click(checkAgain);
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Check again' })).toBeDisabled(); });
+    expect(screen.queryByRole('button', { name: 'Cancel deletion' })).not.toBeInTheDocument();
+    finishRead?.(archived);
+    await waitFor(() => { expect(client.deletePlayer).toHaveBeenCalledTimes(2); });
+  });
 });
 

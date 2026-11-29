@@ -164,6 +164,18 @@ describe('organizer player deletion', () => {
     expect((await f.current()).archivedAt).toBeUndefined();
   });
 
+  it('cancels a paused deletion when the player is renamed, so the old confirmation cannot delete the new profile', async () => {
+    const f = await fixture();
+    const archived = await f.archive();
+    const waiting = await f.removal.delete(creator, f.playerId, archived.etag, playerName, identifier(720));
+    expect(waiting.state).toBe('waiting');
+    await f.players.rename(creator, f.playerId, 'Fictional Renamed Golfer', (await f.current()).etag);
+    f.passSettle();
+    await expect(f.removal.delete(creator, f.playerId, archived.etag, playerName, identifier(720)))
+      .rejects.toMatchObject({ code: 'PLAYER_CHANGED' });
+    expect((await f.current()).displayName).toBe('Fictional Renamed Golfer');
+  });
+
   it('blocks adding an archived player to a round but keeps rounds that already use them', async () => {
     const f = await fixture();
     await f.archive();

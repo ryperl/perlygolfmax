@@ -145,13 +145,22 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onDeleted, onBus
   useEffect(() => () => { controller.current?.abort(); }, []);
   useEffect(() => { onBusy(running); }, [running, onBusy]);
 
-  async function run(request: { readonly player: PlayerProfile; readonly requestId: string }) {
+  type DeletionRequest = { readonly player: PlayerProfile; readonly requestId: string };
+
+  /**
+   * Runs one deletion from start to finish as a single busy operation. `prepare` may first read
+   * what to send; cancelling aborts it too, so a late read can never start a deletion.
+   */
+  async function run(prepare: (signal: AbortSignal) => Promise<DeletionRequest>) {
     if (running) return;
     const abort = new AbortController();
     controller.current = abort;
     const stopped = () => abort.signal.aborted;
-    setStarted(request); setRunning(true); setError('');
+    setRunning(true); setError('');
     try {
+      const request = await prepare(abort.signal);
+      if (stopped()) return;
+      setStarted(request);
       for (;;) {
         const next = await client.deletePlayer(request.player, confirmation, request.requestId, abort.signal);
         if (stopped()) return;
@@ -170,15 +179,16 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onDeleted, onBus
   }
 
   /** After a refusal the server has cleared nothing, so a later check is a new request on the latest revision. */
-  async function checkAgain() {
-    const abort = new AbortController();
-    controller.current = abort;
-    try {
-      const latest = await client.player(player.id, abort.signal);
-      if (!abort.signal.aborted) void run({ player: latest, requestId: crypto.randomUUID() });
-    } catch (failure) {
-      if (!abort.signal.aborted) setError(failureMessage(failure));
-    }
+  function checkAgain() {
+    void run(async (signal) => {
+      const latest = await client.player(player.id, signal);
+      return { player: latest, requestId: crypto.randomUUID() };
+    });
+  }
+
+  function cancel() {
+    controller.current?.abort();
+    setOpen(false); setConfirmation(''); setStarted(undefined); setResult(undefined); setError('');
   }
 
   function submitLabel(): string {
@@ -193,7 +203,11 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onDeleted, onBus
   }
   const refused = result?.state === 'in-use';
   return <form className="catalog-form player-deletion-form" aria-label={`Permanently delete ${player.displayName}`}
-    onSubmit={(event) => { event.preventDefault(); void run(started ?? { player, requestId: crypto.randomUUID() }); }}>
+    onSubmit={(event) => {
+      event.preventDefault();
+      const request = started ?? { player, requestId: crypto.randomUUID() };
+      void run(() => Promise.resolve(request));
+    }}>
     <p id={`${id}-warning`}>Permanently removes this player from the catalog. This cannot be undone.
       Only a player that no event, round, score, game, team, purse or audit uses can be deleted;
       the server checks first.</p>
@@ -214,10 +228,8 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onDeleted, onBus
         disabled={running || disabled || confirmation !== player.displayName}>
         {submitLabel()}</button>}
       {refused && <button type="button" disabled={running || disabled}
-        onClick={() => { void checkAgain(); }}>Check again</button>}
-      {!running && <button type="button" onClick={() => {
-        setOpen(false); setConfirmation(''); setStarted(undefined); setResult(undefined); setError('');
-      }}>Cancel deletion</button>}
+        onClick={checkAgain}>Check again</button>}
+      {!running && <button type="button" onClick={cancel}>Cancel deletion</button>}
     </div>
   </form>;
 }

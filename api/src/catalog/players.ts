@@ -32,6 +32,16 @@ export function isDeletedPlayerRow(row: StoredRow): boolean {
   return row.kind === deletedPlayerKind;
 }
 
+/**
+ * Deletion bookkeeping reset to "no deletion in progress". Merge cannot remove columns, so this
+ * writes empty values. Renames and index changes write it too: a deletion confirmed against the
+ * old profile must not go on to delete the changed one.
+ */
+export const clearedClaim = {
+  deletionRequestId: '', deletionFingerprint: '', deletionState: '', deletionRange: 0,
+  deletionCursor: '', deletionCarry: '', deletionChecked: 0, deletionUsage: '',
+};
+
 /** When the organizer archived the player, or undefined while the player is active. */
 export function archivedAt(row: StoredRow): string | undefined {
   if (row.archivedAt === undefined || row.archivedAt === '') return undefined;
@@ -238,8 +248,8 @@ export class TablePlayerCatalog {
     const current = player(row, id);
     if (current.etag !== etag) throw new ApiError(409, 'PLAYER_CHANGED');
     await transaction(this.table, [
-      ['update', { partitionKey, rowKey: playerKey(id), content: canonical({ ...storedProfile(current), displayName }) },
-        'Merge', { etag }],
+      ['update', { partitionKey, rowKey: playerKey(id), content: canonical({ ...storedProfile(current), displayName }),
+        ...clearedClaim }, 'Merge', { etag }],
     ], 'PLAYER_CHANGED');
     return this.get(identity, id);
   }
@@ -285,7 +295,7 @@ export class TablePlayerCatalog {
     try {
       await this.table.submitTransaction([
         ['update', { partitionKey, rowKey: playerKey(id), content: canonical({ ...storedProfile(current), currentIndex }),
-          lastObservationId: observationId }, 'Merge', { etag }],
+          ...clearedClaim, lastObservationId: observationId }, 'Merge', { etag }],
         ['create', { partitionKey, rowKey: observationKey(id, observationId), content: canonical(observation) }],
       ]);
     } catch (error) {

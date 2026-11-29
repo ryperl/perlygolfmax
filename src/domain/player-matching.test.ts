@@ -21,6 +21,14 @@ describe('player name matching', () => {
     expect(similarPlayers('Jo John', [player('g', 'John Jones')]).map((match) => match.id)).toEqual(['g']);
   });
 
+  it('stays fast for long names made of repeated words', () => {
+    const typed = `${'a '.repeat(12)}b`;
+    const saved = [player('h', `${'a '.repeat(12)}c`)];
+    const started = performance.now();
+    expect(similarPlayers(typed, saved)).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+
   it('waits for at least two letters before suggesting anyone', () => {
     expect(similarPlayers('b', saved)).toEqual([]);
     expect(similarPlayers('  ', saved)).toEqual([]);

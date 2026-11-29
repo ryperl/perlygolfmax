@@ -16,24 +16,21 @@ export function nameWords(displayName: string): readonly string[] {
 }
 
 /**
- * True when every word in `short` starts a different word in `long`, in any order. Tries every
- * pairing, so "Jo John" matches "John Jones" even though "jo" also starts "john". Names have a
- * handful of words, so the search stays tiny.
+ * True when every word in `short` starts a different word in `long`, in any order. Longer typed
+ * words go first: two typed words either start the same saved words (one is a prefix of the
+ * other) or none in common, so taking the most specific word first never blocks a valid
+ * pairing. "Jo John" therefore matches "John Jones", with no backtracking.
  */
 function wordsStartWords(short: readonly string[], long: readonly string[]): boolean {
   if (short.length === 0 || short.length > long.length) return false;
-  return pairRemaining(short, long, new Set());
-}
-
-function pairRemaining(short: readonly string[], long: readonly string[], used: ReadonlySet<number>): boolean {
-  const word = short[used.size];
-  if (word === undefined) return true;
-  for (let index = 0; index < long.length; index++) {
-    const candidate = long[index];
-    if (used.has(index) || candidate === undefined || !candidate.startsWith(word)) continue;
-    if (pairRemaining(short, long, new Set([...used, index]))) return true;
+  const unused = [...long];
+  const mostSpecificFirst = [...short].sort((left, right) => right.length - left.length);
+  for (const word of mostSpecificFirst) {
+    const match = unused.findIndex((candidate) => candidate.startsWith(word));
+    if (match < 0) return false;
+    unused.splice(match, 1);
   }
-  return false;
+  return true;
 }
 
 /**
