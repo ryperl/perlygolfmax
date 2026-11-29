@@ -207,6 +207,43 @@ describe('RoundGamesPanel', () => {
     expect(view.onSave.mock.calls[1]).toEqual(first);
     expect(view.onDirtyChange).not.toHaveBeenCalledWith(false);
   });
+  describe('Ball Drop 3 Net', () => {
+    const supported: RoundScores = { ...fictionalRoundScores, gameHandicapRules: 1, ballDropThreeNet: true };
+    // Starts a new Ball Drop draft in 3 Net with the round's four golfers as team 1.
+    function draftThreeNet() {
+      click('Add game');
+      field('Game type', 'ball-drop');
+      field('Game name', 'Fictional 3 Net');
+      field('Game format', 'ball-drop-three-net');
+      for (const [index, card] of fictionalRoundScores.cards.entries()) field(`Team 1 member ${String(index + 1)}`, card.playerId);
+    }
+
+    it('saves a 3 Net game when the API advertises it', async () => {
+      const view = setup(supported);
+      draftThreeNet();
+      click('Save game');
+      await saved();
+      expect(view.onSave.mock.calls[0]?.[0][0]).toMatchObject({ kind: 'ball-drop', format: 'ball-drop-three-net', basis: 'net' });
+    });
+
+    it('blocks saving and keeps the draft when the API stops advertising 3 Net, then saves once it returns', async () => {
+      const view = setup(supported);
+      draftThreeNet();
+      const { ballDropThreeNet, ...withoutSupport } = supported;
+      void ballDropThreeNet;
+      view.rerender(<RoundGamesPanel {...view.props} round={withoutSupport} />);
+      click('Save game');
+      expect(await screen.findByText('Ball Drop 3 Net is temporarily unavailable in this app version. Your draft is retained.'))
+        .toBeVisible();
+      expect(view.onSave).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Game name')).toHaveValue('Fictional 3 Net');
+      expect(screen.getByLabelText('Game format')).toHaveValue('ball-drop-three-net');
+      view.rerender(<RoundGamesPanel {...view.props} round={supported} />);
+      click('Save game');
+      await saved();
+      expect(view.onSave.mock.calls[0]?.[0][0]).toMatchObject({ name: 'Fictional 3 Net', format: 'ball-drop-three-net' });
+    });
+  });
   it('renders saved results directly for players and discards an owner editor on permission loss without permitting save', () => {
     const view = setup(configured);
     click(`Edit ${original.name}`);
