@@ -330,9 +330,8 @@ Much existing code is very dense; improve the code you touch, gradually.
   winning teammate for both High/Low; no solo, carry or multiplier. Never enable
   both automatic sources for the same match. Require `sweepRules=2`/capabilities,
   preserve legacy definitions/audits and immutable final-hole Wolf choices.
-  Thief/full Sixes
-  match engines remain deferred except explicit rotating High/Low below.
-  Dots cannot stack with Churchie.
+  Thief remains deferred. Sixes/3s High/Low is rotating Dots below or the
+  top-level Sixes game. Dots cannot stack with Churchie.
 - Rotating Dots version 2 shares specials for 3s (three played
   holes) and Sixes (six). Opt-in 3s net High/Low uses full captured
   CH or whole-group SO, one dot per winning teammate per lane, ties push/no
@@ -396,6 +395,14 @@ Much existing code is very dense; improve the code you touch, gradually.
   Every golfer plays alone: individual special rules, no Assassin/automatic
   Sweep, Walk/Pickup award both opponents. Linked Dots requires `nines=2` and
   `ninesLinkedDots`; `nines=1` clients get 426 for those rounds.
+- Sixes is version 1 (`kind: 'sixes'`) for one saved foursome, listed as Sixes
+  (`rotationHoles: 6`) and 3s (`3`). Tee-flip or approach first teams; P1–P4 is
+  one immutable canonical group-first card receipt on the first played hole,
+  like Dots v3 (pending if missing, late recovery server-marked). High/Low give
+  1 per winning teammate, ties push/no carry, optional setup Sweep; gross or net
+  full CH/group SO. Optional stake settles once with N = 4; setup locks after the
+  first score; no specials. Negotiate `sixes=1`; older clients get 426 for rounds
+  with Sixes and never see it advertised. Rotating Dots v2/v3 stay unchanged.
 - Internal USD settlement is `(N*d_i - sum(d)) * rateMinor`, once per explicitly
   linked combination/group, with separate sources and actual participant count.
   N remains four for partnered games; solo never settles money.

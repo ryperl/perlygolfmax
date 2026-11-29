@@ -679,6 +679,21 @@ Sweep). Nines points and Dots add up to one combined total, settled once at the
 Nines stake per point, and the leaderboard offers the combined standings.
 See [game rules](docs/game-rules.md#supported-games).
 
+### Sixes and 3s
+
+**Sixes** and **3s** are High/Low games for one saved foursome, listed as two
+entries in Game type: partners change every six played holes (Sixes) or every
+three (3s). Choose the first teams by tee flip or approach rank in setup, then
+choose the actual first through fourth golfers in score entry on the group's
+first played hole; that order saves once and then locks. Each hole, High and Low
+each give 1 point to each winning teammate; ties push with no carry. Turn on
+**High/Low Sweep** for 1 extra point each when the same partners win both.
+Play gross, or net with full Course Handicap or strokes off the group's lowest
+golfer. An optional stake per point settles once for the foursome; blank plays
+for points only. There are no specials: add a Dots game for those. Dots still
+offers rotating Sixes and 3s with specials as one game.
+See [game rules](docs/game-rules.md#supported-games).
+
 ### Round Stroke Play, Match Play, Nassau and Wolf
 
 Stroke Play, Nassau and legacy Wolf version 1 use the shared round editor, captured
@@ -851,9 +866,10 @@ the order cannot be replaced or removed by clearing scores/specials.
 Past earned dots stay with their original recipients when partners change.
 Existing version-1 games are never silently converted.
 
-These are rotating **special-dot sharing** formats, not a separate Sixes
-match-points engine. They do not invent base High/Low contests or extra bets;
-an explicitly declared manual Sweep is an independent special.
+These are rotating **special-dot sharing** formats inside Dots, separate
+from the top-level Sixes and 3s games. They do not invent base High/Low
+contests or extra bets; an explicitly declared manual Sweep is an independent
+special.
 Their multiplier is x1 and their foursome settles independently.
 
 Select enabled specials and whole-dot units before scoring. **Dots common**
@@ -974,8 +990,9 @@ affected reads/writes require an app update before mutation or publication,
 never alternate successful legacy totals. Unmarked old definitions and
 immutable receipts retain their original meaning.
 
-Thief and full Sixes match engines remain deferred. Shared setup presets are
-available as copied configurations, not additional scoring engines. Dots cannot stack
+Thief remains deferred; Sixes and 3s High/Low is its own game (above).
+Shared setup presets are available as copied configurations, not additional
+scoring engines. Dots cannot stack
 with Churchie. A foursome chooses only one of the currently supported Wolf or
 Churchie internal base games; different foursomes remain independent. Ball Drop
 continues between four-person competition teams, not as pooled internal dots.

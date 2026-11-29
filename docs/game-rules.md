@@ -21,6 +21,7 @@ Saved scoring locks starts and explicit handicap/circuit rules.
 | Match Play | Full CH / group SO, net balls | Group circuit |
 | Dots | New rotating High/Low: Full CH / group SO | Group circuit |
 | Nines | Full CH / group SO | Per hole, no carry |
+| Sixes / 3s | Full CH / group SO | Group circuit, no carry |
 
 The Stableford rows describe the two formats of one game kind, not additional
 game kinds. Linked Dots consumes the explicitly linked Wolf's saved comparisons;
@@ -61,6 +62,32 @@ Sweep and Category Sweep still work), each special pays only its earner, and a
 Walk or Pickup awards both opponents. Only one Dots game may link to a Nines
 game; a missing, duplicated or changed link makes the combined settlement
 unavailable rather than settling either game alone.
+
+**Sixes** and **3s** are also their own game, for groups that play High/Low
+without Dots specials. Both are one game kind (`sixes`, version 1) for one saved
+foursome; the Game type list shows them as two entries. Sixes changes partners
+every six played holes and 3s every three, in the group's actual circuit. Setup
+chooses the first-team method (tee flip or approach rank, as below), gross or
+net (full captured CH or SO off the saved group's lowest CH, with personal
+tees), whether **High/Low Sweep** is on, and an optional stake per point. Golfers
+choose the actual P1–P4 order in score entry on the group's first played hole;
+it is saved once as an immutable receipt on the group-first golfer's card, the
+same as rotating Dots version 3. Missing order leaves results pending, never
+inferred; an order recovered after scores exist is marked late by the server.
+
+Each hole, High compares each pair's higher ball and Low each pair's lower
+ball. Every winning teammate earns 1 point per contest. Ties push with no carry.
+With High/Low Sweep on, a pair that wins both contests earns 1 extra point each
+(High 1 + Low 1 + Sweep 1 = 3). A pickup, `X7` or DNF loses High to an
+all-numeric pair while its partner's numeric ball still plays Low; a contest
+neither pair can play is unavailable for that hole, never a penalty. A hole
+waits for all four saved dispositions. Missing net inputs are unavailable,
+never scratch. The stake settles once for the group with
+`(4 x points - total points) x stake`; blank plays for points only. Setup locks
+with the other money games after the first saved score. Version 1 has nothing
+else: specials come from Dots, either a separate Dots game or (planned) a Dots
+game linked to Sixes. Existing rotating Dots games keep scoring exactly as
+before, and Dots still offers rotating Sixes and 3s as an all-in-one setup.
 
 New version-3 Sixes and 3s (formerly Modified Sixes) may explicitly enable
 net High/Low alongside gross specials. Partners change every three or six
@@ -240,6 +267,12 @@ any change; rounds without Nines read exactly as before. `nines=2` adds Dots
 linked to Nines, advertised as `ninesLinkedDots: true` on round scores. A
 `nines=1` client still reads plain Nines but receives 426 for any round with
 Dots linked to Nines.
+
+The Sixes game negotiates `sixes=1` on every request that also sends
+`nines=2&ballDrop=2`. The API advertises the `sixes` game kind only to those
+clients. Older clients reading or writing a round that contains a Sixes game, or
+a score carrying a Sixes order receipt, receive 426 before any change; rounds
+without Sixes read exactly as before. Rotating Dots Sixes and 3s are unaffected.
 
 Ball Drop 3 Net negotiates `ballDrop=2` on every request that also sends
 `nines=2`, and the API advertises `ballDropThreeNet: true` on round scores.
