@@ -98,4 +98,25 @@ describe('Sixes in the scoring workflow', () => {
     const same = planGroup(refreshed, [anchor], 4, new Map([[entryKey(anchor, 4), { ...staged, sixes: [savedOrder] }]]));
     expect(same.conflicts).toEqual([]);
   });
+
+  it('lets the scorer clear a half-chosen order and save the scores, leaving the order pending', async () => {
+    const { ids, round } = fixture();
+    const store = memoryScores(round);
+    const user = userEvent.setup();
+    render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+    await user.selectOptions(screen.getByLabelText('Jump to hole'), '4');
+    await user.selectOptions(screen.getByLabelText('First in tee flip'), ids[2] ?? '');
+    await user.click(screen.getByRole('button', { name: 'Par for blanks' }));
+    // A partial order cannot be saved...
+    await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
+    expect(store.client.save).not.toHaveBeenCalled();
+    // ...but clearing it saves the raw scores, with no order sent.
+    await user.click(screen.getByRole('button', { name: 'Clear order' }));
+    await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
+    await screen.findByRole('form', { name: 'Group 1 hole 5 entry' });
+    expect(store.client.save).toHaveBeenCalledTimes(4);
+    expect(vi.mocked(store.client.save).mock.calls.every((call) => call[4].sixes === undefined)).toBe(true);
+  });
 });

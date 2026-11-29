@@ -768,7 +768,9 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     if (!state.lock && state.games?.games.some((game) => game.kind === 'nassau' || game.kind === 'match-play'
       ? nassauConfigurationIssues(game, state.round).length > 0
       : game.kind === 'dots' ? !dotsDefinitionMatchesRound(game, dotRound(state.round, definitionCards(state.round)))
-        : game.kind === 'wolf' && !wolfGroupMatchesRound(game, { layout: state.round.teeProfile.holes, groups: state.round.groups }))) {
+        : game.kind === 'wolf' && !wolfGroupMatchesRound(game, { layout: state.round.teeProfile.holes, groups: state.round.groups })
+          // A stale Sixes foursome must be repaired before the first score locks setup.
+          || game.kind === 'sixes' && !sixesGroupMatches(game, state.round.groups))) {
       throw new ApiError(409, 'MATCH_SETUP_CHANGED');
     }
     const nassauChanged = !sameNassauRecords(savedScore.nassau, before.score.nassau);

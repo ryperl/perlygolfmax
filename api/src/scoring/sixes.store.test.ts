@@ -110,6 +110,22 @@ describe('Sixes through the API, without disturbing older browsers', () => {
   });
 });
 
+describe('Sixes before the first score', () => {
+  it('refuses a raw first score while the saved Sixes foursome is stale, so setup can still be repaired', async () => {
+    const f = await fixture();
+    await f.saveGames([f.game], null, 33200);
+    // The organizer regroups the golfers before anyone scores: the Sixes foursome no longer exists.
+    const workspace = await runWithSixesSupport(true, () => f.workspace.get(creator, event.id));
+    const regrouped = { ...f.input, rounds: f.input.rounds.map((round) => ({ ...round,
+      groups: [{ number: 1, playerIds: f.ids.slice(0, 3) }, { number: 2, playerIds: f.ids.slice(3) }] })) };
+    await runWithSixesSupport(true, () => f.workspace.save(creator, event.id, regrouped, workspace.etag));
+    const before = new Map(f.rows);
+    await expect(f.save(f.anchor, 1, { kind: 'strokes', strokes: 4 }, 33201))
+      .rejects.toMatchObject({ code: 'MATCH_SETUP_CHANGED' });
+    expect(new Map(f.rows)).toEqual(before);
+  });
+});
+
 describe('Sixes order receipt writes', () => {
   it('saves the order once on the group-first card with the first played hole, then scores and settles', async () => {
     const f = await fixture();

@@ -98,6 +98,10 @@ export function SixesHoleControls(props: SixesHoleControlsProps) {
     const playerIds = placeGolfer(order, index, playerId);
     onChange({ number: holeNumber, gameId: game.id, gameEtag: etag, order: { playerIds } });
   }
+  // An order with no golfer chosen is not sent, so raw scores save and the order stays pending.
+  function clearOrder() {
+    onChange({ number: holeNumber, gameId: game.id, gameEtag: etag, order: { playerIds: ['', '', '', ''] } });
+  }
   return <fieldset disabled={disabled} aria-label={`${game.name} partner order`}>
     <legend>{title} · Set initial order</legend>
     <p>{orderHint(game.orderMode)} Save &amp; Next saves it with this hole; the order then locks.</p>
@@ -109,5 +113,8 @@ export function SixesHoleControls(props: SixesHoleControlsProps) {
       </select></label>)}</div>
     {teams && <p>Partner preview · {teams}</p>}
     {!isCompleteOrder(order, game) && <p>Results are pending until all four positions are chosen and saved.</p>}
+    {order.some((id) => id !== '') && !isCompleteOrder(order, game) && <>
+      <p>Not ready to choose all four? Clear the order to save scores now and set it on this hole later.</p>
+      <button type="button" onClick={clearOrder}>Clear order</button></>}
   </fieldset>;
 }
