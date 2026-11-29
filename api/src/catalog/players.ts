@@ -15,20 +15,61 @@ import type { StoredRow } from './entities.js';
 import { requireManager } from './courses.js';
 import type { CatalogPermission } from './courses.js';
 
-const partitionKey = 'catalog:players';
-const playerKey = (id: string) => `player:${id}`;
+export const playerPartition = 'catalog:players';
+const partitionKey = playerPartition;
+export const playerKey = (id: string) => `player:${id}`;
 const observationKey = (id: string, observationId: string) => `index:${id}:${observationId}`;
 
-function player(row: StoredRow, id: string): PlayerProfile {
+/**
+ * A deleted player's row is replaced by this marker. It keeps the ID reserved, so a delayed
+ * retry of the original creation cannot bring the player back, and holds no profile data.
+ */
+export const deletedPlayerKind = 'player-deletion';
+
+export function isDeletedPlayerRow(row: StoredRow): boolean {
+  return row.kind === deletedPlayerKind;
+}
+
+/** When the organizer archived the player, or undefined while the player is active. */
+export function archivedAt(row: StoredRow): string | undefined {
+  if (row.archivedAt === undefined || row.archivedAt === '') return undefined;
+  if (typeof row.archivedAt !== 'string' || !Number.isFinite(Date.parse(row.archivedAt))) {
+    throw new ApiError(503, 'INVALID_STORED_CATALOG');
+  }
+  return row.archivedAt;
+}
+
+/** Decodes a stored player row. Deleted players read as not found. */
+export function player(row: StoredRow, id: string): PlayerProfile {
+  if (isDeletedPlayerRow(row)) throw new ApiError(404, 'PLAYER_NOT_FOUND');
   const result = decode(row.content, isPlayerProfile);
   if (result.id !== id || row.partitionKey !== partitionKey || row.rowKey !== playerKey(id)) {
     throw new ApiError(503, 'INVALID_STORED_CATALOG');
   }
-
+  const archived = archivedAt(row);
   return {
     id: result.id, displayName: result.displayName, createdAt: result.createdAt,
     currentIndex: result.currentIndex, etag: revision(row),
+    ...(archived === undefined ? {} : { archivedAt: archived }),
   };
+}
+
+/** The profile fields kept in the row's content. Archive state lives in its own column. */
+function storedProfile(profile: PlayerProfile): PlayerProfile {
+  return {
+    id: profile.id, displayName: profile.displayName, createdAt: profile.createdAt,
+    currentIndex: profile.currentIndex, etag: profile.etag,
+  };
+}
+
+/**
+ * Rejects players that may not be added to a round: archived ones (hidden from selection)
+ * and deleted ones. Players already on the roster stay valid, so their events keep working.
+ */
+export function requireSelectablePlayers(profiles: readonly PlayerProfile[], alreadyOnRoster: ReadonlySet<string>): void {
+  for (const profile of profiles) {
+    if (profile.archivedAt !== undefined && !alreadyOnRoster.has(profile.id)) throw new ApiError(409, 'PLAYER_ARCHIVED');
+  }
 }
 
 /** Resolve only already-authorized roster identities; this never exposes catalog profiles. */
@@ -72,7 +113,7 @@ export class TablePlayerCatalog {
       return decode(receipt.content, isQuickPlayer);
     };
     const existing = await replay();
-    if (existing) return existing;
+    if (existing) return this.stillSaved(existing);
     const id = randomUUID();
     const observationId = randomUUID();
     const now = new Date();
@@ -94,15 +135,23 @@ export class TablePlayerCatalog {
       if (!isConflict(error)) throw error;
       const saved = await replay();
       if (!saved) throw new ApiError(409, 'PLAYER_REQUEST_CONFLICT');
-      return saved;
+      return this.stillSaved(saved);
     }
     return result;
+  }
+
+  /** A replayed creation must not hand out the ID of a player the organizer has since deleted. */
+  private async stillSaved(created: QuickPlayer): Promise<QuickPlayer> {
+    const row = await optionalRow(this.table, partitionKey, playerKey(created.id));
+    if (!row || isDeletedPlayerRow(row)) throw new ApiError(409, 'PLAYER_DELETED');
+    return created;
   }
 
   async list(identity: AccountIdentity, cursor?: string): Promise<PlayerCatalogPage> {
     requireManager(identity, this.allowed);
     const result = await page(this.table, odata`PartitionKey eq ${partitionKey} and RowKey ge ${'player:'} and RowKey lt ${'player;'}`, cursor);
-    const players = result.rows.map((row) => {
+    // Deleted players keep only an ID marker; leave them out. Archived players stay listed for the organizer.
+    const players = result.rows.filter((row) => !isDeletedPlayerRow(row)).map((row) => {
       const value = decode(row.content, isPlayerProfile);
       return player(row, value.id);
     });
@@ -111,7 +160,7 @@ export class TablePlayerCatalog {
 
   private async row(id: string): Promise<StoredRow> {
     const row = await optionalRow(this.table, partitionKey, playerKey(id));
-    if (!row) throw new ApiError(404, 'PLAYER_NOT_FOUND');
+    if (!row || isDeletedPlayerRow(row)) throw new ApiError(404, 'PLAYER_NOT_FOUND');
     return row;
   }
 
@@ -150,6 +199,7 @@ export class TablePlayerCatalog {
       if (!isConflict(error)) throw error;
       const existing = await optionalRow(this.table, partitionKey, playerKey(id));
       if (!existing) throw new ApiError(409, 'PLAYER_REQUEST_CONFLICT');
+      if (isDeletedPlayerRow(existing)) throw new ApiError(409, 'PLAYER_DELETED');
       if (existing.requestPayload === undefined) {
         if (index !== null || existing.requestName !== displayName) throw new ApiError(409, 'PLAYER_REQUEST_CONFLICT');
       } else {
@@ -173,7 +223,8 @@ export class TablePlayerCatalog {
     const current = player(row, id);
     if (current.etag !== etag) throw new ApiError(409, 'PLAYER_CHANGED');
     await transaction(this.table, [
-      ['update', { partitionKey, rowKey: playerKey(id), content: canonical({ ...current, displayName }) }, 'Merge', { etag }],
+      ['update', { partitionKey, rowKey: playerKey(id), content: canonical({ ...storedProfile(current), displayName }) },
+        'Merge', { etag }],
     ], 'PLAYER_CHANGED');
     return this.get(identity, id);
   }
@@ -218,7 +269,8 @@ export class TablePlayerCatalog {
     const currentIndex = !current.currentIndex || input.effectiveDate >= current.currentIndex.effectiveDate ? observation : current.currentIndex;
     try {
       await this.table.submitTransaction([
-        ['update', { partitionKey, rowKey: playerKey(id), content: canonical({ ...current, currentIndex }), lastObservationId: observationId }, 'Merge', { etag }],
+        ['update', { partitionKey, rowKey: playerKey(id), content: canonical({ ...storedProfile(current), currentIndex }),
+          lastObservationId: observationId }, 'Merge', { etag }],
         ['create', { partitionKey, rowKey: observationKey(id, observationId), content: canonical(observation) }],
       ]);
     } catch (error) {

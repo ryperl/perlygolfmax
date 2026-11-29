@@ -75,6 +75,9 @@ from npm installation and must also comply with your machine's policies.
 - Ordinary event Active/Archived lists retain owner-only archive and restore.
   The organizer also has protected active/archived Quick-round lists, recovery
   and confirmed permanent deletion of archived events.
+- The organizer can archive a saved player (hidden from new rounds, kept on
+  rounds that use them), restore them, or permanently delete an archived player
+  that nothing uses. **Possible duplicates** lists players who share a name.
 - An independent TypeScript Functions workspace with strict JWT validation,
   Table event/membership transactions, idempotent create requests, bounded
   pagination/body sizes and shared ETag-based per-user request limits.
@@ -319,6 +322,11 @@ both fields and retries the same attempt. Unconfirmed fields cannot be changed
 until confirmed, or explicitly discarded with a warning that creation may
 already have happened. A round-save failure never creates the player again.
 The action is absent on older services without the advertised capability.
+As the name is typed, **New player** lists saved golfers with a matching name
+(from the whole loaded directory, so no extra request) and offers **Use** to pick
+one instead. Creating a golfer while a match is listed needs an explicit "is a
+different person" tick, which resets when the name changes. Archived players are
+not offered.
 Only new-player creation is public: profile edits, HI corrections and history
 remain protected organizer tools.
 
@@ -400,6 +408,30 @@ minimal technical tombstone prevents an old request from recreating the event.
 This is application data deletion, not a claim that Azure platform logs or
 backups have been erased.
 No automatic expiry, retention schedule or new backup guarantee is introduced.
+
+### Organizer player archive and deletion
+
+Duplicate players usually come from golfers creating themselves again in Quick
+setup. In **Players**, the organizer opens a player and uses **Archive player**:
+the player disappears from Quick setup and event setup selection, while rounds
+that already include them keep their name, captured inputs and scores. **Restore
+player** undoes it. **Possible duplicates** (shown when no search is typed) lists
+players whose names match, ignoring case, accents, punctuation and word order.
+
+An archived player can be **permanently deleted** after typing their exact name.
+The server first checks every stored record outside the catalogs: any event,
+round, card, game, team, purse, audit or staged value that mentions the player
+blocks deletion. A refusal names up to five events that use the player (Quick
+rounds show as such), and the player stays archived. Delete those rounds first
+(Organizer, archived Quick rounds) and then **Check again**. Players are never
+merged, and saved scores are never moved to another player.
+
+Archiving is what stops new rounds from picking the player. A round save that
+read the player just before the archive may still finish, so the check starts two
+minutes after the archive; the page waits and continues on its own, a few
+requests in all. Deletion replaces the player row with an ID-only marker so a
+delayed retry cannot recreate them, and writes a deletion receipt. Handicap
+history and creation receipts stay as audit records.
 
 Previously issued tester/admission links open their public event (or its saved
 scoring position), remove the secret fragment and do not request account creation.

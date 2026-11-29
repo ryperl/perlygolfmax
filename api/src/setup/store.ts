@@ -14,7 +14,7 @@ import { canonical, decode, isConflict, optionalRow, revision, transaction } fro
 import { requireManager } from '../catalog/courses.js';
 import type { CatalogPermission, TableCourseCatalog } from '../catalog/courses.js';
 import type { TablePlayerCatalog } from '../catalog/players.js';
-import { currentRosterDisplay, currentRosterProfiles } from '../catalog/players.js';
+import { currentRosterDisplay, currentRosterProfiles, requireSelectablePlayers } from '../catalog/players.js';
 import { metadata, profile } from '../catalog/projections.js';
 import { isIndexRefreshAudit } from './index-refresh.js';
 import type { IndexRefreshAudit } from './index-refresh.js';
@@ -826,6 +826,7 @@ export class TableWorkspaceStore {
     }
     const profiles = publicQuick ? await currentRosterProfiles(this.table, input.playerIds) : await this.profiles(identity, input.playerIds);
     const previousRoster = new Map(previous.roster.map((player) => [player.playerId, player]));
+    requireSelectablePlayers(profiles, new Set(previousRoster.keys()));
     const roster = profiles.map((player) => ({
       playerId: player.id,
       displayName: previousRoster.get(player.id)?.displayName ?? player.displayName,

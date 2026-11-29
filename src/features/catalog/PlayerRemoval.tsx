@@ -1,0 +1,221 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import type { CatalogClient } from '../../client/catalog';
+import { EventChangedError, SessionExpiredError } from '../../client/events';
+import type { PlayerProfile } from '../../domain/catalog';
+import type { PlayerDeletionResult, PlayerUsage } from '../../domain/player-removal';
+
+/**
+ * Pacing for the automatic deletion check. Each request already checks several pages on the
+ * server, and the organizer's catalog writes are limited to 60 a minute.
+ */
+export interface RemovalPacing {
+  readonly spacingMs: number;
+}
+
+const defaultPacing: RemovalPacing = { spacingMs: 1_500 };
+
+/** Resolves after `ms`, or straight away when the signal aborts. */
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (ms <= 0 || signal.aborted) { resolve(); return; }
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+  });
+}
+
+function failureMessage(failure: unknown): string {
+  if (failure instanceof SessionExpiredError) return failure.message;
+  if (failure instanceof EventChangedError) {
+    return 'The player changed or another removal is in progress. Refresh the catalog and start again.';
+  }
+  return 'The change was not confirmed. Retry the same action.';
+}
+
+function progressMessage(result: PlayerDeletionResult | undefined): string {
+  if (!result) return 'Starting deletion…';
+  if (result.state === 'waiting') {
+    const seconds = String(result.checkAfterSeconds ?? 0);
+    return `Waiting about ${seconds} seconds for round saves that started before the archive to finish…`;
+  }
+  return `Checking that no event uses this player (${String(result.checked)} saved records checked)…`;
+}
+
+function usageLabel(usage: PlayerUsage): string {
+  const kind = usage.quickRound ? 'Quick round' : 'event';
+  if (usage.status === 'deleting') return `An ${kind} that is being deleted`;
+  return `${usage.eventName ?? 'An unnamed event'} (${usage.status} ${kind})`;
+}
+
+function archiveHint(player: PlayerProfile): string {
+  if (player.archivedAt === undefined) {
+    return 'Hides this player from new rounds, for example a duplicate. Rounds that already use them are unchanged.'
+      + ' You can restore them later.';
+  }
+  const day = player.archivedAt.slice(0, 10);
+  return `Archived ${day}. Hidden from new rounds; rounds that already use this player still show their name and scores.`;
+}
+
+interface PlayerRemovalProps {
+  readonly client: CatalogClient;
+  readonly player: PlayerProfile;
+  readonly disabled: boolean;
+  readonly onChanged: (player: PlayerProfile) => void;
+  readonly onDeleted: (playerId: string) => void;
+  readonly onBusy: (busy: boolean) => void;
+  readonly pacing?: RemovalPacing;
+}
+
+/**
+ * Archive, restore and permanent deletion of one saved player. Delete needs the player archived
+ * first: the archive stops new rounds from picking the player while the server checks that
+ * nothing still uses them.
+ */
+export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, onBusy,
+  pacing = defaultPacing }: PlayerRemovalProps) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const controller = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => { controller.current?.abort(); }, []);
+  useEffect(() => { onBusy(busy); }, [busy, onBusy]);
+  // One request identity per archive state, so a retry after a lost acknowledgement replays it.
+  const [archiveRequest, setArchiveRequest] = useState(() => crypto.randomUUID());
+  const archived = player.archivedAt !== undefined;
+
+  async function changeArchive() {
+    if (busy) return;
+    const abort = new AbortController();
+    controller.current = abort;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const updated = archived
+        ? await client.restorePlayer(player, archiveRequest, abort.signal)
+        : await client.archivePlayer(player, archiveRequest, abort.signal);
+      if (abort.signal.aborted) return;
+      setArchiveRequest(crypto.randomUUID());
+      setNotice(archived ? 'Player restored. They can be picked for new rounds again.'
+        : 'Player archived. They are hidden from new rounds; rounds that already use them are unchanged.');
+      onChanged(updated);
+    } catch (failure) {
+      if (!abort.signal.aborted) setError(failureMessage(failure));
+    } finally {
+      if (!abort.signal.aborted) setBusy(false);
+    }
+  }
+
+  return <section className="catalog-form player-removal" aria-label="Archive or delete player">
+    <h4>{archived ? 'Archived player' : 'Archive player'}</h4>
+    <p className="catalog-hint">{archiveHint(player)}</p>
+    <button type="button" className="catalog-secondary" disabled={disabled || busy}
+      onClick={() => { void changeArchive(); }}>
+      {archived ? 'Restore player' : 'Archive player'}</button>
+    {error && <p role="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    {archived && <PlayerDeletion client={client} player={player} disabled={disabled || busy} pacing={pacing}
+      onDeleted={onDeleted} onBusy={(running) => { setBusy(running); }} />}
+  </section>;
+}
+
+interface PlayerDeletionProps {
+  readonly client: CatalogClient;
+  readonly player: PlayerProfile;
+  readonly disabled: boolean;
+  readonly pacing: RemovalPacing;
+  readonly onDeleted: (playerId: string) => void;
+  readonly onBusy: (busy: boolean) => void;
+}
+
+function PlayerDeletion(props: PlayerDeletionProps) {
+  // A changed revision is a different deletion request, so start a fresh form.
+  return <PlayerDeletionForm key={`${props.player.id}:${props.player.etag}`} {...props} />;
+}
+
+function PlayerDeletionForm({ client, player, disabled, pacing, onDeleted, onBusy }: PlayerDeletionProps) {
+  const [open, setOpen] = useState(false);
+  const [confirmation, setConfirmation] = useState('');
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<PlayerDeletionResult>();
+  const [error, setError] = useState('');
+  // The player as it was when deletion started: retries must send the same revision and request ID.
+  const [started, setStarted] = useState<{ readonly player: PlayerProfile; readonly requestId: string }>();
+  const controller = useRef<AbortController | undefined>(undefined);
+  const id = useId();
+  useEffect(() => () => { controller.current?.abort(); }, []);
+  useEffect(() => { onBusy(running); }, [running, onBusy]);
+
+  async function run(request: { readonly player: PlayerProfile; readonly requestId: string }) {
+    if (running) return;
+    const abort = new AbortController();
+    controller.current = abort;
+    const stopped = () => abort.signal.aborted;
+    setStarted(request); setRunning(true); setError('');
+    try {
+      for (;;) {
+        const next = await client.deletePlayer(request.player, confirmation, request.requestId, abort.signal);
+        if (stopped()) return;
+        setResult(next);
+        if (next.state === 'deleted') { onDeleted(player.id); return; }
+        if (next.state === 'in-use') return;
+        const waitMs = next.state === 'waiting' ? (next.checkAfterSeconds ?? 0) * 1000 : pacing.spacingMs;
+        await pause(waitMs, abort.signal);
+        if (stopped()) return;
+      }
+    } catch (failure) {
+      if (!stopped()) setError(failureMessage(failure));
+    } finally {
+      if (!stopped()) setRunning(false);
+    }
+  }
+
+  /** After a refusal the server has cleared nothing, so a later check is a new request on the latest revision. */
+  async function checkAgain() {
+    const abort = new AbortController();
+    controller.current = abort;
+    try {
+      const latest = await client.player(player.id, abort.signal);
+      if (!abort.signal.aborted) void run({ player: latest, requestId: crypto.randomUUID() });
+    } catch (failure) {
+      if (!abort.signal.aborted) setError(failureMessage(failure));
+    }
+  }
+
+  function submitLabel(): string {
+    if (running) return 'Deleting…';
+    if (started) return 'Retry deletion';
+    return 'Permanently delete player';
+  }
+
+  if (!open) {
+    return <button type="button" className="player-deletion-trigger" disabled={disabled}
+      onClick={() => { setOpen(true); }}>Permanently delete {player.displayName}</button>;
+  }
+  const refused = result?.state === 'in-use';
+  return <form className="catalog-form player-deletion-form" aria-label={`Permanently delete ${player.displayName}`}
+    onSubmit={(event) => { event.preventDefault(); void run(started ?? { player, requestId: crypto.randomUUID() }); }}>
+    <p id={`${id}-warning`}>Permanently removes this player from the catalog. This cannot be undone.
+      Only a player that no event, round, score, game, team, purse or audit uses can be deleted;
+      the server checks first.</p>
+    <label htmlFor={id}>Type {player.displayName} to confirm</label>
+    <input id={id} value={confirmation} maxLength={100} disabled={running || started !== undefined}
+      aria-describedby={`${id}-warning`} onChange={(event) => { setConfirmation(event.target.value); }} />
+    {running && <p role="status">{progressMessage(result)}</p>}
+    {error && <p role="alert">{error}</p>}
+    {refused && <div role="alert" className="player-deletion-refusal">
+      <p>Not deleted. {player.displayName} is still used, so they stay archived.</p>
+      {result.usedBy && result.usedBy.length > 0 && <ul>{result.usedBy.map((usage) =>
+        <li key={usage.eventId}>{usageLabel(usage)}</li>)}</ul>}
+      {result.moreMayExist && <p>Other events may use this player too.</p>}
+      <p>To free the player, permanently delete those rounds (Organizer, Quick rounds, archived), then check again.</p>
+    </div>}
+    <div className="catalog-toolbar">
+      {!refused && <button type="submit" className="catalog-danger"
+        disabled={running || disabled || confirmation !== player.displayName}>
+        {submitLabel()}</button>}
+      {refused && <button type="button" disabled={running || disabled}
+        onClick={() => { void checkAgain(); }}>Check again</button>}
+      {!running && <button type="button" onClick={() => {
+        setOpen(false); setConfirmation(''); setStarted(undefined); setResult(undefined); setError('');
+      }}>Cancel deletion</button>}
+    </div>
+  </form>;
+}

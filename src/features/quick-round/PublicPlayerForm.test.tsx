@@ -99,4 +99,52 @@ describe('public create-only player form', () => {
     await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); });
     expect(create.mock.calls[0]?.[1]).not.toBe(create.mock.calls[1]?.[1]);
   });
+
+  describe('saved golfers with a similar name', () => {
+    const saved = [
+      { id: fictionalId(990), displayName: 'Fictional New Golfer', handicapIndexValue: '8.1' },
+      { id: fictionalId(991), displayName: 'Fictional Other Person', handicapIndexValue: null },
+    ];
+
+    it('offers a matching saved golfer to pick instead of creating a duplicate', () => {
+      const create = vi.fn<NonNullable<QuickRoundClient['createPlayer']>>();
+      const onPickExisting = vi.fn();
+      render(<PublicPlayerForm create={create} disabled={false} savedPlayers={saved} onCreated={vi.fn()}
+        onPickExisting={onPickExisting} onBlockingChange={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'New player' }));
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'fictional new' } });
+      expect(screen.getByRole('button', { name: 'Use Fictional New Golfer (HI 8.1)' })).toBeVisible();
+      expect(screen.queryByText(/Fictional Other Person/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Use Fictional New Golfer (HI 8.1)' }));
+      expect(onPickExisting).toHaveBeenCalledWith(saved[0]);
+      expect(create).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('requires an explicit different-person step before creating a golfer with a matching name', async () => {
+      const create = vi.fn<NonNullable<QuickRoundClient['createPlayer']>>().mockResolvedValue({ id: fictionalId(992), ...input });
+      render(<PublicPlayerForm create={create} disabled={false} savedPlayers={saved} onCreated={vi.fn()} onBlockingChange={vi.fn()} />);
+      open();
+      const submit = screen.getByRole('button', { name: 'Create player' });
+      expect(submit).toBeDisabled();
+      fireEvent.click(screen.getByLabelText(`${input.displayName} is a different person from these saved golfers`));
+      expect(submit).toBeEnabled();
+      // Changing the name asks again, since the match list may have changed.
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Fictional New Golfer Two' } });
+      expect(screen.getByRole('button', { name: 'Create player' })).toBeDisabled();
+      fireEvent.click(screen.getByLabelText('Fictional New Golfer Two is a different person from these saved golfers'));
+      fireEvent.click(screen.getByRole('button', { name: 'Create player' }));
+      await waitFor(() => { expect(create).toHaveBeenCalledOnce(); });
+    });
+
+    it('creates without the extra step when no saved golfer matches', async () => {
+      const create = vi.fn<NonNullable<QuickRoundClient['createPlayer']>>().mockResolvedValue({ id: fictionalId(993), ...input });
+      const unrelated = [{ id: fictionalId(994), displayName: 'Fictional Other Person', handicapIndexValue: null }];
+      render(<PublicPlayerForm create={create} disabled={false} savedPlayers={unrelated} onCreated={vi.fn()} onBlockingChange={vi.fn()} />);
+      open();
+      expect(screen.queryByRole('region', { name: 'Saved golfers with a similar name' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Create player' }));
+      await waitFor(() => { expect(create).toHaveBeenCalledOnce(); });
+    });
+  });
 });

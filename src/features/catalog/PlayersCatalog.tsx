@@ -3,6 +3,7 @@ import type { CatalogClient, ManualIndexInput } from '../../client/catalog';
 import type { PlayerProfile } from '../../domain/catalog';
 import { defaultManualIndex } from '../../client/manual-index';
 import { comparePlayerNames } from '../../domain/player-order';
+import { duplicateNameGroups } from '../../domain/player-matching';
 import { useOperation } from './useOperation';
 import { PlayerEditor } from './PlayerEditor';
 import { catalogDirectoryProgress, readCatalogDirectory } from './catalog-directory';
@@ -64,6 +65,17 @@ function PlayersCatalogSession({ client }: { readonly client: CatalogClient }) {
     })();
     return () => { controller.abort(); };
   }, [client, list]);
+  function remove(playerId: string) {
+    directory.current.entries.delete(playerId);
+    setPlayers((previous) => previous?.filter((item) => item.id !== playerId) ?? null);
+    focusAfterClose.current = null;
+    setSelectedId(''); setEditorBusy(false); setEditorDirty(false);
+    setNotice('Player permanently deleted.');
+  }
+  function edit(playerId: string) {
+    setCreating(false);
+    setSelectedId(playerId);
+  }
   function upsert(player: PlayerProfile) {
     directory.current.entries.set(player.id, player);
     setPlayers((previous) => previous?.some((item) => item.id === player.id)
@@ -73,6 +85,9 @@ function PlayersCatalogSession({ client }: { readonly client: CatalogClient }) {
   const creationBlocked = busy || initialPending || !catalogComplete || players === null || editorBusy;
   const hasCreateDraft = name !== '' || initialValue !== '';
   const defaults = defaultManualIndex(initialValue);
+  const duplicates = catalogComplete && players ? duplicateNameGroups(players) : [];
+  const editBlocked = (playerId: string) => busy || initialPending || !catalogComplete || editorBusy
+    || editorDirty && playerId !== selectedId;
   const matches = catalogComplete ? players?.filter((player) => player.displayName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
     .sort(comparePlayerNames) : players;
   return <section className="catalog-view">
@@ -96,6 +111,7 @@ function PlayersCatalogSession({ client }: { readonly client: CatalogClient }) {
     <label className="catalog-search">Search players<input ref={search} type="search" value={query} onChange={(event) => { setQuery(event.target.value); }} placeholder="Player name" /></label>
     {players === null && !loadError && <p role="status">Loading players...</p>}
     {loadError && <p role="alert">{loadError}</p>}
+    {!query.trim() && duplicates.length > 0 && <PossibleDuplicates groups={duplicates} blocked={editBlocked} onEdit={edit} />}
     {!catalogComplete && players && <p role="status">{players.length} players loaded · catalog incomplete. {loadError ? 'Refresh to continue loading before searching or editing.' : 'Loading remaining pages...'}</p>}
     <div className="catalog-workspace" data-editor-open={creating || selected !== undefined || undefined}>
       <div className="catalog-directory">
@@ -104,12 +120,11 @@ function PlayersCatalogSession({ client }: { readonly client: CatalogClient }) {
         {catalogComplete && players?.length !== 0 && matches?.length === 0 && <p>No players match your search.</p>}
         <ul className="catalog-list" aria-label="Saved players">{(!query.trim() || catalogComplete) && matches?.map((player) => <li
           className="catalog-row" key={player.id} data-selected={player.id === selectedId || undefined}>
-          <div><h2>{player.displayName}</h2><p>Current HI: <strong>{player.currentIndex?.value ?? 'Unknown'}</strong>
+          <div><h2>{player.displayName}{player.archivedAt && <span className="catalog-archived">Archived</span>}</h2><p>Current HI: <strong>{player.currentIndex?.value ?? 'Unknown'}</strong>
             {player.currentIndex && <span> · effective {player.currentIndex.effectiveDate}</span>}</p></div>
           <button ref={(button) => { if (button) editButtons.current.set(player.id, button); else editButtons.current.delete(player.id); }}
             aria-label={`Edit ${player.displayName}`} aria-expanded={player.id === selectedId} aria-controls={`player-editor-${player.id}`}
-            disabled={busy || initialPending || !catalogComplete || editorBusy || editorDirty && player.id !== selectedId}
-            onClick={() => { setCreating(false); setSelectedId(player.id); }}>Edit</button>
+            disabled={editBlocked(player.id)} onClick={() => { edit(player.id); }}>Edit</button>
         </li>)}</ul>
       </div>
       <div className="catalog-editor" hidden={!creating && !selected}>
@@ -147,7 +162,7 @@ function PlayersCatalogSession({ client }: { readonly client: CatalogClient }) {
           <button className="catalog-primary" disabled={creationBlocked || !name.trim()}>Save player</button>
           <p role="status">{busy ? 'Working...' : notice}</p>
         </form>
-        {selected && <PlayerEditor key={selected.id} client={client} player={selected} onSaved={upsert} onBusy={setEditorBusy} onDirty={setEditorDirty}
+        {selected && <PlayerEditor key={selected.id} client={client} player={selected} onSaved={upsert} onDeleted={remove} onBusy={setEditorBusy} onDirty={setEditorDirty}
           blocked={busy || initialPending} onClose={() => {
             focusAfterClose.current = selected.id; setSelectedId(''); setEditorBusy(false); setEditorDirty(false);
           }} />}
@@ -155,4 +170,24 @@ function PlayersCatalogSession({ client }: { readonly client: CatalogClient }) {
     </div>
     {!creating && busy && <p role="status">Working...</p>}
   </section>;
+}
+
+/** Saved players that share a name, so the organizer can archive or delete the extra ones. */
+function PossibleDuplicates({ groups, blocked, onEdit }: {
+  readonly groups: readonly (readonly PlayerProfile[])[];
+  readonly blocked: (playerId: string) => boolean;
+  readonly onEdit: (playerId: string) => void;
+}) {
+  return <details className="catalog-duplicates">
+    <summary>Possible duplicates ({groups.length} {groups.length === 1 ? 'name' : 'names'})</summary>
+    <p className="catalog-hint">Players with the same name. Open the extra one to archive it, or delete it if no round uses it.</p>
+    {groups.map((group) => <ul key={group.map((player) => player.id).join(':')} aria-label={`Players named ${group[0]?.displayName ?? ''}`}>
+      {group.map((player) => <li key={player.id}>
+        {player.displayName} · HI {player.currentIndex?.value ?? 'unknown'} · created {player.createdAt.slice(0, 10)}
+        {player.archivedAt && <span className="catalog-archived">Archived</span>}
+        {' '}<button type="button" disabled={blocked(player.id)} onClick={() => { onEdit(player.id); }}
+          aria-label={`Edit ${player.displayName} created ${player.createdAt.slice(0, 10)}`}>Edit</button>
+      </li>)}
+    </ul>)}
+  </details>;
 }

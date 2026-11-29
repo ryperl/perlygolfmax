@@ -179,4 +179,27 @@ describe('catalog API client', () => {
     send.mockImplementationOnce(() => { afterResponse.abort(); return Promise.resolve(response({ courses: [] })); });
     await expect(client.courses(afterResponse.signal)).rejects.toThrow();
   });
+
+  it('archives, restores and deletes players through organizer routes with revision and request identity', async () => {
+    const player = fictionalPlayers[0];
+    if (!player) throw new Error('Missing fictional player.');
+    const archived = { ...player, etag: 'player-v2', archivedAt: '2026-01-02T00:00:00Z' };
+    const deletion = { playerId: player.id, requestId: fictionalId(31), state: 'deleted', checked: 4 };
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(response(archived)).mockResolvedValueOnce(response(player))
+      .mockResolvedValueOnce(response(deletion));
+    const client = createCatalogClient(url, token, send);
+    await expect(client.archivePlayer(player, fictionalId(30), signal())).resolves.toEqual(archived);
+    await client.restorePlayer(archived, fictionalId(32), signal());
+    await expect(client.deletePlayer(archived, player.displayName, fictionalId(31), signal())).resolves.toEqual(deletion);
+    expect(send.mock.calls.map(([path]) => path)).toEqual([
+      `${url}/organizer/players/${player.id}/archive`, `${url}/organizer/players/${player.id}/restore`,
+      `${url}/organizer/players/${player.id}/delete`,
+    ]);
+    expect(send.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', body: '{}',
+      headers: { 'If-Match': player.etag, 'Idempotency-Key': fictionalId(30) } });
+    expect(send.mock.calls[2]?.[1]).toMatchObject({ body: JSON.stringify({ confirmation: player.displayName }),
+      headers: { 'If-Match': archived.etag, 'Idempotency-Key': fictionalId(31) } });
+    await expect(client.deletePlayer(archived, 'Wrong name', fictionalId(33), signal())).rejects.toThrow('Invalid catalog request');
+  });
 });
+

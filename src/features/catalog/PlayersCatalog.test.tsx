@@ -417,4 +417,25 @@ describe('manager player catalog', () => {
     expect(vi.mocked(client.history).mock.calls[1]?.[1].aborted).toBe(true);
     await act(async () => { finish?.({ observations: [] }); await response; });
   });
+
+  it('lists players who share a name as possible duplicates and marks archived ones', async () => {
+    const client = fakeCatalog();
+    const twins = [
+      { ...player, id: fictionalId(11), displayName: 'Fictional Twin', createdAt: '2026-01-01T00:00:00Z' },
+      { ...player, id: fictionalId(12), displayName: 'fictional twin', createdAt: '2026-02-01T00:00:00Z',
+        archivedAt: '2026-02-02T00:00:00Z' },
+      { ...player, id: fictionalId(13), displayName: 'Fictional Single' },
+    ];
+    vi.mocked(client.players).mockResolvedValueOnce({ players: twins });
+    const user = userEvent.setup();
+    render(<PlayersCatalog client={client} />);
+    await user.click(await screen.findByText('Possible duplicates (1 name)'));
+    const group = screen.getByRole('list', { name: 'Players named Fictional Twin' });
+    expect(within(group).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(group).getByText('Archived')).toBeVisible();
+    await user.click(within(group).getByRole('button', { name: 'Edit fictional twin created 2026-02-01' }));
+    expect(await screen.findByRole('heading', { name: 'Edit saved player: fictional twin' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Restore player' })).toBeVisible();
+  });
 });
+

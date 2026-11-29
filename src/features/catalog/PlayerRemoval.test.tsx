@@ -1,0 +1,100 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fakeCatalog, fictionalId, fictionalPlayers } from '../../client/catalog.test-support';
+import type { PlayerProfile } from '../../domain/catalog';
+import type { PlayerDeletionResult } from '../../domain/player-removal';
+import { PlayerRemoval } from './PlayerRemoval';
+
+const active = fictionalPlayers[0] as PlayerProfile;
+const archived: PlayerProfile = { ...active, etag: 'player-v2', archivedAt: '2026-01-02T00:00:00Z' };
+const instant = { spacingMs: 0 };
+
+function result(state: PlayerDeletionResult['state'], extra: Partial<PlayerDeletionResult> = {}): PlayerDeletionResult {
+  return { playerId: active.id, requestId: fictionalId(990), state, checked: 12, ...extra };
+}
+
+function renderRemoval(player: PlayerProfile, client = fakeCatalog()) {
+  const onChanged = vi.fn();
+  const onDeleted = vi.fn();
+  render(<PlayerRemoval client={client} player={player} disabled={false} onChanged={onChanged} onDeleted={onDeleted}
+    onBusy={vi.fn()} pacing={instant} />);
+  return { client, onChanged, onDeleted };
+}
+
+function confirmDeletion() {
+  fireEvent.click(screen.getByRole('button', { name: `Permanently delete ${active.displayName}` }));
+  fireEvent.change(screen.getByLabelText(`Type ${active.displayName} to confirm`), { target: { value: active.displayName } });
+  fireEvent.click(screen.getByRole('button', { name: 'Permanently delete player' }));
+}
+
+describe('player archive and deletion panel', () => {
+  it('archives an active player and offers no deletion until it is archived', async () => {
+    const { client, onChanged } = renderRemoval(active);
+    expect(screen.queryByRole('button', { name: `Permanently delete ${active.displayName}` })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Archive player' }));
+    await waitFor(() => { expect(onChanged).toHaveBeenCalledOnce(); });
+    expect(onChanged.mock.calls[0]?.[0]).toHaveProperty('archivedAt');
+    expect(client.archivePlayer).toHaveBeenCalledWith(active, expect.any(String), expect.any(AbortSignal));
+    expect(screen.getByRole('status')).toHaveTextContent('Player archived');
+  });
+
+  it('keeps asking the same deletion request through waiting and checking until the player is deleted', async () => {
+    const client = fakeCatalog();
+    vi.mocked(client.deletePlayer)
+      .mockResolvedValueOnce(result('waiting', { checkAfterSeconds: 0 }))
+      .mockResolvedValueOnce(result('checking'))
+      .mockResolvedValueOnce(result('deleted'));
+    const { onDeleted } = renderRemoval(archived, client);
+    confirmDeletion();
+    await waitFor(() => { expect(onDeleted).toHaveBeenCalledWith(active.id); });
+    const calls = vi.mocked(client.deletePlayer).mock.calls;
+    expect(calls).toHaveLength(3);
+    expect(new Set(calls.map((call) => call[2])).size).toBe(1);
+    expect(calls.every((call) => call[0] === archived && call[1] === active.displayName)).toBe(true);
+  });
+
+  it('needs the exact name before deleting', () => {
+    renderRemoval(archived);
+    fireEvent.click(screen.getByRole('button', { name: `Permanently delete ${active.displayName}` }));
+    fireEvent.change(screen.getByLabelText(`Type ${active.displayName} to confirm`), { target: { value: 'fictional player 1' } });
+    expect(screen.getByRole('button', { name: 'Permanently delete player' })).toBeDisabled();
+  });
+
+  it('explains where a player is still used and checks again as a new request on the latest revision', async () => {
+    const client = fakeCatalog();
+    const usedBy = [{ eventId: fictionalId(60), eventName: 'Fictional Saturday Quick', status: 'archived' as const, quickRound: true }];
+    vi.mocked(client.deletePlayer).mockResolvedValueOnce(result('in-use', { usedBy, moreMayExist: true }))
+      .mockResolvedValueOnce(result('deleted'));
+    const latest = { ...archived, etag: 'player-v3' };
+    vi.mocked(client.player).mockResolvedValue(latest);
+    const { onDeleted } = renderRemoval(archived, client);
+    confirmDeletion();
+    const refusal = await screen.findByText(/is still used, so they stay archived/);
+    expect(refusal.closest('[role="alert"]')).toHaveTextContent('Fictional Saturday Quick (archived Quick round)');
+    expect(screen.getByText('Other events may use this player too.')).toBeVisible();
+
+    // The button unlocks once the finished request has released the panel's busy state.
+    const checkAgain = screen.getByRole('button', { name: 'Check again' });
+    await waitFor(() => { expect(checkAgain).toBeEnabled(); });
+    fireEvent.click(checkAgain);
+    await waitFor(() => { expect(onDeleted).toHaveBeenCalledWith(active.id); });
+    const [first, second] = vi.mocked(client.deletePlayer).mock.calls;
+    expect(second?.[0]).toBe(latest);
+    expect(second?.[2]).not.toBe(first?.[2]);
+  });
+
+  it('keeps the same request ID when retrying an unconfirmed deletion', async () => {
+    const client = fakeCatalog();
+    vi.mocked(client.deletePlayer).mockRejectedValueOnce(new Error('Fictional lost acknowledgement'))
+      .mockResolvedValueOnce(result('deleted'));
+    const { onDeleted } = renderRemoval(archived, client);
+    confirmDeletion();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Retry the same action');
+    const retry = screen.getByRole('button', { name: 'Retry deletion' });
+    await waitFor(() => { expect(retry).toBeEnabled(); });
+    fireEvent.click(retry);
+    await waitFor(() => { expect(onDeleted).toHaveBeenCalled(); });
+    const [first, second] = vi.mocked(client.deletePlayer).mock.calls;
+    expect(second?.[2]).toBe(first?.[2]);
+  });
+});

@@ -3,7 +3,7 @@ import type { TableClient } from '@azure/data-tables';
 import type { EventSetupInput } from '../../../src/domain/setup.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { QuickCourse, QuickCourseVersion, QuickPage, QuickPlayerPage } from '../../../src/domain/quick-round.js';
-import { TablePlayerCatalog } from '../catalog/players.js';
+import { TablePlayerCatalog, archivedAt, isDeletedPlayerRow } from '../catalog/players.js';
 import { isCourseCatalogEntry, isCourseId, isPlayerProfile, isVersionId } from '../../../src/contracts/catalog.js';
 import { isEventSetupInput } from '../../../src/contracts/setup.js';
 import { isEventRevision, isRecord, isUuid } from '../../../src/contracts/events.js';
@@ -29,7 +29,9 @@ export class TableQuickRoundStore {
 
   async players(cursor?: string): Promise<QuickPlayerPage> {
     const result = await page(this.table, odata`PartitionKey eq ${'catalog:players'} and RowKey ge ${'player:'} and RowKey lt ${'player;'}`, cursor);
-    const items = result.rows.map((row) => {
+    // Archived and deleted players are hidden from selection; rounds that use them read names elsewhere.
+    const selectable = result.rows.filter((row) => !isDeletedPlayerRow(row) && archivedAt(row) === undefined);
+    const items = selectable.map((row) => {
       const player = decode(row.content, isPlayerProfile);
       if (row.partitionKey !== 'catalog:players' || row.rowKey !== `player:${player.id}`) throw new ApiError(503, 'INVALID_STORED_CATALOG');
       return { id: player.id, displayName: player.displayName, handicapIndexValue: player.currentIndex?.value ?? null };

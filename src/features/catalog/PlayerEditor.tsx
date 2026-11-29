@@ -3,11 +3,14 @@ import type { CatalogClient, ManualIndexInput } from '../../client/catalog';
 import type { PlayerIndexHistory, PlayerProfile } from '../../domain/catalog';
 import { defaultManualIndex } from '../../client/manual-index';
 import { useOperation } from './useOperation';
+import { PlayerRemoval } from './PlayerRemoval';
 
-export function PlayerEditor({ client, player, onSaved, onBusy, onDirty, blocked, onClose }: {
+export function PlayerEditor({ client, player, onSaved, onDeleted, onBusy, onDirty, blocked, onClose }: {
   readonly client: CatalogClient;
   readonly player: PlayerProfile;
   readonly onSaved: (player: PlayerProfile) => void;
+  /** Called once the player is permanently deleted; the editor should close. */
+  readonly onDeleted?: (playerId: string) => void;
   readonly onBusy: (busy: boolean) => void;
   readonly onDirty: (dirty: boolean) => void;
   readonly blocked: boolean;
@@ -28,14 +31,15 @@ export function PlayerEditor({ client, player, onSaved, onBusy, onDirty, blocked
   const heading = useRef<HTMLHeadingElement>(null);
   const focused = useRef(false);
   const { busy, notice, conflict, run, setNotice, setConflict } = useOperation();
-  const controlsBusy = busy || initialHistoryPending || blocked;
+  const [removalBusy, setRemovalBusy] = useState(false);
+  const controlsBusy = busy || initialHistoryPending || blocked || removalBusy;
   const dirty = name !== player.displayName || value !== '' || date !== undefined || source !== undefined || correction;
   const defaults = defaultManualIndex(value);
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   useEffect(() => {
     if (!controlsBusy && !focused.current) { heading.current?.focus(); focused.current = true; }
   }, [controlsBusy]);
-  useEffect(() => { onBusy(busy || initialHistoryPending); }, [busy, initialHistoryPending, onBusy]);
+  useEffect(() => { onBusy(busy || initialHistoryPending || removalBusy); }, [busy, initialHistoryPending, removalBusy, onBusy]);
   useEffect(() => {
     const controller = new AbortController();
     void client.history(player.id, controller.signal).then((result) => {
@@ -89,6 +93,8 @@ export function PlayerEditor({ client, player, onSaved, onBusy, onDirty, blocked
       <label>Saved player name<input required maxLength={100} disabled={controlsBusy} value={name} onChange={(event) => { setName(event.target.value); }} /></label>
       <button className="catalog-primary" disabled={controlsBusy || conflict || name.trim() === player.displayName}>Save player name</button>
     </form>
+    {section === 'profile' && !confirmClose && onDeleted && <PlayerRemoval client={client} player={player}
+      disabled={busy || initialHistoryPending || blocked || dirty} onChanged={onSaved} onDeleted={onDeleted} onBusy={setRemovalBusy} />}
     <form className="catalog-form" hidden={confirmClose || section !== 'handicap'} onSubmit={(event) => {
       event.preventDefault();
       if (controlsBusy || conflict || !correction) return;

@@ -92,6 +92,9 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   const changed = !workspace || !sameSetupInput(draft, inputFrom(workspace));
   const problems = setupProblems(draft);
   const directoriesReady = Boolean(courses.items && players.items);
+  // Golfers created in this visit join the loaded directory until the next directory read includes them.
+  const directoryPlayers = [...(players.items ?? []),
+    ...createdPlayers.filter((player) => !players.items?.some((saved) => saved.id === player.id))];
   const setupBlocked = loading || working || gameDirty || Boolean(attempt) || conflict || Boolean(nextAction);
   const canStart = Boolean(workspace && !changed && !attempt && !conflict && !captureGap && !setupRefreshError && !gameDirty && !working && !loading && !playerFormOpen && scoreRound);
   const canSave = !loading && !working && !gameDirty && !conflict && !captureGap && !setupRefreshError && !nextAction && !playerFormOpen
@@ -245,6 +248,28 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
       if (!controller.signal.aborted) setWorking(false);
     }
   }
+  /** Adds a golfer to the first round's draft, joining the first group with room. */
+  function selectPlayer(player: QuickPlayer, selectedMessage: string,
+    lockedMessage = 'The round roster is locked; the golfer was not added to this round.') {
+    if (locked || creationRosterLocked.current) {
+      setMessage(lockedMessage);
+      return;
+    }
+    setDraft((current) => {
+      const firstRound = current.rounds[0];
+      if (!firstRound || current.playerIds.includes(player.id)) return current;
+      const profile = version?.data.teeProfiles.find((tee) => tee.id === firstRound.teeProfileId);
+      const startingHole = profile ? roundTee(profile, firstRound.roundSide)?.holes[0]?.number : undefined;
+      const available = firstRound.groups.find((group) => group.playerIds.length < 4);
+      const groups = available
+        ? firstRound.groups.map((group) => group.number === available.number ? { ...group, playerIds: [...group.playerIds, player.id] } : group)
+        : [...firstRound.groups, { number: Math.max(0, ...firstRound.groups.map((group) => group.number)) + 1, playerIds: [player.id],
+          ...(startingHole === undefined ? {} : { startingHole }) }];
+      return { ...current, playerIds: [...current.playerIds, player.id], rounds: [{ ...firstRound, groups }] };
+    });
+    setMessage(selectedMessage);
+    setReview(false);
+  }
   return <RoundAccent tone="sage" className="quick-round">
     <header><p className="eyebrow">Quick round</p><h1>{workspace?.event.name ?? 'Play a Quick round'}</h1>
       <p>Public round · anyone can edit setup and games.</p></header>
@@ -253,25 +278,13 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
     <PublicPlayerForm create={client.createPlayer}
       available={players.publicPlayerCreation && Boolean(client.createPlayer) && directoriesReady && !loading && !loadError && !locked && !gamesOpen}
       disabled={setupBlocked || !directoriesReady || captureGap || Boolean(loadError)}
-      onBlockingChange={setPlayerFormOpen} onCreated={(player) => {
+      savedPlayers={directoryPlayers}
+      onBlockingChange={setPlayerFormOpen}
+      onPickExisting={(player) => { selectPlayer(player, 'Saved golfer selected. Round setup is not saved yet.'); }}
+      onCreated={(player) => {
         setCreatedPlayers((current) => [...current.filter((entry) => entry.id !== player.id), player]);
-        if (locked || creationRosterLocked.current) {
-          setMessage('Player created in the shared directory. The round roster is locked; the player was not added to this round.');
-          return;
-        }
-        setDraft((current) => {
-          const firstRound = current.rounds[0];
-          if (!firstRound || current.playerIds.includes(player.id)) return current;
-          const profile = version?.data.teeProfiles.find((tee) => tee.id === firstRound.teeProfileId);
-          const startingHole = profile ? roundTee(profile, firstRound.roundSide)?.holes[0]?.number : undefined;
-          const available = firstRound.groups.find((group) => group.playerIds.length < 4);
-          const groups = available
-            ? firstRound.groups.map((group) => group.number === available.number ? { ...group, playerIds: [...group.playerIds, player.id] } : group)
-            : [...firstRound.groups, { number: Math.max(0, ...firstRound.groups.map((group) => group.number)) + 1, playerIds: [player.id],
-              ...(startingHole === undefined ? {} : { startingHole }) }];
-          return { ...current, playerIds: [...current.playerIds, player.id], rounds: [{ ...firstRound, groups }] };
-        });
-        setMessage('Player created and selected. Round setup is not saved yet.'); setReview(false);
+        selectPlayer(player, 'Player created and selected. Round setup is not saved yet.',
+          'Player created in the shared directory. The round roster is locked; the player was not added to this round.');
       }} />
     {!loading && !loadError && <>
       <div ref={setupRegion} tabIndex={-1} hidden={gamesOpen} className="quick-setup-content">
@@ -285,7 +298,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
       </div>}
       {directoriesReady && !captureGap && <QuickSetupFields draft={draft} courses={courses.items ?? []}
         courseHandicaps={locked ? scoreRound?.courseHandicaps : undefined}
-        players={[...(players.items ?? []), ...createdPlayers.filter((player) => !players.items?.some((saved) => saved.id === player.id))].map((player) => {
+        players={directoryPlayers.map((player) => {
           if (!locked) return player;
           const captured = savedRound?.players.find((entry) => entry.playerId === player.id);
           return { id: player.id, displayName: player.displayName,

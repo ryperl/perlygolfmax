@@ -131,6 +131,11 @@ export interface PlayerProfile {
   readonly createdAt: string;
   readonly currentIndex: IndexObservation | null;
   readonly etag: string;
+  /**
+   * Set while the organizer has archived the player: hidden from player selection, still
+   * shown on rounds that already use them. Only organizer catalog reads include it.
+   */
+  readonly archivedAt?: string;
 }
 
 export interface PlayerCatalogPage {

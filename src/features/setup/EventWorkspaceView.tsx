@@ -64,6 +64,11 @@ async function readSetupCatalog(catalog: CatalogClient, signal: AbortSignal) {
   return { courses, players };
 }
 
+/** Archived players are hidden from selection, except ones this event already includes. */
+function selectablePlayers(players: readonly PlayerProfile[], selectedIds: readonly string[]): readonly PlayerProfile[] {
+  return players.filter((player) => player.archivedAt === undefined || selectedIds.includes(player.id));
+}
+
 export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, scores, onSessionExpired }: {
   readonly eventId: string;
   readonly canManageCatalog: boolean;
@@ -397,7 +402,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
             : 'When enabled, assign compatible tees to golfers independently in each round. Disabling clears unscored personal selections; every golfer uses the default tee.'}</p>
         </details>
         <details className="setup-section" open={workspace.roster.length === 0}><summary>2. Players ({draft.playerIds.length} selected)</summary>
-          <SetupRoster players={players ?? []} selectedIds={draft.playerIds} savedRoster={workspace.roster} locked={rosterLocked}
+          <SetupRoster players={selectablePlayers(players ?? [], draft.playerIds)} selectedIds={draft.playerIds} savedRoster={workspace.roster} locked={rosterLocked}
             onChange={(ids) => {
               editDraft({ ...draft, playerIds: ids, rounds: draft.rounds.map((round) => ({
                   ...round, groups: round.groups.map((group) => ({ ...group, playerIds: group.playerIds.filter((id) => ids.includes(id)) })).filter((group) => group.playerIds.length > 0),

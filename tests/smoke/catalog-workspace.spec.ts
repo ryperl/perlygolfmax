@@ -117,7 +117,7 @@ test(`compact catalog ${workflow} workflow preserves complete search and focused
     const newPlayerEdit = page.getByRole('button', { name: 'Edit Fictional New Player', exact: true });
     await newPlayerEdit.click();
     const createdEditor = page.getByRole('region', { name: 'Player editor', exact: true });
-    await expect(createdEditor.getByRole('heading')).toBeFocused();
+    await expect(createdEditor.getByRole('heading', { name: /^Edit saved player:/ })).toBeFocused();
     await createdEditor.getByRole('button', { name: 'Close player editor', exact: true }).click();
     await expect(newPlayerEdit).toBeFocused();
     expect(errors).toEqual([]);
@@ -125,7 +125,7 @@ test(`compact catalog ${workflow} workflow preserves complete search and focused
     }
     await page.getByRole('button', { name: 'Edit Fictional golfer 1', exact: true }).click();
     const editor = page.getByRole('region', { name: 'Player editor', exact: true });
-    await expect(editor.getByRole('heading')).toBeFocused();
+    await expect(editor.getByRole('heading', { name: /^Edit saved player:/ })).toBeFocused();
     await checkLayout();
     await editor.getByLabel('Saved player name', { exact: true }).fill('Fictional Renamed Player');
     await editor.getByRole('button', { name: 'Save player name', exact: true }).click();
