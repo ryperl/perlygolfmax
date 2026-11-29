@@ -50,8 +50,9 @@ describe('Nines through the API, without disturbing older browsers', () => {
     const f = await fixture();
     const older = body(await f.read(false));
     const newer = body(await f.read(true));
-    expect(older.supportedGameKinds).toEqual(roundGameKinds.filter((kind) => kind !== 'nines'));
-    expect(newer.supportedGameKinds).toEqual(roundGameKinds);
+    // Neither browser here asks for Sixes, which is negotiated separately.
+    expect(older.supportedGameKinds).toEqual(roundGameKinds.filter((kind) => kind !== 'nines' && kind !== 'sixes'));
+    expect(newer.supportedGameKinds).toEqual(roundGameKinds.filter((kind) => kind !== 'sixes'));
     expect({ ...newer, supportedGameKinds: older.supportedGameKinds }).toEqual(older);
   });
 

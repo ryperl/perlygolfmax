@@ -159,7 +159,9 @@ export function createScoringHandler(resolveApi: () => ScoringApi, action: Scori
       }
       const parsed = parseScoreWriteBody(body);
       if (action === 'score-game-hole' && !parsed.score.nassau?.length && !parsed.score.wolf?.length
-        && !parsed.score.dots?.length && parsed.score.churchy?.version !== 3) throw new ApiError(400, 'INVALID_GAME_SCORE');
+        && !parsed.score.dots?.length && !parsed.score.sixes?.length && parsed.score.churchy?.version !== 3) {
+        throw new ApiError(400, 'INVALID_GAME_SCORE');
+      }
       const result = await api.scores.write(identity, eventId, roundId, playerId, Number(rawHole),
         parsed.score, expectedEtag, requestId, parsed.inputRevision, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
       return lean ? response(200, leanScoreWriteResult(result, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)) : send(result);

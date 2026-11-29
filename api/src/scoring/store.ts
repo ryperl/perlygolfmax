@@ -1,7 +1,7 @@
 import type { TableClient, TransactionAction } from '@azure/data-tables';
 import { linkedNinesGame, ninesDotsContexts } from '../../../src/domain/linked-dots.js';
 import type { DotHoleContext } from '../../../src/domain/dot-context.js';
-import { clientSupportsAllNegotiatedGames, clientSupportsNines, requireGameSupport } from '../game-negotiation.js';
+import { clientSupportsAllNegotiatedGames, clientSupportsNines, clientSupportsSixes, requireGameSupport } from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
 import type { ScoreActor } from '../../../src/domain/test-access.js';
@@ -44,6 +44,8 @@ import { nassauConfigurationIssues, validateNassauManualPress } from '../../../s
 import { nassauRecordsMatchGame } from '../../../src/contracts/nassau.js';
 import { wolfForHole, wolfGroupMatchesRound, wolfOrder } from '../../../src/domain/wolf.js';
 import { ninesGroupMatches } from '../../../src/domain/nines.js';
+import { sixesGroupMatches } from '../../../src/domain/sixes.js';
+import { applySixesWrite } from './sixes-write.js';
 import { requireWolfOrders, requireWolfOrdersInValue } from '../../../src/contracts/wolf-orders.js';
 import { requireDotsHighLow, requireDotsHighLowInValue } from '../../../src/contracts/dots-high-low-rules.js';
 import { requireDotsRulesV3, requireDotsRulesV3InValue } from '../../../src/contracts/dots-rules-v3.js';
@@ -336,7 +338,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     const kpPot = access.testerLink || !kpProjection.kp ? undefined : await readKpPot(this.table, workspace.event.id, round.id, access.event.purseConfigured);
     const visibleGames = access.testerLink && games ? games.games.filter((game) =>
       game.kind !== 'wolf' && game.kind !== 'nassau' && game.kind !== 'match-play' && game.kind !== 'dots'
-      && game.kind !== 'nines' && !(game.kind === 'churchy' && game.version !== 1)) : games?.games;
+      && game.kind !== 'nines' && game.kind !== 'sixes' && !(game.kind === 'churchy' && game.version !== 1)) : games?.games;
     const projection: RoundScores = {
       gameHandicapRules: 1,
       gameCalculationsVersion: 2,
@@ -362,6 +364,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         internalGamesSupported: true, pullyMurphyTargets: true as const } : {}),
       supportedGameKinds: roundGameKinds.filter((kind) => (kind !== 'churchy' || this.churchyEnabled())
         && (kind !== 'nines' || clientSupportsNines() && !access.testerLink)
+        && (kind !== 'sixes' || clientSupportsSixes() && !access.testerLink)
         && (!access.testerLink || kind !== 'wolf' && kind !== 'nassau' && kind !== 'match-play' && kind !== 'dots')),
       gameInputContext: { courseVersionId: capturedRound.courseVersionId, teeProfileId: capturedRound.teeProfile.id },
       teeStrokeAllocation: round.teeProfile.strokeAllocation,
@@ -523,7 +526,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       state.publicAccess === true && state.event.quickRound !== true);
     const grant = this.writer(state, undefined, true, true);
     // Money games lock once scoring starts, so stakes and opponents cannot change mid-round.
-    const lockedKinds: readonly string[] = ['nassau', 'match-play', 'wolf', 'dots', 'nines'];
+    const lockedKinds: readonly string[] = ['nassau', 'match-play', 'wolf', 'dots', 'nines', 'sixes'];
     const previousMatches = state.games?.games.filter((game) => lockedKinds.includes(game.kind ?? 'stableford')) ?? [];
     if (state.round.scoringStarted && (
       previousMatches.some((previous) => !games.some((game) => sameGameDefinitions([game], [previous])))
@@ -541,6 +544,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         throw new ApiError(400, 'INVALID_WOLF_GROUP');
       }
       if (game.kind === 'nines' && !ninesGroupMatches(game, state.round.groups)) throw new ApiError(400, 'INVALID_NINES_GROUP');
+      if (game.kind === 'sixes' && !sixesGroupMatches(game, state.round.groups)) throw new ApiError(400, 'INVALID_SIXES_GROUP');
     }
     const savedChurchy = state.games?.games.filter((game) => game.kind === 'churchy') ?? [];
     const nextChurchy = games.filter((game) => game.kind === 'churchy');
@@ -720,10 +724,10 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     requireWolfOrders((state.games?.games ?? []).filter((game) => !state.testerLink || game.kind !== 'wolf'), wolfOrders);
     requireWolfOrdersInValue(score, wolfOrders);
     requireDotsRulesV3((state.games?.games ?? []).filter((game) => !state.testerLink || game.kind !== 'dots'), dotsRulesV3);
-    // Legacy tester links never see Nines or Dots (including Dots linked to Nines),
+    // Legacy tester links never see Nines, Sixes or Dots (including Dots linked to Nines),
     // so their raw score writes stay available.
     requireGameSupport((state.games?.games ?? []).filter((game) =>
-      !state.testerLink || game.kind !== 'nines' && game.kind !== 'dots'));
+      !state.testerLink || game.kind !== 'nines' && game.kind !== 'sixes' && game.kind !== 'dots'));
     requireDotsHighLow((state.games?.games ?? []).filter((game) => !state.testerLink || game.kind !== 'dots'), dotsHighLow);
     requireDotsRulesV3InValue(score, dotsRulesV3);
     requireDotsHighLowInValue(score, dotsHighLow);
@@ -771,6 +775,10 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     const wolfChanged = !sameWolfRecords(savedScore.wolf, before.score.wolf);
     const dotsChanged = !sameDotsRecords(savedScore.dots, before.score.dots);
     if (score.dots !== undefined && state.testerLink) throw new ApiError(403, 'MATCH_DECLARATIONS_NOT_ALLOWED');
+    if (score.sixes !== undefined && state.testerLink) throw new ApiError(403, 'MATCH_DECLARATIONS_NOT_ALLOWED');
+    savedScore = applySixesWrite({ games: state.games?.games ?? [], gameEtag: state.games?.etag ?? undefined,
+      groups: state.round.groups, layoutNumbers: state.round.teeProfile.holes.map((hole) => hole.number),
+      cards, playerId, holeNumber, sent: score, before: before.score, next: savedScore });
     if ((nassauChanged || wolfChanged) && state.testerLink) throw new ApiError(403, 'MATCH_DECLARATIONS_NOT_ALLOWED');
     this.requireCoexistence(state, cards, playerId, holeNumber, savedScore, dotCoexistence && !state.testerLink);
     for (const record of nassauChanged ? score.nassau ?? [] : []) {

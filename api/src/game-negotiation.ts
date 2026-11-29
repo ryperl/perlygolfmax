@@ -3,6 +3,7 @@
  * which newer games the caller asked for:
  * - Nines: `nines=1` (Nines) or `nines=2` (also Dots linked to Nines).
  * - Ball Drop: `ballDrop=2` (the 3 Net format).
+ * - Sixes: `sixes=1` (the Sixes game, shown as Sixes and 3s).
  * Code deep inside stores and transports can then call `requireGameSupport()` without threading
  * another flag through every function signature.
  *
@@ -13,6 +14,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { HttpHandler, HttpRequest, HttpResponse, HttpResponseInit, InvocationContext } from '@azure/functions';
 import { ballDropClientUpdateCode, containsNegotiatedBallDrop } from '../../src/contracts/ball-drop-negotiation.js';
 import { containsNinesGame, containsNinesLinkedDots, ninesClientUpdateCode } from '../../src/contracts/nines-negotiation.js';
+import { containsSixesGame, sixesClientUpdateCode } from '../../src/contracts/sixes-negotiation.js';
 import { ApiError } from './errors.js';
 import { response } from './http.js';
 
@@ -23,6 +25,8 @@ interface GameRequestState {
   readonly ninesLevel: NinesLevel;
   /** The client understands Ball Drop 3 Net. */
   readonly ballDropThreeNet: boolean;
+  /** The client understands the Sixes game. */
+  readonly sixes: boolean;
   /** Set when a check refused this request, so the wrapper always answers 426 with this code. */
   updateCode: string | null;
 }
@@ -41,6 +45,11 @@ function supportsBallDropThreeNet(): boolean {
   return requestState.getStore()?.ballDropThreeNet ?? false;
 }
 
+/** The client understands the Sixes game (Sixes and 3s). */
+export function clientSupportsSixes(): boolean {
+  return requestState.getStore()?.sixes ?? false;
+}
+
 /** The client understands Nines games (it may still predate Dots linked to Nines). */
 export function clientSupportsNines(): boolean {
   return ninesLevel() >= 1;
@@ -48,7 +57,7 @@ export function clientSupportsNines(): boolean {
 
 /** The client understands every negotiated game, so compatibility scans can be skipped. */
 export function clientSupportsAllNegotiatedGames(): boolean {
-  return ninesLevel() >= 2 && supportsBallDropThreeNet();
+  return ninesLevel() >= 2 && supportsBallDropThreeNet() && clientSupportsSixes();
 }
 
 /** The 426 code for something in the value this client cannot read, or null when it can read it all. */
@@ -57,6 +66,7 @@ function unreadableCode(value: unknown): string | null {
   if (level < 1 && containsNinesGame(value)) return ninesClientUpdateCode;
   if (level < 2 && containsNinesLinkedDots(value)) return ninesClientUpdateCode;
   if (!supportsBallDropThreeNet() && containsNegotiatedBallDrop(value)) return ballDropClientUpdateCode;
+  if (!clientSupportsSixes() && containsSixesGame(value)) return sixesClientUpdateCode;
   return null;
 }
 
@@ -81,12 +91,18 @@ function requestedBallDropThreeNet(request: HttpRequest): boolean {
   return values.length === 1 && values[0] === '2';
 }
 
+function requestedSixes(request: HttpRequest): boolean {
+  const values = request.query.getAll('sixes');
+  return values.length === 1 && values[0] === '1';
+}
+
 /** Runs one request with its game support recorded, and guards the response it produces. */
 export function withGameNegotiation(handler: HttpHandler): HttpHandler {
   return async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit | HttpResponse> => {
     const state: GameRequestState = {
       ninesLevel: requestedNinesLevel(request),
       ballDropThreeNet: requestedBallDropThreeNet(request),
+      sixes: requestedSixes(request),
       updateCode: null,
     };
     const result = await requestState.run(state, () => handler(request, context));
@@ -101,16 +117,22 @@ export function withGameNegotiation(handler: HttpHandler): HttpHandler {
 
 /**
  * Lets tests call stores directly as a client at a given Nines level (true means the newest).
- * Any supporting level also understands Ball Drop 3 Net; false understands neither.
+ * Any supporting level also understands Ball Drop 3 Net and Sixes; false understands none of them.
  */
 export function runWithNinesSupport<T>(support: boolean | NinesLevel, run: () => T): T {
   let level: NinesLevel = 0;
   if (support === true) level = 2;
   else if (support !== false) level = support;
-  return requestState.run({ ninesLevel: level, ballDropThreeNet: support !== false, updateCode: null }, run);
+  const newer = support !== false;
+  return requestState.run({ ninesLevel: level, ballDropThreeNet: newer, sixes: newer, updateCode: null }, run);
 }
 
 /** Lets tests call stores directly as a client that does or does not understand Ball Drop 3 Net. */
 export function runWithBallDropSupport<T>(supported: boolean, run: () => T): T {
-  return requestState.run({ ninesLevel: 2, ballDropThreeNet: supported, updateCode: null }, run);
+  return requestState.run({ ninesLevel: 2, ballDropThreeNet: supported, sixes: true, updateCode: null }, run);
+}
+
+/** Lets tests call stores directly as a client that does or does not understand the Sixes game. */
+export function runWithSixesSupport<T>(supported: boolean, run: () => T): T {
+  return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixes: supported, updateCode: null }, run);
 }

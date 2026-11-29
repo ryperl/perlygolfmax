@@ -12,7 +12,7 @@ import { isRecord } from '../contracts/events';
 import { sameJsonValue } from '../contracts/round-context';
 import { createPrivateRequest, readPrivateValue, writePrivateValue } from './private-request';
 
-export const scoringRulesQuery = 'murphy=score-v1&paree=score-v1&stringRules=2&dotsCalls=score-v1&categorySweeps=1&churchyNames=1&sweepRules=2&dotCoexistence=2&gameHandicaps=1&gameCalculations=2&wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2';
+export const scoringRulesQuery = 'murphy=score-v1&paree=score-v1&stringRules=2&dotsCalls=score-v1&categorySweeps=1&churchyNames=1&sweepRules=2&dotCoexistence=2&gameHandicaps=1&gameCalculations=2&wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2&sixes=1';
 
 function decodeRoundResult(value: unknown): unknown {
   return isRecord(value) ? { ...value, round: decodeRoundScores(value.round) } : value;
@@ -63,7 +63,8 @@ export function createScoresClient(apiUrl: string, getToken: () => Promise<strin
       if (!isUuid(playerId) || !Number.isInteger(holeNumber) || holeNumber < 1 || holeNumber > 18
         || !isHoleScore(score) || etag !== null && !isEventRevision(etag) || !isUuid(requestId)
         || inputRevision !== undefined && inputRevision !== null && !isUuid(inputRevision)) throw new Error('Invalid hole save request. Nothing was sent.');
-      const hasDeclarations = Boolean(score.nassau?.length || score.wolf?.length || score.dots?.length || score.churchy?.version === 3);
+      const hasDeclarations = Boolean(score.nassau?.length || score.wolf?.length || score.dots?.length
+        || score.sixes?.length || score.churchy?.version === 3);
       const target = `${base}/players/${encodeURIComponent(playerId)}/holes/${String(holeNumber)}${hasDeclarations ? '/games' : ''}?format=lean&${scoringRulesQuery}`;
       const options = {
         method: 'PUT', body: { score, ...(inputRevision === undefined ? {} : { inputRevision }) }, requestId, ...(etag === null ? { createOnly: true } : { etag }),
