@@ -6,6 +6,9 @@ import type { RoundScores } from '../../domain/scoring';
 import type { SixesGameDefinition } from '../../domain/sixes';
 import { OwnerScoresView } from './OwnerScoresView';
 import { memoryScores } from './scoring.test-support';
+import { planGroup } from './save-group';
+import type { HoleDraft } from './entry-state';
+import { entryKey } from './entry-state';
 
 /** A 9-hole foursome playing 3s with tee-flip first teams, nothing scored yet, starting on hole 4. */
 function fixture() {
@@ -45,6 +48,8 @@ describe('Sixes in the scoring workflow', () => {
     const names = order.map((id) => round.cards.find((card) => card.playerId === id)?.displayName ?? '');
     expect(screen.getByText(/Partner preview/)).toHaveTextContent(`${names[0] ?? ''} + ${names[1] ?? ''} vs ${names[2] ?? ''} + ${names[3] ?? ''}`);
     expect(store.client.save).not.toHaveBeenCalled();
+    // Nothing is saved yet, so choosing golfers must not claim scores already exist.
+    expect(screen.queryByText(/Scores already exist/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Par for blanks' }));
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByRole('form', { name: 'Group 1 hole 5 entry' });
@@ -75,5 +80,22 @@ describe('Sixes in the scoring workflow', () => {
     expect(screen.queryByLabelText('First in tee flip')).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '4');
     expect(screen.getByText(/Saving the recovered order is marked late by the server/)).toBeVisible();
+  });
+
+  it('treats a staged order as a conflict when another scorer already saved a different one', () => {
+    const { ids, game, round } = fixture();
+    const anchor = ids[0] ?? '';
+    const savedOrder = { number: 4, gameId: game.id, gameEtag: 'fictional-game-revision', order: { playerIds: ids } };
+    const refreshed: RoundScores = { ...round, cards: round.cards.map((card) => card.playerId !== anchor ? card : {
+      ...card, etag: 'fictional-card-2', holes: card.holes.map((hole) => hole.number === 4
+        ? { ...hole, score: { kind: 'strokes' as const, strokes: 4, sixes: [savedOrder] } } : hole) }) };
+    const staged: HoleDraft = { text: '4', baseEtag: 'fictional-card-2', status: 'draft',
+      sixes: [{ ...savedOrder, order: { playerIds: [...ids].reverse() } }] };
+    const plan = planGroup(refreshed, [anchor], 4, new Map([[entryKey(anchor, 4), staged]]));
+    expect(plan.conflicts).toEqual([anchor]);
+    expect(plan.writes).toEqual([]);
+    // Resending the very order that is saved is not a conflict.
+    const same = planGroup(refreshed, [anchor], 4, new Map([[entryKey(anchor, 4), { ...staged, sixes: [savedOrder] }]]));
+    expect(same.conflicts).toEqual([]);
   });
 });

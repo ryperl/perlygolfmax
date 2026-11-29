@@ -81,16 +81,19 @@ export function SixesHoleControls(props: SixesHoleControlsProps) {
     </section>;
   }
 
-  const eligible = rotation.firstHole === null || rotation.firstHole === holeNumber;
+  // Where the order belongs and whether scores exist come from saved cards only; the staged
+  // order would otherwise make this hole look already played.
+  const savedFirstHole = previewRotation(round, game, undefined).firstHole;
+  const eligible = savedFirstHole === null || savedFirstHole === holeNumber;
   if (!eligible) {
     return <section aria-label={`${game.name} partner order`}>
       <h4>{title} · Set initial order</h4>
-      <p>Partner order is missing. Return to first played hole {rotation.firstHole} to recover it; no partners are inferred.</p>
+      <p>Partner order is missing. Return to first played hole {savedFirstHole} to recover it; no partners are inferred.</p>
     </section>;
   }
   const order = staged?.order.playerIds ?? ['', '', '', ''];
   const labels = positionLabels[game.orderMode];
-  const scoresExist = rotation.firstHole !== null;
+  const scoresExist = savedFirstHole !== null;
   function choose(index: number, playerId: string) {
     const playerIds = placeGolfer(order, index, playerId);
     onChange({ number: holeNumber, gameId: game.id, gameEtag: etag, order: { playerIds } });
