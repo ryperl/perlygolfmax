@@ -178,6 +178,11 @@ describe('public Quick round controller', () => {
     // Nothing was written, so the draft stays editable and no retry of the refused attempt is offered.
     expect(screen.getByLabelText('Round / event name')).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Retry Add games' })).not.toBeInTheDocument();
+    // The corrected first save uses a fresh round ID, so nothing staged under the refused one can clash.
+    fireEvent.click(screen.getByRole('button', { name: 'Add games' }));
+    await waitFor(() => { expect(source.client.create).toHaveBeenCalledTimes(2); });
+    const [refused, corrected] = vi.mocked(source.client.create).mock.calls;
+    expect(corrected?.[0]).not.toBe(refused?.[0]);
   });
 
   it('retries Add games with the same setup identity and waits for scoring context before opening the editor', async () => {

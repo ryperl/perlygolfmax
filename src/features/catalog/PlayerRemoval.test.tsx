@@ -4,6 +4,7 @@ import { fakeCatalog, fictionalId, fictionalPlayers } from '../../client/catalog
 import type { PlayerProfile } from '../../domain/catalog';
 import type { PlayerDeletionResult } from '../../domain/player-removal';
 import { PlayerRemoval } from './PlayerRemoval';
+import { EventChangedError } from '../../client/events';
 
 const active = fictionalPlayers[0] as PlayerProfile;
 const archived: PlayerProfile = { ...active, etag: 'player-v2', archivedAt: '2026-01-02T00:00:00Z' };
@@ -268,6 +269,34 @@ describe('player archive and deletion panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel deletion' }));
     fireEvent.click(screen.getByRole('button', { name: 'Discard and cancel' }));
     expect(screen.getByRole('button', { name: `Permanently delete ${active.displayName}` })).toBeVisible();
+  });
+
+  it('drops a refused archive attempt on a conflict, so the refreshed player starts a new action', async () => {
+    const client = fakeCatalog();
+    vi.mocked(client.archivePlayer).mockRejectedValueOnce(new EventChangedError('Fictional conflict'));
+    renderRemoval(active, client);
+    fireEvent.click(screen.getByRole('button', { name: 'Archive player' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Refresh the catalog');
+    expect(screen.getByRole('button', { name: 'Archive player' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Retry archive' })).not.toBeInTheDocument();
+  });
+
+  it('removes the discard warning while a retry runs, so it cannot abort the retry and leave the editor busy', async () => {
+    const client = fakeCatalog();
+    let finish: ((value: PlayerDeletionResult) => void) | undefined;
+    vi.mocked(client.deletePlayer).mockRejectedValueOnce(new Error('Fictional lost acknowledgement'))
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const onBusy = vi.fn();
+    render(<PlayerRemoval client={client} player={archived} disabled={false} onChanged={vi.fn()} onDeleted={vi.fn()}
+      onBusy={onBusy} pacing={instant} />);
+    confirmDeletion();
+    const retry = await screen.findByRole('button', { name: 'Retry deletion' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel deletion' }));
+    await waitFor(() => { expect(retry).toBeEnabled(); });
+    fireEvent.click(retry);
+    await waitFor(() => { expect(screen.queryByRole('button', { name: 'Discard and cancel' })).not.toBeInTheDocument(); });
+    finish?.(result('in-use', { usedBy: [], moreMayExist: true }));
+    await waitFor(() => { expect(onBusy).toHaveBeenLastCalledWith(false); });
   });
 });
 

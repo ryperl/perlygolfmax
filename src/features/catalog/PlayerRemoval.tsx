@@ -134,7 +134,11 @@ export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, 
       setNotice(archiveNotice(attempt.action === 'restore', updated.archivedAt !== undefined));
       onChanged(updated);
     } catch (failure) {
-      if (!abort.signal.aborted) setError(failureMessage(failure));
+      if (abort.signal.aborted) return;
+      setError(failureMessage(failure));
+      // A conflict is a definite refusal: after Refresh, start a new action on the latest revision.
+      // Any other failure may have been saved, so the attempt stays for an exact retry.
+      if (failure instanceof EventChangedError) setArchiveAttempt(undefined);
     } finally {
       if (!abort.signal.aborted) setArchiveBusy(false);
     }
@@ -207,7 +211,7 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onChanged, onDel
     const abort = new AbortController();
     controller.current = abort;
     const stopped = () => abort.signal.aborted;
-    setRunning(true); setError('');
+    setRunning(true); setError(''); setConfirmDiscard(false);
     try {
       const request = await prepare(abort.signal);
       if (stopped()) return;
@@ -311,7 +315,7 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onChanged, onDel
         onClick={checkAgain}>Check again</button>}
       {!running && !confirmDiscard && <button type="button" onClick={requestCancel}>Cancel deletion</button>}
     </div>
-    {confirmDiscard && <div className="catalog-confirm" role="alert">
+    {confirmDiscard && !running && <div className="catalog-confirm" role="alert">
       <p>This deletion was sent but not confirmed, so the player may already be deleted. Cancelling cannot undo
         that. Retry deletion to find out for sure.</p>
       <div className="catalog-toolbar">

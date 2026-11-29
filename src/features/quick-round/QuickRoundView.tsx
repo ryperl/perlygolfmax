@@ -56,7 +56,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   readonly eventId?: string | undefined;
   readonly presetStore?: DotPresetStore | undefined;
 }) {
-  const [eventId] = useState(() => existingId ?? crypto.randomUUID());
+  const [eventId, setEventId] = useState(() => existingId ?? crypto.randomUUID());
   const [draft, setDraft] = useState<EventSetupInput>(() => ({
     name: '', location: '', playerIds: [], allowPerGolferTees: false,
     rounds: [{ id: crypto.randomUUID(), name: '', courseId: '', courseVersionId: '', teeProfileId: 0, groups: [] }],
@@ -222,8 +222,10 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
     } catch (failure) {
       if (!controller.signal.aborted) {
         if (failure instanceof ArchivedPlayersError) {
-          // Refused before any write, so the corrected draft is saved as a new attempt.
+          // A definite refusal: the corrected draft is saved as a new attempt. For a first save it
+          // also gets a fresh round ID, so nothing staged under the refused one can clash with it.
           setAttempt(undefined);
+          if (!pending.etag) setEventId(crypto.randomUUID());
           setMessage(failure.describe((id) => setupPlayers.find((player) => player.id === id)?.displayName));
           return;
         }
