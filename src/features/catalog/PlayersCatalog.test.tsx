@@ -455,5 +455,24 @@ describe('manager player catalog', () => {
     await waitFor(() => { expect(screen.getByRole('searchbox', { name: 'Search players' })).toHaveFocus(); });
     expect(screen.queryByRole('heading', { name: archived.displayName })).not.toBeInTheDocument();
   });
+
+  it('asks before closing the editor or switching players while a deletion is unconfirmed', async () => {
+    const client = fakeCatalog();
+    const archived = { ...player, archivedAt: '2026-01-02T00:00:00Z' };
+    const other = fictionalPlayers[1];
+    if (!other) throw new Error('Missing fictional player.');
+    vi.mocked(client.players).mockResolvedValueOnce({ players: [archived, other] });
+    vi.mocked(client.deletePlayer).mockRejectedValue(new Error('Fictional lost acknowledgement'));
+    const user = userEvent.setup();
+    render(<PlayersCatalog client={client} />);
+    await user.click(await screen.findByRole('button', { name: `Edit ${archived.displayName}` }));
+    await user.click(await screen.findByRole('button', { name: `Permanently delete ${archived.displayName}` }));
+    await user.type(screen.getByLabelText(`Type ${archived.displayName} to confirm`), archived.displayName);
+    await user.click(screen.getByRole('button', { name: 'Permanently delete player' }));
+    await screen.findByRole('button', { name: 'Retry deletion' });
+    await waitFor(() => { expect(screen.getByRole('button', { name: `Edit ${other.displayName}` })).toBeDisabled(); });
+    await user.click(screen.getByRole('button', { name: 'Close player editor' }));
+    expect(screen.getByText(/Discard local edits and close\?/)).toBeVisible();
+  });
 });
 

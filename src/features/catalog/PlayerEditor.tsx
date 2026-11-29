@@ -32,8 +32,11 @@ export function PlayerEditor({ client, player, onSaved, onDeleted, onBusy, onDir
   const focused = useRef(false);
   const { busy, notice, conflict, run, setNotice, setConflict } = useOperation();
   const [removalBusy, setRemovalBusy] = useState(false);
+  const [removalPending, setRemovalPending] = useState(false);
   const controlsBusy = busy || initialHistoryPending || blocked || removalBusy;
-  const dirty = name !== player.displayName || value !== '' || date !== undefined || source !== undefined || correction;
+  const fieldsDirty = name !== player.displayName || value !== '' || date !== undefined || source !== undefined || correction;
+  // An unconfirmed archive or deletion also guards close and player switches, like unsaved fields.
+  const dirty = fieldsDirty || removalPending;
   const defaults = defaultManualIndex(value);
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   useEffect(() => {
@@ -95,8 +98,9 @@ export function PlayerEditor({ client, player, onSaved, onDeleted, onBusy, onDir
     </form>
     {/* Stays mounted while hidden, so a running removal keeps its progress and retry identity. */}
     {onDeleted && <div hidden={confirmClose || section !== 'profile'}>
-      <PlayerRemoval client={client} player={player} disabled={busy || initialHistoryPending || blocked || dirty}
-        onChanged={onSaved} onDeleted={onDeleted} onBusy={setRemovalBusy} />
+      <PlayerRemoval client={client} player={player} disabled={busy || initialHistoryPending || blocked || fieldsDirty}
+        onChanged={onSaved} onDeleted={onDeleted} onBusy={setRemovalBusy}
+        onPendingChange={setRemovalPending} />
     </div>}
     <form className="catalog-form" hidden={confirmClose || section !== 'handicap'} onSubmit={(event) => {
       event.preventDefault();

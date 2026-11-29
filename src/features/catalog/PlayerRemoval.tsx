@@ -62,6 +62,11 @@ interface PlayerRemovalProps {
   readonly onChanged: (player: PlayerProfile) => void;
   readonly onDeleted: (playerId: string) => void;
   readonly onBusy: (busy: boolean) => void;
+  /**
+   * True while closing the editor would lose something: a typed confirmation, or an archive or
+   * deletion that was sent but not confirmed and may already have been saved.
+   */
+  readonly onPendingChange?: (pending: boolean) => void;
   readonly pacing?: RemovalPacing;
 }
 
@@ -70,16 +75,20 @@ interface PlayerRemovalProps {
  * first: the archive stops new rounds from picking the player while the server checks that
  * nothing still uses them.
  */
-export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, onBusy,
+export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, onBusy, onPendingChange,
   pacing = defaultPacing }: PlayerRemovalProps) {
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [deletionRunning, setDeletionRunning] = useState(false);
   const busy = archiveBusy || deletionRunning;
+  const [archiveUnconfirmed, setArchiveUnconfirmed] = useState(false);
+  const [deletionPending, setDeletionPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const controller = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => { controller.current?.abort(); }, []);
   useEffect(() => { onBusy(busy); }, [busy, onBusy]);
+  const pending = archiveUnconfirmed || deletionPending;
+  useEffect(() => { onPendingChange?.(pending); }, [pending, onPendingChange]);
   // One request identity per archive state, so a retry after a lost acknowledgement replays it.
   const [archiveRequest, setArchiveRequest] = useState(() => crypto.randomUUID());
   const archived = player.archivedAt !== undefined;
@@ -95,11 +104,12 @@ export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, 
         : await client.archivePlayer(player, archiveRequest, abort.signal);
       if (abort.signal.aborted) return;
       setArchiveRequest(crypto.randomUUID());
+      setArchiveUnconfirmed(false);
       setNotice(archived ? 'Player restored. They can be picked for new rounds again.'
         : 'Player archived. They are hidden from new rounds; rounds that already use them are unchanged.');
       onChanged(updated);
     } catch (failure) {
-      if (!abort.signal.aborted) setError(failureMessage(failure));
+      if (!abort.signal.aborted) { setError(failureMessage(failure)); setArchiveUnconfirmed(true); }
     } finally {
       if (!abort.signal.aborted) setArchiveBusy(false);
     }
@@ -114,7 +124,7 @@ export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, 
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {archived && <PlayerDeletion client={client} player={player} disabled={disabled || busy} pacing={pacing}
-      onDeleted={onDeleted} onBusy={setDeletionRunning} />}
+      onChanged={onChanged} onDeleted={onDeleted} onBusy={setDeletionRunning} onPendingChange={setDeletionPending} />}
   </section>;
 }
 
@@ -123,16 +133,20 @@ interface PlayerDeletionProps {
   readonly player: PlayerProfile;
   readonly disabled: boolean;
   readonly pacing: RemovalPacing;
+  readonly onChanged: (player: PlayerProfile) => void;
   readonly onDeleted: (playerId: string) => void;
   readonly onBusy: (busy: boolean) => void;
+  readonly onPendingChange: (pending: boolean) => void;
 }
 
 function PlayerDeletion(props: PlayerDeletionProps) {
-  // A changed revision is a different deletion request, so start a fresh form.
-  return <PlayerDeletionForm key={`${props.player.id}:${props.player.etag}`} {...props} />;
+  // Keyed by player only: deletion steps change the revision, and a retry must keep the request
+  // it started with. A new deletion after Cancel uses the latest revision.
+  return <PlayerDeletionForm key={props.player.id} {...props} />;
 }
 
-function PlayerDeletionForm({ client, player, disabled, pacing, onDeleted, onBusy }: PlayerDeletionProps) {
+function PlayerDeletionForm({ client, player, disabled, pacing, onChanged, onDeleted, onBusy,
+  onPendingChange }: PlayerDeletionProps) {
   const [open, setOpen] = useState(false);
   const [confirmation, setConfirmation] = useState('');
   const [running, setRunning] = useState(false);
@@ -144,6 +158,10 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onDeleted, onBus
   const id = useId();
   useEffect(() => () => { controller.current?.abort(); }, []);
   useEffect(() => { onBusy(running); }, [running, onBusy]);
+  const refused = result?.state === 'in-use';
+  // A sent deletion stays unconfirmed until it is refused or deleted; before sending, a typed name is a draft.
+  const pending = started ? !refused : open && confirmation !== '';
+  useEffect(() => { onPendingChange(pending); }, [pending, onPendingChange]);
 
   type DeletionRequest = { readonly player: PlayerProfile; readonly requestId: string };
 
@@ -161,12 +179,18 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onDeleted, onBus
       const request = await prepare(abort.signal);
       if (stopped()) return;
       setStarted(request);
+      // A new check must not keep showing the last refusal: if this one is lost, Retry must replay it.
+      setResult(undefined);
       for (;;) {
         const next = await client.deletePlayer(request.player, confirmation, request.requestId, abort.signal);
         if (stopped()) return;
         setResult(next);
         if (next.state === 'deleted') { onDeleted(player.id); return; }
-        if (next.state === 'in-use') return;
+        if (next.state === 'in-use') {
+          // In the background: a slow read must not hold the panel busy after a final answer.
+          void shareLatestRevision(abort.signal);
+          return;
+        }
         const waitMs = next.state === 'waiting' ? (next.checkAfterSeconds ?? 0) * 1000 : pacing.spacingMs;
         await pause(waitMs, abort.signal);
         if (stopped()) return;
@@ -175,6 +199,19 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onDeleted, onBus
       if (!stopped()) setError(failureMessage(failure));
     } finally {
       if (!stopped()) setRunning(false);
+    }
+  }
+
+  /**
+   * The check changed the player's revision on the server. Hand the latest one to the editor so
+   * Restore, or a new deletion after Cancel, does not fail on this panel's own earlier request.
+   */
+  async function shareLatestRevision(signal: AbortSignal) {
+    try {
+      const latest = await client.player(player.id, signal);
+      if (!signal.aborted) onChanged(latest);
+    } catch {
+      // The refusal stands either way; a stale revision only means Refresh is needed before Restore.
     }
   }
 
@@ -201,7 +238,6 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onDeleted, onBus
     return <button type="button" className="player-deletion-trigger" disabled={disabled}
       onClick={() => { setOpen(true); }}>Permanently delete {player.displayName}</button>;
   }
-  const refused = result?.state === 'in-use';
   return <form className="catalog-form player-deletion-form" aria-label={`Permanently delete ${player.displayName}`}
     onSubmit={(event) => {
       event.preventDefault();

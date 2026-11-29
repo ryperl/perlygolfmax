@@ -127,5 +127,48 @@ describe('player archive and deletion panel', () => {
     finishRead?.(archived);
     await waitFor(() => { expect(client.deletePlayer).toHaveBeenCalledTimes(2); });
   });
+
+  it('shares the latest revision after a refusal, then replays a lost Check again instead of offering another check', async () => {
+    const client = fakeCatalog();
+    const latest = { ...archived, etag: 'player-v3' };
+    vi.mocked(client.player).mockResolvedValue(latest);
+    vi.mocked(client.deletePlayer).mockResolvedValueOnce(result('in-use', { usedBy: [], moreMayExist: true }))
+      .mockRejectedValueOnce(new Error('Fictional lost acknowledgement'))
+      .mockResolvedValueOnce(result('deleted'));
+    const { onChanged, onDeleted } = renderRemoval(archived, client);
+    confirmDeletion();
+    await waitFor(() => { expect(onChanged).toHaveBeenCalledWith(latest); });
+    const checkAgain = screen.getByRole('button', { name: 'Check again' });
+    await waitFor(() => { expect(checkAgain).toBeEnabled(); });
+    fireEvent.click(checkAgain);
+    const retry = await screen.findByRole('button', { name: 'Retry deletion' });
+    await waitFor(() => { expect(retry).toBeEnabled(); });
+    fireEvent.click(retry);
+    await waitFor(() => { expect(onDeleted).toHaveBeenCalled(); });
+    const calls = vi.mocked(client.deletePlayer).mock.calls;
+    expect(calls[2]?.[2]).toBe(calls[1]?.[2]);
+    expect(calls[2]?.[0]).toBe(latest);
+  });
+
+  it('keeps an unconfirmed deletion and reports it as pending when the player revision changes', async () => {
+    const client = fakeCatalog();
+    vi.mocked(client.deletePlayer).mockRejectedValueOnce(new Error('Fictional lost acknowledgement'))
+      .mockResolvedValueOnce(result('deleted'));
+    const onPendingChange = vi.fn();
+    const props = { client, disabled: false, onChanged: vi.fn(), onDeleted: vi.fn(), onBusy: vi.fn(), onPendingChange,
+      pacing: instant };
+    const view = render(<PlayerRemoval {...props} player={archived} />);
+    confirmDeletion();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Retry the same action');
+    expect(onPendingChange).toHaveBeenLastCalledWith(true);
+    view.rerender(<PlayerRemoval {...props} player={{ ...archived, etag: 'player-v9' }} />);
+    const retry = screen.getByRole('button', { name: 'Retry deletion' });
+    await waitFor(() => { expect(retry).toBeEnabled(); });
+    fireEvent.click(retry);
+    await waitFor(() => { expect(props.onDeleted).toHaveBeenCalled(); });
+    const [first, second] = vi.mocked(client.deletePlayer).mock.calls;
+    expect(second?.[0]).toBe(archived);
+    expect(second?.[2]).toBe(first?.[2]);
+  });
 });
 
