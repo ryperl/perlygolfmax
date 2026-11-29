@@ -93,6 +93,9 @@ export function fakeCatalog(): CatalogClient {
     renamePlayer: vi.fn().mockResolvedValue(fictionalPlayers[0]),
     history: vi.fn().mockResolvedValue({ observations: [] }),
     recordIndex: vi.fn().mockResolvedValue(fictionalPlayers[0]),
+    archivePlayer: vi.fn().mockResolvedValue({ ...fictionalPlayers[0], archivedAt: '2026-01-02T00:00:00Z', etag: 'player-v2' }),
+    restorePlayer: vi.fn().mockResolvedValue(fictionalPlayers[0]),
+    deletePlayer: vi.fn().mockResolvedValue({ playerId: fictionalPlayers[0]?.id, requestId: fictionalId(990), state: 'deleted', checked: 0 }),
   };
 }
 export function fakeSetup(): SetupClient {

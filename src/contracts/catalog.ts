@@ -152,7 +152,8 @@ export function isIndexObservation(value: unknown): value is IndexObservation {
 export function isPlayerProfile(value: unknown): value is PlayerProfile {
   return isRecord(value) && isUuid(value.id) && boundedText(value.displayName, 100)
     && instant(value.createdAt) && isEventRevision(value.etag)
-    && (value.currentIndex === null || isIndexObservation(value.currentIndex));
+    && (value.currentIndex === null || isIndexObservation(value.currentIndex))
+    && (value.archivedAt === undefined || instant(value.archivedAt));
 }
 
 function cursor(value: Record<string, unknown>): boolean {

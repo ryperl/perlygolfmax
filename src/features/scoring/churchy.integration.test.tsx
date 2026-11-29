@@ -28,7 +28,8 @@ afterAll(() => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
 });
 describe('Churchy workflow integration', () => {
-  it('keeps invalid v2 counts visible and blocks every group request before saving specials with the ordinary score path', async () => {
+  // A long multi-step workflow: about 1.5 seconds alone, but over 5 on loaded CI runners.
+  it('keeps invalid v2 counts visible and blocks every group request before saving specials with the ordinary score path', { timeout: 15_000 }, async () => {
     const f = churchyFixture();
     const game: ChurchyGameDefinition = { ...f.game, version: 2, enabledSpecials: defaultChurchySpecials };
     const base = f.round();

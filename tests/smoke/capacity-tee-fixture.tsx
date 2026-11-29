@@ -35,6 +35,7 @@ const catalog: CatalogClient = {
   version: () => Promise.resolve(version), courses: unavailable, players: unavailable, player: unavailable, refreshEventIndex: unavailable,
   beginImport: unavailable, importStatus: unavailable, uploadProfile: unavailable, publish: unavailable,
   createPlayer: unavailable, renamePlayer: unavailable, history: unavailable, recordIndex: unavailable,
+  archivePlayer: unavailable, restorePlayer: unavailable, deletePlayer: unavailable,
 };
 const groups = Array.from({ length: 10 }, (_, index) => ({
   number: index + 1, playerIds: players.slice(index * 4, index * 4 + 4).map((player) => player.id),

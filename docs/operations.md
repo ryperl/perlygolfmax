@@ -910,7 +910,7 @@ or `runtime` using a prefix check; `administration/...` is also rejected even
 when deployment metadata lists it. The client/actual-registration workflow test
 covers this host rule, and live verification must reach `401` on protected
 organizer GETs, not accept an empty host `404` as authorization proof.
-The TEST API readiness gate probes all five organizer routes plus the targeted
+The TEST API readiness gate probes all eight organizer routes plus the targeted
 player/HI routes without credentials and with fictional identifiers. It requires
 the expected authentication response before allowing frontend publication; no
 authenticated business mutation is performed by that gate.
@@ -949,6 +949,51 @@ its normal `PUBLIC_EVENT_NOT_AVAILABLE` contract. A deleted event must remain
 unavailable without turning unrelated active-event discovery into a `404`.
 Storage failures and malformed active records still fail explicitly, and bounded
 pages retain their continuation even when a page contains only tombstones.
+
+### Organizer player archive, restore and deletion
+
+`POST /api/organizer/players/{playerId}/archive`, `.../restore` and `.../delete`
+are organizer-only (`canManageCatalog`) and charge the organizer `catalog-write`
+budget. Each needs a UUID `Idempotency-Key` and the player's `If-Match` revision.
+Archive and restore take an empty body; delete takes exactly `{ confirmation }`,
+which must equal the player's display name. Every write is conditional on the
+player row and commits with a receipt (`player-archive:`, `player-restore:`,
+`player-deletion:` rows in `catalog:players`) in one transaction, so a retry
+after a lost acknowledgement replays the outcome.
+
+Archive state is the row's `archivedAt` column, not the stored profile content.
+Organizer catalog reads return it as optional `archivedAt`; older clients ignore
+it. Quick player pages omit archived and deleted players. Setup saves (Quick and
+ordinary) refuse an archived player who is not already on that event's roster
+with `409 PLAYER_ARCHIVED` and the archived `playerIds`, so the page can name
+them; existing events keep saving. A first Quick save checks this before
+creating the event header, so a refused draft does not bind the round.
+
+Delete requires an archived player (`409 ARCHIVE_BEFORE_DELETION` otherwise).
+The first request claims the row for its request ID; resend the identical request
+to continue. Responses are `waiting` (with `checkAfterSeconds`, until two minutes
+after the archive, longer than any Function HTTP request that read the player
+before it), `checking`, `in-use` or `deleted`, each with a `checked` row count.
+The check reads every row outside `catalog:` and `quota:` partitions in pages of
+up to 1,000, ten pages or about four seconds per request, and saves its position
+on the claim. It matches the player ID as text in every string property and in
+base64 fragment/upload rows decoded in order, carrying the tail across part
+boundaries. Staged `private-upload:` parts count only when their event header
+exists; a refused first Quick save leaves parts without ever creating its event,
+and publishing them would be a first save, which refuses archived players. Any
+other match stops the check: the response lists up to five events
+(name, status, Quick flag) and `moreMayExist`, and the player stays archived.
+A newer delete request takes over an abandoned claim; restore cancels it. Only
+an empty scan replaces the player row with a `player-deletion` marker and writes
+the receipt in the same transaction. The two-minute wait narrows, but cannot
+rule out, a setup save that read the player before the archive committing after
+the scan. The marker therefore keeps the stored profile and `archivedAt`:
+server-side roster reads still resolve the name and HI, while catalog routes
+return 404 and setup saves refuse it for any event that does not already list
+it. Index observations and public
+creation receipts remain; a public creation retry for a deleted player returns
+`409 PLAYER_DELETED`. Nothing merges players or rewrites captures, cards or
+audits. Platform backup/log erasure is not claimed.
 
 The current scoring slice is online: per-hole
 gross strokes, unplayed holes and explicit pickup/DNF dispositions with audited

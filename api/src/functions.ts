@@ -35,11 +35,14 @@ import { createQuickRoundHandler } from './quick-round/handlers.js';
 import type { QuickRoundAction } from './quick-round/handlers.js';
 import { TableEventAdministration } from './event-administration/store.js';
 import { registerEventAdministration } from './event-administration/handlers.js';
+import { TablePlayerRemoval } from './catalog/player-removal.js';
+import { registerPlayerRemoval } from './catalog/player-removal-handlers.js';
 
 type RuntimeApi = EventApi & CatalogSetupApi & ScoringApi & PurseApi & {
   readonly admissions: AdmissionStore;
   readonly testers: TableTesterAccessStore;
   readonly administration: TableEventAdministration;
+  readonly playerRemoval: TablePlayerRemoval;
 };
 let api: RuntimeApi | undefined;
 
@@ -62,6 +65,7 @@ function resolveApi(): RuntimeApi {
     admissions: new TableAdmissionStore(table),
     testers: new TableTesterAccessStore(table),
     administration: new TableEventAdministration(table, manager),
+    playerRemoval: new TablePlayerRemoval(table, manager),
   };
   return api;
 }
@@ -70,6 +74,7 @@ app.http('currentUser', { route: 'me', methods: ['GET'], authLevel: 'anonymous',
 app.http('events', { route: 'events', methods: ['GET', 'POST'], authLevel: 'anonymous', handler: withGameNegotiation(createHandler(resolveApi, 'events')) });
 app.http('eventStatus', { route: 'events/{id}/status', methods: ['PATCH'], authLevel: 'anonymous', handler: withGameNegotiation(createHandler(resolveApi, 'event-status')) });
 registerEventAdministration(resolveApi);
+registerPlayerRemoval(resolveApi);
 
 const catalogRoutes: readonly { readonly action: CatalogAction; readonly route: string; readonly methods: ('GET' | 'POST' | 'PUT' | 'PATCH')[] }[] = [
   { action: 'courses', route: 'catalog/courses', methods: ['GET'] },

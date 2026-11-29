@@ -14,7 +14,9 @@ import { canonical, decode, isConflict, optionalRow, revision, transaction } fro
 import { requireManager } from '../catalog/courses.js';
 import type { CatalogPermission, TableCourseCatalog } from '../catalog/courses.js';
 import type { TablePlayerCatalog } from '../catalog/players.js';
-import { currentRosterDisplay, currentRosterProfiles } from '../catalog/players.js';
+import {
+  currentRosterDisplay, currentRosterProfiles, playerKey, playerPartition, requireSelectablePlayers, rosterProfile,
+} from '../catalog/players.js';
 import { metadata, profile } from '../catalog/projections.js';
 import { isIndexRefreshAudit } from './index-refresh.js';
 import type { IndexRefreshAudit } from './index-refresh.js';
@@ -113,10 +115,16 @@ export class TableWorkspaceStore {
     private readonly allowed: CatalogPermission,
   ) {}
 
+  /** Organizer-only profile reads. A deleted player an event already lists still reads, marked archived. */
   private async profiles(identity: AccountIdentity, playerIds: readonly string[]): Promise<readonly PlayerProfile[]> {
+    requireManager(identity, this.allowed);
     const profiles: PlayerProfile[] = [];
     for (let index = 0; index < playerIds.length; index += 16) {
-      profiles.push(...await Promise.all(playerIds.slice(index, index + 16).map((id) => this.players.get(identity, id))));
+      profiles.push(...await Promise.all(playerIds.slice(index, index + 16).map(async (id) => {
+        const row = await optionalRow(this.table, playerPartition, playerKey(id));
+        if (!row) throw new ApiError(404, 'PLAYER_NOT_FOUND');
+        return rosterProfile(row, id);
+      })));
     }
     return profiles;
   }
@@ -826,6 +834,7 @@ export class TableWorkspaceStore {
     }
     const profiles = publicQuick ? await currentRosterProfiles(this.table, input.playerIds) : await this.profiles(identity, input.playerIds);
     const previousRoster = new Map(previous.roster.map((player) => [player.playerId, player]));
+    requireSelectablePlayers(profiles, new Set(previousRoster.keys()));
     const roster = profiles.map((player) => ({
       playerId: player.id,
       displayName: previousRoster.get(player.id)?.displayName ?? player.displayName,

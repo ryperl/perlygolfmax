@@ -11,6 +11,8 @@ import type {
   IndexObservation, ManualIndexInput, PlayerCatalogPage, PlayerIndexHistory, PlayerProfile, TeeProfile,
 } from '../domain/catalog';
 import { createPrivateRequest } from './private-request';
+import { isPlayerDeletionResult } from '../contracts/player-removal';
+import type { PlayerDeletionResult } from '../domain/player-removal';
 
 export interface CatalogClient {
   readonly courses: (signal: AbortSignal, cursor?: string) => Promise<CourseCatalogPage>;
@@ -27,6 +29,15 @@ export interface CatalogClient {
   readonly renamePlayer: (player: PlayerProfile, displayName: string, signal: AbortSignal) => Promise<PlayerProfile>;
   readonly history: (playerId: string, signal: AbortSignal, cursor?: string) => Promise<PlayerIndexHistory>;
   readonly recordIndex: (player: PlayerProfile, observation: ManualIndexInput, requestId: string, signal: AbortSignal) => Promise<PlayerProfile>;
+  /** Hides the player from new round selection. Rounds that already use the player are unchanged. */
+  readonly archivePlayer: (player: PlayerProfile, requestId: string, signal: AbortSignal) => Promise<PlayerProfile>;
+  readonly restorePlayer: (player: PlayerProfile, requestId: string, signal: AbortSignal) => Promise<PlayerProfile>;
+  /**
+   * Starts or continues deleting an archived player. Send the same player, confirmation and
+   * request ID again until the result is `deleted` or `in-use`.
+   */
+  readonly deletePlayer: (player: PlayerProfile, confirmation: string, requestId: string,
+    signal: AbortSignal) => Promise<PlayerDeletionResult>;
 }
 
 export type { ManualIndexInput } from '../domain/catalog';
@@ -59,7 +70,27 @@ export function createCatalogClient(apiUrl: string, getToken: () => Promise<stri
     } while (cursor);
     throw new Error('The requested initial observation was not confirmed. Your draft is kept. Refresh saved data before retrying.');
   }
+  async function changeArchive(action: 'archive' | 'restore', player: PlayerProfile, requestId: string, signal: AbortSignal) {
+    requireValid(isUuid(player.id) && isEventRevision(player.etag) && isUuid(requestId));
+    const value = await request(`organizer/players/${encodeURIComponent(player.id)}/${action}`, signal, {
+      method: 'POST', body: {}, etag: player.etag, requestId,
+    });
+    if (!isPlayerProfile(value) || value.id !== player.id) throw new Error('Invalid player response. Refresh the catalog before retrying.');
+    return value;
+  }
   return {
+    archivePlayer: (player, requestId, signal) => changeArchive('archive', player, requestId, signal),
+    restorePlayer: (player, requestId, signal) => changeArchive('restore', player, requestId, signal),
+    async deletePlayer(player, confirmation, requestId, signal) {
+      requireValid(isUuid(player.id) && isEventRevision(player.etag) && isUuid(requestId) && confirmation === player.displayName);
+      const value = await request(`organizer/players/${encodeURIComponent(player.id)}/delete`, signal, {
+        method: 'POST', body: { confirmation }, etag: player.etag, requestId,
+      });
+      if (!isPlayerDeletionResult(value) || value.playerId !== player.id || value.requestId !== requestId) {
+        throw new Error('Deletion was not confirmed. Retry the same deletion.');
+      }
+      return value;
+    },
     async courses(signal, cursor) {
       const value = await request(pagePath('catalog/courses', cursor), signal);
       if (!isCourseCatalogPage(value)) throw new Error('Invalid course catalog response.');

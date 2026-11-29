@@ -417,4 +417,66 @@ describe('manager player catalog', () => {
     expect(vi.mocked(client.history).mock.calls[1]?.[1].aborted).toBe(true);
     await act(async () => { finish?.({ observations: [] }); await response; });
   });
+
+  it('lists players who share a name as possible duplicates and marks archived ones', async () => {
+    const client = fakeCatalog();
+    const twins = [
+      { ...player, id: fictionalId(11), displayName: 'Fictional Twin', createdAt: '2026-01-01T00:00:00Z' },
+      { ...player, id: fictionalId(12), displayName: 'fictional twin', createdAt: '2026-02-01T00:00:00Z',
+        archivedAt: '2026-02-02T00:00:00Z' },
+      { ...player, id: fictionalId(13), displayName: 'Fictional Single' },
+    ];
+    vi.mocked(client.players).mockResolvedValueOnce({ players: twins });
+    const user = userEvent.setup();
+    render(<PlayersCatalog client={client} />);
+    await user.click(await screen.findByText('Possible duplicates (1 name)'));
+    const group = screen.getByRole('list', { name: 'Players named Fictional Twin' });
+    expect(within(group).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(group).getByText('Archived')).toBeVisible();
+    await user.click(within(group).getByRole('button', { name: 'Edit fictional twin created 2026-02-01' }));
+    expect(await screen.findByRole('heading', { name: 'Edit saved player: fictional twin' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Restore player' })).toBeVisible();
+  });
+
+  it('moves focus to search after a player is deleted and keeps the editor tabs locked while removal runs', async () => {
+    const client = fakeCatalog();
+    const archived = { ...player, archivedAt: '2026-01-02T00:00:00Z' };
+    vi.mocked(client.players).mockResolvedValueOnce({ players: [archived] });
+    let finish: ((result: Awaited<ReturnType<typeof client.deletePlayer>>) => void) | undefined;
+    vi.mocked(client.deletePlayer).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const user = userEvent.setup();
+    render(<PlayersCatalog client={client} />);
+    await user.click(await screen.findByRole('button', { name: `Edit ${archived.displayName}` }));
+    await user.click(await screen.findByRole('button', { name: `Permanently delete ${archived.displayName}` }));
+    await user.type(screen.getByLabelText(`Type ${archived.displayName} to confirm`), archived.displayName);
+    await user.click(screen.getByRole('button', { name: 'Permanently delete player' }));
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'History' })).toBeDisabled(); });
+    act(() => { finish?.({ playerId: archived.id, requestId: fictionalId(990), state: 'deleted', checked: 1 }); });
+    await waitFor(() => { expect(screen.getByRole('searchbox', { name: 'Search players' })).toHaveFocus(); });
+    // Role queries skip the hidden create form, so this is the status line organizers actually see.
+    const confirmed = screen.getAllByRole('status').filter((status) => status.textContent === 'Player permanently deleted.');
+    expect(confirmed).toHaveLength(1);
+    expect(confirmed[0]).toBeVisible();
+    expect(screen.queryByRole('heading', { name: archived.displayName })).not.toBeInTheDocument();
+  });
+
+  it('asks before closing the editor or switching players while a deletion is unconfirmed', async () => {
+    const client = fakeCatalog();
+    const archived = { ...player, archivedAt: '2026-01-02T00:00:00Z' };
+    const other = fictionalPlayers[1];
+    if (!other) throw new Error('Missing fictional player.');
+    vi.mocked(client.players).mockResolvedValueOnce({ players: [archived, other] });
+    vi.mocked(client.deletePlayer).mockRejectedValue(new Error('Fictional lost acknowledgement'));
+    const user = userEvent.setup();
+    render(<PlayersCatalog client={client} />);
+    await user.click(await screen.findByRole('button', { name: `Edit ${archived.displayName}` }));
+    await user.click(await screen.findByRole('button', { name: `Permanently delete ${archived.displayName}` }));
+    await user.type(screen.getByLabelText(`Type ${archived.displayName} to confirm`), archived.displayName);
+    await user.click(screen.getByRole('button', { name: 'Permanently delete player' }));
+    await screen.findByRole('button', { name: 'Retry deletion' });
+    await waitFor(() => { expect(screen.getByRole('button', { name: `Edit ${other.displayName}` })).toBeDisabled(); });
+    await user.click(screen.getByRole('button', { name: 'Close player editor' }));
+    expect(screen.getByText(/Discard local edits and close\?/)).toBeVisible();
+  });
 });
+

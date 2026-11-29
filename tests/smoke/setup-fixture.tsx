@@ -48,6 +48,7 @@ const catalog: CatalogClient = {
   players: () => Promise.resolve({ players }), version: () => Promise.resolve(version), player: unavailable, refreshEventIndex: unavailable,
   beginImport: unavailable, importStatus: unavailable, uploadProfile: unavailable, publish: unavailable,
   createPlayer: unavailable, renamePlayer: unavailable, history: unavailable, recordIndex: unavailable,
+  archivePlayer: unavailable, restorePlayer: unavailable, deletePlayer: unavailable,
 };
 let revision = 1;
 const setup: SetupClient = {

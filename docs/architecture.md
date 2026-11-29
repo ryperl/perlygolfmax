@@ -174,7 +174,7 @@ Each folder under `api/src/` owns one area and usually has a `handlers.ts`
 | Area | Covers |
 | ---- | ------ |
 | `events/` | Event directory, creation, status changes |
-| `setup/`, `catalog/` | Round setup, courses and player catalogs |
+| `setup/`, `catalog/` | Round setup, course and player catalogs, removal |
 | `scoring/` | Cards, per-hole writes, games, KP, leaderboards |
 | `corrections/` | Owner input corrections for started rounds |
 | `purse/` | Purse plans and calculated winnings |
@@ -295,8 +295,8 @@ Several callers share the same routes, each with its own narrow authority:
 - **Quick-round collaborators** may also edit setup, gated on the stored
   Quick-round policy.
 - **Event owners** manage their events through organizer sign-in.
-- **The bootstrapped organizer** also manages global catalogs, archive
-  summaries and permanent deletion.
+- **The bootstrapped organizer** also manages global catalogs (including
+  player archive and deletion), archive summaries and permanent deletion.
 - **Legacy account players and tester links** keep their narrower historical
   scopes.
 

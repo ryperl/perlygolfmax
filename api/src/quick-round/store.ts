@@ -3,7 +3,9 @@ import type { TableClient } from '@azure/data-tables';
 import type { EventSetupInput } from '../../../src/domain/setup.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { QuickCourse, QuickCourseVersion, QuickPage, QuickPlayerPage } from '../../../src/domain/quick-round.js';
-import { TablePlayerCatalog } from '../catalog/players.js';
+import {
+  TablePlayerCatalog, archivedAt, currentRosterProfiles, isDeletedPlayerRow, requireSelectablePlayers,
+} from '../catalog/players.js';
 import { isCourseCatalogEntry, isCourseId, isPlayerProfile, isVersionId } from '../../../src/contracts/catalog.js';
 import { isEventSetupInput } from '../../../src/contracts/setup.js';
 import { isEventRevision, isRecord, isUuid } from '../../../src/contracts/events.js';
@@ -29,7 +31,9 @@ export class TableQuickRoundStore {
 
   async players(cursor?: string): Promise<QuickPlayerPage> {
     const result = await page(this.table, odata`PartitionKey eq ${'catalog:players'} and RowKey ge ${'player:'} and RowKey lt ${'player;'}`, cursor);
-    const items = result.rows.map((row) => {
+    // Archived and deleted players are hidden from selection; rounds that use them read names elsewhere.
+    const selectable = result.rows.filter((row) => !isDeletedPlayerRow(row) && archivedAt(row) === undefined);
+    const items = selectable.map((row) => {
       const player = decode(row.content, isPlayerProfile);
       if (row.partitionKey !== 'catalog:players' || row.rowKey !== `player:${player.id}`) throw new ApiError(503, 'INVALID_STORED_CATALOG');
       return { id: player.id, displayName: player.displayName, handicapIndexValue: player.currentIndex?.value ?? null };
@@ -73,6 +77,11 @@ export class TableQuickRoundStore {
   async create(eventId: string, input: unknown) {
     if (!isUuid(eventId)) throw new ApiError(400, 'INVALID_REQUEST_ID');
     this.validate(input);
+    // Checked before the event header exists: a rejected first save must not bind this round to its draft.
+    // A retried create for a round that already exists replays as before.
+    if (!await optionalRow(this.table, eventId, 'event')) {
+      requireSelectablePlayers(await currentRosterProfiles(this.table, input.playerIds), new Set());
+    }
     const hash = digest(input);
     try {
       await this.table.createEntity({ partitionKey: eventId, rowKey: 'event', name: input.name,

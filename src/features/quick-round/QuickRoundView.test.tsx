@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuickPage, QuickPlayer } from '../../domain/quick-round';
 import { fictionalCourse, fictionalId, fictionalVersion } from '../../client/catalog.test-support';
 import { EventChangedError } from '../../client/events';
+import { ArchivedPlayersError } from '../../client/private-request';
 import { gameResult } from '../../client/scoring.test-support';
 import { stablefordPoints } from '../../domain/stableford';
 import { QuickRoundView } from './QuickRoundView';
@@ -128,6 +129,16 @@ describe('public Quick round controller', () => {
     expect(vi.mocked(source.client.create).mock.calls[1]?.[1]).toEqual(vi.mocked(source.client.create).mock.calls[0]?.[1]);
   });
 
+  it('still names an archived golfer already on a saved round, though the directory leaves them out', async () => {
+    const source = quickSource();
+    // Fictional Player 1 is on the saved roster but archived, so the directory omits them.
+    vi.mocked(source.client.players).mockResolvedValue({ items: [2, 3, 4].map((number) => ({
+      id: fictionalId(number), displayName: `Fictional Player ${String(number)}`, handicapIndexValue: '8.0' })) });
+    render(<QuickRoundView client={source.client} scores={source.scores} eventId={source.workspace.event.id} />);
+    expect(await screen.findByText('Fictional Player 1')).toBeVisible();
+    expect(screen.queryByText('Saved golfer')).not.toBeInTheDocument();
+  });
+
   it('does not expose public creation for an older directory capability response', async () => {
     const source = quickSource();
     render(<QuickRoundView client={{ ...source.client, createPlayer: vi.fn() }} scores={source.scores} />);
@@ -157,6 +168,23 @@ describe('public Quick round controller', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to round setup' }));
     expect(screen.getByLabelText('Group 1 starting hole')).toHaveValue('7');
   });
+  it('names a golfer archived since the page loaded and lets the corrected draft save as a new attempt', async () => {
+    const source = quickSource();
+    vi.mocked(source.client.create).mockRejectedValueOnce(new ArchivedPlayersError([fictionalId(1)]));
+    render(<QuickRoundView {...source} />);
+    await choose();
+    fireEvent.click(screen.getByRole('button', { name: 'Add games' }));
+    expect(await screen.findByText(/^Fictional Player 1 was archived by the organizer/)).toBeVisible();
+    // Nothing was written, so the draft stays editable and no retry of the refused attempt is offered.
+    expect(screen.getByLabelText('Round / event name')).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Retry Add games' })).not.toBeInTheDocument();
+    // The corrected first save uses a fresh round ID, so nothing staged under the refused one can clash.
+    fireEvent.click(screen.getByRole('button', { name: 'Add games' }));
+    await waitFor(() => { expect(source.client.create).toHaveBeenCalledTimes(2); });
+    const [refused, corrected] = vi.mocked(source.client.create).mock.calls;
+    expect(corrected?.[0]).not.toBe(refused?.[0]);
+  });
+
   it('retries Add games with the same setup identity and waits for scoring context before opening the editor', async () => {
     const source = quickSource();
     vi.mocked(source.client.create).mockRejectedValueOnce(new Error('Fictional interrupted setup'));

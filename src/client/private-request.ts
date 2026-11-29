@@ -16,6 +16,37 @@ export class PrivateRequestError extends Error {
   }
 }
 
+/**
+ * The save named golfers the organizer archived since the page loaded. It was refused before
+ * any write, so the draft can be fixed by removing them and saved again as a new attempt.
+ */
+export class ArchivedPlayersError extends Error {
+  constructor(readonly playerIds: readonly string[]) {
+    super('A golfer added to this round has been archived by the organizer. Remove them and save again.');
+    this.name = 'ArchivedPlayersError';
+  }
+
+  /** Names the archived golfers, using whatever names the page already has loaded. */
+  describe(nameOf: (playerId: string) => string | undefined): string {
+    const names = this.playerIds.map((id) => nameOf(id) ?? 'A golfer');
+    const listed = names.join(', ');
+    const one = names.length === 1;
+    return `${listed} ${one ? 'was' : 'were'} archived by the organizer and can't be added. `
+      + `Remove ${one ? 'them' : 'these golfers'} from the round, or ask the organizer to restore them, `
+      + 'then save again. Your other changes are kept.';
+  }
+}
+
+/** The archived golfer IDs from a `PLAYER_ARCHIVED` refusal, or undefined for any other conflict. */
+async function archivedPlayerIds(response: Response): Promise<readonly string[] | undefined> {
+  if (!response.headers.get('content-type')?.startsWith('application/json')) return undefined;
+  let failure: unknown;
+  try { failure = await response.json(); } catch { return undefined; }
+  if (!isRecord(failure) || failure.code !== 'PLAYER_ARCHIVED' || !Array.isArray(failure.playerIds)) return undefined;
+  const ids = failure.playerIds.filter((id): id is string => typeof id === 'string');
+  return ids.length === failure.playerIds.length ? ids : undefined;
+}
+
 function retryAfterSeconds(header: string | null): number | undefined {
   if (header === null) return undefined;
   const value = header.trim();
@@ -79,6 +110,8 @@ export function createPrivateRequest(apiUrl: string, getToken: () => Promise<str
       if (isRecord(failure) && failure.code === 'SKINS_FOURSOME_REQUIRED') throw new PrivateRequestError(400,
         'Skins carryovers require the entire round to be one saved foursome. Turn carryovers off or change round setup. Your draft is retained.');
     }
+    const archived = response.status === 409 ? await archivedPlayerIds(response) : undefined;
+    if (archived) throw new ArchivedPlayersError(archived);
     if (response.status === 409) throw new EventChangedError('This data changed. Refresh before approving and retrying. Your draft was preserved.');
     if (!response.ok) throw new PrivateRequestError(response.status, response.status === 403
       ? 'You do not have permission for this operation. Nothing was confirmed saved.'

@@ -95,6 +95,9 @@ function createFictionalCatalog(): CatalogClient {
         histories.set(player.id, [observation, ...(histories.get(player.id) ?? [])]);
         return Promise.resolve(updated);
       },
+      archivePlayer: () => Promise.reject(new Error('Fictional archive unavailable')),
+      restorePlayer: () => Promise.reject(new Error('Fictional restore unavailable')),
+      deletePlayer: () => Promise.reject(new Error('Fictional deletion unavailable')),
     };
 }
 

@@ -1,7 +1,7 @@
 import type { HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
 import { isEventRevision, isRecord, isUuid } from '../../../src/contracts/events.js';
 import { maximumEventSetupBytes } from '../../../src/domain/setup.js';
-import { ApiError } from '../errors.js';
+import { ApiError, errorBody } from '../errors.js';
 import { failureDiagnostics } from '../diagnostics.js';
 import { readCursor, readJson, response } from '../http.js';
 import { privateReadResponse } from '../private-transport.js';
@@ -60,7 +60,7 @@ export function createQuickRoundHandler(resolve: () => QuickRoundApi, action: Qu
       const code = error instanceof ApiError ? error.code : 'SERVICE_UNAVAILABLE';
       if (status >= 500) context.error('Quick round API failed', { code, action, status, invocationId: context.invocationId, ...failureDiagnostics(error) });
       else context.warn('Quick round API rejected', { code, action, status, invocationId: context.invocationId });
-      return response(status, { code });
+      return response(status, errorBody(error, code));
     }
   };
 }
