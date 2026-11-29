@@ -965,7 +965,9 @@ Archive state is the row's `archivedAt` column, not the stored profile content.
 Organizer catalog reads return it as optional `archivedAt`; older clients ignore
 it. Quick player pages omit archived and deleted players. Setup saves (Quick and
 ordinary) refuse an archived player who is not already on that event's roster
-with `409 PLAYER_ARCHIVED`, so existing events keep saving.
+with `409 PLAYER_ARCHIVED` and the archived `playerIds`, so the page can name
+them; existing events keep saving. A first Quick save checks this before
+creating the event header, so a refused draft does not bind the round.
 
 Delete requires an archived player (`409 ARCHIVE_BEFORE_DELETION` otherwise).
 The first request claims the row for its request ID; resend the identical request

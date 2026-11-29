@@ -68,6 +68,18 @@ function archiveNotice(wasArchived: boolean, nowArchived: boolean): string {
   return 'Player restored. They can be picked for new rounds again.';
 }
 
+interface ArchiveAttempt {
+  readonly action: 'archive' | 'restore';
+  readonly player: PlayerProfile;
+  readonly requestId: string;
+}
+
+function archiveButtonLabel(attempt: ArchiveAttempt | undefined, archived: boolean): string {
+  if (attempt?.action === 'archive') return 'Retry archive';
+  if (attempt?.action === 'restore') return 'Retry restore';
+  return archived ? 'Restore player' : 'Archive player';
+}
+
 interface PlayerRemovalProps {
   readonly client: CatalogClient;
   readonly player: PlayerProfile;
@@ -93,7 +105,9 @@ export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, 
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [deletionRunning, setDeletionRunning] = useState(false);
   const busy = archiveBusy || deletionRunning;
-  const [archiveUnconfirmed, setArchiveUnconfirmed] = useState(false);
+  // A sent archive or restore, kept unchanged until confirmed so a retry replays exactly it.
+  const [archiveAttempt, setArchiveAttempt] = useState<ArchiveAttempt>();
+  const archiveUnconfirmed = archiveAttempt !== undefined;
   const [deletionPending, setDeletionPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -102,26 +116,25 @@ export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, 
   useEffect(() => { onBusy(busy); }, [busy, onBusy]);
   const pending = archiveUnconfirmed || deletionPending;
   useEffect(() => { onPendingChange?.(pending); }, [pending, onPendingChange]);
-  // One request identity per archive state, so a retry after a lost acknowledgement replays it.
-  const [archiveRequest, setArchiveRequest] = useState(() => crypto.randomUUID());
   const archived = player.archivedAt !== undefined;
 
   async function changeArchive() {
     if (busy) return;
+    const attempt = archiveAttempt ?? { action: archived ? 'restore' : 'archive', player, requestId: crypto.randomUUID() };
+    setArchiveAttempt(attempt);
     const abort = new AbortController();
     controller.current = abort;
     setArchiveBusy(true); setError(''); setNotice('');
     try {
-      const updated = archived
-        ? await client.restorePlayer(player, archiveRequest, abort.signal)
-        : await client.archivePlayer(player, archiveRequest, abort.signal);
+      const updated = attempt.action === 'restore'
+        ? await client.restorePlayer(attempt.player, attempt.requestId, abort.signal)
+        : await client.archivePlayer(attempt.player, attempt.requestId, abort.signal);
       if (abort.signal.aborted) return;
-      setArchiveRequest(crypto.randomUUID());
-      setArchiveUnconfirmed(false);
-      setNotice(archiveNotice(archived, updated.archivedAt !== undefined));
+      setArchiveAttempt(undefined);
+      setNotice(archiveNotice(attempt.action === 'restore', updated.archivedAt !== undefined));
       onChanged(updated);
     } catch (failure) {
-      if (!abort.signal.aborted) { setError(failureMessage(failure)); setArchiveUnconfirmed(true); }
+      if (!abort.signal.aborted) setError(failureMessage(failure));
     } finally {
       if (!abort.signal.aborted) setArchiveBusy(false);
     }
@@ -132,7 +145,7 @@ export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, 
     <p className="catalog-hint">{archiveHint(player)}</p>
     <button type="button" className="catalog-secondary" disabled={disabled || busy}
       onClick={() => { void changeArchive(); }}>
-      {archived ? 'Restore player' : 'Archive player'}</button>
+      {archiveButtonLabel(archiveAttempt, archived)}</button>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {archived && <PlayerDeletion client={client} player={player} disabled={disabled || busy} pacing={pacing}
@@ -163,6 +176,7 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onChanged, onDel
   const [confirmation, setConfirmation] = useState('');
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<PlayerDeletionResult>();
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [error, setError] = useState('');
   // The player as it was when deletion started: retries must send the same revision and request ID.
   const [started, setStarted] = useState<{ readonly player: PlayerProfile; readonly requestId: string }>();
@@ -248,6 +262,14 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onChanged, onDel
   function cancel() {
     controller.current?.abort();
     setOpen(false); setConfirmation(''); setStarted(undefined); setResult(undefined); setError('');
+    setConfirmDiscard(false);
+  }
+
+  /** A sent deletion that was neither refused nor confirmed may already have happened on the server. */
+  const unconfirmed = started !== undefined && !refused;
+  function requestCancel() {
+    if (unconfirmed) setConfirmDiscard(true);
+    else cancel();
   }
 
   function submitLabel(): string {
@@ -287,7 +309,15 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onChanged, onDel
         {submitLabel()}</button>}
       {refused && <button type="button" disabled={running || disabled}
         onClick={checkAgain}>Check again</button>}
-      {!running && <button type="button" onClick={cancel}>Cancel deletion</button>}
+      {!running && !confirmDiscard && <button type="button" onClick={requestCancel}>Cancel deletion</button>}
     </div>
+    {confirmDiscard && <div className="catalog-confirm" role="alert">
+      <p>This deletion was sent but not confirmed, so the player may already be deleted. Cancelling cannot undo
+        that. Retry deletion to find out for sure.</p>
+      <div className="catalog-toolbar">
+        <button type="button" onClick={() => { setConfirmDiscard(false); }}>Keep deletion</button>
+        <button type="button" onClick={cancel}>Discard and cancel</button>
+      </div>
+    </div>}
   </form>;
 }

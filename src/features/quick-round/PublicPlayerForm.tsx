@@ -32,6 +32,7 @@ export function PublicPlayerForm({ create, disabled, available = true, savedPlay
   const created = useRef(onCreated);
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
   const title = useId();
   const dirty = open && (name !== '' || index !== '' || Boolean(attempt));
   const entriesLocked = Boolean(attempt) && !knownRejected;
@@ -42,6 +43,14 @@ export function PublicPlayerForm({ create, disabled, available = true, savedPlay
   useLayoutEffect(() => { created.current = onCreated; }, [onCreated]);
   useEffect(() => { onBlockingChange(blocked); return () => { onBlockingChange(false); }; }, [blocked, onBlockingChange]);
   useEffect(() => { if (open) heading.current?.focus(); }, [open]);
+  // The trigger is disabled while the form is open (and briefly after, until the round view
+  // unblocks), so focus returns once it can actually take it.
+  useEffect(() => {
+    const button = trigger.current;
+    if (open || !returnFocus.current || !button || button.disabled || button.hidden) return;
+    returnFocus.current = false;
+    button.focus();
+  }, [open, disabled, available]);
   useEffect(() => () => { pending.current?.abort(); }, []);
   useEffect(() => {
     if (!dirty) return;
@@ -66,7 +75,7 @@ export function PublicPlayerForm({ create, disabled, available = true, savedPlay
   function close() {
     setOpen(false); setName(''); setIndex(''); setAttempt(undefined); setKnownRejected(false); setError(''); setConfirmClose(false);
     setDifferentGolfer(false);
-    trigger.current?.focus();
+    returnFocus.current = true;
   }
   async function submit() {
     if (!create || !attempt && (disabled || !available) || pending.current || needsDifferentGolfer) return;

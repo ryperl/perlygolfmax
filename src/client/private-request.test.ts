@@ -1,9 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createPrivateRequest, PrivateRequestError } from './private-request';
+import { ArchivedPlayersError, createPrivateRequest, PrivateRequestError } from './private-request';
+import { EventChangedError } from './events';
 
 afterEach(() => { vi.useRealTimers(); });
 
 describe('private catalog/setup transport', () => {
+  it('names archived golfers from a PLAYER_ARCHIVED refusal instead of reporting a generic conflict', async () => {
+    const archivedId = '00000000-0000-4000-8000-000000000071';
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify({ code: 'PLAYER_ARCHIVED', playerIds: [archivedId] }),
+      { status: 409, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'EVENT_CHANGED' }),
+        { status: 409, headers: { 'Content-Type': 'application/json' } }));
+    const request = createPrivateRequest('https://fictional.example.test/api', () => Promise.resolve('fictional'), send);
+    const write = { method: 'PUT' as const, body: {}, requestId: 'fictional-operation' };
+    const refused = await request('events/fictional/workspace', new AbortController().signal, write).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(ArchivedPlayersError);
+    if (!(refused instanceof ArchivedPlayersError)) throw new Error('Expected an archived-player refusal');
+    expect(refused.playerIds).toEqual([archivedId]);
+    expect(refused.describe(() => 'Fictional Archived Golfer')).toMatch(/^Fictional Archived Golfer was archived by the organizer/);
+    await expect(request('events/fictional/workspace', new AbortController().signal, write)).rejects.toBeInstanceOf(EventChangedError);
+  });
   it('surfaces the authoritative one-foursome Skins rejection without losing or retrying setup intent', async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ code: 'SKINS_FOURSOME_REQUIRED' }),
       { status: 400, headers: { 'Content-Type': 'application/json' } }));

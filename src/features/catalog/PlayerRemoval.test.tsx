@@ -231,5 +231,43 @@ describe('player archive and deletion panel', () => {
     await new Promise((resolve) => { setTimeout(resolve, 0); });
     expect(onChanged).not.toHaveBeenCalled();
   });
+
+  it('retries an unconfirmed archive with the same action, player revision and request ID after a refresh', async () => {
+    const client = fakeCatalog();
+    vi.mocked(client.archivePlayer).mockRejectedValueOnce(new Error('Fictional lost acknowledgement'))
+      .mockResolvedValueOnce(archived);
+    const onPendingChange = vi.fn();
+    const props = { client, disabled: false, onChanged: vi.fn(), onDeleted: vi.fn(), onBusy: vi.fn(), onPendingChange,
+      pacing: instant };
+    const view = render(<PlayerRemoval {...props} player={active} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Archive player' }));
+    const retry = await screen.findByRole('button', { name: 'Retry archive' });
+    expect(onPendingChange).toHaveBeenLastCalledWith(true);
+    // A refresh hands in the player as it is now (already archived) with a newer revision.
+    view.rerender(<PlayerRemoval {...props} player={{ ...archived, etag: 'player-v7' }} />);
+    expect(screen.getByRole('button', { name: 'Retry archive' })).toBe(retry);
+    await waitFor(() => { expect(retry).toBeEnabled(); });
+    fireEvent.click(retry);
+    await waitFor(() => { expect(onPendingChange).toHaveBeenLastCalledWith(false); });
+    const [first, second] = vi.mocked(client.archivePlayer).mock.calls;
+    expect(second?.[0]).toBe(active);
+    expect(second?.[1]).toBe(first?.[1]);
+    expect(client.restorePlayer).not.toHaveBeenCalled();
+  });
+
+  it('asks before cancelling a deletion that was sent but not confirmed', async () => {
+    const client = fakeCatalog();
+    vi.mocked(client.deletePlayer).mockRejectedValueOnce(new Error('Fictional lost acknowledgement'));
+    renderRemoval(archived, client);
+    confirmDeletion();
+    await screen.findByRole('button', { name: 'Retry deletion' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel deletion' }));
+    expect(screen.getByText(/may already be deleted/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep deletion' }));
+    expect(screen.getByRole('button', { name: 'Retry deletion' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel deletion' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard and cancel' }));
+    expect(screen.getByRole('button', { name: `Permanently delete ${active.displayName}` })).toBeVisible();
+  });
 });
 

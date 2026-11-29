@@ -8,7 +8,8 @@ import { TablePlayerCatalog } from '../catalog/players.js';
 import { TableWorkspaceStore } from '../setup/store.js';
 import { TableScoreStore } from '../scoring/store.js';
 import { privateContent } from '../private-values.js';
-import { ApiError } from '../errors.js';
+import { ApiError, ArchivedPlayersError, errorBody } from '../errors.js';
+import { TablePlayerRemoval } from '../catalog/player-removal.js';
 import { isEventWorkspace } from '../../../src/contracts/setup.js';
 import { isGameWriteResult, isRoundScores } from '../../../src/contracts/scoring.js';
 import { isQuickCourse, isQuickCourseVersion, isQuickPage, isQuickPlayerPage } from '../../../src/contracts/quick-round.js';
@@ -31,6 +32,21 @@ async function fixture() {
 }
 
 describe('public Quick round authority and persistence', () => {
+  it('refuses a newly added archived golfer by ID, before a first save binds the round', async () => {
+    const f = await fixture();
+    const player = await f.quick.createPlayer(identifier(8410), { displayName: 'Fictional Archived Entrant', handicapIndexValue: '3' });
+    const players = new TablePlayerCatalog(f.table, () => true);
+    const removal = new TablePlayerRemoval(f.table, () => true);
+    await removal.archive(creator, player.id, (await players.get(creator, player.id)).etag, identifier(8411));
+    const input = { ...f.input, playerIds: [player.id], rounds: f.input.rounds.map((round) => ({
+      ...round, groups: [{ number: 1, playerIds: [player.id] }],
+    })) };
+    await expect(f.quick.create(f.id, input)).rejects.toMatchObject({ code: 'PLAYER_ARCHIVED', playerIds: [player.id] });
+    // No event header was created, so the round can still be created from a corrected draft.
+    await expect(f.table.getEntity(f.id, 'event')).rejects.toMatchObject({ statusCode: 404 });
+    expect(errorBody(new ArchivedPlayersError([player.id]), 'PLAYER_ARCHIVED')).toEqual({ code: 'PLAYER_ARCHIVED', playerIds: [player.id] });
+  });
+
   it('reuses public-created shared players and captures their manually entered HI without granting roster unlock', async () => {
     const f = await fixture();
     const player = await f.quick.createPlayer(identifier(8400), { displayName: 'Fictional Shared Entrant', handicapIndexValue: '+0.5' });

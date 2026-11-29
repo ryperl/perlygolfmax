@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CatalogClient } from '../../client/catalog';
 import { EventChangedError, SessionExpiredError } from '../../client/events';
-import { PrivateRequestError } from '../../client/private-request';
+import { ArchivedPlayersError, PrivateRequestError } from '../../client/private-request';
 import type { ScoresClient } from '../../client/scoring';
 import type { SetupClient } from '../../client/setup';
 import { isEventSetupInput } from '../../contracts/setup';
@@ -164,6 +164,10 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
       if (!controller.signal.aborted) {
         if (failure instanceof SessionExpiredError || failure instanceof PrivateRequestError && [401, 403, 404].includes(failure.status)) {
           denyAccess(failure, failure instanceof SessionExpiredError || failure.status === 401);
+          return;
+        }
+        if (failure instanceof ArchivedPlayersError) {
+          setNotice(failure.describe((id) => players?.find((player) => player.id === id)?.displayName));
           return;
         }
         setNotice(failure instanceof Error ? failure.message : 'Save failed. Draft preserved; nothing was confirmed saved.');

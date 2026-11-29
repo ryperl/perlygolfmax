@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuickPage, QuickPlayer } from '../../domain/quick-round';
 import { fictionalCourse, fictionalId, fictionalVersion } from '../../client/catalog.test-support';
 import { EventChangedError } from '../../client/events';
+import { ArchivedPlayersError } from '../../client/private-request';
 import { gameResult } from '../../client/scoring.test-support';
 import { stablefordPoints } from '../../domain/stableford';
 import { QuickRoundView } from './QuickRoundView';
@@ -167,6 +168,18 @@ describe('public Quick round controller', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to round setup' }));
     expect(screen.getByLabelText('Group 1 starting hole')).toHaveValue('7');
   });
+  it('names a golfer archived since the page loaded and lets the corrected draft save as a new attempt', async () => {
+    const source = quickSource();
+    vi.mocked(source.client.create).mockRejectedValueOnce(new ArchivedPlayersError([fictionalId(1)]));
+    render(<QuickRoundView {...source} />);
+    await choose();
+    fireEvent.click(screen.getByRole('button', { name: 'Add games' }));
+    expect(await screen.findByText(/^Fictional Player 1 was archived by the organizer/)).toBeVisible();
+    // Nothing was written, so the draft stays editable and no retry of the refused attempt is offered.
+    expect(screen.getByLabelText('Round / event name')).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Retry Add games' })).not.toBeInTheDocument();
+  });
+
   it('retries Add games with the same setup identity and waits for scoring context before opening the editor', async () => {
     const source = quickSource();
     vi.mocked(source.client.create).mockRejectedValueOnce(new Error('Fictional interrupted setup'));

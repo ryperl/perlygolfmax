@@ -3,7 +3,9 @@ import type { TableClient } from '@azure/data-tables';
 import type { EventSetupInput } from '../../../src/domain/setup.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { QuickCourse, QuickCourseVersion, QuickPage, QuickPlayerPage } from '../../../src/domain/quick-round.js';
-import { TablePlayerCatalog, archivedAt, isDeletedPlayerRow } from '../catalog/players.js';
+import {
+  TablePlayerCatalog, archivedAt, currentRosterProfiles, isDeletedPlayerRow, requireSelectablePlayers,
+} from '../catalog/players.js';
 import { isCourseCatalogEntry, isCourseId, isPlayerProfile, isVersionId } from '../../../src/contracts/catalog.js';
 import { isEventSetupInput } from '../../../src/contracts/setup.js';
 import { isEventRevision, isRecord, isUuid } from '../../../src/contracts/events.js';
@@ -75,6 +77,11 @@ export class TableQuickRoundStore {
   async create(eventId: string, input: unknown) {
     if (!isUuid(eventId)) throw new ApiError(400, 'INVALID_REQUEST_ID');
     this.validate(input);
+    // Checked before the event header exists: a rejected first save must not bind this round to its draft.
+    // A retried create for a round that already exists replays as before.
+    if (!await optionalRow(this.table, eventId, 'event')) {
+      requireSelectablePlayers(await currentRosterProfiles(this.table, input.playerIds), new Set());
+    }
     const hash = digest(input);
     try {
       await this.table.createEntity({ partitionKey: eventId, rowKey: 'event', name: input.name,

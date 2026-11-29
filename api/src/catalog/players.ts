@@ -9,7 +9,7 @@ import { isUuid } from '../../../src/contracts/events.js';
 import { isPublicPlayerInput, isQuickPlayer } from '../../../src/contracts/quick-round.js';
 import type { QuickPlayer } from '../../../src/domain/quick-round.js';
 import { defaultManualIndex } from '../../../src/domain/manual-index.js';
-import { ApiError } from '../errors.js';
+import { ApiError, ArchivedPlayersError } from '../errors.js';
 import { canonical, decode, digest, isConflict, optionalRow, page, revision, transaction } from './entities.js';
 import type { StoredRow } from './entities.js';
 import { requireManager } from './courses.js';
@@ -92,9 +92,8 @@ function storedProfile(profile: PlayerProfile): PlayerProfile {
  * and deleted ones. Players already on the roster stay valid, so their events keep working.
  */
 export function requireSelectablePlayers(profiles: readonly PlayerProfile[], alreadyOnRoster: ReadonlySet<string>): void {
-  for (const profile of profiles) {
-    if (profile.archivedAt !== undefined && !alreadyOnRoster.has(profile.id)) throw new ApiError(409, 'PLAYER_ARCHIVED');
-  }
+  const archived = profiles.filter((profile) => profile.archivedAt !== undefined && !alreadyOnRoster.has(profile.id));
+  if (archived.length) throw new ArchivedPlayersError(archived.map((profile) => profile.id));
 }
 
 /** Resolve only already-authorized roster identities; this never exposes catalog profiles. */

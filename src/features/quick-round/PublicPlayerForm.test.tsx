@@ -119,6 +119,8 @@ describe('public create-only player form', () => {
       expect(onPickExisting).toHaveBeenCalledWith(saved[0]);
       expect(create).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      // Focus goes back to the control the golfer opened, not to the page.
+      expect(screen.getByRole('button', { name: 'New player' })).toHaveFocus();
     });
 
     it('requires an explicit different-person step before creating a golfer with a matching name', async () => {

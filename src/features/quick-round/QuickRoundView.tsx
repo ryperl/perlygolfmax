@@ -7,6 +7,7 @@ import type { RoundScores } from '../../domain/scoring';
 import type { ScoresClient } from '../../client/scoring';
 import type { DotPresetStore } from '../../client/dot-presets';
 import { EventChangedError } from '../../client/events';
+import { ArchivedPlayersError } from '../../client/private-request';
 import { RoundGamesPanel, canManageRoundGames } from '../games';
 import { inputFrom, sameSetupInput, setupProblems } from '../setup';
 import { RoundAccent } from '../round-theme';
@@ -220,6 +221,12 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
       window.history.replaceState(null, '', `#events?event=${eventId}&quick=1`);
     } catch (failure) {
       if (!controller.signal.aborted) {
+        if (failure instanceof ArchivedPlayersError) {
+          // Refused before any write, so the corrected draft is saved as a new attempt.
+          setAttempt(undefined);
+          setMessage(failure.describe((id) => setupPlayers.find((player) => player.id === id)?.displayName));
+          return;
+        }
         if (failure instanceof EventChangedError) setConflict(true);
         setMessage(`${failureMessage(failure)} Save is not confirmed. Your draft and retry identity are retained.`);
       }
