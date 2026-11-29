@@ -54,6 +54,11 @@ export interface ReferenceScanPage {
   readonly next: ReferenceScanPosition;
   /** Events whose rows mention the player; `null` for a mention outside any known event. */
   readonly matches: readonly (string | null)[];
+  /**
+   * Events where only staged upload parts mention the player. These count only if the event
+   * exists: a refused first Quick save leaves parts behind without ever creating its event.
+   */
+  readonly stagedOnly: readonly string[];
   readonly rowsChecked: number;
 }
 
@@ -73,6 +78,11 @@ function owningEvent(row: StoredRow): string | null {
 interface FragmentText {
   readonly text: string;
   readonly carry: FragmentCarry | null;
+}
+
+/** A part or manifest of a client upload that has not been published into the event yet. */
+function isStagedUpload(row: StoredRow): boolean {
+  return typeof row.rowKey === 'string' && row.rowKey.startsWith('private-upload:');
 }
 
 /** Text of one decoded fragment, joined to the end of the previous part of the same value. */
@@ -101,21 +111,26 @@ function rowMentions(row: StoredRow, playerId: string, fragment: string): boolea
 export async function scanReferencePage(table: TableClient, playerId: string,
   position: ReferenceScanPosition): Promise<ReferenceScanPage> {
   const filter = scanRanges[position.range];
-  if (filter === undefined) return { next: position, matches: [], rowsChecked: 0 };
+  if (filter === undefined) return { next: position, matches: [], stagedOnly: [], rowsChecked: 0 };
   const pages = table.listEntities({ queryOptions: { filter } })
     .byPage({ maxPageSize: scanPageSize, ...(position.cursor ? { continuationToken: position.cursor } : {}) });
   const page = await pages.next();
   const rows: readonly StoredRow[] = page.done ? [] : page.value;
   const matches = new Set<string | null>();
+  const staged = new Set<string>();
   let carry = position.carry;
   for (const row of rows) {
     const fragment = fragmentText(row, carry);
     carry = fragment.carry;
-    if (rowMentions(row, playerId, fragment.text)) matches.add(owningEvent(row));
+    if (!rowMentions(row, playerId, fragment.text)) continue;
+    const eventId = owningEvent(row);
+    if (eventId !== null && isStagedUpload(row)) staged.add(eventId);
+    else matches.add(eventId);
   }
   const token = page.done ? undefined : page.value.continuationToken;
   const next: ReferenceScanPosition = token
     ? { range: position.range, cursor: token, carry }
     : { range: position.range + 1, cursor: '', carry: null };
-  return { next, matches: [...matches], rowsChecked: rows.length };
+  const stagedOnly = [...staged].filter((eventId) => !matches.has(eventId));
+  return { next, matches: [...matches], stagedOnly, rowsChecked: rows.length };
 }

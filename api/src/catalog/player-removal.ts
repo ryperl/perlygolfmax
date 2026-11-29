@@ -236,8 +236,9 @@ export class TablePlayerRemoval {
       if (budgetUsed) return { playerId, requestId, state: 'checking', checked: claim.checked };
       const result = await scanReferencePage(this.table, playerId, claim.position);
       const checked = claim.checked + result.rowsChecked;
-      if (result.matches.length > 0) {
-        return this.refuse(row, playerId, requestId, result.matches, !scanFinished(result.next), checked);
+      const matches = [...result.matches, ...await this.existingEvents(result.stagedOnly)];
+      if (matches.length > 0) {
+        return this.refuse(row, playerId, requestId, matches, !scanFinished(result.next), checked);
       }
       await transaction(this.table, [
         ['update', { partitionKey: playerPartition, rowKey: playerKey(playerId), deletionRange: result.next.range,
@@ -245,6 +246,19 @@ export class TablePlayerRemoval {
           deletionChecked: checked }, 'Merge', { etag: revision(row) }],
       ], 'PLAYER_CHANGED');
     }
+  }
+
+  /**
+   * Of the events where only staged upload parts mention the player, those that exist. Parts in a
+   * partition with no event header are left over from a refused first Quick save: nothing reads
+   * them, and publishing them would be a first save, which refuses archived players.
+   */
+  private async existingEvents(eventIds: readonly string[]): Promise<readonly string[]> {
+    const existing: string[] = [];
+    for (const eventId of eventIds) {
+      if (await optionalRow(this.table, eventId, 'event')) existing.push(eventId);
+    }
+    return existing;
   }
 
   /** The claim this request owns. A restore or a newer request ends it, which this request reports as a change. */

@@ -150,6 +150,26 @@ describe('organizer player deletion', () => {
     expect(refused.usedBy).toEqual([]);
   });
 
+  it('ignores upload parts left by a refused first Quick save, but not the same parts in a real round', async () => {
+    const f = await fixture();
+    const part = (eventId: string) => ({ partitionKey: eventId, rowKey: 'private-upload:fictional-upload:000000',
+      binding: 'fictional', content: Buffer.from(`{"playerIds":["${f.playerId}"]}`, 'utf8').toString('base64') });
+    // The refused save never created its event, so only its upload part remains.
+    f.seed(part(identifier(730)));
+    const archived = await f.archive();
+    f.passSettle();
+    const deleted = await f.removal.delete(creator, f.playerId, archived.etag, playerName, identifier(731));
+    expect(deleted.state).toBe('deleted');
+
+    const g = await fixture();
+    g.seed({ partitionKey: event.id, rowKey: 'event', name: 'Fictional Saved Round', status: 'active', quickRound: true });
+    g.seed({ ...part(event.id), content: Buffer.from(`{"playerIds":["${g.playerId}"]}`, 'utf8').toString('base64') });
+    const again = await g.archive();
+    g.passSettle();
+    const refused = await g.removal.delete(creator, g.playerId, again.etag, playerName, identifier(732));
+    expect(refused).toMatchObject({ state: 'in-use', usedBy: [{ eventId: event.id, eventName: 'Fictional Saved Round' }] });
+  });
+
   it('continues a long check across requests and a restore cancels it', async () => {
     const f = await fixture({ maxPages: 1, maxMilliseconds: 60_000 });
     const archived = await f.archive();

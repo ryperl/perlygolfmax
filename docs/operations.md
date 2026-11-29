@@ -978,7 +978,10 @@ The check reads every row outside `catalog:` and `quota:` partitions in pages of
 up to 1,000, ten pages or about four seconds per request, and saves its position
 on the claim. It matches the player ID as text in every string property and in
 base64 fragment/upload rows decoded in order, carrying the tail across part
-boundaries. Any match stops the check: the response lists up to five events
+boundaries. Staged `private-upload:` parts count only when their event header
+exists; a refused first Quick save leaves parts without ever creating its event,
+and publishing them would be a first save, which refuses archived players. Any
+other match stops the check: the response lists up to five events
 (name, status, Quick flag) and `moreMayExist`, and the player stays archived.
 A newer delete request takes over an abandoned claim; restore cancels it. Only
 an empty scan replaces the player row with a `player-deletion` marker and writes
