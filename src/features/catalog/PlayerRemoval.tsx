@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CatalogClient } from '../../client/catalog';
 import { EventChangedError, SessionExpiredError } from '../../client/events';
 import type { PlayerProfile } from '../../domain/catalog';
@@ -55,6 +55,19 @@ function archiveHint(player: PlayerProfile): string {
   return `Archived ${day}. Hidden from new rounds; rounds that already use this player still show their name and scores.`;
 }
 
+/**
+ * Describes the state the server returned, not the one requested: a replayed request returns the
+ * player as it is now, which may differ if someone changed it since.
+ */
+function archiveNotice(wasArchived: boolean, nowArchived: boolean): string {
+  if (nowArchived === wasArchived) {
+    const state = nowArchived ? 'archived' : 'active';
+    return `Your request was saved earlier, but the player has changed since and is currently ${state}.`;
+  }
+  if (nowArchived) return 'Player archived. They are hidden from new rounds; rounds that already use them are unchanged.';
+  return 'Player restored. They can be picked for new rounds again.';
+}
+
 interface PlayerRemovalProps {
   readonly client: CatalogClient;
   readonly player: PlayerProfile;
@@ -105,8 +118,7 @@ export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, 
       if (abort.signal.aborted) return;
       setArchiveRequest(crypto.randomUUID());
       setArchiveUnconfirmed(false);
-      setNotice(archived ? 'Player restored. They can be picked for new rounds again.'
-        : 'Player archived. They are hidden from new rounds; rounds that already use them are unchanged.');
+      setNotice(archiveNotice(archived, updated.archivedAt !== undefined));
       onChanged(updated);
     } catch (failure) {
       if (!abort.signal.aborted) { setError(failureMessage(failure)); setArchiveUnconfirmed(true); }
@@ -155,6 +167,9 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onChanged, onDel
   // The player as it was when deletion started: retries must send the same revision and request ID.
   const [started, setStarted] = useState<{ readonly player: PlayerProfile; readonly requestId: string }>();
   const controller = useRef<AbortController | undefined>(undefined);
+  // The revision the editor holds now, read by background work that outlives this render.
+  const currentRevision = useRef(player.etag);
+  useLayoutEffect(() => { currentRevision.current = player.etag; }, [player.etag]);
   const id = useId();
   useEffect(() => () => { controller.current?.abort(); }, []);
   useEffect(() => { onBusy(running); }, [running, onBusy]);
@@ -211,9 +226,12 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onChanged, onDel
    * Restore, or a new deletion after Cancel, does not fail on this panel's own earlier request.
    */
   async function shareLatestRevision(signal: AbortSignal) {
+    const revisionWhenAsked = currentRevision.current;
     try {
       const latest = await client.player(player.id, signal);
-      if (!signal.aborted) onChanged(latest);
+      // Skip it if the editor received a newer profile meanwhile, for example from a rename.
+      const superseded = currentRevision.current !== revisionWhenAsked;
+      if (!signal.aborted && !superseded) onChanged(latest);
     } catch {
       // The refusal stands either way; a stale revision only means Refresh is needed before Restore.
     }

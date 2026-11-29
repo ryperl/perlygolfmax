@@ -205,5 +205,31 @@ describe('player archive and deletion panel', () => {
     await waitFor(() => { expect(onDeleted).toHaveBeenCalled(); });
     expect(reads[0]?.aborted).toBe(true);
   });
+
+  it('describes the state a replayed archive returns, not the one that was asked for', async () => {
+    const client = fakeCatalog();
+    // The archive was saved earlier, then someone restored the player; the replay returns it active.
+    vi.mocked(client.archivePlayer).mockResolvedValueOnce(active);
+    renderRemoval(active, client);
+    fireEvent.click(screen.getByRole('button', { name: 'Archive player' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('has changed since and is currently active');
+  });
+
+  it('does not overwrite a newer profile with a background read that started before it', async () => {
+    const client = fakeCatalog();
+    let finishRead: ((player: PlayerProfile) => void) | undefined;
+    vi.mocked(client.player).mockImplementation(() => new Promise((resolve) => { finishRead = resolve; }));
+    vi.mocked(client.deletePlayer).mockResolvedValueOnce(result('in-use', { usedBy: [], moreMayExist: true }));
+    const onChanged = vi.fn();
+    const props = { client, disabled: false, onChanged, onDeleted: vi.fn(), onBusy: vi.fn(), pacing: instant };
+    const view = render(<PlayerRemoval {...props} player={archived} />);
+    confirmDeletion();
+    await waitFor(() => { expect(client.player).toHaveBeenCalled(); });
+    // A rename lands first and hands the editor a newer revision.
+    view.rerender(<PlayerRemoval {...props} player={{ ...archived, displayName: 'Fictional Renamed', etag: 'player-v5' }} />);
+    finishRead?.({ ...archived, etag: 'player-v4' });
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(onChanged).not.toHaveBeenCalled();
+  });
 });
 
