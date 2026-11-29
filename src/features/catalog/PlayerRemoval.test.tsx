@@ -170,5 +170,40 @@ describe('player archive and deletion panel', () => {
     expect(second?.[0]).toBe(archived);
     expect(second?.[2]).toBe(first?.[2]);
   });
+
+  it('clears the pending draft when a restore removes the deletion form', async () => {
+    const client = fakeCatalog();
+    const onPendingChange = vi.fn();
+    const onChanged = vi.fn();
+    const props = { client, disabled: false, onChanged, onDeleted: vi.fn(), onBusy: vi.fn(), onPendingChange, pacing: instant };
+    const view = render(<PlayerRemoval {...props} player={archived} />);
+    fireEvent.click(screen.getByRole('button', { name: `Permanently delete ${active.displayName}` }));
+    fireEvent.change(screen.getByLabelText(`Type ${active.displayName} to confirm`), { target: { value: 'Fictional' } });
+    await waitFor(() => { expect(onPendingChange).toHaveBeenLastCalledWith(true); });
+    fireEvent.click(screen.getByRole('button', { name: 'Restore player' }));
+    await waitFor(() => { expect(onChanged).toHaveBeenCalledWith(active); });
+    // The editor hands the restored player back in, which removes the deletion form.
+    view.rerender(<PlayerRemoval {...props} player={active} />);
+    expect(screen.queryByLabelText(`Type ${active.displayName} to confirm`)).not.toBeInTheDocument();
+    expect(onPendingChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('stops the last refusal\'s background read when Check again starts, so it cannot republish a deleted player', async () => {
+    const client = fakeCatalog();
+    const reads: AbortSignal[] = [];
+    vi.mocked(client.player).mockImplementation((_id, signal) => {
+      reads.push(signal);
+      return reads.length === 1 ? new Promise(() => undefined) : Promise.resolve(archived);
+    });
+    vi.mocked(client.deletePlayer).mockResolvedValueOnce(result('in-use', { usedBy: [], moreMayExist: true }))
+      .mockResolvedValueOnce(result('deleted'));
+    const { onDeleted } = renderRemoval(archived, client);
+    confirmDeletion();
+    const checkAgain = await screen.findByRole('button', { name: 'Check again' });
+    await waitFor(() => { expect(checkAgain).toBeEnabled(); });
+    fireEvent.click(checkAgain);
+    await waitFor(() => { expect(onDeleted).toHaveBeenCalled(); });
+    expect(reads[0]?.aborted).toBe(true);
+  });
 });
 

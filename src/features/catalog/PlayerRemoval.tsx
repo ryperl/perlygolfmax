@@ -162,6 +162,8 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onChanged, onDel
   // A sent deletion stays unconfirmed until it is refused or deleted; before sending, a typed name is a draft.
   const pending = started ? !refused : open && confirmation !== '';
   useEffect(() => { onPendingChange(pending); }, [pending, onPendingChange]);
+  // Restoring the player removes this form; nothing of it is pending any more.
+  useEffect(() => () => { onPendingChange(false); }, [onPendingChange]);
 
   type DeletionRequest = { readonly player: PlayerProfile; readonly requestId: string };
 
@@ -171,6 +173,8 @@ function PlayerDeletionForm({ client, player, disabled, pacing, onChanged, onDel
    */
   async function run(prepare: (signal: AbortSignal) => Promise<DeletionRequest>) {
     if (running) return;
+    // Stops the previous run's background read, so it cannot republish a player this run deletes.
+    controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
     const stopped = () => abort.signal.aborted;
