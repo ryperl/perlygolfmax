@@ -19,7 +19,7 @@ export function DotsRotationControls({ game, holeNumber, record, rotation, locke
     : game.version === 3 ? ['First in tee flip', 'Second in tee flip', 'Third in tee flip', 'Fourth in tee flip']
       : ['Dots P1', 'Dots P2', 'Dots P3', 'Dots P4'];
   return <section aria-label={`${game.name} partner rotation`}>
-    <h4>{game.rotationHoles === 3 ? 'Modified Sixes' : 'Sixes'} · {locked ? 'Current teams' : 'Set initial order'}</h4>
+    <h4>{game.rotationHoles === 3 ? '3s' : 'Sixes'} · {locked ? 'Current teams' : 'Set initial order'}</h4>
     {current?.status === 'ready' && <p>{locked ? 'Saved teams' : 'Partner preview'} · {current.sides.map((side) =>
       side.map(name).join(' + ')).join(' vs ')}
       {locked && rotation.rotation?.recordedLate && <small> · Order recovered late, marked by the server</small>}</p>}

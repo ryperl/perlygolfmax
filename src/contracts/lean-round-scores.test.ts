@@ -16,7 +16,7 @@ describe('lean routine round scores', () => {
     const f = strokeGameFixture();
     const base = strokeGamesRound(f);
     const ids = base.groups[0]?.playerIds ?? [];
-    const common = { id: strokeGameId(990), name: 'Fictional Modified Sixes', kind: 'dots' as const,
+    const common = { id: strokeGameId(990), name: 'Fictional 3s', kind: 'dots' as const,
       mode: 'rotating' as const, groupNumber: 1, playerIds: ids, specials: [], stakeMinor: 50 };
     const game: DotsGameDefinition = version === 3 ? { ...common, version, orderMode, rotationHoles,
       highLow: { version: 2, handicapRule: 'group-low-v1' } } : { ...common, version, rotationHoles: 3,

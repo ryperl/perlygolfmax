@@ -32,7 +32,7 @@ describe('games integrated with owner stroke entry', () => {
     })) };
     const cards = f.cards.map((card) => ({ ...card, etag: null, updatedAt: null,
       holes: card.holes.map((hole) => ({ ...hole, score: { kind: 'unplayed' as const } })) }));
-    const game: RoundGameDefinition = kind === 'dots' ? { id: f.ballDrop.id, name: 'Fictional Modified Sixes',
+    const game: RoundGameDefinition = kind === 'dots' ? { id: f.ballDrop.id, name: 'Fictional 3s',
       kind: 'dots', version: 2, mode: 'rotating', rotationHoles: 3, groupNumber: 1,
       playerIds: f.snapshot.groups[0]?.playerIds ?? [], specials: [], stakeMinor: null,
       highLow: { version: 1, handicapRule } } : { ...f.ballDrop, handicapRule };

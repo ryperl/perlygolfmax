@@ -14,7 +14,7 @@ import { calculateDots, dotsRecordsMatchGame } from './dots.js';
 
 function fixture(rule: GameHandicapRule = 'group-low-v1', start = 1, count = 18) {
   const f = matchGamesFixture();
-  const game: DotsGameDefinition = { id: f.wolf.id, name: 'Fictional Modified Sixes', kind: 'dots', version: 2,
+  const game: DotsGameDefinition = { id: f.wolf.id, name: 'Fictional 3s', kind: 'dots', version: 2,
     mode: 'rotating', rotationHoles: 3, groupNumber: 1, playerIds: f.ids, specials: [], stakeMinor: 100,
     highLow: { version: 1, handicapRule: rule } };
   const layout = f.snapshot.teeProfile.holes.slice(0, count).map((hole, index) => ({ ...hole, par: 4, allocation: index + 1 }));
@@ -29,7 +29,7 @@ function fixture(rule: GameHandicapRule = 'group-low-v1', start = 1, count = 18)
   return { ...f, game, context, records: dotsRecordsFor(game, context.groups, context.cards) };
 }
 
-describe('opt-in Modified Sixes net High/Low', () => {
+describe('opt-in 3s net High/Low', () => {
   it('uses whole saved-group SO, one dot per winning teammate per lane, without carry or deductions', () => {
     const f = fixture(), result = calculateDotsHighLow(f.game, f.context, f.records);
     expect(result.players.map((player) => player.playingHandicap)).toEqual([8, 1, 5, 0]);

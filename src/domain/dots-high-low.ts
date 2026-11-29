@@ -82,7 +82,7 @@ export function calculateDotsHighLow(game: DotsGameDefinition, context: RoundGam
         scores: game.playerIds.flatMap((id, index) => {
           const personal = players[index]?.layout.find((entry) => entry.number === hole.number), score = scores[index];
           return personal ? [{ playerId: id, number: hole.number, strokes: score?.kind === 'strokes' ? score.strokes : null, par: personal.par }] : [];
-        }), reason: `Saved ${game.rotationHoles === 3 ? 'Modified Sixes' : 'Sixes'} ${kind}; one dot per winning teammate, no tie carry.`,
+        }), reason: `Saved ${game.rotationHoles === 3 ? '3s' : 'Sixes'} ${kind}; one dot per winning teammate, no tie carry.`,
       });
       return { kind, status: contest.status, winnerIds, aScore: contest.aScore, bScore: contest.bScore };
     });
