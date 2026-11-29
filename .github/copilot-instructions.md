@@ -220,8 +220,10 @@ Much existing code is very dense; improve the code you touch, gradually.
   Net uses full captured CH or explicit saved-group-low SO and personal tees;
   keep their points/allowance controls absent. Ball Drop uses explicit foursomes:
   minimum two-ball combination from different golfers, 1 Net + 1 Gross/2 Net/
-  2 Gross, summed relative to personal par, lowest first. Wait for all four saved
-  dispositions; fewer than two numeric balls is unavailable. Skins compares
+  2 Gross, or a three-ball 3 Net combination, summed relative to personal par,
+  lowest first. Wait for all four saved dispositions; fewer numeric balls than
+  the format counts is unavailable. 3 Net requires `ballDrop=2` and advertised
+  `ballDropThreeNet`; older clients get 426 before mutation. Skins compares
   individual numeric gross/net strokes round-wide, unique lowest wins, highest
   awarded count ranks first. New/changed carries require the entire round to
   be one saved foursome and use its shared starting-hole circuit. Unmarked
