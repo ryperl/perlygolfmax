@@ -6,6 +6,7 @@ import type { RoundGameDefinition } from '../../domain/games';
 import { roundGameKinds } from '../../domain/games';
 import { sixesLinkedRound } from '../../domain/sixes-linked.test-support';
 import type { RoundScores } from '../../domain/scoring';
+import type { SixesHoleRecord } from '../../domain/sixes';
 import { gameResult } from '../../client/scoring.test-support';
 import { buildGame, dotsDraftProblem, draftFromGame, newGameDraft } from './game-draft';
 import { GameSettings } from './GameSettings';
@@ -33,10 +34,11 @@ function renderPanel(round: RoundScores) {
   return { onSave };
 }
 
-function renderHoleControls(round: RoundScores, holeNumber = 1) {
+function renderHoleControls(round: RoundScores, holeNumber = 1, stagedSixes?: readonly SixesHoleRecord[]) {
   const saved = round.cards[0]?.holes.find((hole) => hole.number === holeNumber)?.score;
   if (!saved) throw new Error('Missing fictional hole');
   render(<RoundGameHoleControls round={round} groupNumber={1} holeNumber={holeNumber} saved={saved} disabled={false}
+    {...(stagedSixes ? { draft: { sixes: stagedSixes } } : {})}
     onNassauChange={vi.fn()} onWolfChange={vi.fn()} onSpecialDotsChange={vi.fn()} />);
 }
 
@@ -99,6 +101,20 @@ describe('Dots linked to Sixes and 3s', () => {
     const { round } = sixesLinkedRound({ order: false });
     renderHoleControls(round);
     expect(screen.getByText(/Linked sides are pending saved Sixes choices/u)).toBeVisible();
+  });
+
+  it('previews partners from a staged order, but never lets a retained draft override the saved order', () => {
+    const unsaved = sixesLinkedRound({ order: false });
+    const reversed = (order: SixesHoleRecord) => ({ ...order, order: { playerIds: [...order.order.playerIds].reverse() } });
+    renderHoleControls(unsaved.round, 1, [reversed(unsaved.order)]);
+    expect(screen.getByText(/^Fictional golfer 4 \+ Fictional golfer 3 vs Fictional golfer 2 \+ Fictional golfer 1 · ×1 · Unsaved partner preview$/u))
+      .toBeVisible();
+    cleanup();
+    // Another scorer already saved A, B, C, D; this device still holds its reversed draft.
+    const saved = sixesLinkedRound();
+    renderHoleControls(saved.round, 1, [reversed(saved.order)]);
+    expect(screen.getByText('Fictional golfer 1 + Fictional golfer 2 vs Fictional golfer 3 + Fictional golfer 4 · ×1'))
+      .toBeVisible();
   });
 
   it('locks Sixes-linked specials when the API does not advertise the link', () => {

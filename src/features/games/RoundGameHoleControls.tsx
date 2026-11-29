@@ -15,7 +15,7 @@ import { groupStartingHole } from '../../domain/round-navigation';
 import type { ChurchySpecials, ChurchySpecialsV3 } from '../../domain/churchy';
 import { ChurcieEntryControls } from '../churchy';
 import type { SixesGameDefinition, SixesHoleRecord } from '../../domain/sixes';
-import { sixesAnchorPlayerId, sixesGameName } from '../../domain/sixes';
+import { sixesAnchorPlayerId, sixesGameName, sixesRecordsFor } from '../../domain/sixes';
 import { SixesHoleControls } from './SixesHoleControls';
 
 export interface RoundGameHoleControlsProps {
@@ -38,12 +38,16 @@ export interface RoundGameHoleControlsProps {
   readonly onSixesChange?: (records: readonly SixesHoleRecord[]) => void;
 }
 
-/** The round's cards with any staged (unsaved) Sixes order placed on this hole of the group's first card. */
+/**
+ * The round's cards with any staged (unsaved) Sixes order placed on this hole of the group's first
+ * card. A saved order is immutable, so once one exists (perhaps from another scorer, after Refresh)
+ * a retained draft is ignored, as the Sixes order controls do.
+ */
 function cardsWithStagedOrder(round: RoundScores, sixes: SixesGameDefinition, holeNumber: number,
   staged: readonly SixesHoleRecord[]): RoundScores['cards'] {
   const anchor = sixesAnchorPlayerId(sixes, round.groups);
   const records = staged.filter((record) => record.gameId === sixes.id && record.number === holeNumber);
-  if (records.length === 0) return round.cards;
+  if (records.length === 0 || sixesRecordsFor(sixes, round.groups, round.cards).length > 0) return round.cards;
   return round.cards.map((card) => card.playerId !== anchor ? card : { ...card, holes: card.holes.map((hole) =>
     hole.number === holeNumber ? { ...hole, score: { ...hole.score, sixes: records } } : hole) });
 }
