@@ -15,16 +15,25 @@ export function nameWords(displayName: string): readonly string[] {
   return joined.split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 0);
 }
 
-/** True when every word in `short` starts a different word in `long`, in any order. */
+/**
+ * True when every word in `short` starts a different word in `long`, in any order. Tries every
+ * pairing, so "Jo John" matches "John Jones" even though "jo" also starts "john". Names have a
+ * handful of words, so the search stays tiny.
+ */
 function wordsStartWords(short: readonly string[], long: readonly string[]): boolean {
   if (short.length === 0 || short.length > long.length) return false;
-  const unused = [...long];
-  for (const word of short) {
-    const match = unused.findIndex((candidate) => candidate.startsWith(word));
-    if (match < 0) return false;
-    unused.splice(match, 1);
+  return pairRemaining(short, long, new Set());
+}
+
+function pairRemaining(short: readonly string[], long: readonly string[], used: ReadonlySet<number>): boolean {
+  const word = short[used.size];
+  if (word === undefined) return true;
+  for (let index = 0; index < long.length; index++) {
+    const candidate = long[index];
+    if (used.has(index) || candidate === undefined || !candidate.startsWith(word)) continue;
+    if (pairRemaining(short, long, new Set([...used, index]))) return true;
   }
-  return true;
+  return false;
 }
 
 /**

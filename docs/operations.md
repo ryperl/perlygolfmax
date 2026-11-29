@@ -979,8 +979,13 @@ base64 fragment/upload rows decoded in order, carrying the tail across part
 boundaries. Any match stops the check: the response lists up to five events
 (name, status, Quick flag) and `moreMayExist`, and the player stays archived.
 A newer delete request takes over an abandoned claim; restore cancels it. Only
-an empty scan replaces the player row with an ID-only `player-deletion` marker
-and writes the receipt in the same transaction. Index observations and public
+an empty scan replaces the player row with a `player-deletion` marker and writes
+the receipt in the same transaction. The two-minute wait narrows, but cannot
+rule out, a setup save that read the player before the archive committing after
+the scan. The marker therefore keeps the stored profile and `archivedAt`:
+server-side roster reads still resolve the name and HI, while catalog routes
+return 404 and setup saves refuse it for any event that does not already list
+it. Index observations and public
 creation receipts remain; a public creation retry for a deleted player returns
 `409 PLAYER_DELETED`. Nothing merges players or rewrites captures, cards or
 audits. Platform backup/log erasure is not claimed.

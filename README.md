@@ -429,9 +429,12 @@ merged, and saved scores are never moved to another player.
 Archiving is what stops new rounds from picking the player. A round save that
 read the player just before the archive may still finish, so the check starts two
 minutes after the archive; the page waits and continues on its own, a few
-requests in all. Deletion replaces the player row with an ID-only marker so a
-delayed retry cannot recreate them, and writes a deletion receipt. Handicap
-history and creation receipts stay as audit records.
+requests in all. Deletion replaces the player row with a hidden marker so a
+delayed retry cannot recreate them, and writes a deletion receipt. The marker
+keeps the stored profile: if an unusually slow save still adds the player to a
+round after the check, that round shows their name instead of breaking, and
+the player can never be newly selected. Handicap history and creation receipts
+stay as audit records.
 
 Previously issued tester/admission links open their public event (or its saved
 scoring position), remove the secret fragment and do not request account creation.

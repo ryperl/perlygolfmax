@@ -68,7 +68,8 @@ function PlayersCatalogSession({ client }: { readonly client: CatalogClient }) {
   function remove(playerId: string) {
     directory.current.entries.delete(playerId);
     setPlayers((previous) => previous?.filter((item) => item.id !== playerId) ?? null);
-    focusAfterClose.current = null;
+    // Its Edit button is gone, so focus falls back to the search field.
+    focusAfterClose.current = playerId;
     setSelectedId(''); setEditorBusy(false); setEditorDirty(false);
     setNotice('Player permanently deleted.');
   }

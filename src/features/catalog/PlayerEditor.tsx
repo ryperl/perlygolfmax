@@ -63,7 +63,7 @@ export function PlayerEditor({ client, player, onSaved, onDeleted, onBusy, onDir
         <button disabled={controlsBusy} onClick={onClose}>Discard changes and close</button></div>
     </div>}
     <div className="catalog-editor-tabs" role="group" aria-label="Player editor sections" hidden={confirmClose}>
-      {(['profile', 'handicap', 'history'] as const).map((tab) => <button key={tab} type="button" disabled={busy || blocked}
+      {(['profile', 'handicap', 'history'] as const).map((tab) => <button key={tab} type="button" disabled={busy || blocked || removalBusy}
         aria-pressed={section === tab} onClick={() => { focused.current = true; setSection(tab); }}>
         {tab === 'profile' ? 'Profile' : tab === 'handicap' ? 'Handicap' : 'History'}</button>)}
     </div>
@@ -93,8 +93,11 @@ export function PlayerEditor({ client, player, onSaved, onDeleted, onBusy, onDir
       <label>Saved player name<input required maxLength={100} disabled={controlsBusy} value={name} onChange={(event) => { setName(event.target.value); }} /></label>
       <button className="catalog-primary" disabled={controlsBusy || conflict || name.trim() === player.displayName}>Save player name</button>
     </form>
-    {section === 'profile' && !confirmClose && onDeleted && <PlayerRemoval client={client} player={player}
-      disabled={busy || initialHistoryPending || blocked || dirty} onChanged={onSaved} onDeleted={onDeleted} onBusy={setRemovalBusy} />}
+    {/* Stays mounted while hidden, so a running removal keeps its progress and retry identity. */}
+    {onDeleted && <div hidden={confirmClose || section !== 'profile'}>
+      <PlayerRemoval client={client} player={player} disabled={busy || initialHistoryPending || blocked || dirty}
+        onChanged={onSaved} onDeleted={onDeleted} onBusy={setRemovalBusy} />
+    </div>}
     <form className="catalog-form" hidden={confirmClose || section !== 'handicap'} onSubmit={(event) => {
       event.preventDefault();
       if (controlsBusy || conflict || !correction) return;

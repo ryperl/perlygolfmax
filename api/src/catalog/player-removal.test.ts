@@ -77,7 +77,7 @@ describe('organizer player deletion', () => {
       .rejects.toMatchObject({ code: 'PLAYER_CHANGED' });
   });
 
-  it('waits for in-flight saves after archiving, then deletes an unused player behind an ID-only marker', async () => {
+  it('waits for in-flight saves after archiving, then deletes an unused player behind a marker', async () => {
     const f = await fixture();
     const archived = await f.archive();
     const waiting = await f.removal.delete(creator, f.playerId, archived.etag, playerName, identifier(713));
@@ -87,7 +87,7 @@ describe('organizer player deletion', () => {
     const deleted = await f.removal.delete(creator, f.playerId, archived.etag, playerName, identifier(713));
     expect(deleted).toMatchObject({ playerId: f.playerId, requestId: identifier(713), state: 'deleted' });
     expect(f.rows.get(`catalog:players|player:${f.playerId}`)).toMatchObject({ kind: 'player-deletion' });
-    expect(f.rows.get(`catalog:players|player:${f.playerId}`)?.content).toBeUndefined();
+
     expect(f.rows.get(`catalog:players|player-deletion:${identifier(713)}`)?.kind).toBe('player-deletion-receipt');
 
     // The same request replays its result; the player is gone everywhere else.
@@ -97,6 +97,19 @@ describe('organizer player deletion', () => {
     // A delayed retry of the original public creation must not hand the deleted ID back out.
     await expect(f.players.createPublic(identifier(700), { displayName: playerName, handicapIndexValue: '12.3' }))
       .rejects.toMatchObject({ code: 'PLAYER_DELETED' });
+  });
+
+  it('still reads a deleted player for a round save that raced the check, but never lets one add them', async () => {
+    const f = await fixture();
+    const archived = await f.archive();
+    f.passSettle();
+    await f.removal.delete(creator, f.playerId, archived.etag, playerName, identifier(719));
+    const { currentRosterProfiles, requireSelectablePlayers } = await import('./players.js');
+    const [raced] = await currentRosterProfiles(f.table, [f.playerId]);
+    expect(raced).toMatchObject({ id: f.playerId, displayName: playerName, archivedAt: archived.archivedAt });
+    if (!raced) throw new Error('Missing raced profile');
+    expect(() => { requireSelectablePlayers([raced], new Set()); }).toThrow('PLAYER_ARCHIVED');
+    expect(() => { requireSelectablePlayers([raced], new Set([f.playerId])); }).not.toThrow();
   });
 
   it('keeps creation receipts and handicap history as audit records', async () => {

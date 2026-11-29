@@ -17,6 +17,8 @@ describe('player name matching', () => {
     expect(similarPlayers('Rob Sample', saved).map((match) => match.id)).toEqual(['b']);
     expect(similarPlayers('Ana Sample', saved)).toEqual([]);
     expect(similarPlayers('jose', saved).map((match) => match.id)).toEqual(['e']);
+    // A short word that also starts an earlier saved word must not use it up.
+    expect(similarPlayers('Jo John', [player('g', 'John Jones')]).map((match) => match.id)).toEqual(['g']);
   });
 
   it('waits for at least two letters before suggesting anyone', () => {

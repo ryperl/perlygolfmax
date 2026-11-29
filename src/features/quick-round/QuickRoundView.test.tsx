@@ -128,6 +128,16 @@ describe('public Quick round controller', () => {
     expect(vi.mocked(source.client.create).mock.calls[1]?.[1]).toEqual(vi.mocked(source.client.create).mock.calls[0]?.[1]);
   });
 
+  it('still names an archived golfer already on a saved round, though the directory leaves them out', async () => {
+    const source = quickSource();
+    // Fictional Player 1 is on the saved roster but archived, so the directory omits them.
+    vi.mocked(source.client.players).mockResolvedValue({ items: [2, 3, 4].map((number) => ({
+      id: fictionalId(number), displayName: `Fictional Player ${String(number)}`, handicapIndexValue: '8.0' })) });
+    render(<QuickRoundView client={source.client} scores={source.scores} eventId={source.workspace.event.id} />);
+    expect(await screen.findByText('Fictional Player 1')).toBeVisible();
+    expect(screen.queryByText('Saved golfer')).not.toBeInTheDocument();
+  });
+
   it('does not expose public creation for an older directory capability response', async () => {
     const source = quickSource();
     render(<QuickRoundView client={{ ...source.client, createPlayer: vi.fn() }} scores={source.scores} />);

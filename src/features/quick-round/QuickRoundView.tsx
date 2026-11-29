@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { QuickCourseVersion, QuickPlayer } from '../../domain/quick-round';
 import { PublicPlayerForm } from './PublicPlayerForm';
 import type { QuickRoundClient } from '../../client/quick-round';
-import type { EventSetupInput, EventWorkspace } from '../../domain/setup';
+import type { EventRosterPlayer, EventSetupInput, EventWorkspace } from '../../domain/setup';
 import type { RoundScores } from '../../domain/scoring';
 import type { ScoresClient } from '../../client/scoring';
 import type { DotPresetStore } from '../../client/dot-presets';
@@ -39,6 +39,14 @@ function requireQuickScores(round: RoundScores, eventId: string, roundId: string
     throw new Error('Quick round games are temporarily unavailable in this app version.');
   }
   return round;
+}
+
+/** Saved roster golfers the loaded directory does not list, such as archived players. */
+function rosterOnlyPlayers(roster: readonly EventRosterPlayer[], listed: readonly QuickPlayer[]): readonly QuickPlayer[] {
+  const listedIds = new Set(listed.map((player) => player.id));
+  return roster.filter((entry) => !listedIds.has(entry.playerId)).map((entry) => ({
+    id: entry.playerId, displayName: entry.displayName, handicapIndexValue: entry.handicapIndexValue ?? null,
+  }));
 }
 
 export function QuickRoundView({ client, scores, eventId: existingId, presetStore }: {
@@ -95,6 +103,9 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   // Golfers created in this visit join the loaded directory until the next directory read includes them.
   const directoryPlayers = [...(players.items ?? []),
     ...createdPlayers.filter((player) => !players.items?.some((saved) => saved.id === player.id))];
+  // Archived golfers are left out of the directory but may already be on this round, so setup
+  // still needs their names and handicaps. They are never offered as new-player suggestions.
+  const setupPlayers = [...directoryPlayers, ...rosterOnlyPlayers(workspace?.roster ?? [], directoryPlayers)];
   const setupBlocked = loading || working || gameDirty || Boolean(attempt) || conflict || Boolean(nextAction);
   const canStart = Boolean(workspace && !changed && !attempt && !conflict && !captureGap && !setupRefreshError && !gameDirty && !working && !loading && !playerFormOpen && scoreRound);
   const canSave = !loading && !working && !gameDirty && !conflict && !captureGap && !setupRefreshError && !nextAction && !playerFormOpen
@@ -298,7 +309,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
       </div>}
       {directoriesReady && !captureGap && <QuickSetupFields draft={draft} courses={courses.items ?? []}
         courseHandicaps={locked ? scoreRound?.courseHandicaps : undefined}
-        players={directoryPlayers.map((player) => {
+        players={setupPlayers.map((player) => {
           if (!locked) return player;
           const captured = savedRound?.players.find((entry) => entry.playerId === player.id);
           return { id: player.id, displayName: player.displayName,

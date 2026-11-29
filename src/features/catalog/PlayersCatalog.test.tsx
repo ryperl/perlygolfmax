@@ -437,5 +437,23 @@ describe('manager player catalog', () => {
     expect(await screen.findByRole('heading', { name: 'Edit saved player: fictional twin' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Restore player' })).toBeVisible();
   });
+
+  it('moves focus to search after a player is deleted and keeps the editor tabs locked while removal runs', async () => {
+    const client = fakeCatalog();
+    const archived = { ...player, archivedAt: '2026-01-02T00:00:00Z' };
+    vi.mocked(client.players).mockResolvedValueOnce({ players: [archived] });
+    let finish: ((result: Awaited<ReturnType<typeof client.deletePlayer>>) => void) | undefined;
+    vi.mocked(client.deletePlayer).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const user = userEvent.setup();
+    render(<PlayersCatalog client={client} />);
+    await user.click(await screen.findByRole('button', { name: `Edit ${archived.displayName}` }));
+    await user.click(await screen.findByRole('button', { name: `Permanently delete ${archived.displayName}` }));
+    await user.type(screen.getByLabelText(`Type ${archived.displayName} to confirm`), archived.displayName);
+    await user.click(screen.getByRole('button', { name: 'Permanently delete player' }));
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'History' })).toBeDisabled(); });
+    act(() => { finish?.({ playerId: archived.id, requestId: fictionalId(990), state: 'deleted', checked: 1 }); });
+    await waitFor(() => { expect(screen.getByRole('searchbox', { name: 'Search players' })).toHaveFocus(); });
+    expect(screen.queryByRole('heading', { name: archived.displayName })).not.toBeInTheDocument();
+  });
 });
 

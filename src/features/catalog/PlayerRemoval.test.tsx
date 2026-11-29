@@ -97,4 +97,19 @@ describe('player archive and deletion panel', () => {
     const [first, second] = vi.mocked(client.deletePlayer).mock.calls;
     expect(second?.[2]).toBe(first?.[2]);
   });
+
+  it('stays busy for the whole restore, so deletion cannot start while it is pending', async () => {
+    const client = fakeCatalog();
+    let finish: ((player: PlayerProfile) => void) | undefined;
+    vi.mocked(client.restorePlayer).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const onBusy = vi.fn();
+    render(<PlayerRemoval client={client} player={archived} disabled={false} onChanged={vi.fn()} onDeleted={vi.fn()}
+      onBusy={onBusy} pacing={instant} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Restore player' }));
+    await waitFor(() => { expect(onBusy).toHaveBeenLastCalledWith(true); });
+    expect(screen.getByRole('button', { name: `Permanently delete ${active.displayName}` })).toBeDisabled();
+    finish?.(active);
+    await waitFor(() => { expect(onBusy).toHaveBeenLastCalledWith(false); });
+  });
 });
+

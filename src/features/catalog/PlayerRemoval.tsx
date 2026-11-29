@@ -72,7 +72,9 @@ interface PlayerRemovalProps {
  */
 export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, onBusy,
   pacing = defaultPacing }: PlayerRemovalProps) {
-  const [busy, setBusy] = useState(false);
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [deletionRunning, setDeletionRunning] = useState(false);
+  const busy = archiveBusy || deletionRunning;
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const controller = useRef<AbortController | undefined>(undefined);
@@ -86,7 +88,7 @@ export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, 
     if (busy) return;
     const abort = new AbortController();
     controller.current = abort;
-    setBusy(true); setError(''); setNotice('');
+    setArchiveBusy(true); setError(''); setNotice('');
     try {
       const updated = archived
         ? await client.restorePlayer(player, archiveRequest, abort.signal)
@@ -99,7 +101,7 @@ export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, 
     } catch (failure) {
       if (!abort.signal.aborted) setError(failureMessage(failure));
     } finally {
-      if (!abort.signal.aborted) setBusy(false);
+      if (!abort.signal.aborted) setArchiveBusy(false);
     }
   }
 
@@ -112,7 +114,7 @@ export function PlayerRemoval({ client, player, disabled, onChanged, onDeleted, 
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {archived && <PlayerDeletion client={client} player={player} disabled={disabled || busy} pacing={pacing}
-      onDeleted={onDeleted} onBusy={(running) => { setBusy(running); }} />}
+      onDeleted={onDeleted} onBusy={setDeletionRunning} />}
   </section>;
 }
 

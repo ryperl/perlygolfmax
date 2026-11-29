@@ -288,8 +288,9 @@ export class TablePlayerRemoval {
   }
 
   /**
-   * Replaces the player row with an ID-only marker and writes the deletion receipt, in one
-   * transaction. Handicap history and creation receipts stay as audit records.
+   * Replaces the player row with a deletion marker and writes the deletion receipt, in one
+   * transaction. The marker keeps the stored profile so a reference that raced the check still
+   * reads. Handicap history and creation receipts stay as audit records.
    */
   private async removePlayer(row: StoredRow, playerId: string, requestId: string, claim: DeletionClaim,
     identity: AccountIdentity): Promise<PlayerDeletionResult> {
@@ -301,7 +302,8 @@ export class TablePlayerRemoval {
     };
     const actions: TransactionAction[] = [
       ['update', { partitionKey: playerPartition, rowKey: playerKey(playerId), kind: deletedPlayerKind, requestId,
-        fingerprint: claim.fingerprint }, 'Replace', { etag: revision(row) }],
+        fingerprint: claim.fingerprint, content: row.content, archivedAt: before.archivedAt ?? '' },
+      'Replace', { etag: revision(row) }],
       ['create', { partitionKey: playerPartition, rowKey: `player-deletion:${requestId}`, kind: 'player-deletion-receipt',
         fingerprint: claim.fingerprint, checked: claim.checked, content: canonical(receipt) }],
     ];

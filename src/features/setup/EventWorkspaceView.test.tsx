@@ -1057,4 +1057,26 @@ describe('saved event workspace', () => {
     expect(setup.save).not.toHaveBeenCalled();
     expect(emptyWorkspace.rounds).toHaveLength(0);
   });
+
+  it('hides archived players from selection but keeps one the saved event lists, even after unchecking it', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const catalog = fakeCatalog();
+    const [first, ...others] = fictionalPlayers;
+    if (!first) throw new Error('Missing fictional player.');
+    const archivedOnRoster = { ...first, archivedAt: '2026-01-02T00:00:00Z' };
+    const archivedElsewhere = { ...first, id: fictionalId(9), displayName: 'Fictional Archived Stranger',
+      archivedAt: '2026-01-02T00:00:00Z' };
+    vi.mocked(catalog.players).mockResolvedValue({ players: [archivedOnRoster, ...others, archivedElsewhere] });
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
+    await openSetupSections(user);
+    const roster = within(await screen.findByRole('group', { name: /Saved player roster/ }));
+    expect(roster.queryByRole('checkbox', { name: /Fictional Archived Stranger/ })).not.toBeInTheDocument();
+    const saved = await roster.findByRole('checkbox', { name: new RegExp(first.displayName) });
+    await waitFor(() => { expect(saved).toBeEnabled(); });
+    await user.click(saved);
+    expect(roster.getByRole('checkbox', { name: new RegExp(first.displayName) })).not.toBeChecked();
+  });
 });
+

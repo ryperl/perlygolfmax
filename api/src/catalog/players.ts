@@ -22,7 +22,9 @@ const observationKey = (id: string, observationId: string) => `index:${id}:${obs
 
 /**
  * A deleted player's row is replaced by this marker. It keeps the ID reserved, so a delayed
- * retry of the original creation cannot bring the player back, and holds no profile data.
+ * retry of the original creation cannot bring the player back. It also keeps the stored
+ * profile: a round save that read the player before the archive can, in rare cases, finish
+ * after the deletion check, and that round must still read a name instead of breaking.
  */
 export const deletedPlayerKind = 'player-deletion';
 
@@ -52,6 +54,19 @@ export function player(row: StoredRow, id: string): PlayerProfile {
     currentIndex: result.currentIndex, etag: revision(row),
     ...(archived === undefined ? {} : { archivedAt: archived }),
   };
+}
+
+/**
+ * The profile of a player an event already lists. Unlike `player`, a deleted player still
+ * reads here (from the profile its marker keeps), marked archived so it cannot be newly
+ * selected. Server-only: never return it from catalog routes.
+ */
+export function rosterProfile(row: StoredRow, id: string): PlayerProfile {
+  if (!isDeletedPlayerRow(row)) return player(row, id);
+  const kept = decode(row.content, isPlayerProfile);
+  const archived = archivedAt(row);
+  if (kept.id !== id || archived === undefined) throw new ApiError(503, 'INVALID_STORED_CATALOG');
+  return { ...storedProfile(kept), etag: revision(row), archivedAt: archived };
 }
 
 /** The profile fields kept in the row's content. Archive state lives in its own column. */
@@ -87,7 +102,7 @@ export async function currentRosterProfiles(table: TableClient, playerIds: reado
     profiles.push(...await Promise.all(playerIds.slice(index, index + 16).map(async (id) => {
       const row = await optionalRow(table, partitionKey, playerKey(id));
       if (!row) throw new ApiError(503, 'INVALID_STORED_PLAYER_NAME');
-      return player(row, id);
+      return rosterProfile(row, id);
     })));
   }
   return profiles;
