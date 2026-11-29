@@ -16,8 +16,11 @@ import type { NinesGameDefinition } from '../../domain/nines';
 import { ninesPlayerCount } from '../../domain/nines';
 import { isNinesDefinition } from '../../contracts/nines';
 import type { SixesGameDefinition } from '../../domain/sixes';
-import { sixesPlayerCount } from '../../domain/sixes';
+import { sixesGameName, sixesPlayerCount } from '../../domain/sixes';
 import { isSixesDefinition } from '../../contracts/sixes';
+
+/** Re-exported for setup screens that name the game; it lives with the Sixes rules. */
+export { sixesGameName };
 
 export interface GameDraft {
   readonly handicapRule?: GameHandicapRule;
@@ -137,11 +140,6 @@ function sixesDraft(game: SixesGameDefinition): GameDraft {
     groupNumber: game.groupNumber, sixesPlayers: game.playerIds, sixesRotationHoles: game.rotationHoles,
     sixesOrderMode: game.orderMode, sixesHighLowSweep: game.highLowSweep,
     stake: game.stakeMinor === null ? '' : moneyText(game.stakeMinor) };
-}
-
-/** The Game type list name for each rotation: Sixes every 6 played holes, 3s every 3. */
-export function sixesGameName(rotationHoles: 3 | 6): string {
-  return rotationHoles === 3 ? '3s' : 'Sixes';
 }
 
 /**
@@ -516,6 +514,10 @@ export function dotsDraftProblem(draft: GameDraft, playerIds: readonly string[],
   if (linkedTarget?.kind === 'nines' || ninesTrio) {
     const problem = ninesLinkProblem(draft);
     if (problem) return problem;
+  }
+  const sweepEntered = (draft.dotsSpecials ?? []).some((special) => special.kind === 'sweep');
+  if (linkedTarget?.kind === 'sixes' && sweepEntered && draft.dotsSweepRule !== 'manual-v1') {
+    return `${sixesGameName(linkedTarget.rotationHoles)} already awards the High/Low Sweep. Use manual Sweep, or remove it.`;
   }
   if (draft.dotsVersion === 1 && mode === 'rotating' || (draft.dotsVersion === 2 || draft.dotsVersion === 3) && mode !== 'rotating') {
     return 'Saved Dots rules cannot change mode. Keep the saved mode, or create a separate Dots game before scoring.';

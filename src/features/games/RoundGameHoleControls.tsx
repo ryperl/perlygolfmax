@@ -8,13 +8,14 @@ import { NassauHoleControls } from '../nassau';
 import { WolfHoleControls } from '../wolf';
 import type { DotsGameDefinition, DotsHoleRecord } from '../../domain/dots';
 import type { DotHoleContext } from '../../domain/dot-context';
-import { linkedNinesGame, ninesDotsContexts } from '../../domain/linked-dots';
+import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts } from '../../domain/linked-dots';
 import { dotsRotationContext } from '../../domain/dots';
 import { DotsEntryButton, DotsHoleControls, DotsRotationControls, DotsHighLowPreview } from '../dots';
 import { groupStartingHole } from '../../domain/round-navigation';
 import type { ChurchySpecials, ChurchySpecialsV3 } from '../../domain/churchy';
 import { ChurcieEntryControls } from '../churchy';
-import type { SixesHoleRecord } from '../../domain/sixes';
+import type { SixesGameDefinition, SixesHoleRecord } from '../../domain/sixes';
+import { sixesAnchorPlayerId, sixesGameName } from '../../domain/sixes';
 import { SixesHoleControls } from './SixesHoleControls';
 
 export interface RoundGameHoleControlsProps {
@@ -37,19 +38,50 @@ export interface RoundGameHoleControlsProps {
   readonly onSixesChange?: (records: readonly SixesHoleRecord[]) => void;
 }
 
-/** Sides for linked Dots on one hole: Nines golfers each play alone; Wolf sides come from saved Wolf results. */
-function linkedDotsContext(round: RoundScores, game: DotsGameDefinition,
-  holeNumber: number): DotHoleContext | undefined {
-  const nines = linkedNinesGame(game, round.games?.configuration.games ?? [], round.groups);
-  if (nines) return ninesDotsContexts(nines, [holeNumber])[0];
-  return round.games?.results.find((result) => result.gameId === game.linkedGameId)?.wolf?.contexts
-    ?.find((context) => context.number === holeNumber);
+/** The round's cards with any staged (unsaved) Sixes order placed on this hole of the group's first card. */
+function cardsWithStagedOrder(round: RoundScores, sixes: SixesGameDefinition, holeNumber: number,
+  staged: readonly SixesHoleRecord[]): RoundScores['cards'] {
+  const anchor = sixesAnchorPlayerId(sixes, round.groups);
+  const records = staged.filter((record) => record.gameId === sixes.id && record.number === holeNumber);
+  if (records.length === 0) return round.cards;
+  return round.cards.map((card) => card.playerId !== anchor ? card : { ...card, holes: card.holes.map((hole) =>
+    hole.number === holeNumber ? { ...hole, score: { ...hole.score, sixes: records } } : hole) });
+}
+
+interface LinkedDotsSides {
+  readonly context: DotHoleContext | undefined;
+  /** True when the sides come from a Sixes order that is staged but not saved yet. */
+  readonly preview: boolean;
+}
+
+/**
+ * Sides for linked Dots on one hole: Nines golfers each play alone; Sixes partners come from the
+ * saved (or just staged) P1-P4 order; Wolf sides come from saved Wolf results.
+ */
+function linkedDotsSides(round: RoundScores, game: DotsGameDefinition, holeNumber: number,
+  stagedSixes: readonly SixesHoleRecord[]): LinkedDotsSides {
+  const games = round.games?.configuration.games ?? [];
+  const nines = linkedNinesGame(game, games, round.groups);
+  if (nines) return { context: ninesDotsContexts(nines, [holeNumber])[0], preview: false };
+  const sixes = linkedSixesGame(game, games, round.groups);
+  if (sixes) {
+    const cards = cardsWithStagedOrder(round, sixes, holeNumber, stagedSixes);
+    const layoutNumbers = round.layout.map((hole) => hole.number);
+    const context = sixesDotsContexts(sixes, { layoutNumbers, groups: round.groups, cards })
+      .find((entry) => entry.number === holeNumber);
+    return { context, preview: cards !== round.cards };
+  }
+  const context = round.games?.results.find((result) => result.gameId === game.linkedGameId)?.wolf?.contexts
+    ?.find((entry) => entry.number === holeNumber);
+  return { context, preview: false };
 }
 
 /** The base game a linked Dots game points at, named for score-entry text. */
 function linkedBaseLabel(round: RoundScores, game: DotsGameDefinition): string {
   const base = round.games?.configuration.games.find((entry) => entry.id === game.linkedGameId);
-  return base?.kind === 'nines' ? 'Nines' : 'Wolf';
+  if (base?.kind === 'nines') return 'Nines';
+  if (base?.kind === 'sixes') return sixesGameName(base.rotationHoles);
+  return 'Wolf';
 }
 
 export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, draft, disabled, onNassauChange, onWolfChange, onSpecialDotsChange, onChurchyChange, onSixesChange, playerId, playerScore, playerScores, placement }: RoundGameHoleControlsProps) {
@@ -143,11 +175,14 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
       const rotationLocked = records.some((record) => record.rotation !== undefined);
       const linkedToNines = game.mode === 'linked' && linkedBaseLabel(round, game) === 'Nines';
       const ninesLinkUnsupported = linkedToNines && round.ninesLinkedDots !== true;
+      const linkedBase = game.mode === 'linked' ? round.games?.configuration.games.find((entry) => entry.id === game.linkedGameId) : undefined;
+      const sixesLinkUnsupported = linkedBase?.kind === 'sixes' && round.sixesLinkedDots !== true;
+      const linkedSides = game.mode === 'linked' ? linkedDotsSides(round, game, holeNumber, draft?.sixes ?? []) : undefined;
       const individualUnsupported = game.mode === 'individual' && !supportsIndividualDotsPlayerCount(round, game.playerIds.length);
       const dotsLocked = locked || !onSpecialDotsChange || individualUnsupported || !supportsDotsSpecials(round, game.specials)
         || !supportsDotsGameRules(round, game)
         || game.sweepRule === 'manual-v1' && round.dotsManualSweep !== true
-        || ninesLinkUnsupported;
+        || ninesLinkUnsupported || sixesLinkUnsupported;
       if (placement === 'before' && game.mode === 'rotating' && rotation) {
         const record = staged ?? saved.dots?.find((record) => record.gameId === game.id && record.number === holeNumber)
           ?? { number: holeNumber, gameId: game.id, gameEtag: etag ?? '', players: [], contests: [] };
@@ -173,9 +208,9 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
           ? playerScore : card.holes.find((hole) => hole.number === holeNumber)?.score) ?? undefined }))}
       saved={saved.dots?.find((record) => record.gameId === game.id && record.number === holeNumber)}
       draft={draft?.dots?.find((record) => record.gameId === game.id && record.number === holeNumber)}
-      context={game.mode === 'linked' ? linkedDotsContext(round, game, holeNumber)
-        : rotation?.contexts.find((context) => context.number === holeNumber)}
+      context={linkedSides ? linkedSides.context : rotation?.contexts.find((context) => context.number === holeNumber)}
       contextLabel={game.mode === 'linked' ? linkedBaseLabel(round, game) : 'Wolf'}
+      contextPreview={linkedSides?.preview === true}
       playerId={playerId} groupOnly={!playerId} rotation={rotation} rotationLocked={rotationLocked}
       showRotation={placement !== 'other'}
       disabled={dotsLocked}
@@ -191,6 +226,7 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
         {!supportsDotsGameRules(round, game) && <p>Rotating Dots edits are temporarily unavailable in this app version.</p>}
         {game.sweepRule === 'manual-v1' && round.dotsManualSweep !== true && <p>Manual Sweep edits are temporarily unavailable in this app version.</p>}
         {ninesLinkUnsupported && <p>Dots linked to Nines edits are temporarily unavailable in this app version.</p>}
+        {sixesLinkUnsupported && <p>Dots linked to {linkedBaseLabel(round, game)} edits are temporarily unavailable in this app version.</p>}
         {controls}
       </Fragment>;
     }

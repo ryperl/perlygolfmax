@@ -32,6 +32,11 @@ import { hasStrokeAllocation } from './tees.js';
 
 export const sixesPlayerCount = 4;
 
+/** The Game type list name for each rotation: Sixes every 6 played holes, 3s every 3. */
+export function sixesGameName(rotationHoles: 3 | 6): 'Sixes' | '3s' {
+  return rotationHoles === 3 ? '3s' : 'Sixes';
+}
+
 export interface SixesGameDefinition extends GameHandicapSettings {
   readonly id: string;
   readonly name: string;
