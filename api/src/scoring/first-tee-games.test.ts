@@ -46,7 +46,7 @@ async function fixture() {
 
   const wolf: WolfGameDefinition = { id: identifier(33200), name: 'Fictional first-tee Wolf', kind: 'wolf', version: 2,
     basis: 'gross', stakeMinor: null, groupNumber: 1, playerIds: ids, allowPig: true, orderMode: 'first-tee-v1' };
-  const dots: DotsGameDefinition = { id: identifier(33201), name: 'Fictional Net Modified Sixes', kind: 'dots', version: 2,
+  const dots: DotsGameDefinition = { id: identifier(33201), name: 'Fictional Net 3s', kind: 'dots', version: 2,
     groupNumber: 1, playerIds: ids, mode: 'rotating', rotationHoles: 3, stakeMinor: 100,
     highLow: { version: 1, handicapRule: 'full-course-v1' }, specials: [] };
   return { ...f, ids, api, publicApi, context, request, wolf, dots };
@@ -239,7 +239,7 @@ const v3Query = `${base}&wolfOrders=1&dotsHighLow=2&dotsRules=3`;
     });
   });
 
-describe('first-tee Wolf and optional Modified Sixes protocols', () => {
+describe('first-tee Wolf and optional 3s protocols', () => {
   it.each(['wolf', 'dots'] as const)('fences old %s correction and HI-refresh publications before any staged/audit changes', async (kind) => {
     const f = await fixture();
     await f.scores.saveGames(creator, event.id, f.roundId, [kind === 'wolf' ? f.wolf : f.dots], null, identifier(33600));
@@ -391,7 +391,7 @@ describe('first-tee Wolf and optional Modified Sixes protocols', () => {
       .toEqual({ playerIds: late.ids, recordedLate: true });
   });
 
-  it('negotiates Net Modified Sixes separately, saves raw scores and immutable base awards, and locks the selected handicap rule', async () => {
+  it('negotiates Net 3s separately, saves raw scores and immutable base awards, and locks the selected handicap rule', async () => {
     const f = await fixture();
     const configured = await f.scores.saveGames(creator, event.id, f.roundId, [f.dots], null, identifier(33400));
     const old = `${base}&wolfOrders=1`;

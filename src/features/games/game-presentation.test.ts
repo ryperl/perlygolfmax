@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { gameDisplayName, gameScoringLabel, gameUnavailableMessage } from './game-presentation';
 import { churchyFixture } from '../../domain/churchy.test-support';
 import type { RoundGameDefinition } from '../../domain/games';
+import type { DotsGameDefinition } from '../../domain/dots';
 import { stablefordPoints } from '../../domain/stableford';
 
 describe('shared game availability copy', () => {
@@ -35,5 +36,25 @@ describe('shared game availability copy', () => {
     for (const [format, label] of [['two-net-better-ball', '2-man net Better Ball'], ['two-net-aggregate', '2-man net Aggregate'], ['four-two-net', '4-man 2-net Stableford']] as const) {
       expect(gameScoringLabel({ ...game, basis: 'net', format, teams: [] })).toBe(`${label} · Standard Stableford · Net · 95% allowance`);
     }
+  });
+});
+
+describe('rotating Dots labels', () => {
+  function rotating(rotationHoles: 3 | 6): DotsGameDefinition {
+    const ids = [1, 2, 3, 4].map((n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`);
+    return { id: ids[0] ?? '', name: 'Fictional rotating Dots', kind: 'dots', version: 3, mode: 'rotating',
+      rotationHoles, orderMode: 'tee-flip', playerIds: ids, groupNumber: 1, specials: [], stakeMinor: null,
+      highLow: { version: 2, handicapRule: 'full-course-v1' } };
+  }
+
+  it('names net High/Low games after their saved rotation length', () => {
+    expect(gameScoringLabel(rotating(3))).toBe('3s · Net High/Low + gross specials · Full Course Handicap');
+    expect(gameScoringLabel(rotating(6))).toBe('Sixes · Net High/Low + gross specials · Full Course Handicap');
+  });
+
+  it('keeps the plain Dots label without High/Low', () => {
+    const { highLow, ...plain } = rotating(6);
+    void highLow;
+    expect(gameScoringLabel(plain)).toBe('Dots · Separate earned specials');
   });
 });

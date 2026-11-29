@@ -5,7 +5,7 @@ import { isRecord } from './events.js';
 export class DotsHighLowClientUpdateRequired extends Error {
   readonly status = 426;
   readonly code = 'DOTS_HIGH_LOW_CLIENT_UPDATE_REQUIRED';
-  constructor() { super('Refresh before using Modified Sixes High/Low.'); }
+  constructor() { super('Refresh before using 3s High/Low.'); }
 }
 
 export function requireDotsHighLow(games: readonly RoundGameDefinition[], supported: boolean): void {

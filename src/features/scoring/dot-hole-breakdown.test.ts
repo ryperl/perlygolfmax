@@ -17,14 +17,14 @@ function requireIds(ids: readonly string[]) {
 }
 
 /**
- * Fictional Modified Sixes v3 with net High/Low over 18 par-4 holes and zero handicaps. On hole 1 the first
+ * Fictional 3s v3 with net High/Low over 18 par-4 holes and zero handicaps. On hole 1 the first
  * pair (3, 3) beats the second (4, 4) in both lanes, so each winner earns High, Low and the High/Low Sweep.
  * The first golfer also claims one Sandy there.
  */
 function rotatingHighLowFixture() {
   const f = matchGamesFixture();
   const { a } = requireIds(f.ids);
-  const game: DotsGameDefinition = { id: f.wolf.id, name: 'Fictional Modified Sixes', kind: 'dots', version: 3,
+  const game: DotsGameDefinition = { id: f.wolf.id, name: 'Fictional 3s', kind: 'dots', version: 3,
     mode: 'rotating', rotationHoles: 3, orderMode: 'tee-flip', groupNumber: 1, playerIds: f.ids,
     specials: [{ kind: 'sandy', units: 1 }], stakeMinor: null, highLow: { version: 2, handicapRule: 'full-course-v1' } };
   const layout = f.snapshot.teeProfile.holes.map((hole, index) => ({ ...hole, par: 4, allocation: index + 1 }));

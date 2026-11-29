@@ -14,7 +14,7 @@ import { calculateDots, dotsRecordsMatchGame } from './dots.js';
 
 function fixture(rule: GameHandicapRule = 'group-low-v1', start = 1, count = 18) {
   const f = matchGamesFixture();
-  const game: DotsGameDefinition = { id: f.wolf.id, name: 'Fictional Modified Sixes', kind: 'dots', version: 2,
+  const game: DotsGameDefinition = { id: f.wolf.id, name: 'Fictional 3s', kind: 'dots', version: 2,
     mode: 'rotating', rotationHoles: 3, groupNumber: 1, playerIds: f.ids, specials: [], stakeMinor: 100,
     highLow: { version: 1, handicapRule: rule } };
   const layout = f.snapshot.teeProfile.holes.slice(0, count).map((hole, index) => ({ ...hole, par: 4, allocation: index + 1 }));
@@ -29,7 +29,17 @@ function fixture(rule: GameHandicapRule = 'group-low-v1', start = 1, count = 18)
   return { ...f, game, context, records: dotsRecordsFor(game, context.groups, context.cards) };
 }
 
-describe('opt-in Modified Sixes net High/Low', () => {
+describe('opt-in 3s net High/Low', () => {
+  it('keeps the original award reason wording, which old and new clients compare exactly', () => {
+    const f = fixture();
+    const reasons = calculateDotsHighLow(f.game, f.context, f.records).awards.map((award) => award.reason);
+    expect(reasons.length).toBeGreaterThan(0);
+    expect(new Set(reasons)).toEqual(new Set([
+      'Saved Modified Sixes high; one dot per winning teammate, no tie carry.',
+      'Saved Modified Sixes low; one dot per winning teammate, no tie carry.',
+    ]));
+  });
+
   it('uses whole saved-group SO, one dot per winning teammate per lane, without carry or deductions', () => {
     const f = fixture(), result = calculateDotsHighLow(f.game, f.context, f.records);
     expect(result.players.map((player) => player.playingHandicap)).toEqual([8, 1, 5, 0]);

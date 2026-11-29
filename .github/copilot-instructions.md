@@ -331,13 +331,13 @@ Much existing code is very dense; improve the code you touch, gradually.
   Thief/full Sixes
   match engines remain deferred except explicit rotating High/Low below.
   Dots cannot stack with Churchie.
-- Rotating Dots version 2 shares specials for Modified Sixes (three played
-  holes) and Sixes (six). Opt-in Modified Sixes net High/Low uses full captured
+- Rotating Dots version 2 shares specials for 3s (three played
+  holes) and Sixes (six). Opt-in 3s net High/Low uses full captured
   CH or whole-group SO, one dot per winning teammate per lane, ties push/no
   carry; specials stay gross. Keep base/special sources separate and settle
   once. Legacy version-2 games require `dotsHighLow=1` and retain their
   three-hole-only High/Low without automatic Sweep. New version-3 Sixes and
-  Modified Sixes use High/Low version 2, adding one automatic High/Low Sweep
+  3s use High/Low version 2, adding one automatic High/Low Sweep
   dot per teammate only when the same pair wins both net contests, no carry or
   multiplier. Require `dotsRules=3` plus `dotsHighLow=2` and explicit advertised
   support before affected reads/publications; do not silently rescore old games.

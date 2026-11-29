@@ -655,7 +655,7 @@ test('Dots setup stays compact and selects all compatible specials without losin
   } finally { await fixture.close(); }
 });
 
-test('Modified Sixes explicitly selects SO for net High/Low while keeping touch setup and gross specials', async ({ page }, testInfo) => {
+test('3s explicitly selects SO for net High/Low while keeping touch setup and gross specials', async ({ page }, testInfo) => {
   const fixture = await openDotsFixture(page, testInfo, 'setup-high-low');
   try {
     await page.setViewportSize({ width: 320, height: 900 });
@@ -686,7 +686,7 @@ test('Modified Sixes explicitly selects SO for net High/Low while keeping touch 
   } finally { await fixture.close(); }
 });
 
-test('Modified Sixes saves first-tee order and net High/Low once with acknowledged combined standings', async ({ page }, testInfo) => {
+test('3s saves first-tee order and net High/Low once with acknowledged combined standings', async ({ page }, testInfo) => {
   const fixture = await openDotsFixture(page, testInfo, 'rotating-high-low');
   try {
     await page.setViewportSize({ width: 390, height: 900 });
