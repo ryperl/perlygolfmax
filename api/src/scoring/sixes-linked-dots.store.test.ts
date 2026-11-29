@@ -4,15 +4,21 @@ import type { DotsGameDefinition } from '../../../src/domain/dots.js';
 import type { RoundGameDefinition } from '../../../src/domain/games.js';
 import type { HoleScore } from '../../../src/domain/scoring.js';
 import type { SixesGameDefinition } from '../../../src/domain/sixes.js';
-import { scoringRulesQuery } from '../../../src/client/scoring.js';
+import { sixesQuery } from '../../../src/contracts/sixes-negotiation.js';
+import { ninesQuery } from '../../../src/contracts/nines-negotiation.js';
+import { ballDropQuery } from '../../../src/contracts/ball-drop-negotiation.js';
 import { scoringFixture } from '../../test/scoring-fixtures.js';
 import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event } from '../../test/fixtures.js';
 import { runWithSixesSupport, withGameNegotiation } from '../game-negotiation.js';
 import { createScoringHandler } from './handlers.js';
 
-/** The site that shipped Sixes before Dots could link to it: everything the newest site sends, but `sixes=1`. */
-const sixesOneQuery = scoringRulesQuery.replace('sixes=2', 'sixes=1');
+/** Every rules flag the live website sends, then the newest Sixes level. */
+const rulesBeforeSixes = 'murphy=score-v1&paree=score-v1&stringRules=2&dotsCalls=score-v1&categorySweeps=1&churchyNames=1'
+  + `&sweepRules=2&dotCoexistence=2&gameHandicaps=1&gameCalculations=2&wolfOrders=1&dotsHighLow=2&dotsRules=3&${ninesQuery}&${ballDropQuery}`;
+const scoringRulesQuery = `${rulesBeforeSixes}&${sixesQuery}`;
+/** The site that shipped Sixes before Dots could link to it: the same flags, but `sixes=1`. */
+const sixesOneQuery = `${rulesBeforeSixes}&sixes=1`;
 
 async function fixture() {
   const f = await scoringFixture(4);
