@@ -30,6 +30,16 @@ function fixture(rule: GameHandicapRule = 'group-low-v1', start = 1, count = 18)
 }
 
 describe('opt-in 3s net High/Low', () => {
+  it('keeps the original award reason wording, which old and new clients compare exactly', () => {
+    const f = fixture();
+    const reasons = calculateDotsHighLow(f.game, f.context, f.records).awards.map((award) => award.reason);
+    expect(reasons.length).toBeGreaterThan(0);
+    expect(new Set(reasons)).toEqual(new Set([
+      'Saved Modified Sixes high; one dot per winning teammate, no tie carry.',
+      'Saved Modified Sixes low; one dot per winning teammate, no tie carry.',
+    ]));
+  });
+
   it('uses whole saved-group SO, one dot per winning teammate per lane, without carry or deductions', () => {
     const f = fixture(), result = calculateDotsHighLow(f.game, f.context, f.records);
     expect(result.players.map((player) => player.playingHandicap)).toEqual([8, 1, 5, 0]);

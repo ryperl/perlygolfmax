@@ -29,6 +29,16 @@ export interface DotsHighLowResults {
   }[];
 }
 
+/**
+ * The award reason is part of the saved and transmitted result, and clients compare whole results
+ * exactly. Keep the original "Modified Sixes" wording even though screens now call it 3s, so old
+ * and new clients and APIs agree on every award.
+ */
+function highLowAwardReason(game: DotsGameDefinition, kind: 'high' | 'low'): string {
+  const legacyName = game.rotationHoles === 3 ? 'Modified Sixes' : 'Sixes';
+  return `Saved ${legacyName} ${kind}; one dot per winning teammate, no tie carry.`;
+}
+
 export function calculateDotsHighLow(game: DotsGameDefinition, context: RoundGameScoringContext,
   records: readonly DotsHoleRecord[]): DotsHighLowResults {
   const rotation = dotsRotationContext(game, dotsInputFromScores(context), records);
@@ -82,7 +92,7 @@ export function calculateDotsHighLow(game: DotsGameDefinition, context: RoundGam
         scores: game.playerIds.flatMap((id, index) => {
           const personal = players[index]?.layout.find((entry) => entry.number === hole.number), score = scores[index];
           return personal ? [{ playerId: id, number: hole.number, strokes: score?.kind === 'strokes' ? score.strokes : null, par: personal.par }] : [];
-        }), reason: `Saved ${game.rotationHoles === 3 ? '3s' : 'Sixes'} ${kind}; one dot per winning teammate, no tie carry.`,
+        }), reason: highLowAwardReason(game, kind),
       });
       return { kind, status: contest.status, winnerIds, aScore: contest.aScore, bScore: contest.bScore };
     });
