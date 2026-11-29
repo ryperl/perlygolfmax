@@ -727,6 +727,14 @@ Play gross, or net with full Course Handicap or strokes off the group's lowest
 golfer. An optional stake per point settles once for the foursome; blank plays
 for points only. There are no specials: add a Dots game for those. Dots still
 offers rotating Sixes and 3s with specials as one game.
+
+A Dots game can link to the Sixes or 3s game, like Dots linked to Wolf. Choose
+**Link to earned Wolf, Sixes or 3s** in Dots setup for the same foursome, then
+pick the game. Specials are shared with the current partners from the saved
+order, and Assassin works. Sixes already awards the High/Low Sweep, so use
+manual Sweep if you add Sweep. Sixes points and Dots add up to one combined
+total, settled once at the Sixes stake per point, and the leaderboard offers the
+combined standings.
 See [game rules](docs/game-rules.md#supported-games).
 
 ### Round Stroke Play, Match Play, Nassau and Wolf

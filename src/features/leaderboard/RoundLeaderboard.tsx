@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { GamePlayerResult, GameTeamResult, RoundGameDefinition } from '../../domain/games';
 import type { InternalGameSettlement } from '../../domain/dot-settlement';
 import type { RoundGroup } from '../../domain/setup';
-import { linkedNinesGame } from '../../domain/linked-dots';
+import { linkedNinesGame, linkedSixesGame } from '../../domain/linked-dots';
+import { sixesGameName } from '../../domain/sixes';
 import { gameResultDirection, gameResultTotal, gameResultUnit, isTeamGameDefinition, visibleGames } from '../../domain/games';
 import { ChurchyResults } from '../churchy';
 import { NassauResults } from '../nassau';
@@ -45,8 +46,8 @@ interface CombinedStanding {
   readonly settlement: InternalGameSettlement;
   readonly names: readonly string[];
   readonly label: string;
-  /** What the base game is called in source and progress labels: Wolf or Nines. */
-  readonly baseLabel: 'Wolf' | 'Nines';
+  /** What the base game is called in source and progress labels. */
+  readonly baseLabel: 'Wolf' | 'Nines' | 'Sixes' | '3s';
   readonly unit: 'dots' | 'points';
 }
 
@@ -69,6 +70,16 @@ function isNinesDotsSettlement(settlement: InternalGameSettlement, base: RoundGa
     && settlement.players.every((player) => base.playerIds.includes(player.playerId));
 }
 
+/** True when this settlement is a Sixes game (Sixes or 3s) plus the valid Dots game linked to it. */
+function isSixesDotsSettlement(settlement: InternalGameSettlement, base: RoundGameDefinition | undefined,
+  dots: RoundGameDefinition | undefined, allGames: readonly RoundGameDefinition[],
+  groups: readonly RoundGroup[]): boolean {
+  if (base?.kind !== 'sixes' || dots?.kind !== 'dots') return false;
+  return linkedSixesGame(dots, allGames, groups)?.id === base.id && settlement.groupNumber === base.groupNumber
+    && settlement.players.length === base.playerIds.length
+    && settlement.players.every((player) => base.playerIds.includes(player.playerId));
+}
+
 /** Base game + linked Dots settlements, offered as their own combined leaderboard choice. */
 function combinedStandings(round: RoundScores, games: readonly RoundGameDefinition[]): readonly CombinedStanding[] {
   const allGames = round.games?.configuration.games ?? [];
@@ -80,9 +91,11 @@ function combinedStandings(round: RoundScores, games: readonly RoundGameDefiniti
     let baseLabel: CombinedStanding['baseLabel'];
     if (isWolfDotsSettlement(settlement, base, dots)) baseLabel = 'Wolf';
     else if (isNinesDotsSettlement(settlement, base, dots, allGames, round.groups)) baseLabel = 'Nines';
-    else return [];
+    else if (base.kind === 'sixes' && isSixesDotsSettlement(settlement, base, dots, allGames, round.groups)) {
+      baseLabel = sixesGameName(base.rotationHoles);
+    } else return [];
     return [{ id: `combined:${base.id}:${dots.id}`, settlement, names: [base.name, dots.name], baseLabel,
-      unit: baseLabel === 'Nines' ? 'points' : 'dots',
+      unit: baseLabel === 'Wolf' ? 'dots' : 'points',
       label: `${base.name} + ${dots.name} · Group ${String(settlement.groupNumber)} · Combined` }];
   });
 }

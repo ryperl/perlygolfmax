@@ -4,6 +4,8 @@ import type { RoundGroup } from '../../domain/setup';
 import type { WolfGameDefinition } from '../../domain/wolf';
 import type { NinesGameDefinition } from '../../domain/nines';
 import { ninesPlayerCount } from '../../domain/nines';
+import type { SixesGameDefinition } from '../../domain/sixes';
+import { sixesGameName } from '../../domain/sixes';
 import type { GameHandicapRule } from '../../domain/game-handicaps';
 import { gameHandicap } from '../../domain/game-handicaps';
 import type { PlayerCourseHandicap } from '../../domain/scoring';
@@ -64,13 +66,30 @@ export function DotsPlayingGroupSelect({ draft, groups, onChange, individualPlay
 }
 
 /** The shared money line shown under the linked game picker. */
-function linkedRateText(wolf: WolfGameDefinition | undefined, nines: NinesGameDefinition | undefined): string {
+function linkedRateText(wolf: WolfGameDefinition | undefined, nines: NinesGameDefinition | undefined,
+  sixes: SixesGameDefinition | undefined): string {
   if (nines) {
     const rate = nines.stakeMinor ? `${formatMoney(nines.stakeMinor, 'USD')} per point difference` : 'No money configured';
     return `Nines: each golfer plays alone · ${rate}`;
   }
+  if (sixes) {
+    const rate = sixes.stakeMinor ? `${formatMoney(sixes.stakeMinor, 'USD')} per point difference` : 'No money configured';
+    return `${sixesGameName(sixes.rotationHoles)}: current partners from the saved order · ${rate}`;
+  }
   const rate = wolf?.stakeMinor == null ? 'No money configured' : `${formatMoney(wolf.stakeMinor, 'USD')} per dot difference`;
   return `Wolf sides and multiplier · Shared rate: ${rate}`;
+}
+
+/** The linked-mode choice for a foursome, naming every game it may link to. */
+function foursomeLinkLabel(sixesLinkSupported: boolean): string {
+  return sixesLinkSupported ? 'Link to earned Wolf, Sixes or 3s' : 'Link to earned Wolf';
+}
+
+/** The empty choice in the linked game picker, naming the games this group can link to. */
+function linkPlaceholder(hasNines: boolean, hasSixes: boolean): string {
+  if (hasNines) return 'Choose compatible Wolf or Nines game';
+  if (hasSixes) return 'Choose compatible Wolf, Sixes or 3s game';
+  return 'Choose compatible Wolf game';
 }
 
 /** The High/Low rules the draft would save: rotating version 3 games use High/Low version 2. */
@@ -80,7 +99,8 @@ function describedHighLowVersion(draft: DotsSetupDraft): 1 | 2 | undefined {
   return 1;
 }
 
-export function DotsSettings({ draft, groups, players, wolves, nines = [], ninesLinkSupported = false, onChange,
+export function DotsSettings({ draft, groups, players, wolves, nines = [], ninesLinkSupported = false,
+  sixes = [], sixesLinkSupported = false, onChange,
   v2Supported = false, individualPlayerCounts = [4],
   supportedKinds, presetStore, hidePlayingGroup = false, manualSweepSupported = false, highLowSupported = false,
   v3Supported = false, locked = false, handicaps = [], defaultStartingHole, existing = true }: {
@@ -91,6 +111,9 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   /** Nines games in the round; a group of three may link Dots to its Nines game. */
   readonly nines?: readonly NinesGameDefinition[];
   readonly ninesLinkSupported?: boolean;
+  /** Sixes games (Sixes or 3s) in the round; a foursome may link Dots to its Sixes game. */
+  readonly sixes?: readonly SixesGameDefinition[];
+  readonly sixesLinkSupported?: boolean;
   readonly onChange: (patch: DotsSetupDraft) => void;
   readonly v2Supported?: boolean;
   readonly individualPlayerCounts?: readonly number[];
@@ -108,13 +131,16 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   const group = groups.find((entry) => entry.number === draft.groupNumber);
   const linkedWolf = wolves.find((game) => game.id === draft.linkedGameId);
   const linkedNines = nines.find((game) => game.id === draft.linkedGameId);
+  const linkedSixes = sixes.find((game) => game.id === draft.linkedGameId);
   const specials = draft.dotsSpecials ?? [];
   const mode = draft.dotsMode ?? 'individual';
   const solo = mode === 'individual' && group?.playerIds.length === 1;
   const smallGroup = group !== undefined && group.playerIds.length !== 4;
   const groupNines = ninesLinkSupported ? nines.filter((game) => game.groupNumber === draft.groupNumber) : [];
   const ninesTrio = group?.playerIds.length === ninesPlayerCount && groupNines.length > 0;
-  const linkTargets = [...wolves.filter((game) => game.version === 2 && game.groupNumber === draft.groupNumber), ...groupNines];
+  const groupSixes = sixesLinkSupported ? sixes.filter((game) => game.groupNumber === draft.groupNumber) : [];
+  const linkTargets = [...wolves.filter((game) => game.version === 2 && game.groupNumber === draft.groupNumber),
+    ...groupNines, ...groupSixes];
   // Nines golfers each play alone, so a Nines link follows individual Dots rules for specials.
   const linkedToNines = mode === 'linked' && (linkedNines !== undefined || ninesTrio);
   const specialsMode = linkedToNines ? 'individual' : mode;
@@ -140,7 +166,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       <option value="rotating-6" disabled={smallGroup || !v2Supported || existing && draft.dotsVersion === 1}>Sixes · Change partners every 6 holes</option>
       <option value="individual" disabled={existing && (draft.dotsVersion === 2 || updated)}>Individual</option><option value="fixed" disabled={smallGroup || existing && (draft.dotsVersion === 2 || updated)}>Fixed partners</option>
       <option value="linked" disabled={smallGroup && !ninesTrio || existing && (draft.dotsVersion === 2 || updated)}>
-        {ninesTrio ? 'Link to Nines' : 'Link to earned Wolf'}</option></select></label>
+        {ninesTrio ? 'Link to Nines' : foursomeLinkLabel(sixesLinkSupported)}</option></select></label>
     </div>
     {mode === 'individual' && smallGroup && !supportsGroup(mode, group.playerIds.length, individualPlayerCounts)
       && <p role="alert">Individual Dots for this group size is temporarily unavailable in this app version. Your draft is retained.</p>}
@@ -206,15 +232,22 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
     {draft.dotsMode === 'linked' ? <>
       <label>Linked game<select value={draft.linkedGameId ?? ''} onChange={(event) => {
         const linkedGameId = event.target.value;
-        if (!nines.some((game) => game.id === linkedGameId)) {
-          onChange({ linkedGameId });
+        if (nines.some((game) => game.id === linkedGameId)) {
+          onChange({ linkedGameId, dotsSpecials: specials.filter((special) => compatible(special.kind, 'individual')) });
           return;
         }
-        onChange({ linkedGameId, dotsSpecials: specials.filter((special) => compatible(special.kind, 'individual')) });
+        // Sixes owns the automatic High/Low Sweep, so a Sweep special linked to it is entered by hand.
+        const sweepEntered = specials.some((special) => special.kind === 'sweep');
+        if (sixes.some((game) => game.id === linkedGameId) && sweepEntered) {
+          onChange({ linkedGameId, dotsSweepRule: 'manual-v1', dotsLegacySweep: false });
+          return;
+        }
+        onChange({ linkedGameId });
       }}>
-        <option value="">{groupNines.length > 0 ? 'Choose compatible Wolf or Nines game' : 'Choose compatible Wolf game'}</option>
+        <option value="">{linkPlaceholder(groupNines.length > 0, groupSixes.length > 0)}</option>
         {linkTargets.map((game) => <option key={game.id} value={game.id}>{game.name}</option>)}</select></label>
-      {(linkedWolf || linkedNines || !ninesTrio) && <p className="dots-linked-rate">{linkedRateText(linkedWolf, linkedNines)}</p>}
+      {(linkedWolf || linkedNines || linkedSixes || !ninesTrio) && <p className="dots-linked-rate">
+        {linkedRateText(linkedWolf, linkedNines, linkedSixes)}</p>}
     </> : solo ? <>
       <p>Solo stats only · No money or opponent payments.</p>
       {draft.stake?.trim() && Number(draft.stake) !== 0 && <button type="button" onClick={() => { onChange({ stake: '' }); }}>Clear planned rate for solo play</button>}
@@ -237,7 +270,8 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
     <h4>{mode === 'rotating' ? '4. Special dots' : 'Special dots'}</h4>
     <small>Qualifying scores are gross. Automatic dots are calculated from saved scores and selections.</small>
     <DotsGameDescription specials={specials} mode={mode} manualSweep={manualSweep}
-      highLowVersion={describedHighLowVersion(draft)} linkedToNines={linkedToNines} />
+      highLowVersion={describedHighLowVersion(draft)} linkedToNines={linkedToNines}
+      {...(mode === 'linked' && linkedSixes ? { linkedSixesName: sixesGameName(linkedSixes.rotationHoles) } : {})} />
     <details open={!updated}><summary>Choose special dots ({specials.length})</summary>
     <DotSpecialsSettings specials={specials} mode={specialsMode} manualSweep={manualSweep}
       {...(supportedKinds === undefined ? {} : { supportedKinds })}

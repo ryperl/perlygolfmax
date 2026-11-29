@@ -8,7 +8,7 @@ import { ApiError } from '../errors.js';
 import { isPublicInternalGameDefinition, preservesProtectedGameDefinitions, savedGameKindChangeAllowed }
   from '../../../src/domain/internal-game-management.js';
 import { hasConflictingSweep } from '../../../src/domain/internal-games.js';
-import { linkedNinesGame } from '../../../src/domain/linked-dots.js';
+import { linkedNinesGame, linkedSixesGame, sixesLinkSpecialsSupported } from '../../../src/domain/linked-dots.js';
 
 export function isPublicInternalGame(game: RoundGameDefinition): boolean {
   return isPublicInternalGameDefinition(game);
@@ -25,25 +25,39 @@ export function definitionCards(round: RoundSnapshot): readonly Scorecard[] {
     holes: [], etag: null, updatedAt: null }));
 }
 
+/** The point games Dots may link to besides Wolf, each with its own link rules. */
+const pointGameLinks = {
+  nines: linkedNinesGame,
+  sixes: linkedSixesGame,
+} as const;
+
+type PointGameKind = keyof typeof pointGameLinks;
+
+function isPointGameKind(kind: RoundGameDefinition['kind']): kind is PointGameKind {
+  return kind === 'nines' || kind === 'sixes';
+}
+
 /**
- * A Dots game linked to Nines must be a valid link when this save creates or changes the Dots game, or
- * when its target only now became a Nines game. A pair left stale by a later group change stays saved
- * (its results are unavailable) so unrelated edits still work, and it can be repaired one game at a
- * time: Nines first, then the Dots game.
+ * A Dots game linked to Nines or Sixes must be a valid link when this save creates or changes the
+ * Dots game, or when its target only now became that game. A pair left stale by a later group change
+ * stays saved (its results are unavailable) so unrelated edits still work, and it can be repaired one
+ * game at a time: the point game first, then the Dots game. Sixes owns the High/Low Sweep, so a Dots
+ * game linked to it may not add an automatic Sweep.
  */
-function requireValidNinesLinks(before: readonly RoundGameDefinition[], after: readonly RoundGameDefinition[],
+function requireValidPointGameLinks(before: readonly RoundGameDefinition[], after: readonly RoundGameDefinition[],
   round: RoundSnapshot): void {
   for (const game of after) {
     if (game.kind !== 'dots' || game.mode !== 'linked') continue;
     const linked = after.find((entry) => entry.id === game.linkedGameId);
-    if (linked?.kind !== 'nines') continue;
+    if (!linked || !isPointGameKind(linked.kind)) continue;
     const previousDots = before.find((entry) => entry.id === game.id);
     // sameGameDefinitions ignores sweepRule, and dropping manual-v1 would turn Sweep automatic.
     const dotsUnchanged = previousDots?.kind === 'dots' && sameGameDefinitions([previousDots], [game])
       && previousDots.sweepRule === game.sweepRule;
-    const wasNines = before.find((entry) => entry.id === linked.id)?.kind === 'nines';
-    if (dotsUnchanged && wasNines) continue;
-    if (!linkedNinesGame(game, after, round.groups)) throw new ApiError(400, 'INVALID_DOTS_LINK');
+    const wasSameKind = before.find((entry) => entry.id === linked.id)?.kind === linked.kind;
+    if (dotsUnchanged && wasSameKind) continue;
+    if (linked.kind === 'sixes' && !sixesLinkSpecialsSupported(game)) throw new ApiError(400, 'INCOMPATIBLE_SWEEP_RULES');
+    if (!pointGameLinks[linked.kind](game, after, round.groups)) throw new ApiError(400, 'INVALID_DOTS_LINK');
   }
 }
 
@@ -99,7 +113,7 @@ export function validateInternalGameChanges(
   if (publicOnly && round.scoringStarted && !sameGameDefinitions(before, after)) {
     throw new ApiError(409, 'MATCH_SETUP_LOCKED');
   }
-  requireValidNinesLinks(before, after, round);
+  requireValidPointGameLinks(before, after, round);
   for (const groupNumber of affected) {
     const peers = after.filter((game) => (game.kind === 'dots' || game.kind === 'wolf' || game.kind === 'churchy')
       && game.groupNumber === groupNumber);
@@ -112,8 +126,8 @@ export function validateInternalGameChanges(
     for (const game of peers) {
       if (game.kind !== 'dots') continue;
       const linked = game.mode === 'linked' ? after.find((entry) => entry.id === game.linkedGameId) : undefined;
-      // Dots linked to Nines is checked by requireValidNinesLinks: three golfers who each play alone.
-      if (game.mode === 'linked' && linked?.kind === 'nines') continue;
+      // Dots linked to Nines or Sixes is checked by requireValidPointGameLinks.
+      if (game.mode === 'linked' && (linked?.kind === 'nines' || linked?.kind === 'sixes')) continue;
       if (game.mode === 'linked' && (linked?.kind !== 'wolf' || linked.version !== 2
         || linked.groupNumber !== game.groupNumber || linked.playerIds.length !== game.playerIds.length
         || !linked.playerIds.every((id) => game.playerIds.includes(id))

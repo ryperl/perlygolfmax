@@ -1,0 +1,5618 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`linked and point games stay exactly as they were before Dots could link to Sixes > Dots linked to Nines, including the combined settlement 1`] = `
+{
+  "results": [
+    {
+      "gameId": "00000000-0000-4000-8000-000000002100",
+      "kind": "nines",
+      "nines": {
+        "groupNumber": 1,
+        "holes": [
+          {
+            "number": 1,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 5,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 2,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 2,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 5,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 3,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 4,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 4,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 4,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 5,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 3,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 5,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 4,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 4,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 6,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 4,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 4,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 7,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 5,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 3,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 8,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 4,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 4,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 9,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 5,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 10,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 5,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 2,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 11,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 5,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 12,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 4,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 4,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 13,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 5,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 3,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 14,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 4,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 4,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 15,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 4,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 4,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 16,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 5,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 2,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 17,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 5,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 2,
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "number": 18,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 5,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+            ],
+            "status": "complete",
+          },
+        ],
+        "status": "ready",
+        "version": 1,
+      },
+      "players": [
+        {
+          "backPoints": 30,
+          "displayName": "Fictional golfer 1",
+          "frontPoints": 31,
+          "holes": [
+            {
+              "number": 1,
+              "points": 5,
+              "strokesReceived": null,
+            },
+            {
+              "number": 2,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 3,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 4,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 5,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 6,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 7,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 8,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 9,
+              "points": 5,
+              "strokesReceived": null,
+            },
+            {
+              "number": 10,
+              "points": 5,
+              "strokesReceived": null,
+            },
+            {
+              "number": 11,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 12,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 13,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 14,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 15,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 16,
+              "points": 2,
+              "strokesReceived": null,
+            },
+            {
+              "number": 17,
+              "points": 2,
+              "strokesReceived": null,
+            },
+            {
+              "number": 18,
+              "points": 5,
+              "strokesReceived": null,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000001",
+          "playingHandicap": null,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 61,
+        },
+        {
+          "backPoints": 27,
+          "displayName": "Fictional golfer 2",
+          "frontPoints": 23,
+          "holes": [
+            {
+              "number": 1,
+              "points": 2,
+              "strokesReceived": null,
+            },
+            {
+              "number": 2,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 3,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 4,
+              "points": 5,
+              "strokesReceived": null,
+            },
+            {
+              "number": 5,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 6,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 7,
+              "points": 5,
+              "strokesReceived": null,
+            },
+            {
+              "number": 8,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 9,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 10,
+              "points": 2,
+              "strokesReceived": null,
+            },
+            {
+              "number": 11,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 12,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 13,
+              "points": 5,
+              "strokesReceived": null,
+            },
+            {
+              "number": 14,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 15,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 16,
+              "points": 5,
+              "strokesReceived": null,
+            },
+            {
+              "number": 17,
+              "points": 5,
+              "strokesReceived": null,
+            },
+            {
+              "number": 18,
+              "points": 3,
+              "strokesReceived": null,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000002",
+          "playingHandicap": null,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 50,
+        },
+        {
+          "backPoints": 24,
+          "displayName": "Fictional golfer 3",
+          "frontPoints": 27,
+          "holes": [
+            {
+              "number": 1,
+              "points": 2,
+              "strokesReceived": null,
+            },
+            {
+              "number": 2,
+              "points": 5,
+              "strokesReceived": null,
+            },
+            {
+              "number": 3,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 4,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 5,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 6,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 7,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 8,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 9,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 10,
+              "points": 2,
+              "strokesReceived": null,
+            },
+            {
+              "number": 11,
+              "points": 5,
+              "strokesReceived": null,
+            },
+            {
+              "number": 12,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 13,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 14,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 15,
+              "points": 4,
+              "strokesReceived": null,
+            },
+            {
+              "number": 16,
+              "points": 2,
+              "strokesReceived": null,
+            },
+            {
+              "number": 17,
+              "points": 2,
+              "strokesReceived": null,
+            },
+            {
+              "number": 18,
+              "points": 1,
+              "strokesReceived": null,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000003",
+          "playingHandicap": null,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 51,
+        },
+      ],
+      "version": 1,
+    },
+    {
+      "dots": {
+        "awards": [
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000001",
+            "id": "00000000-0000-4000-8000-000000002101:1:sandy:00000000-0000-4000-8000-000000000001:",
+            "kind": "sandy",
+            "multiplier": 1,
+            "number": 1,
+            "reason": "Declared 1 sandy; qualifying gross facts are honor-system claims.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000001",
+            ],
+            "scores": [
+              {
+                "number": 1,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 3,
+              },
+              {
+                "number": 1,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 4,
+              },
+              {
+                "number": 1,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 4,
+              },
+            ],
+            "source": "manual",
+            "sourceHoles": [
+              1,
+            ],
+            "units": 1,
+          },
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000001",
+            "id": "00000000-0000-4000-8000-000000002101:1:birdie:00000000-0000-4000-8000-000000000001:",
+            "kind": "birdie",
+            "multiplier": 1,
+            "number": 1,
+            "reason": "Exactly one under personal gross par.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000001",
+            ],
+            "scores": [
+              {
+                "number": 1,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 3,
+              },
+              {
+                "number": 1,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 4,
+              },
+              {
+                "number": 1,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 4,
+              },
+            ],
+            "source": "automatic",
+            "sourceHoles": [
+              1,
+            ],
+            "units": 1,
+          },
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000001",
+            "id": "00000000-0000-4000-8000-000000002101:2:walk:00000000-0000-4000-8000-000000000001:",
+            "kind": "walk",
+            "multiplier": 1,
+            "number": 2,
+            "reason": "Declared 1 walk; qualifying gross facts are honor-system claims.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000002",
+              "00000000-0000-4000-8000-000000000003",
+            ],
+            "scores": [
+              {
+                "number": 2,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 5,
+              },
+              {
+                "number": 2,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 6,
+              },
+              {
+                "number": 2,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 3,
+              },
+            ],
+            "source": "manual",
+            "sourceHoles": [
+              2,
+            ],
+            "units": 1,
+          },
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000003",
+            "id": "00000000-0000-4000-8000-000000002101:2:birdie:00000000-0000-4000-8000-000000000003:",
+            "kind": "birdie",
+            "multiplier": 1,
+            "number": 2,
+            "reason": "Exactly one under personal gross par.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000003",
+            ],
+            "scores": [
+              {
+                "number": 2,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 5,
+              },
+              {
+                "number": 2,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 6,
+              },
+              {
+                "number": 2,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 3,
+              },
+            ],
+            "source": "automatic",
+            "sourceHoles": [
+              2,
+            ],
+            "units": 1,
+          },
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000002",
+            "id": "00000000-0000-4000-8000-000000002101:4:birdie:00000000-0000-4000-8000-000000000002:",
+            "kind": "birdie",
+            "multiplier": 1,
+            "number": 4,
+            "reason": "Exactly one under personal gross par.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000002",
+            ],
+            "scores": [
+              {
+                "number": 4,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 6,
+              },
+              {
+                "number": 4,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 3,
+              },
+              {
+                "number": 4,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 4,
+              },
+            ],
+            "source": "automatic",
+            "sourceHoles": [
+              4,
+            ],
+            "units": 1,
+          },
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000001",
+            "id": "00000000-0000-4000-8000-000000002101:6:birdie:00000000-0000-4000-8000-000000000001:",
+            "kind": "birdie",
+            "multiplier": 1,
+            "number": 6,
+            "reason": "Exactly one under personal gross par.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000001",
+            ],
+            "scores": [
+              {
+                "number": 6,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 3,
+              },
+              {
+                "number": 6,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 4,
+              },
+              {
+                "number": 6,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 3,
+              },
+            ],
+            "source": "automatic",
+            "sourceHoles": [
+              6,
+            ],
+            "units": 1,
+          },
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000003",
+            "id": "00000000-0000-4000-8000-000000002101:6:birdie:00000000-0000-4000-8000-000000000003:",
+            "kind": "birdie",
+            "multiplier": 1,
+            "number": 6,
+            "reason": "Exactly one under personal gross par.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000003",
+            ],
+            "scores": [
+              {
+                "number": 6,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 3,
+              },
+              {
+                "number": 6,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 4,
+              },
+              {
+                "number": 6,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 3,
+              },
+            ],
+            "source": "automatic",
+            "sourceHoles": [
+              6,
+            ],
+            "units": 1,
+          },
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000001",
+            "id": "00000000-0000-4000-8000-000000002101:10:birdie:00000000-0000-4000-8000-000000000001:",
+            "kind": "birdie",
+            "multiplier": 1,
+            "number": 10,
+            "reason": "Exactly one under personal gross par.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000001",
+            ],
+            "scores": [
+              {
+                "number": 10,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 3,
+              },
+              {
+                "number": 10,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 4,
+              },
+              {
+                "number": 10,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 4,
+              },
+            ],
+            "source": "automatic",
+            "sourceHoles": [
+              10,
+            ],
+            "units": 1,
+          },
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000003",
+            "id": "00000000-0000-4000-8000-000000002101:11:birdie:00000000-0000-4000-8000-000000000003:",
+            "kind": "birdie",
+            "multiplier": 1,
+            "number": 11,
+            "reason": "Exactly one under personal gross par.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000003",
+            ],
+            "scores": [
+              {
+                "number": 11,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 5,
+              },
+              {
+                "number": 11,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 6,
+              },
+              {
+                "number": 11,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 3,
+              },
+            ],
+            "source": "automatic",
+            "sourceHoles": [
+              11,
+            ],
+            "units": 1,
+          },
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000002",
+            "id": "00000000-0000-4000-8000-000000002101:13:birdie:00000000-0000-4000-8000-000000000002:",
+            "kind": "birdie",
+            "multiplier": 1,
+            "number": 13,
+            "reason": "Exactly one under personal gross par.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000002",
+            ],
+            "scores": [
+              {
+                "number": 13,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 6,
+              },
+              {
+                "number": 13,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 3,
+              },
+              {
+                "number": 13,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 4,
+              },
+            ],
+            "source": "automatic",
+            "sourceHoles": [
+              13,
+            ],
+            "units": 1,
+          },
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000001",
+            "id": "00000000-0000-4000-8000-000000002101:15:birdie:00000000-0000-4000-8000-000000000001:",
+            "kind": "birdie",
+            "multiplier": 1,
+            "number": 15,
+            "reason": "Exactly one under personal gross par.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000001",
+            ],
+            "scores": [
+              {
+                "number": 15,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 3,
+              },
+              {
+                "number": 15,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 4,
+              },
+              {
+                "number": 15,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 3,
+              },
+            ],
+            "source": "automatic",
+            "sourceHoles": [
+              15,
+            ],
+            "units": 1,
+          },
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000003",
+            "id": "00000000-0000-4000-8000-000000002101:15:birdie:00000000-0000-4000-8000-000000000003:",
+            "kind": "birdie",
+            "multiplier": 1,
+            "number": 15,
+            "reason": "Exactly one under personal gross par.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000003",
+            ],
+            "scores": [
+              {
+                "number": 15,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 3,
+              },
+              {
+                "number": 15,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 4,
+              },
+              {
+                "number": 15,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 3,
+              },
+            ],
+            "source": "automatic",
+            "sourceHoles": [
+              15,
+            ],
+            "units": 1,
+          },
+          {
+            "count": 1,
+            "dots": 1,
+            "earnedBy": "00000000-0000-4000-8000-000000000002",
+            "id": "00000000-0000-4000-8000-000000002101:17:birdie:00000000-0000-4000-8000-000000000002:",
+            "kind": "birdie",
+            "multiplier": 1,
+            "number": 17,
+            "reason": "Exactly one under personal gross par.",
+            "recipientIds": [
+              "00000000-0000-4000-8000-000000000002",
+            ],
+            "scores": [
+              {
+                "number": 17,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "strokes": 4,
+              },
+              {
+                "number": 17,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "strokes": 3,
+              },
+              {
+                "number": 17,
+                "par": 4,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "strokes": 4,
+              },
+            ],
+            "source": "automatic",
+            "sourceHoles": [
+              17,
+            ],
+            "units": 1,
+          },
+        ],
+        "holes": [
+          {
+            "awards": [
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000001",
+                "id": "00000000-0000-4000-8000-000000002101:1:sandy:00000000-0000-4000-8000-000000000001:",
+                "kind": "sandy",
+                "multiplier": 1,
+                "number": 1,
+                "reason": "Declared 1 sandy; qualifying gross facts are honor-system claims.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+                "scores": [
+                  {
+                    "number": 1,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 3,
+                  },
+                  {
+                    "number": 1,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 4,
+                  },
+                  {
+                    "number": 1,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 4,
+                  },
+                ],
+                "source": "manual",
+                "sourceHoles": [
+                  1,
+                ],
+                "units": 1,
+              },
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000001",
+                "id": "00000000-0000-4000-8000-000000002101:1:birdie:00000000-0000-4000-8000-000000000001:",
+                "kind": "birdie",
+                "multiplier": 1,
+                "number": 1,
+                "reason": "Exactly one under personal gross par.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+                "scores": [
+                  {
+                    "number": 1,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 3,
+                  },
+                  {
+                    "number": 1,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 4,
+                  },
+                  {
+                    "number": 1,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 4,
+                  },
+                ],
+                "source": "automatic",
+                "sourceHoles": [
+                  1,
+                ],
+                "units": 1,
+              },
+            ],
+            "number": 1,
+            "points": [
+              {
+                "dots": 2,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000001",
+                "id": "00000000-0000-4000-8000-000000002101:2:walk:00000000-0000-4000-8000-000000000001:",
+                "kind": "walk",
+                "multiplier": 1,
+                "number": 2,
+                "reason": "Declared 1 walk; qualifying gross facts are honor-system claims.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                  "00000000-0000-4000-8000-000000000003",
+                ],
+                "scores": [
+                  {
+                    "number": 2,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 5,
+                  },
+                  {
+                    "number": 2,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 6,
+                  },
+                  {
+                    "number": 2,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 3,
+                  },
+                ],
+                "source": "manual",
+                "sourceHoles": [
+                  2,
+                ],
+                "units": 1,
+              },
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000003",
+                "id": "00000000-0000-4000-8000-000000002101:2:birdie:00000000-0000-4000-8000-000000000003:",
+                "kind": "birdie",
+                "multiplier": 1,
+                "number": 2,
+                "reason": "Exactly one under personal gross par.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                ],
+                "scores": [
+                  {
+                    "number": 2,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 5,
+                  },
+                  {
+                    "number": 2,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 6,
+                  },
+                  {
+                    "number": 2,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 3,
+                  },
+                ],
+                "source": "automatic",
+                "sourceHoles": [
+                  2,
+                ],
+                "units": 1,
+              },
+            ],
+            "number": 2,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 1,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 2,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [],
+            "number": 3,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000002",
+                "id": "00000000-0000-4000-8000-000000002101:4:birdie:00000000-0000-4000-8000-000000000002:",
+                "kind": "birdie",
+                "multiplier": 1,
+                "number": 4,
+                "reason": "Exactly one under personal gross par.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+                "scores": [
+                  {
+                    "number": 4,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 6,
+                  },
+                  {
+                    "number": 4,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 3,
+                  },
+                  {
+                    "number": 4,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 4,
+                  },
+                ],
+                "source": "automatic",
+                "sourceHoles": [
+                  4,
+                ],
+                "units": 1,
+              },
+            ],
+            "number": 4,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 1,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [],
+            "number": 5,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000001",
+                "id": "00000000-0000-4000-8000-000000002101:6:birdie:00000000-0000-4000-8000-000000000001:",
+                "kind": "birdie",
+                "multiplier": 1,
+                "number": 6,
+                "reason": "Exactly one under personal gross par.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+                "scores": [
+                  {
+                    "number": 6,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 3,
+                  },
+                  {
+                    "number": 6,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 4,
+                  },
+                  {
+                    "number": 6,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 3,
+                  },
+                ],
+                "source": "automatic",
+                "sourceHoles": [
+                  6,
+                ],
+                "units": 1,
+              },
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000003",
+                "id": "00000000-0000-4000-8000-000000002101:6:birdie:00000000-0000-4000-8000-000000000003:",
+                "kind": "birdie",
+                "multiplier": 1,
+                "number": 6,
+                "reason": "Exactly one under personal gross par.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                ],
+                "scores": [
+                  {
+                    "number": 6,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 3,
+                  },
+                  {
+                    "number": 6,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 4,
+                  },
+                  {
+                    "number": 6,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 3,
+                  },
+                ],
+                "source": "automatic",
+                "sourceHoles": [
+                  6,
+                ],
+                "units": 1,
+              },
+            ],
+            "number": 6,
+            "points": [
+              {
+                "dots": 1,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 1,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [],
+            "number": 7,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [],
+            "number": 8,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [],
+            "number": 9,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000001",
+                "id": "00000000-0000-4000-8000-000000002101:10:birdie:00000000-0000-4000-8000-000000000001:",
+                "kind": "birdie",
+                "multiplier": 1,
+                "number": 10,
+                "reason": "Exactly one under personal gross par.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+                "scores": [
+                  {
+                    "number": 10,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 3,
+                  },
+                  {
+                    "number": 10,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 4,
+                  },
+                  {
+                    "number": 10,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 4,
+                  },
+                ],
+                "source": "automatic",
+                "sourceHoles": [
+                  10,
+                ],
+                "units": 1,
+              },
+            ],
+            "number": 10,
+            "points": [
+              {
+                "dots": 1,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000003",
+                "id": "00000000-0000-4000-8000-000000002101:11:birdie:00000000-0000-4000-8000-000000000003:",
+                "kind": "birdie",
+                "multiplier": 1,
+                "number": 11,
+                "reason": "Exactly one under personal gross par.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                ],
+                "scores": [
+                  {
+                    "number": 11,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 5,
+                  },
+                  {
+                    "number": 11,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 6,
+                  },
+                  {
+                    "number": 11,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 3,
+                  },
+                ],
+                "source": "automatic",
+                "sourceHoles": [
+                  11,
+                ],
+                "units": 1,
+              },
+            ],
+            "number": 11,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 1,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [],
+            "number": 12,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000002",
+                "id": "00000000-0000-4000-8000-000000002101:13:birdie:00000000-0000-4000-8000-000000000002:",
+                "kind": "birdie",
+                "multiplier": 1,
+                "number": 13,
+                "reason": "Exactly one under personal gross par.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+                "scores": [
+                  {
+                    "number": 13,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 6,
+                  },
+                  {
+                    "number": 13,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 3,
+                  },
+                  {
+                    "number": 13,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 4,
+                  },
+                ],
+                "source": "automatic",
+                "sourceHoles": [
+                  13,
+                ],
+                "units": 1,
+              },
+            ],
+            "number": 13,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 1,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [],
+            "number": 14,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000001",
+                "id": "00000000-0000-4000-8000-000000002101:15:birdie:00000000-0000-4000-8000-000000000001:",
+                "kind": "birdie",
+                "multiplier": 1,
+                "number": 15,
+                "reason": "Exactly one under personal gross par.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+                "scores": [
+                  {
+                    "number": 15,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 3,
+                  },
+                  {
+                    "number": 15,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 4,
+                  },
+                  {
+                    "number": 15,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 3,
+                  },
+                ],
+                "source": "automatic",
+                "sourceHoles": [
+                  15,
+                ],
+                "units": 1,
+              },
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000003",
+                "id": "00000000-0000-4000-8000-000000002101:15:birdie:00000000-0000-4000-8000-000000000003:",
+                "kind": "birdie",
+                "multiplier": 1,
+                "number": 15,
+                "reason": "Exactly one under personal gross par.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                ],
+                "scores": [
+                  {
+                    "number": 15,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 3,
+                  },
+                  {
+                    "number": 15,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 4,
+                  },
+                  {
+                    "number": 15,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 3,
+                  },
+                ],
+                "source": "automatic",
+                "sourceHoles": [
+                  15,
+                ],
+                "units": 1,
+              },
+            ],
+            "number": 15,
+            "points": [
+              {
+                "dots": 1,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 1,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [],
+            "number": 16,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [
+              {
+                "count": 1,
+                "dots": 1,
+                "earnedBy": "00000000-0000-4000-8000-000000000002",
+                "id": "00000000-0000-4000-8000-000000002101:17:birdie:00000000-0000-4000-8000-000000000002:",
+                "kind": "birdie",
+                "multiplier": 1,
+                "number": 17,
+                "reason": "Exactly one under personal gross par.",
+                "recipientIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+                "scores": [
+                  {
+                    "number": 17,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000001",
+                    "strokes": 4,
+                  },
+                  {
+                    "number": 17,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000002",
+                    "strokes": 3,
+                  },
+                  {
+                    "number": 17,
+                    "par": 4,
+                    "playerId": "00000000-0000-4000-8000-000000000003",
+                    "strokes": 4,
+                  },
+                ],
+                "source": "automatic",
+                "sourceHoles": [
+                  17,
+                ],
+                "units": 1,
+              },
+            ],
+            "number": 17,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 1,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+          {
+            "awards": [],
+            "number": 18,
+            "points": [
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000001",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000002",
+              },
+              {
+                "dots": 0,
+                "playerId": "00000000-0000-4000-8000-000000000003",
+              },
+            ],
+            "status": "complete",
+          },
+        ],
+        "issues": [],
+        "players": [
+          {
+            "backPoints": 2,
+            "displayName": "Fictional golfer 1",
+            "frontPoints": 3,
+            "holes": [
+              {
+                "number": 1,
+                "points": 2,
+                "strokesReceived": null,
+              },
+              {
+                "number": 2,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 3,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 4,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 5,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 6,
+                "points": 1,
+                "strokesReceived": null,
+              },
+              {
+                "number": 7,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 8,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 9,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 10,
+                "points": 1,
+                "strokesReceived": null,
+              },
+              {
+                "number": 11,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 12,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 13,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 14,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 15,
+                "points": 1,
+                "strokesReceived": null,
+              },
+              {
+                "number": 16,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 17,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 18,
+                "points": 0,
+                "strokesReceived": null,
+              },
+            ],
+            "holesScored": 18,
+            "playerId": "00000000-0000-4000-8000-000000000001",
+            "playingHandicap": null,
+            "status": "complete",
+            "totalHoles": 18,
+            "totalPoints": 5,
+          },
+          {
+            "backPoints": 2,
+            "displayName": "Fictional golfer 2",
+            "frontPoints": 2,
+            "holes": [
+              {
+                "number": 1,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 2,
+                "points": 1,
+                "strokesReceived": null,
+              },
+              {
+                "number": 3,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 4,
+                "points": 1,
+                "strokesReceived": null,
+              },
+              {
+                "number": 5,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 6,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 7,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 8,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 9,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 10,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 11,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 12,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 13,
+                "points": 1,
+                "strokesReceived": null,
+              },
+              {
+                "number": 14,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 15,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 16,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 17,
+                "points": 1,
+                "strokesReceived": null,
+              },
+              {
+                "number": 18,
+                "points": 0,
+                "strokesReceived": null,
+              },
+            ],
+            "holesScored": 18,
+            "playerId": "00000000-0000-4000-8000-000000000002",
+            "playingHandicap": null,
+            "status": "complete",
+            "totalHoles": 18,
+            "totalPoints": 4,
+          },
+          {
+            "backPoints": 2,
+            "displayName": "Fictional golfer 3",
+            "frontPoints": 3,
+            "holes": [
+              {
+                "number": 1,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 2,
+                "points": 2,
+                "strokesReceived": null,
+              },
+              {
+                "number": 3,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 4,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 5,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 6,
+                "points": 1,
+                "strokesReceived": null,
+              },
+              {
+                "number": 7,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 8,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 9,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 10,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 11,
+                "points": 1,
+                "strokesReceived": null,
+              },
+              {
+                "number": 12,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 13,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 14,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 15,
+                "points": 1,
+                "strokesReceived": null,
+              },
+              {
+                "number": 16,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 17,
+                "points": 0,
+                "strokesReceived": null,
+              },
+              {
+                "number": 18,
+                "points": 0,
+                "strokesReceived": null,
+              },
+            ],
+            "holesScored": 18,
+            "playerId": "00000000-0000-4000-8000-000000000003",
+            "playingHandicap": null,
+            "status": "complete",
+            "totalHoles": 18,
+            "totalPoints": 5,
+          },
+        ],
+        "status": "complete",
+        "unawarded": [],
+      },
+      "gameId": "00000000-0000-4000-8000-000000002101",
+      "kind": "dots",
+      "players": [
+        {
+          "backPoints": 2,
+          "displayName": "Fictional golfer 1",
+          "frontPoints": 3,
+          "holes": [
+            {
+              "number": 1,
+              "points": 2,
+              "strokesReceived": null,
+            },
+            {
+              "number": 2,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 3,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 4,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 5,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 6,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 7,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 8,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 9,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 10,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 11,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 12,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 13,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 14,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 15,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 16,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 17,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 18,
+              "points": 0,
+              "strokesReceived": null,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000001",
+          "playingHandicap": null,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 5,
+        },
+        {
+          "backPoints": 2,
+          "displayName": "Fictional golfer 2",
+          "frontPoints": 2,
+          "holes": [
+            {
+              "number": 1,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 2,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 3,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 4,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 5,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 6,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 7,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 8,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 9,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 10,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 11,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 12,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 13,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 14,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 15,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 16,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 17,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 18,
+              "points": 0,
+              "strokesReceived": null,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000002",
+          "playingHandicap": null,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 4,
+        },
+        {
+          "backPoints": 2,
+          "displayName": "Fictional golfer 3",
+          "frontPoints": 3,
+          "holes": [
+            {
+              "number": 1,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 2,
+              "points": 2,
+              "strokesReceived": null,
+            },
+            {
+              "number": 3,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 4,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 5,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 6,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 7,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 8,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 9,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 10,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 11,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 12,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 13,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 14,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 15,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 16,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 17,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 18,
+              "points": 0,
+              "strokesReceived": null,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000003",
+          "playingHandicap": null,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 5,
+        },
+      ],
+      "version": 1,
+    },
+  ],
+  "settlements": [
+    {
+      "currency": "USD",
+      "gameIds": [
+        "00000000-0000-4000-8000-000000002100",
+        "00000000-0000-4000-8000-000000002101",
+      ],
+      "groupNumber": 1,
+      "pairwise": [
+        {
+          "amountMinor": 600,
+          "fromPlayerId": "00000000-0000-4000-8000-000000000002",
+          "toPlayerId": "00000000-0000-4000-8000-000000000001",
+        },
+        {
+          "amountMinor": 500,
+          "fromPlayerId": "00000000-0000-4000-8000-000000000003",
+          "toPlayerId": "00000000-0000-4000-8000-000000000001",
+        },
+        {
+          "amountMinor": 100,
+          "fromPlayerId": "00000000-0000-4000-8000-000000000002",
+          "toPlayerId": "00000000-0000-4000-8000-000000000003",
+        },
+      ],
+      "players": [
+        {
+          "baseDots": 61,
+          "displayName": "Fictional golfer 1",
+          "netMinor": 1100,
+          "playerId": "00000000-0000-4000-8000-000000000001",
+          "specialDots": 5,
+          "totalDots": 66,
+        },
+        {
+          "baseDots": 50,
+          "displayName": "Fictional golfer 2",
+          "netMinor": -700,
+          "playerId": "00000000-0000-4000-8000-000000000002",
+          "specialDots": 4,
+          "totalDots": 54,
+        },
+        {
+          "baseDots": 51,
+          "displayName": "Fictional golfer 3",
+          "netMinor": -400,
+          "playerId": "00000000-0000-4000-8000-000000000003",
+          "specialDots": 5,
+          "totalDots": 56,
+        },
+      ],
+      "stakeMinor": 50,
+      "status": "complete",
+      "totalToSettleMinor": 1100,
+      "version": 1,
+    },
+  ],
+}
+`;
+
+exports[`linked and point games stay exactly as they were before Dots could link to Sixes > plain Sixes and 3s, gross and net SO, with and without Sweep and stake 1`] = `
+{
+  "results": [
+    {
+      "gameId": "00000000-0000-4000-8000-000000002200",
+      "kind": "sixes",
+      "players": [
+        {
+          "backPoints": 9,
+          "displayName": "Fictional golfer 1",
+          "frontPoints": 5,
+          "holes": [
+            {
+              "number": 1,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 2,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 3,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 4,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 5,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 6,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 7,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 8,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 9,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 10,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 11,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 12,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 13,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 14,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 15,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 16,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 17,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 18,
+              "points": 3,
+              "strokesReceived": null,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000001",
+          "playingHandicap": null,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 14,
+        },
+        {
+          "backPoints": 6,
+          "displayName": "Fictional golfer 2",
+          "frontPoints": 10,
+          "holes": [
+            {
+              "number": 1,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 2,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 3,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 4,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 5,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 6,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 7,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 8,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 9,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 10,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 11,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 12,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 13,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 14,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 15,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 16,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 17,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 18,
+              "points": 0,
+              "strokesReceived": null,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000002",
+          "playingHandicap": null,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 16,
+        },
+        {
+          "backPoints": 11,
+          "displayName": "Fictional golfer 3",
+          "frontPoints": 5,
+          "holes": [
+            {
+              "number": 1,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 2,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 3,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 4,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 5,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 6,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 7,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 8,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 9,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 10,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 11,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 12,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 13,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 14,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 15,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 16,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 17,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 18,
+              "points": 0,
+              "strokesReceived": null,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000003",
+          "playingHandicap": null,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 16,
+        },
+        {
+          "backPoints": 4,
+          "displayName": "Fictional golfer 4",
+          "frontPoints": 10,
+          "holes": [
+            {
+              "number": 1,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 2,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 3,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 4,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 5,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 6,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 7,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 8,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 9,
+              "points": 3,
+              "strokesReceived": null,
+            },
+            {
+              "number": 10,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 11,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 12,
+              "points": 1,
+              "strokesReceived": null,
+            },
+            {
+              "number": 13,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 14,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 15,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 16,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 17,
+              "points": 0,
+              "strokesReceived": null,
+            },
+            {
+              "number": 18,
+              "points": 3,
+              "strokesReceived": null,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000004",
+          "playingHandicap": null,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 14,
+        },
+      ],
+      "sixes": {
+        "firstHole": 1,
+        "groupNumber": 1,
+        "holes": [
+          {
+            "contests": [
+              {
+                "aScore": 5,
+                "bScore": 4,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 3,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 1,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000003",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": true,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": 6,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000003",
+                ],
+              },
+              {
+                "aScore": 3,
+                "bScore": 5,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000003",
+                ],
+              },
+            ],
+            "number": 2,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 3,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000003",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": true,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 5,
+                "bScore": 4,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 4,
+                "kind": "low",
+                "status": "tied",
+                "winnerIds": [],
+              },
+            ],
+            "number": 3,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000003",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": 6,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000003",
+                ],
+              },
+              {
+                "aScore": 3,
+                "bScore": 3,
+                "kind": "low",
+                "status": "tied",
+                "winnerIds": [],
+              },
+            ],
+            "number": 4,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 1,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000003",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 5,
+                "bScore": 5,
+                "kind": "high",
+                "status": "tied",
+                "winnerIds": [],
+              },
+              {
+                "aScore": 4,
+                "bScore": 4,
+                "kind": "low",
+                "status": "tied",
+                "winnerIds": [],
+              },
+            ],
+            "number": 5,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000003",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": 4,
+                "kind": "high",
+                "status": "tied",
+                "winnerIds": [],
+              },
+              {
+                "aScore": 3,
+                "bScore": 3,
+                "kind": "low",
+                "status": "tied",
+                "winnerIds": [],
+              },
+            ],
+            "number": 6,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000003",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 6,
+                "bScore": null,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 5,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+            ],
+            "number": 7,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 3,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": true,
+          },
+          {
+            "contests": [
+              {
+                "aScore": null,
+                "bScore": 4,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 4,
+                "kind": "low",
+                "status": "tied",
+                "winnerIds": [],
+              },
+            ],
+            "number": 8,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 5,
+                "bScore": null,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+              {
+                "aScore": 3,
+                "bScore": 4,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+            ],
+            "number": 9,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 3,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": true,
+          },
+          {
+            "contests": [
+              {
+                "aScore": null,
+                "bScore": 4,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 3,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 10,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": true,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 6,
+                "bScore": 5,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 3,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 11,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": true,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": 5,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 4,
+                "kind": "low",
+                "status": "tied",
+                "winnerIds": [],
+              },
+            ],
+            "number": 12,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 1,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 6,
+                "bScore": 4,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+              {
+                "aScore": 3,
+                "bScore": 3,
+                "kind": "low",
+                "status": "tied",
+                "winnerIds": [],
+              },
+            ],
+            "number": 13,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 5,
+                "bScore": 5,
+                "kind": "high",
+                "status": "tied",
+                "winnerIds": [],
+              },
+              {
+                "aScore": 4,
+                "bScore": 4,
+                "kind": "low",
+                "status": "tied",
+                "winnerIds": [],
+              },
+            ],
+            "number": 14,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": 4,
+                "kind": "high",
+                "status": "tied",
+                "winnerIds": [],
+              },
+              {
+                "aScore": 3,
+                "bScore": 3,
+                "kind": "low",
+                "status": "tied",
+                "winnerIds": [],
+              },
+            ],
+            "number": 15,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 6,
+                "bScore": 5,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+              {
+                "aScore": 5,
+                "bScore": 4,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+            ],
+            "number": 16,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+            ],
+            "status": "complete",
+            "sweep": true,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": 4,
+                "kind": "high",
+                "status": "tied",
+                "winnerIds": [],
+              },
+              {
+                "aScore": 4,
+                "bScore": 3,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+            ],
+            "number": 17,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": 6,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 3,
+                "bScore": 5,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 18,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 3,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 3,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+            ],
+            "status": "complete",
+            "sweep": true,
+          },
+        ],
+        "order": {
+          "playerIds": [
+            "00000000-0000-4000-8000-000000000004",
+            "00000000-0000-4000-8000-000000000003",
+            "00000000-0000-4000-8000-000000000002",
+            "00000000-0000-4000-8000-000000000001",
+          ],
+        },
+        "rotationHoles": 6,
+        "status": "ready",
+        "version": 1,
+      },
+      "version": 1,
+    },
+  ],
+  "settlements": [
+    {
+      "currency": "USD",
+      "gameIds": [
+        "00000000-0000-4000-8000-000000002200",
+      ],
+      "groupNumber": 1,
+      "pairwise": [
+        {
+          "amountMinor": 200,
+          "fromPlayerId": "00000000-0000-4000-8000-000000000001",
+          "toPlayerId": "00000000-0000-4000-8000-000000000002",
+        },
+        {
+          "amountMinor": 200,
+          "fromPlayerId": "00000000-0000-4000-8000-000000000001",
+          "toPlayerId": "00000000-0000-4000-8000-000000000003",
+        },
+        {
+          "amountMinor": 200,
+          "fromPlayerId": "00000000-0000-4000-8000-000000000004",
+          "toPlayerId": "00000000-0000-4000-8000-000000000002",
+        },
+        {
+          "amountMinor": 200,
+          "fromPlayerId": "00000000-0000-4000-8000-000000000004",
+          "toPlayerId": "00000000-0000-4000-8000-000000000003",
+        },
+      ],
+      "players": [
+        {
+          "baseDots": 14,
+          "displayName": "Fictional golfer 1",
+          "netMinor": -400,
+          "playerId": "00000000-0000-4000-8000-000000000001",
+          "specialDots": 0,
+          "totalDots": 14,
+        },
+        {
+          "baseDots": 16,
+          "displayName": "Fictional golfer 2",
+          "netMinor": 400,
+          "playerId": "00000000-0000-4000-8000-000000000002",
+          "specialDots": 0,
+          "totalDots": 16,
+        },
+        {
+          "baseDots": 16,
+          "displayName": "Fictional golfer 3",
+          "netMinor": 400,
+          "playerId": "00000000-0000-4000-8000-000000000003",
+          "specialDots": 0,
+          "totalDots": 16,
+        },
+        {
+          "baseDots": 14,
+          "displayName": "Fictional golfer 4",
+          "netMinor": -400,
+          "playerId": "00000000-0000-4000-8000-000000000004",
+          "specialDots": 0,
+          "totalDots": 14,
+        },
+      ],
+      "stakeMinor": 100,
+      "status": "complete",
+      "totalToSettleMinor": 800,
+      "version": 1,
+    },
+  ],
+}
+`;
+
+exports[`linked and point games stay exactly as they were before Dots could link to Sixes > plain Sixes and 3s, gross and net SO, with and without Sweep and stake 2`] = `
+{
+  "results": [
+    {
+      "gameId": "00000000-0000-4000-8000-000000002201",
+      "kind": "sixes",
+      "players": [
+        {
+          "backPoints": 11,
+          "displayName": "Fictional golfer 1",
+          "frontPoints": 9,
+          "holes": [
+            {
+              "number": 1,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 2,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 3,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 4,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 5,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 6,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 7,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 8,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 9,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 10,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 11,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 12,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 13,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 14,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 15,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 16,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 17,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 18,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000001",
+          "playingHandicap": 0,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 20,
+        },
+        {
+          "backPoints": 8,
+          "displayName": "Fictional golfer 2",
+          "frontPoints": 6,
+          "holes": [
+            {
+              "number": 1,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 2,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 3,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 4,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 5,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 6,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 7,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 8,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 9,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 10,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 11,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 12,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 13,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 14,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 15,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 16,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 17,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 18,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000002",
+          "playingHandicap": 0,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 14,
+        },
+        {
+          "backPoints": 7,
+          "displayName": "Fictional golfer 3",
+          "frontPoints": 9,
+          "holes": [
+            {
+              "number": 1,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 2,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 3,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 4,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 5,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 6,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 7,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 8,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 9,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 10,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 11,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 12,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 13,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 14,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 15,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 16,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 17,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 18,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000003",
+          "playingHandicap": 0,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 16,
+        },
+        {
+          "backPoints": 6,
+          "displayName": "Fictional golfer 4",
+          "frontPoints": 8,
+          "holes": [
+            {
+              "number": 1,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 2,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 3,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 4,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 5,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 6,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 7,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 8,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 9,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 10,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 11,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 12,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 13,
+              "points": 2,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 14,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 15,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 16,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 17,
+              "points": 0,
+              "strokesReceived": 0,
+            },
+            {
+              "number": 18,
+              "points": 1,
+              "strokesReceived": 0,
+            },
+          ],
+          "holesScored": 18,
+          "playerId": "00000000-0000-4000-8000-000000000004",
+          "playingHandicap": 0,
+          "status": "complete",
+          "totalHoles": 18,
+          "totalPoints": 14,
+        },
+      ],
+      "sixes": {
+        "firstHole": 1,
+        "groupNumber": 1,
+        "holes": [
+          {
+            "contests": [
+              {
+                "aScore": 5,
+                "bScore": 4,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+              {
+                "aScore": 3,
+                "bScore": 4,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 1,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 1,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 5,
+                "bScore": 6,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 3,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+            ],
+            "number": 2,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 1,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": 5,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 4,
+                "kind": "low",
+                "status": "tied",
+                "winnerIds": [],
+              },
+            ],
+            "number": 3,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 1,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 3,
+                "bScore": 6,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+              {
+                "aScore": 3,
+                "bScore": 4,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+            ],
+            "number": 4,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 2,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 5,
+                "bScore": 4,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 5,
+                "bScore": 4,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 5,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": 3,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 3,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 6,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 6,
+                "bScore": null,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000003",
+                ],
+              },
+              {
+                "aScore": 5,
+                "bScore": 4,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 7,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 1,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000003",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": null,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000003",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 4,
+                "kind": "low",
+                "status": "tied",
+                "winnerIds": [],
+              },
+            ],
+            "number": 8,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 1,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000003",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": null,
+                "bScore": 5,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 3,
+                "bScore": 4,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000003",
+                ],
+              },
+            ],
+            "number": 9,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 1,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000003",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": null,
+                "bScore": 4,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+              {
+                "aScore": 3,
+                "bScore": 4,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 10,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 1,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 5,
+                "bScore": 6,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 3,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+            ],
+            "number": 11,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 1,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": 5,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 4,
+                "kind": "low",
+                "status": "tied",
+                "winnerIds": [],
+              },
+            ],
+            "number": 12,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 1,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 3,
+                "bScore": 6,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+              {
+                "aScore": 3,
+                "bScore": 4,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000002",
+                ],
+              },
+            ],
+            "number": 13,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 2,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 5,
+                "bScore": 4,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 5,
+                "bScore": 4,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 14,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": 3,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 4,
+                "bScore": 3,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000003",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 15,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000002",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 6,
+                "bScore": 5,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 5,
+                "bScore": 4,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 16,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 2,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000003",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 4,
+                "bScore": 4,
+                "kind": "high",
+                "status": "tied",
+                "winnerIds": [],
+              },
+              {
+                "aScore": 4,
+                "bScore": 3,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+            ],
+            "number": 17,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 0,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 0,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000003",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+          {
+            "contests": [
+              {
+                "aScore": 6,
+                "bScore": 5,
+                "kind": "high",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000002",
+                  "00000000-0000-4000-8000-000000000001",
+                ],
+              },
+              {
+                "aScore": 3,
+                "bScore": 4,
+                "kind": "low",
+                "status": "won",
+                "winnerIds": [
+                  "00000000-0000-4000-8000-000000000004",
+                  "00000000-0000-4000-8000-000000000003",
+                ],
+              },
+            ],
+            "number": 18,
+            "points": [
+              {
+                "playerId": "00000000-0000-4000-8000-000000000001",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000002",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000003",
+                "points": 1,
+              },
+              {
+                "playerId": "00000000-0000-4000-8000-000000000004",
+                "points": 1,
+              },
+            ],
+            "sides": [
+              [
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000003",
+              ],
+              [
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+              ],
+            ],
+            "status": "complete",
+            "sweep": false,
+          },
+        ],
+        "order": {
+          "playerIds": [
+            "00000000-0000-4000-8000-000000000004",
+            "00000000-0000-4000-8000-000000000003",
+            "00000000-0000-4000-8000-000000000002",
+            "00000000-0000-4000-8000-000000000001",
+          ],
+        },
+        "rotationHoles": 3,
+        "status": "ready",
+        "version": 1,
+      },
+      "version": 1,
+    },
+  ],
+  "settlements": [
+    {
+      "currency": "USD",
+      "gameIds": [
+        "00000000-0000-4000-8000-000000002201",
+      ],
+      "groupNumber": 1,
+      "pairwise": [],
+      "players": [
+        {
+          "baseDots": 20,
+          "displayName": "Fictional golfer 1",
+          "netMinor": null,
+          "playerId": "00000000-0000-4000-8000-000000000001",
+          "specialDots": 0,
+          "totalDots": 20,
+        },
+        {
+          "baseDots": 14,
+          "displayName": "Fictional golfer 2",
+          "netMinor": null,
+          "playerId": "00000000-0000-4000-8000-000000000002",
+          "specialDots": 0,
+          "totalDots": 14,
+        },
+        {
+          "baseDots": 16,
+          "displayName": "Fictional golfer 3",
+          "netMinor": null,
+          "playerId": "00000000-0000-4000-8000-000000000003",
+          "specialDots": 0,
+          "totalDots": 16,
+        },
+        {
+          "baseDots": 14,
+          "displayName": "Fictional golfer 4",
+          "netMinor": null,
+          "playerId": "00000000-0000-4000-8000-000000000004",
+          "specialDots": 0,
+          "totalDots": 14,
+        },
+      ],
+      "stakeMinor": null,
+      "status": "points-only",
+      "totalToSettleMinor": null,
+      "version": 1,
+    },
+  ],
+}
+`;

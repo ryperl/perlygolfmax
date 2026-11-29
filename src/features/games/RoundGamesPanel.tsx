@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ninesGroupMatches, ninesPlayerCount } from '../../domain/nines';
 import { sixesGroupMatches } from '../../domain/sixes';
-import { linkedNinesGame } from '../../domain/linked-dots';
+import { linkedNinesGame, linkedSixesGame } from '../../domain/linked-dots';
 import type { DotsGameDefinition } from '../../domain/dots';
 import type { InternalGameSettlement } from '../../domain/dot-settlement';
 import { needsUpdatedGameCalculations } from '../../contracts/game-calculations';
@@ -72,6 +72,7 @@ function settlementSourceLabels(settlement: InternalGameSettlement,
   if (settlement.gameIds.length !== 2) return ['Base', 'Specials'];
   const base = games.find((game) => game.id === settlement.gameIds[0]);
   if (base?.kind === 'nines') return ['Nines', 'Dots'];
+  if (base?.kind === 'sixes') return [sixesGameName(base.rotationHoles), 'Dots'];
   return ['Wolf', 'Dots'];
 }
 
@@ -291,14 +292,20 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         return;
       }
       const linkedNines = game.kind === 'dots' ? linkedNinesGame(game, [...peers, game], editingRound.groups) : undefined;
-      if (game.kind === 'dots' && game.mode === 'linked' && !linksToEarnedWolf(game, peers) && !linkedNines) {
+      const linkedSixes = game.kind === 'dots' ? linkedSixesGame(game, [...peers, game], editingRound.groups) : undefined;
+      if (game.kind === 'dots' && game.mode === 'linked' && !linksToEarnedWolf(game, peers) && !linkedNines && !linkedSixes) {
         const problem = dotsDraftProblem(editor.draft, editor.roster.map((card) => card.playerId), editor.base);
-        setMessage(problem ?? 'Link Dots to an earned Wolf game in this saved foursome or to the Nines game in this '
-          + 'group of three, or choose standalone individual or fixed partners.');
+        setMessage(problem ?? 'Link Dots to an earned Wolf, Sixes or 3s game in this saved foursome or to the Nines game '
+          + 'in this group of three, or choose standalone individual or fixed partners.');
         return;
       }
       if (linkedNines && (round.ninesLinkedDots !== true || editingRound.ninesLinkedDots !== true)) {
         setMessage('Linking Dots to Nines is temporarily unavailable in this app version. Your draft is retained.');
+        return;
+      }
+      if (linkedSixes && (round.sixesLinkedDots !== true || editingRound.sixesLinkedDots !== true)) {
+        setMessage(`Linking Dots to ${sixesGameName(linkedSixes.rotationHoles)} is temporarily unavailable in this app version. `
+          + 'Your draft is retained.');
         return;
       }
     }
@@ -480,6 +487,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           holeNumbers={editingRound.layout.map((hole) => hole.number)}
           gameHandicapsSupported={round.gameHandicapRules === 1 && editingRound.gameHandicapRules === 1}
           ninesLinkedDotsSupported={round.ninesLinkedDots === true && editingRound.ninesLinkedDots === true}
+          sixesLinkedDotsSupported={round.sixesLinkedDots === true && editingRound.sixesLinkedDots === true}
           ballDropThreeNetSupported={round.ballDropThreeNet === true && editingRound.ballDropThreeNet === true}
           setupLocked={round.setupLocked || editingRound.setupLocked}
           allowChurchyCreation={!editor.base.some((game) => game.id === editor.draft.id)}

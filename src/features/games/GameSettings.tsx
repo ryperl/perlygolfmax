@@ -80,6 +80,8 @@ interface GameSettingsProps {
   readonly gameHandicapsSupported?: boolean;
   /** The API accepts Dots linked to Nines (`ninesLinkedDots` on the round). */
   readonly ninesLinkedDotsSupported?: boolean;
+  /** The API accepts Dots linked to a Sixes game (`sixesLinkedDots` on the round). */
+  readonly sixesLinkedDotsSupported?: boolean;
   /** The API accepts the Ball Drop 3 Net format (`ballDropThreeNet` on the round). */
   readonly ballDropThreeNetSupported?: boolean;
   /** Save feedback, shown beside the Save button so it is seen where the scorer acted. */
@@ -104,7 +106,7 @@ export function GameSettings({
   churchyCustomNamesSupported = false, holeNumbers = [], defaultGroupNumber,
   wolfHighLowSweepSupported = false, wolfOrderSupported = false, dotsManualSweepSupported = false, dotsHighLowSupported = false,
   dotsV3Supported = false, courseHandicaps = [],
-  gameHandicapsSupported = false, ninesLinkedDotsSupported = false, ballDropThreeNetSupported = false, notice = '',
+  gameHandicapsSupported = false, ninesLinkedDotsSupported = false, sixesLinkedDotsSupported = false, ballDropThreeNetSupported = false, notice = '',
 }: GameSettingsProps) {
   const noticeRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -392,6 +394,7 @@ export function GameSettings({
           {...(presetStore ? { presetStore } : {})}
           wolves={games.filter((game) => game.kind === 'wolf')}
           nines={games.filter((game) => game.kind === 'nines')} ninesLinkSupported={ninesLinkedDotsSupported}
+          sixes={games.filter((game) => game.kind === 'sixes')} sixesLinkSupported={sixesLinkedDotsSupported}
           onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
         {draft.kind === 'churchy' && <section aria-label="Churchie setup">
           {draft.churchyGroup && <h3>Group {draft.churchyGroup} · Churchie</h3>}

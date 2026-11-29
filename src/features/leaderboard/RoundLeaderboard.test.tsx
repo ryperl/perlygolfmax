@@ -13,6 +13,7 @@ import { wolfForHole } from '../../domain/wolf';
 import type { WolfGameDefinition } from '../../domain/wolf';
 import type { DotsGameDefinition } from '../../domain/dots';
 import { ninesLinkedRound } from '../../domain/nines-linked.test-support';
+import { sixesLinkedRound } from '../../domain/sixes-linked.test-support';
 
 function linkedRound() {
   const f = matchGamesFixture();
@@ -75,6 +76,18 @@ describe('round leaderboard', () => {
     expect(rows[0]).toHaveTextContent('56 points');
     expect(rows[0]).toHaveTextContent('Nines 54 + Dots 2');
     expect(rows[0]).toHaveTextContent('Nines 18/18 · Dots 18/18');
+  });
+
+  it('offers combined 3s + Dots standings in points, named after 3s', () => {
+    const { round, sixes, dots } = sixesLinkedRound({ rotationHoles: 3 });
+    render(<RoundLeaderboard round={round} busy={false} onManageGames={vi.fn()} />);
+    expect(screen.getByLabelText('Leaderboard game')).toHaveValue(`combined:${sixes.id}:${dots.id}`);
+    expect(screen.getByRole('option', { name: 'Fictional 3s + Fictional Dots · Group 1 · Combined' })).toBeInTheDocument();
+    const rows = [...screen.getByRole('list', { name: 'Combined standings' }).children];
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toHaveTextContent('2 points');
+    expect(rows[0]).toHaveTextContent('3s 0 + Dots 2');
+    expect(rows[0]).toHaveTextContent('3s 18/18 · Dots 18/18');
   });
 
   it('keeps an event-wide game as the default and does not fabricate a combined view after its link disappears', async () => {

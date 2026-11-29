@@ -403,6 +403,11 @@ Much existing code is very dense; improve the code you touch, gradually.
   full CH/group SO. Optional stake settles once with N = 4; setup locks after the
   first score; no specials. Negotiate `sixes=1`; older clients get 426 for rounds
   with Sixes and never see it advertised. Rotating Dots v2/v3 stay unchanged.
+  One Dots game may link to Sixes/3s like Wolf v2: sides are the current
+  partners from the Sixes receipt (`sixesDotsContexts`), partnered special rules
+  and Assassin allowed, no automatic Sweep (Sixes owns it; manual/Category Sweep
+  work), one combined settlement at the Sixes stake, no Dots stake. Linked Dots
+  requires `sixes=2` and `sixesLinkedDots`; `sixes=1` clients get 426 for those.
 - Internal USD settlement is `(N*d_i - sum(d)) * rateMinor`, once per explicitly
   linked combination/group, with separate sources and actual participant count.
   N remains four for partnered games; solo never settles money.
