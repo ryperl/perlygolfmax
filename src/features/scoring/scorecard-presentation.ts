@@ -11,7 +11,8 @@ import type { PlayerCourseHandicap } from '../../domain/scoring';
 import type { RoundGroup } from '../../domain/setup';
 import type { WolfGameDefinition } from '../../domain/wolf';
 import type { NinesGameDefinition } from '../../domain/nines';
-import { linkedNinesGame } from '../../domain/linked-dots';
+import { linkedNinesGame, linkedSixesGame } from '../../domain/linked-dots';
+import type { SixesGameDefinition } from '../../domain/sixes';
 
 export function scorecardHandicapStrokes(
   handicap: number | null | undefined, layout: readonly CourseHole[], enabled: boolean | undefined,
@@ -45,9 +46,9 @@ export function cardTotalText(card: Scorecard, layout: readonly CourseHole[]): s
 export interface ScorecardGame {
   readonly definition: RoundGameDefinition;
   readonly result: RoundGameResult | undefined;
-  /** The Wolf or Nines game a linked Dots game takes its sides, handicaps and money from. */
+  /** The Wolf, Nines or Sixes game a linked Dots game takes its sides, handicaps and money from. */
   readonly linkedBase?: {
-    readonly definition: WolfGameDefinition | NinesGameDefinition;
+    readonly definition: WolfGameDefinition | NinesGameDefinition | SixesGameDefinition;
     readonly result: RoundGameResult | undefined;
   };
 }
@@ -99,7 +100,9 @@ export function scorecardGame(round: RoundScores, gameId?: string | null, player
       && game.linkedGameId === linked.id).length === 1;
   const linkedNines = definition.kind === 'dots'
     ? linkedNinesGame(definition, round.games?.configuration.games ?? [], round.groups) : undefined;
-  const base = compatibleWolf ? linked : linkedNines;
+  const linkedSixes = definition.kind === 'dots'
+    ? linkedSixesGame(definition, round.games?.configuration.games ?? [], round.groups) : undefined;
+  const base = compatibleWolf ? linked : linkedNines ?? linkedSixes;
   return { definition, result: round.games?.results.find((result) => result.gameId === definition.id),
     ...(base ? { linkedBase: { definition: base,
       result: round.games?.results.find((result) => result.gameId === base.id) } } : {}) };

@@ -63,7 +63,7 @@ function categorySweepRecipients(playsAlone: boolean): string {
   return 'one extra dot for that golfer and each current teammate.';
 }
 
-function sharingText(mode: DotsGameDefinition['mode'], linkedToNines: boolean): string {
+function sharingText(mode: DotsGameDefinition['mode'], linkedToNines: boolean, linkedSixesName?: string): string {
   if (linkedToNines) {
     return 'Each golfer plays alone, so awards go to the earning golfer. '
       + 'Walk, selected Pickup and failed calls award both opponents. '
@@ -74,10 +74,13 @@ function sharingText(mode: DotsGameDefinition['mode'], linkedToNines: boolean): 
       + 'Walk, selected Pickup and failed calls award opponents. '
       + 'Settlement compares total earned dots at the saved rate; it is not a payment.';
   }
+  const settlement = linkedSixesName
+    ? `Settlement combines ${linkedSixesName} points and dots once at the ${linkedSixesName} stake; it is not a payment.`
+    : 'Settlement compares total earned dots at the saved rate; it is not a payment.';
   return 'Enter each earned special once, under the golfer who earned it. '
     + 'The app credits each current teammate in full; do not enter it again for the partner. '
     + 'Walk, selected Pickup and failed calls award opponents, not the earning side. '
-    + 'Settlement compares total earned dots at the saved rate; it is not a payment.';
+    + settlement;
 }
 
 /**
@@ -85,7 +88,8 @@ function sharingText(mode: DotsGameDefinition['mode'], linkedToNines: boolean): 
  * enter from what the app calculates, so automatic bonuses are not entered twice. It changes nothing.
  */
 export function DotsGameDescription({
-  specials, mode, manualSweep = false, highLowVersion, linkedToNines = false, legacyString = false, categorySweeps = true,
+  specials, mode, manualSweep = false, highLowVersion, linkedToNines = false, linkedSixesName, legacyString = false,
+  categorySweeps = true,
 }: {
   readonly specials: readonly DotsSpecialSelection[];
   readonly mode: DotsGameDefinition['mode'];
@@ -93,6 +97,8 @@ export function DotsGameDescription({
   readonly highLowVersion?: 1 | 2 | undefined;
   /** Nines golfers each play alone, so there are no teammates to share awards with. */
   readonly linkedToNines?: boolean;
+  /** Sixes or 3s, when linked to that game: teammates are its current partners and it owns the money. */
+  readonly linkedSixesName?: string;
   /** The saved round predates String rules version 2: exact par only, no BirdyString replacement. */
   readonly legacyString?: boolean;
   /** False when the saved round predates automatic Category Sweep, so none is awarded. */
@@ -138,7 +144,7 @@ export function DotsGameDescription({
       </p>}
       {noAutomaticAwards && <p>No automatic awards selected.</p>}
       <h4>Sharing and settlement</h4>
-      <p>{sharingText(mode, linkedToNines)} King of the Hill is an individual round bonus, never shared.</p>
+      <p>{sharingText(mode, linkedToNines, linkedSixesName)} King of the Hill is an individual round bonus, never shared.</p>
       <p>Saved legacy games retain their original rules. This description does not change a game.</p>
     </section>
   </details>;

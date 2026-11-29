@@ -76,6 +76,8 @@ export interface RoundScores {
   readonly dotsManualSweep?: true;
   /** The API can save and score Dots linked to Nines. */
   readonly ninesLinkedDots?: true;
+  /** The API can save and score Dots linked to a Sixes game (Sixes or 3s). */
+  readonly sixesLinkedDots?: true;
   /** The API can save and score the Ball Drop 3 Net format. */
   readonly ballDropThreeNet?: true;
   readonly wolfHighLowSweep?: true;

@@ -1,6 +1,7 @@
 import type { RoundGameDefinition, RoundGameResult } from './games.js';
 import type { DotHoleContext } from './dot-context.js';
-import { linkedNinesGame, ninesDotsContexts, unavailableLinkedContexts } from './linked-dots.js';
+import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts, unavailableLinkedContexts }
+  from './linked-dots.js';
 import { calculateNinesSettlement } from './nines.js';
 import { calculateSixesSettlement } from './sixes.js';
 import type { DotsGameDefinition, DotsResults } from './dots.js';
@@ -74,10 +75,12 @@ export function calculateInternalGameResults(
         && candidate.linkedGameId === linked.id).length === 1 && !hasConflictingSweep(games, linked.id);
     const holeNumbers = context.layout.map((hole) => hole.number);
     const nines = linkedNinesGame(game, games, context.groups);
+    const sixes = linkedSixesGame(game, games, context.groups);
     let contexts: readonly DotHoleContext[] | undefined;
     if (game.mode !== 'linked') contexts = undefined;
     else if (compatible) contexts = output.get(linked.id)?.wolf?.contexts;
     else if (nines) contexts = ninesDotsContexts(nines, holeNumbers);
+    else if (sixes) contexts = sixesDotsContexts(sixes, { layoutNumbers: holeNumbers, groups: context.groups, cards: context.cards });
     else contexts = unavailableLinkedContexts(holeNumbers);
     const dots = calculateDots(game, round, dotsRecordsFor(game, context.groups, context.cards), contexts);
     const highLow = game.highLow ? calculateDotsHighLow(game, context, dotsRecordsFor(game, context.groups, context.cards)) : undefined;
@@ -106,7 +109,12 @@ export function calculateInternalSettlements(
     if (game.kind === 'sixes') {
       const result = results.find((entry) => entry.gameId === game.id);
       const name = (playerId: string) => context.cards.find((card) => card.playerId === playerId)?.displayName ?? 'Golfer unavailable';
-      settlements.push(calculateSixesSettlement(game, result, name));
+      const links = games.filter((candidate): candidate is DotsGameDefinition =>
+        candidate.kind === 'dots' && candidate.mode === 'linked' && candidate.linkedGameId === game.id);
+      const dots = links.length === 1 ? links[0] : undefined;
+      const linked = dots ? { game: dots, result: results.find((entry) => entry.gameId === dots.id),
+        valid: linkedSixesGame(dots, games, context.groups) !== undefined } : undefined;
+      settlements.push(calculateSixesSettlement(game, result, name, linked, links.length > 1));
       continue;
     }
     if (game.kind !== 'wolf' && game.kind !== 'dots' || game.kind === 'wolf' && game.version !== 2

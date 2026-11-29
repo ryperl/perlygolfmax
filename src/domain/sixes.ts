@@ -12,12 +12,13 @@
  *   A contest neither pair can play is unavailable, never a penalty.
  * - Optional stake per point settles once for the group: `(4 * points_i - sum) * stake`.
  *
- * Version 1 has no specials. A linked Dots game adds those (planned separately).
+ * Version 1 has no specials. A linked Dots game adds those, settled once with the Sixes points.
  */
 import type { CourseHole } from './catalog.js';
 import { calculateDotSettlement } from './dot-settlement.js';
 import type { InternalGameSettlement } from './dot-settlement.js';
 import type { RoundGameScoringContext } from './game-declarations.js';
+import type { DotsGameDefinition } from './dots.js';
 import type { CapturedGameHandicap, GameHandicapSettings } from './game-handicaps.js';
 import { gameHandicap } from './game-handicaps.js';
 import type { GamePlayerResult, GameScoreBasis, GameUnavailableReason, RoundGameResult } from './games.js';
@@ -30,6 +31,11 @@ import type { RoundGroup } from './setup.js';
 import { hasStrokeAllocation } from './tees.js';
 
 export const sixesPlayerCount = 4;
+
+/** The Game type list name for each rotation: Sixes every 6 played holes, 3s every 3. */
+export function sixesGameName(rotationHoles: 3 | 6): 'Sixes' | '3s' {
+  return rotationHoles === 3 ? '3s' : 'Sixes';
+}
 
 export interface SixesGameDefinition extends GameHandicapSettings {
   readonly id: string;
@@ -383,17 +389,37 @@ export function calculateSixesFromScores(game: SixesGameDefinition, round: Round
  * Settles a Sixes stake once for the group with the shared exact-cents formula
  * `(4 * points - sum of points) * stake`. Blank or zero stake plays for points only.
  */
+/** A Dots game linked to this Sixes game: its specials join the Sixes points in one settlement. */
+export interface SixesLinkedDots {
+  readonly game: DotsGameDefinition;
+  readonly result: RoundGameResult | undefined;
+  /** False when the link no longer matches the Sixes foursome or adds a second automatic Sweep. */
+  readonly valid: boolean;
+}
+
+/**
+ * One settlement for the group at the Sixes stake: Sixes points as the base, plus any linked Dots
+ * specials. A linked game that is invalid, duplicated or unavailable makes the whole settlement
+ * unavailable rather than settling either game alone. Blank or zero stake plays for points only.
+ */
 export function calculateSixesSettlement(game: SixesGameDefinition, result: RoundGameResult | undefined,
-  displayName: (playerId: string) => string): InternalGameSettlement {
+  displayName: (playerId: string) => string, linked?: SixesLinkedDots, duplicateLinks = false): InternalGameSettlement {
+  const specialDots = (playerId: string): number | null => {
+    if (!linked) return 0;
+    return linked.result?.dots?.players.find((player) => player.playerId === playerId)?.totalPoints ?? null;
+  };
   const players = game.playerIds.map((playerId) => ({
     playerId,
     displayName: displayName(playerId),
     baseDots: result?.players.find((player) => player.playerId === playerId)?.totalPoints ?? null,
-    specialDots: 0,
+    specialDots: specialDots(playerId),
   }));
-  const unavailable = !result || result.sixes?.status !== 'ready'
+  const sixesUnavailable = !result || result.sixes?.status !== 'ready'
     || result.players.some((player) => player.status === 'unavailable');
-  const complete = !unavailable && result.players.every((player) => player.status === 'complete');
-  return calculateDotSettlement({ groupNumber: game.groupNumber, gameIds: [game.id],
-    stakeMinor: game.stakeMinor, complete, unavailable, players });
+  const dotsUnavailable = linked !== undefined && (!linked.valid || !linked.result || linked.result.dots?.status === 'unavailable');
+  const unavailable = sixesUnavailable || dotsUnavailable || duplicateLinks;
+  const sixesComplete = result?.players.every((player) => player.status === 'complete') ?? false;
+  const dotsComplete = !linked || linked.result?.dots?.status === 'complete';
+  return calculateDotSettlement({ groupNumber: game.groupNumber, gameIds: linked ? [game.id, linked.game.id] : [game.id],
+    stakeMinor: game.stakeMinor, complete: !unavailable && sixesComplete && dotsComplete, unavailable, players });
 }

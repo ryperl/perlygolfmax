@@ -85,9 +85,21 @@ waits for all four saved dispositions. Missing net inputs are unavailable,
 never scratch. The stake settles once for the group with
 `(4 x points - total points) x stake`; blank plays for points only. Setup locks
 with the other money games after the first saved score. Version 1 has nothing
-else: specials come from Dots, either a separate Dots game or (planned) a Dots
-game linked to Sixes. Existing rotating Dots games keep scoring exactly as
-before, and Dots still offers rotating Sixes and 3s as an all-in-one setup.
+else: specials come from Dots, either a separate Dots game or a Dots game linked
+to Sixes. Existing rotating Dots games keep scoring exactly as before, and Dots
+still offers rotating Sixes and 3s as an all-in-one setup.
+
+A Dots game can link to a Sixes or 3s game in the same saved foursome, like
+Dots linked to Wolf. Each hole's sides are the Sixes game's current partners
+from its saved P1–P4 order; holes waiting for the order stay pending, never
+guessed. Specials keep partnered rules: they are shared with the current
+partner, a Walk or Pickup awards the actual opponents, and Assassin is allowed.
+Sixes owns the High/Low Sweep (on or off in its own setup), so a linked Dots
+game may not add an automatic Sweep; manual Sweep and Category Sweep still work.
+Sixes points and Dots specials settle once at the Sixes stake; the linked Dots
+game has no stake of its own. Only one Dots game may link to a Sixes game; a
+missing, duplicated or changed link makes the combined settlement unavailable
+rather than settling either game alone.
 
 New version-3 Sixes and 3s (formerly Modified Sixes) may explicitly enable
 net High/Low alongside gross specials. Partners change every three or six
@@ -135,7 +147,8 @@ It follows the selected specials and distinguishes entered shot facts, calls and
 category winners from automatic saved-score awards. Players enter each earned
 special once; the app handles current-partner sharing and settlement.
 Dots linked to Nines is described as every golfer playing alone, with one
-combined settlement at the Nines stake.
+combined settlement at the Nines stake. Dots linked to Sixes or 3s is described
+with current-partner sharing and one combined settlement at that game's stake.
 Saved results follow the round's rule markers: a round without them is described
 with the original exact-par String (no BirdyString replacement) and no Category Sweep.
 
@@ -268,11 +281,14 @@ linked to Nines, advertised as `ninesLinkedDots: true` on round scores. A
 `nines=1` client still reads plain Nines but receives 426 for any round with
 Dots linked to Nines.
 
-The Sixes game negotiates `sixes=1` on every request that also sends
-`nines=2&ballDrop=2`. The API advertises the `sixes` game kind only to those
-clients. Older clients reading or writing a round that contains a Sixes game, or
-a score carrying a Sixes order receipt, receive 426 before any change; rounds
-without Sixes read exactly as before. Rotating Dots Sixes and 3s are unaffected.
+The Sixes game negotiates `sixes=1` or `sixes=2` on every request that also
+sends `nines=2&ballDrop=2`. The API advertises the `sixes` game kind only to
+those clients. Older clients reading or writing a round that contains a Sixes
+game, or a score carrying a Sixes order receipt, receive 426 before any change;
+rounds without Sixes read exactly as before. Rotating Dots Sixes and 3s are
+unaffected. `sixes=2` adds Dots linked to Sixes, advertised as
+`sixesLinkedDots: true` on round scores. A `sixes=1` client still reads plain
+Sixes but receives 426 for any round with Dots linked to Sixes.
 
 Ball Drop 3 Net negotiates `ballDrop=2` on every request that also sends
 `nines=2`, and the API advertises `ballDropThreeNet: true` on round scores.

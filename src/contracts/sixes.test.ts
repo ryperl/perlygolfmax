@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isRoundGameDefinition } from './games.js';
 import { isHoleScore, isRoundScores } from './scoring.js';
 import { isSixesDefinition, isSixesHoleRecord, isSixesResult } from './sixes.js';
-import { containsSixesGame } from './sixes-negotiation.js';
+import { containsSixesGame, containsSixesLinkedDots } from './sixes-negotiation.js';
 import { matchGamesFixture } from '../domain/match-games.test-support.js';
 import { strokeGameId } from '../domain/stroke-games.test-support.js';
 import type { HoleScore, Scorecard } from '../domain/scoring.js';
@@ -109,5 +109,15 @@ describe('Sixes negotiation scan', () => {
     expect(containsSixesGame({ games: [{ kind: 'nines' }, { kind: 'dots', rotationHoles: 6 }], label: 'sixes' })).toBe(false);
     expect(containsSixesGame({ score: { kind: 'strokes', strokes: 4, sixes: [] } })).toBe(false);
     expect(containsSixesGame({ supportedGameKinds: ['nines', 'sixes'] })).toBe(false);
+  });
+
+  it('finds Dots linked to a Sixes game, but not Dots linked to Wolf or Nines', () => {
+    const f = fixture();
+    const linked = (linkedGameId: string) => ({ kind: 'dots', mode: 'linked', linkedGameId });
+    expect(containsSixesLinkedDots({ games: [f.game, linked(f.game.id)] })).toBe(true);
+    expect(containsSixesLinkedDots({ games: [f.game, linked('fictional-wolf-id')] })).toBe(false);
+    expect(containsSixesLinkedDots({ games: [{ kind: 'nines', id: 'fictional-nines-id' }, linked('fictional-nines-id')] }))
+      .toBe(false);
+    expect(containsSixesLinkedDots({ games: [f.game] })).toBe(false);
   });
 });
