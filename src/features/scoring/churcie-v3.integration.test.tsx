@@ -60,7 +60,8 @@ describe('Churchie actual-circuit partner selection and shared specials', () => 
     expect(store.client.save).not.toHaveBeenCalled();
   });
 
-  it('retains the chosen approach order and specials through a failed save, then acknowledges one canonical order and partner sharing', async () => {
+  // A long multi-step workflow: about 1.5 seconds alone, but over 5 on loaded CI runners.
+  it('retains the chosen approach order and specials through a failed save, then acknowledges one canonical order and partner sharing', { timeout: 15_000 }, async () => {
     const { f, round } = initial(), store = churcieStore(f, round), user = userEvent.setup();
     const [anchor, closest, remaining, nextFarthest] = f.ids;
     if (!anchor || !closest || !remaining || !nextFarthest) throw new Error('Missing fictional foursome');
