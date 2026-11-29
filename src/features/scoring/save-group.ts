@@ -15,6 +15,8 @@ import type { DotsHoleRecord, DotsPlayerDeclaration } from '../../domain/dots';
 import type { ChurchySpecials } from '../../domain/churchy';
 import { dotsRecordsFor } from '../../domain/game-declarations';
 import type { DotRoundInput } from '../../domain/dot-context';
+import type { SixesHoleRecord } from '../../domain/sixes';
+import { sixesRecordsFor } from '../../domain/sixes';
 
 function changedDeclarationConflicts(players: readonly DotsPlayerDeclaration[], previous: readonly DotsPlayerDeclaration[] = []): boolean {
   const canonical = (player: DotsPlayerDeclaration | undefined) => player && JSON.stringify({
@@ -33,6 +35,27 @@ function changedDeclarationConflicts(players: readonly DotsPlayerDeclaration[], 
 function emptyAndUnsaved(record: DotsHoleRecord, saved: HoleScore): boolean {
   const savedRecord = saved.dots?.find((entry) => entry.gameId === record.gameId && entry.number === record.number);
   return savedRecord === undefined && isEmptyDotsRecord(record);
+}
+
+/** A Sixes order with no golfer chosen claims nothing, so it is not sent. */
+function chosenSixesOrders(records: readonly SixesHoleRecord[] | undefined): readonly SixesHoleRecord[] | undefined {
+  const chosen = records?.filter((record) => record.order.playerIds.some((id) => id !== ''));
+  return chosen?.length ? chosen : undefined;
+}
+
+/**
+ * True when a staged Sixes order differs from the receipt already saved for its game (on any hole),
+ * which can happen after a refresh brings in another scorer's order. The saved order is immutable.
+ */
+function sixesOrderSavedElsewhere(round: RoundScores, staged: readonly SixesHoleRecord[] | undefined): boolean {
+  return (chosenSixesOrders(staged) ?? []).some((record) => {
+    const game = round.games?.configuration.games.find((entry) => entry.id === record.gameId);
+    if (game?.kind !== 'sixes') return false;
+    const receipt = sixesRecordsFor(game, round.groups, round.cards)[0];
+    if (!receipt) return false;
+    const sameOrder = receipt.order.playerIds.every((id, index) => id === record.order.playerIds[index]);
+    return receipt.number !== record.number || !sameOrder;
+  });
 }
 
 function unlessEmptyAndUnsaved(churchy: ChurchySpecials | undefined, saved: HoleScore): ChurchySpecials | undefined {
@@ -85,8 +108,10 @@ export function planGroup(round: RoundScores, playerIds: readonly string[], hole
       return changedDeclarationConflicts(record.players, previous?.players);
     })) { invalid.push(playerId); continue; }
     const entry = draft ? entryScore(draft.text, draftChurchy ?? saved.churchy, draft.kp !== undefined ? draft.kp : saved.kp,
-      draft.nassau, draft.wolf, draftDots) : saved;
+      draft.nassau, draft.wolf, draftDots, chosenSixesOrders(draft.sixes)) : saved;
     if (!entry || !isHoleScore(entry)) { invalid.push(playerId); continue; }
+    // Another scorer may have saved a different order since this draft began; keep the draft for review.
+    if (draft && sixesOrderSavedElsewhere(round, draft.sixes)) { conflicts.push(playerId); continue; }
     const score = preserveScoreExtras(entry, saved);
     if (round.dotsCallTargets !== true && score.dots?.some((record) => record.players.some((player) =>
       player.calls.some((call) => call.murphyTarget !== undefined || call.pareeTarget !== undefined

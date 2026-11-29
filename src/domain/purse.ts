@@ -353,8 +353,9 @@ function sourceFor(pool: PurseRankedPool, workspace: EventWorkspace, rounds: rea
   const results = saved.games?.results.filter((result) => result.gameId === source.gameId) ?? [];
   const game = definitions[0];
   const result = results[0];
-  // Nines settles its own stake; funding purse prizes from it is not part of version 1.
+  // Nines and Sixes settle their own stakes; funding purse prizes from them is not part of version 1.
   if (!game || game.kind === 'churchy' || game.kind === 'nassau' || game.kind === 'match-play' || game.kind === 'nines'
+    || game.kind === 'sixes'
     || !result || definitions.length !== 1 || results.length !== 1) return blocked('missing-game');
   const roster = snapshot.players.map((player) => player.playerId);
   if (game.kind === 'wolf' && !wolfGroupMatchesRound(game, saved)) return blocked('team-setup-required');

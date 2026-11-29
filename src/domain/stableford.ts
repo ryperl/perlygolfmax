@@ -19,6 +19,8 @@ import { gameHandicap } from './game-handicaps.js';
 import type { CapturedGameHandicap } from './game-handicaps.js';
 import { calculateNines, ninesHandicap } from './nines.js';
 import type { NinesGameDefinition, NinesPlayer } from './nines.js';
+import { calculateSixes, sixesHandicap } from './sixes.js';
+import type { SixesGameDefinition, SixesPlayer } from './sixes.js';
 export { handicapStrokesForHole } from './handicap-strokes.js';
 
 export function stablefordPoints(preset: StablefordPreset): StablefordPointsTable {
@@ -169,6 +171,15 @@ function ninesPlayers(game: NinesGameDefinition, round: RoundSnapshot,
   });
 }
 
+function sixesPlayers(game: SixesGameDefinition, round: RoundSnapshot,
+  captured: readonly CapturedGameHandicap[]): readonly SixesPlayer[] {
+  return round.players.map((player) => {
+    const tee = playerTee(round, player.playerId);
+    return { playerId: player.playerId, displayName: player.displayName, layout: tee.holes,
+      handicap: sixesHandicap(game, player.playerId, tee, captured, round.groups) };
+  });
+}
+
 export function calculateGameResults(
   games: readonly RoundGameDefinition[], round: RoundSnapshot, cards: readonly Scorecard[], stringRulesVersion: 1 | 2 = 2,
   dotsCategorySweepsVersion: 0 | 1 = 1,
@@ -201,6 +212,10 @@ export function calculateGameResults(
       round.groups, round.teeProfile.holes, stringRulesVersion);
     }
     if (game.kind === 'nines') return calculateNines(game, ninesPlayers(game, round, captured), cards, round.groups);
+    if (game.kind === 'sixes') {
+      const layoutNumbers = layout.map((hole) => hole.number);
+      return calculateSixes(game, sixesPlayers(game, round, captured), { layoutNumbers, groups: round.groups, cards });
+    }
     if (!isStablefordGame(game)) return calculateStrokeGameResults(game, round.players.map((player) => {
       const tee = playerTee(round, player.playerId);
       return { playerId: player.playerId, displayName: player.displayName, layout: tee.holes,

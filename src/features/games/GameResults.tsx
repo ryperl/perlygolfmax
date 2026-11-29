@@ -72,6 +72,7 @@ export function GameResults({ game, result, holeNumbers, players, stringRulesVer
       <h3>{game.name}</h3>
       <p>{gameScoringLabel(game)}</p>
       {game.kind === 'nines' && <p className="game-hint">{ninesResultHint(result)}</p>}
+      {game.kind === 'sixes' && <p className="game-hint">{sixesResultHint(game.rotationHoles, result)}</p>}
       {game.kind === 'ball-drop' ? <p className="game-hint">{ballDropResultHint(game.format)}</p>
         : game.kind === 'skins' ? <p className="game-hint">Skins wait for every golfer&apos;s saved disposition. Pickup and DNF are ineligible; zero means a resolved hole without a win.
           {' '}{result?.unawardedSkins ?? 0} unawarded · {result?.pendingSkins ?? holeNumbers.length} pending. Final tied skins stay unawarded.</p>
@@ -131,6 +132,20 @@ export function GameResults({ game, result, holeNumbers, players, stringRulesVer
 }
 
 /** Explains Nines scoring, or why it cannot score while the saved group no longer matches. */
+function sixesResultHint(rotationHoles: 3 | 6, result: RoundGameResult | undefined): string {
+  const sixes = result?.sixes;
+  if (sixes?.status === 'stale-group') {
+    return 'This saved group no longer holds the same four golfers. Edit this game to choose the group again.';
+  }
+  if (sixes && !sixes.order) {
+    const where = sixes.firstHole === null ? 'the first played hole' : `hole ${String(sixes.firstHole)}`;
+    return `Results are pending until the P1–P4 order is saved in score entry on ${where}. No partners are inferred.`;
+  }
+  const late = sixes?.order?.recordedLate ? ' Order recovered late, marked by the server.' : '';
+  return `High and Low: 1 point per winning teammate; ties push, no carry. Partners change every ${String(rotationHoles)}`
+    + ` played holes.${late}`;
+}
+
 function ninesResultHint(result: RoundGameResult | undefined): string {
   if (result?.nines?.status === 'stale-group') {
     return 'This saved group no longer holds the same three golfers. Edit this game to choose the group again.';

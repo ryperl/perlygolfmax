@@ -26,7 +26,7 @@ export function canManageGame(round: RoundScores, game: RoundGameDefinition): bo
   if (game.kind === 'churchy' && (round.churchyEnabled !== true || game.version !== 1 && !round.churchyRulesVersions?.includes(game.version))) return false;
   // Money games lock once scoring starts, matching the API's setup lock.
   if (game.kind === 'dots' || game.kind === 'wolf' || game.kind === 'nassau' || game.kind === 'match-play'
-    || game.kind === 'nines') {
+    || game.kind === 'nines' || game.kind === 'sixes') {
     if (round.setupLocked) return false;
   }
   if (canManageAllRoundGames(round)) return true;

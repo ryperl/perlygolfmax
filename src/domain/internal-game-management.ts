@@ -18,13 +18,13 @@ export function preservesProtectedGameDefinitions(
 
 type GameKind = NonNullable<RoundGameDefinition['kind']> | 'stableford';
 
-/** Wolf, Dots and Churchie share sides or money, so an existing game cannot become one of them. */
-const sharedSideKinds: readonly GameKind[] = ['dots', 'wolf', 'churchy'];
+/** Wolf, Dots, Churchie and Sixes share sides or money, so an existing game cannot become one of them. */
+const sharedSideKinds: readonly GameKind[] = ['dots', 'wolf', 'churchy', 'sixes'];
 
 /**
  * Whether a saved game may be resaved, under the same ID, as another kind. An existing game cannot
- * become Wolf, Dots or Churchie, and a saved Wolf, Dots or Churchie game cannot become Nines, which
- * would leave a Dots game linked to it with the wrong golfers. Other changes keep working as before.
+ * become Wolf, Dots, Churchie or Sixes, and a saved Wolf, Dots, Churchie or Sixes game cannot become
+ * Nines, which would leave a Dots game linked to it with the wrong golfers. Other changes keep working as before.
  */
 export function savedGameKindChangeAllowed(saved: GameKind, next: GameKind): boolean {
   if (saved === next) return true;

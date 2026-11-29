@@ -2,6 +2,7 @@ import type { RoundGameDefinition, RoundGameResult } from './games.js';
 import type { DotHoleContext } from './dot-context.js';
 import { linkedNinesGame, ninesDotsContexts, unavailableLinkedContexts } from './linked-dots.js';
 import { calculateNinesSettlement } from './nines.js';
+import { calculateSixesSettlement } from './sixes.js';
 import type { DotsGameDefinition, DotsResults } from './dots.js';
 import { calculateDots } from './dots.js';
 import { calculateWolf } from './wolf.js';
@@ -100,6 +101,12 @@ export function calculateInternalSettlements(
       const linked = dots ? { game: dots, result: results.find((entry) => entry.gameId === dots.id),
         valid: linkedNinesGame(dots, games, context.groups) !== undefined } : undefined;
       settlements.push(calculateNinesSettlement(game, result, name, linked, links.length > 1));
+      continue;
+    }
+    if (game.kind === 'sixes') {
+      const result = results.find((entry) => entry.gameId === game.id);
+      const name = (playerId: string) => context.cards.find((card) => card.playerId === playerId)?.displayName ?? 'Golfer unavailable';
+      settlements.push(calculateSixesSettlement(game, result, name));
       continue;
     }
     if (game.kind !== 'wolf' && game.kind !== 'dots' || game.kind === 'wolf' && game.version !== 2

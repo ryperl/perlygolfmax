@@ -6,10 +6,12 @@ import type { GameChange, GameUnavailableReason, RoundGamesView, RoundGameKind }
 import type { NassauHoleRecord } from './nassau.js';
 import type { WolfHoleRecord } from './wolf.js';
 import type { DotsGameDefinition, DotsHoleRecord, DotsSpecialKind, DotsSpecialSelection } from './dots.js';
+import type { SixesHoleRecord } from './sixes.js';
 import { dotsSpecialCatalog } from './dots.js';
 import type { InternalGameSettlement } from './dot-settlement.js';
 import type { DotAwardAudit } from './dot-audit.js';
-import { GameDeclarationConflictError, mergeDotsRecords, mergeNassauRecords, mergeWolfRecords, sameDotsRecords, sameNassauRecords, sameWolfRecords } from './game-declarations.js';
+import { GameDeclarationConflictError, mergeDotsRecords, mergeNassauRecords, mergeSixesRecords, mergeWolfRecords, sameDotsRecords,
+  sameNassauRecords, sameSixesRecords, sameWolfRecords } from './game-declarations.js';
 import type { PlayerTeeProfile } from './tees.js';
 import type { ChurchySpecials } from './churchy.js';
 import type { RoundDifferential } from './round-differential.js';
@@ -28,6 +30,8 @@ export type HoleScore = (
     /** Shared game-ID-bound match/press ledger; the game kind and proof distinguish Nassau from Match Play. */
     readonly nassau?: readonly NassauHoleRecord[]; readonly wolf?: readonly WolfHoleRecord[];
     readonly dots?: readonly DotsHoleRecord[];
+    /** Sixes P1-P4 order receipts, on the group-first golfer's card only. */
+    readonly sixes?: readonly SixesHoleRecord[];
   };
 
 export interface ScoredHole {
@@ -204,6 +208,7 @@ export function sameHoleScore(left: HoleScore, right: HoleScore): boolean {
     && sameNassauRecords(left.nassau, right.nassau)
     && sameWolfRecords(left.wolf, right.wolf)
     && sameDotsRecords(left.dots, right.dots)
+    && sameSixesRecords(left.sixes, right.sixes)
     && (left.kind !== 'strokes' || right.kind === 'strokes' && left.strokes === right.strokes)
     && (left.kind !== 'picked-up' || right.kind === 'picked-up' && left.reportedStrokes === right.reportedStrokes);
 }
@@ -232,7 +237,15 @@ export function preserveScoreExtras(score: HoleScore, saved: HoleScore): HoleSco
       : saved.wolf ? { wolf: saved.wolf } : {}),
     ...(score.dots !== undefined ? { dots: mergeDotsRecords(score.dots, saved.dots) }
       : saved.dots ? { dots: saved.dots } : {}),
+    ...preservedSixes(score, saved),
   };
+}
+
+/** A saved Sixes order is kept when a later save omits it; a different order is refused. */
+function preservedSixes(score: HoleScore, saved: HoleScore): Pick<HoleScore, 'sixes'> {
+  if (score.sixes !== undefined) return { sixes: mergeSixesRecords(score.sixes, saved.sixes) };
+  if (saved.sixes) return { sixes: saved.sixes };
+  return {};
 }
 
 export function sameScoreActor(left: ScoreActor, right: ScoreActor): boolean {

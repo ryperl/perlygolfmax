@@ -6,6 +6,7 @@ import type { RoundGroup } from './setup.js';
 import type { GamePlayerResult } from './games.js';
 import type { WolfResults } from './wolf.js';
 import type { DotsGameDefinition, DotsHoleRecord } from './dots.js';
+import type { SixesHoleRecord } from './sixes.js';
 import type { DotRoundInput } from './dot-context.js';
 import { sameChurchySpecials } from './churchy.js';
 
@@ -39,12 +40,38 @@ export function mergeDotsRecords(edits: readonly DotsHoleRecord[], saved: readon
   return [...result.values()];
 }
 
+export function sameSixesRecords(a: readonly SixesHoleRecord[] | undefined, b: readonly SixesHoleRecord[] | undefined): boolean {
+  if ((a?.length ?? 0) !== (b?.length ?? 0)) return false;
+  return (a ?? []).every((record) => sameValue(record, b?.find((other) => other.gameId === record.gameId)));
+}
+
+/**
+ * Applies Sixes edits to a hole's saved records. The P1-P4 order is immutable once saved: resending
+ * the same order (with or without the server's late marker) keeps the saved receipt, and a different
+ * order or hole is a conflict.
+ */
+export function mergeSixesRecords(edits: readonly SixesHoleRecord[], saved: readonly SixesHoleRecord[] = []): readonly SixesHoleRecord[] {
+  const result = new Map(saved.map((record) => [record.gameId, record]));
+  for (const edit of edits) {
+    const previous = result.get(edit.gameId);
+    if (!previous) {
+      result.set(edit.gameId, edit);
+      continue;
+    }
+    if (previous.number !== edit.number || !sameValue(previous.order.playerIds, edit.order.playerIds)) {
+      throw new GameDeclarationConflictError('A saved Sixes order cannot be replaced.', 'SIXES_ORDER_CONFLICT');
+    }
+  }
+  return [...result.values()];
+}
+
 export type RoundGameScoringContext = Pick<RoundScores, 'roundId' | 'layout' | 'groups' | 'cards' | 'playerTees'
   | 'courseHandicaps' | 'teeStrokeAllocation' | 'gameInputContext' | 'inputRevision'>
   & { readonly stringRulesVersion?: 1 | 2; readonly dotsCategorySweepsVersion?: 0 | 1 };
 
 export class GameDeclarationConflictError extends Error {
-  constructor(message: string, readonly code: 'NASSAU_PRESS_CONFLICT' | 'WOLF_COMEBACK_CONFLICT' | 'WOLF_ORDER_CONFLICT' | 'DOTS_ROTATION_CONFLICT' | 'CHURCHY_ORDER_CONFLICT' = 'NASSAU_PRESS_CONFLICT') { super(message); }
+  constructor(message: string, readonly code: 'NASSAU_PRESS_CONFLICT' | 'WOLF_COMEBACK_CONFLICT' | 'WOLF_ORDER_CONFLICT' | 'DOTS_ROTATION_CONFLICT' | 'CHURCHY_ORDER_CONFLICT'
+    | 'SIXES_ORDER_CONFLICT' = 'NASSAU_PRESS_CONFLICT') { super(message); }
 }
 
 function samePress(a: NassauManualPress, b: NassauManualPress): boolean {
@@ -131,7 +158,8 @@ export function scoreMatchesIntent(saved: HoleScore, intent: HoleScore): boolean
     } else if (intent.churchy && saved.churchy?.version === 3) return false;
     return sameNassauRecords(mergeNassauRecords(intent.nassau ?? [], saved.nassau), saved.nassau)
       && sameWolfRecords(mergeWolfRecords(intent.wolf ?? [], saved.wolf), saved.wolf)
-      && sameDotsRecords(mergeDotsRecords(intent.dots ?? [], saved.dots), saved.dots);
+      && sameDotsRecords(mergeDotsRecords(intent.dots ?? [], saved.dots), saved.dots)
+      && sameSixesRecords(mergeSixesRecords(intent.sixes ?? [], saved.sixes), saved.sixes);
   } catch (error) {
     if (error instanceof GameDeclarationConflictError) return false;
     throw error;
@@ -200,11 +228,12 @@ export function wolfResultPlayers(wolf: WolfResults): readonly GamePlayerResult[
 
 /** Unchanged namespaces need not be echoed into bounded raw-score requests. */
 export function scoreDeclarationIntent(score: HoleScore, saved: HoleScore): HoleScore {
-  const { nassau, wolf, dots, churchy, ...raw } = score;
+  const { nassau, wolf, dots, sixes, churchy, ...raw } = score;
   return { ...raw,
     ...(churchy && (churchy.version !== 3 || !sameChurchySpecials(churchy, saved.churchy)) ? { churchy } : {}),
     ...(nassau && !sameNassauRecords(mergeNassauRecords(nassau, saved.nassau), saved.nassau) ? { nassau } : {}),
     ...(wolf && !sameWolfRecords(mergeWolfRecords(wolf, saved.wolf), saved.wolf) ? { wolf } : {}),
     ...(dots && !sameDotsRecords(mergeDotsRecords(dots, saved.dots), saved.dots) ? { dots } : {}),
+    ...(sixes && !sameSixesRecords(mergeSixesRecords(sixes, saved.sixes), saved.sixes) ? { sixes } : {}),
   };
 }

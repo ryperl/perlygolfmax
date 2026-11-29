@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ninesGroupMatches, ninesPlayerCount } from '../../domain/nines';
+import { sixesGroupMatches } from '../../domain/sixes';
 import { linkedNinesGame } from '../../domain/linked-dots';
 import type { DotsGameDefinition } from '../../domain/dots';
 import type { InternalGameSettlement } from '../../domain/dot-settlement';
@@ -11,7 +12,8 @@ import { changesSkinsCarryRules, maximumGamesPerRound, sameGameDefinitions, visi
 import type { GameWriteResult, RoundScores } from '../../domain/scoring';
 import { scorePermissions, supportsDotsSpecials, supportsIndividualDotsPlayerCount, supportsRoundGame, supportsDotsGameRules } from '../../domain/scoring';
 import type { GameDraft } from './game-draft';
-import { buildGame, defaultGameGroup, dotsDraftProblem, draftFromGame, newGameDraft, ninesDraftProblem, replaceGame, setGameKind } from './game-draft';
+import { buildGame, defaultGameGroup, dotsDraftProblem, draftFromGame, newGameDraft, ninesDraftProblem, replaceGame, setGameKind,
+  sixesDraftProblem, sixesGameName } from './game-draft';
 import { GameResults } from './GameResults';
 import { GameSettings } from './GameSettings';
 import { canManageAllRoundGames, canManageGame, canManageRoundGames } from './game-permissions';
@@ -71,6 +73,12 @@ function settlementSourceLabels(settlement: InternalGameSettlement,
   const base = games.find((game) => game.id === settlement.gameIds[0]);
   if (base?.kind === 'nines') return ['Nines', 'Dots'];
   return ['Wolf', 'Dots'];
+}
+
+/** Nines and Sixes settle points; Wolf and Dots settle dots. */
+function settlementUnit(settlement: InternalGameSettlement, games: readonly RoundGameDefinition[]): 'points' | 'dots' {
+  const pointGames = games.filter((game) => game.kind === 'nines' || game.kind === 'sixes');
+  return pointGames.some((game) => settlement.gameIds.includes(game.id)) ? 'points' : 'dots';
 }
 
 function createEditor(round: RoundScores, game?: RoundGameDefinition, defaultGroupNumber?: number): Editor {
@@ -148,8 +156,10 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       return;
     }
     if ((round.setupLocked || editingRound.setupLocked) && (editor.draft.kind === 'nassau' || editor.draft.kind === 'match-play'
-      || editor.draft.kind === 'wolf' || editor.draft.kind === 'dots' || editor.draft.kind === 'nines')) {
-      setMessage('Dots, Nassau, Match Play, Wolf and Nines must be configured before the first saved score. Other game settings remain editable.');
+      || editor.draft.kind === 'wolf' || editor.draft.kind === 'dots' || editor.draft.kind === 'nines'
+      || editor.draft.kind === 'sixes')) {
+      setMessage('Dots, Nassau, Match Play, Wolf, Nines, Sixes and 3s must be configured before the first saved score. '
+        + 'Other game settings remain editable.');
       return;
     }
     if (editor.draft.kind === 'churchy' && round.churchyEnabled !== true) {
@@ -263,6 +273,11 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         return;
       }
     }
+    if (game?.kind === 'sixes' && !sixesGroupMatches(game, editingRound.groups)) {
+      setMessage(`${sixesGameName(game.rotationHoles)} needs the four golfers of one saved playing group. `
+        + 'Choose the group again, or change the groups in round setup.');
+      return;
+    }
     if (game?.kind === 'nines' && !ninesGroupMatches(game, editingRound.groups)) {
       setMessage('Nines needs the three golfers of one saved playing group. Choose the group again, or change the groups in round setup.');
       return;
@@ -297,6 +312,8 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         ? 'Choose a complete saved foursome, order all four golfers, and enter USD dollars and cents per dot (zero or more). Choose one Churchie game per group.'
         : editor.draft.kind === 'nines' ? ninesDraftProblem(editor.draft, editor.roster.map((card) => card.playerId), editingRound.groups)
           ?? 'Check the game name, the saved group of three and the stake per point.'
+        : editor.draft.kind === 'sixes' ? sixesDraftProblem(editor.draft, editor.roster.map((card) => card.playerId), editingRound.groups)
+          ?? 'Check the game name, the saved foursome and the stake per point.'
         : editor.draft.kind === 'stroke-play' ? 'Check the game name (1–100 characters) and gross or net score basis. Net uses 100% captured Course Handicap.'
         : editor.draft.kind === 'ball-drop' || editor.draft.kind === 'skins'
         ? 'Check the game name (1–100 characters), supported format, and complete four-person Ball Drop teams. Skins are individual; net always uses 100% Course Handicap.'
@@ -397,7 +414,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       {games.length === 0 && <p>No games configured for this round.</p>}
       {round.internalSettlements?.map((settlement) => <InternalSettlement key={`${String(settlement.groupNumber)}:${settlement.gameIds.join(':')}`}
         settlement={settlement} sourceLabels={settlementSourceLabels(settlement, games)}
-        unit={games.some((entry) => entry.kind === 'nines' && settlement.gameIds.includes(entry.id)) ? 'points' : 'dots'}
+        unit={settlementUnit(settlement, games)}
         provisional={settlement.gameIds.some((id) => !round.games?.results.find((entry) => entry.gameId === id)
           ?.players.every((player) => player.status === 'complete'))}
         gameNames={settlement.gameIds.map((id) => {
@@ -420,7 +437,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         {!supportsRoundGame(round, game.kind ?? 'stableford') && <p>Editing this game is temporarily unavailable in this app version.</p>}
       </div>)}
       {round.setupLocked && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play' || game.kind === 'wolf'
-        || game.kind === 'dots' || game.kind === 'nines')
+        || game.kind === 'dots' || game.kind === 'nines' || game.kind === 'sixes')
         && <p className="game-hint">Setup locked by saved scoring. Score entry retains hole declarations.</p>}
       {!editor && !archived && canManage && <button type="button" disabled={disabled || games.length >= maximumGamesPerRound}
         onClick={() => { open(); }}>Add game</button>}

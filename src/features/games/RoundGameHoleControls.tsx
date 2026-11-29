@@ -14,6 +14,8 @@ import { DotsEntryButton, DotsHoleControls, DotsRotationControls, DotsHighLowPre
 import { groupStartingHole } from '../../domain/round-navigation';
 import type { ChurchySpecials, ChurchySpecialsV3 } from '../../domain/churchy';
 import { ChurcieEntryControls } from '../churchy';
+import type { SixesHoleRecord } from '../../domain/sixes';
+import { SixesHoleControls } from './SixesHoleControls';
 
 export interface RoundGameHoleControlsProps {
   readonly round: RoundScores;
@@ -25,12 +27,14 @@ export interface RoundGameHoleControlsProps {
   readonly placement?: 'before' | 'other';
   readonly saved: HoleScore;
   readonly draft?: { readonly nassau?: readonly NassauHoleRecord[]; readonly wolf?: readonly WolfHoleRecord[]; readonly dots?: readonly DotsHoleRecord[];
-    readonly churchy?: ChurchySpecials } | undefined;
+    readonly sixes?: readonly SixesHoleRecord[]; readonly churchy?: ChurchySpecials } | undefined;
   readonly disabled: boolean;
   readonly onNassauChange: (records: readonly NassauHoleRecord[]) => void;
   readonly onWolfChange: (records: readonly WolfHoleRecord[]) => void;
   readonly onSpecialDotsChange?: (records: readonly DotsHoleRecord[]) => void;
   readonly onChurchyChange?: (record: ChurchySpecialsV3) => void;
+  /** Stages a Sixes order; only the controls shown before the score fields offer it. */
+  readonly onSixesChange?: (records: readonly SixesHoleRecord[]) => void;
 }
 
 /** Sides for linked Dots on one hole: Nines golfers each play alone; Wolf sides come from saved Wolf results. */
@@ -48,11 +52,13 @@ function linkedBaseLabel(round: RoundScores, game: DotsGameDefinition): string {
   return base?.kind === 'nines' ? 'Nines' : 'Wolf';
 }
 
-export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, draft, disabled, onNassauChange, onWolfChange, onSpecialDotsChange, onChurchyChange, playerId, playerScore, playerScores, placement }: RoundGameHoleControlsProps) {
+export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, draft, disabled, onNassauChange, onWolfChange, onSpecialDotsChange, onChurchyChange, onSixesChange, playerId, playerScore, playerScores, placement }: RoundGameHoleControlsProps) {
   const games = round.games?.configuration.games.filter((game) =>
     (game.kind === 'nassau' || game.kind === 'match-play' || game.kind === 'wolf' || game.kind === 'dots'
+      || game.kind === 'sixes' && placement === 'before'
       || game.kind === 'churchy' && game.version === 3 && round.churchyEnabled === true) && game.groupNumber === groupNumber
-    && (placement !== 'before' || game.kind === 'wolf' || game.kind === 'churchy' || game.kind === 'dots' && game.mode === 'rotating')
+    && (placement !== 'before' || game.kind === 'wolf' || game.kind === 'churchy' || game.kind === 'sixes'
+      || game.kind === 'dots' && game.mode === 'rotating')
     && (placement !== 'other' || game.kind !== 'wolf')
     && (!playerId || (game.kind === 'dots' || game.kind === 'churchy') && game.playerIds.includes(playerId))) ?? [];
   const etag = round.games?.configuration.etag;
@@ -66,6 +72,15 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
         playerId={playerId} playerScore={playerScore} orderOnly={placement === 'before'} disabled={locked || !onChurchyChange}
         playerScores={playerScores}
         onChange={(record) => { onChurchyChange?.(record); }} />;
+    }
+    if (game.kind === 'sixes') {
+      return <div key={game.id}>
+        {!supportsRoundGame(round, 'sixes') && <p>Sixes and 3s choices are temporarily unavailable in this app version.</p>}
+        <SixesHoleControls round={round} game={game} holeNumber={holeNumber} etag={etag ?? ''}
+          disabled={locked || !onSixesChange}
+          staged={draft?.sixes?.find((record) => record.gameId === game.id && record.number === holeNumber)}
+          onChange={(record) => { onSixesChange?.([...(draft?.sixes ?? []).filter((entry) => entry.gameId !== game.id), record]); }} />
+      </div>;
     }
     if (game.kind === 'nassau' || game.kind === 'match-play') return <div key={game.id}>
       {!supportsRoundGame(round, game.kind) && <p>{game.kind === 'match-play' ? 'Match Play' : 'Nassau'} choices are temporarily unavailable in this app version.</p>}
