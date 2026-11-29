@@ -6,6 +6,7 @@ import type { DotsGameDefinition } from '../../domain/dots';
 import type { ChurchyAward } from '../../domain/churchy';
 import type { ScorecardGame } from './scorecard-presentation';
 import { dotsSpecialCatalog } from '../../domain/dots';
+import { sixesGameName } from '../../domain/sixes';
 
 type BreakdownStatus = 'complete' | 'pending' | 'unavailable';
 type BreakdownLane = 'base' | 'specials';
@@ -113,6 +114,14 @@ function addAwards(draft: Draft, target: HoleTarget, awards: readonly DotAward[]
   }
 }
 
+/** The point game (Nines, Sixes or 3s) a linked Dots game settles with, or null for a Wolf link. */
+function pointGameName(game: ScorecardGame): string | null {
+  const base = game.linkedBase?.definition;
+  if (base?.kind === 'nines') return 'Nines';
+  if (base?.kind === 'sixes') return sixesGameName(base.rotationHoles);
+  return null;
+}
+
 /** A linked Dots game shows its base only from a version-2 Wolf; other links have no per-hole base dots. */
 function addLinkedWolfBase(draft: Draft, target: HoleTarget, game: ScorecardGame) {
   const base = game.linkedBase;
@@ -161,9 +170,10 @@ function addDots(draft: Draft, target: HoleTarget, game: ScorecardGame, definiti
     draft.context = `${definition.name} · Net High/Low + specials`;
     return;
   }
-  if (definition.mode === 'linked' && game.linkedBase?.definition.kind === 'nines') {
-    // Nines points are settled with these dots, but the cell and this breakdown show the Dots specials only.
-    draft.context = `${definition.name} · Specials only; Nines points are in the Nines game`;
+  const pointBase = definition.mode === 'linked' ? pointGameName(game) : null;
+  if (pointBase) {
+    // Nines and Sixes points are settled with these dots, but the cell and this breakdown show the Dots specials only.
+    draft.context = `${definition.name} · Specials only; ${pointBase} points are in the ${pointBase} game`;
     return;
   }
   if (definition.mode === 'linked') {

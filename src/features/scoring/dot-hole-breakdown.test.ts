@@ -9,6 +9,7 @@ import type { DotsGameDefinition } from '../../domain/dots';
 import type { Scorecard } from '../../domain/scoring';
 import { scorecardGame } from './scorecard-presentation';
 import { dotHoleBreakdown } from './dot-hole-breakdown';
+import { sixesLinkedRound } from '../../domain/sixes-linked.test-support';
 
 function requireIds(ids: readonly string[]) {
   const [a, b] = ids;
@@ -71,6 +72,16 @@ describe('saved per-hole dot breakdown', () => {
 
     const withoutBase = { definition: dots, result: linked.result };
     expect(dotHoleBreakdown(withoutBase, b, 1, cards)).toMatchObject({ status: 'unavailable', total: null });
+  });
+
+  it('shows the specials of a completed Dots cell linked to 3s, with the 3s points left to the 3s game', () => {
+    const { round, dots, b } = sixesLinkedRound({ rotationHoles: 3 });
+    const linked = scorecardGame(round, dots.id);
+    if (!linked) throw new Error('Missing fictional linked game');
+    // Golfer A's two Sandies on hole 1 are shared with partner B.
+    const detail = dotHoleBreakdown(linked, b, 1, round.cards);
+    expect(detail).toMatchObject({ status: 'complete', base: 0, specials: 2, total: 2,
+      context: 'Fictional Dots · Specials only; 3s points are in the 3s game' });
   });
 
   it('counts rotating net High/Low and its Sweep as base so the breakdown matches the combined cell', () => {
