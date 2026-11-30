@@ -17,73 +17,84 @@ paths:
 
 # Settlement, purse, KP and event-wide skins
 
-These rules load only for matching files. The repository-wide rules in
-`.github/copilot-instructions.md` always apply as well.
+## Internal game settlement
 
-- Internal USD settlement is `(N*d_i - sum(d)) * rateMinor`, once per explicitly
-  linked combination/group, with separate sources and actual participant count.
-  N remains four for partnered games; solo never settles money.
-  Blank/zero is points-only.
-  User money input is dollars (`1`, `.50`), storage stays exact integer cents;
-  dot units remain whole points. Preserve all legacy Churchie math/saved values.
-  Total to settle sums positive net balances, never absolute balances or dots.
-  Immutable private score/correction receipts retain changed award snapshots
-  with rule/input bindings; public views explain current awards without private
-  actors or claiming a historical audit browser. No payment transfers.
-- Purse management remains owner-only, conditional/idempotent/audited; admitted
-  active-event readers may see plans/winnings, never management/audit identities.
-  Amounts are planned, never collected/paid. Use exact minor units. Attribute
-  team pots to
-  individual members; pool occupied-place ties or explicit organizer resolution.
-  Keep remainders unallocated, partial results projected, unavailable totals
-  distinct from zero, and stale decisions readable for repair. No money transfers.
-- Public purse uses a course/round pool selector and an event-wide winnings
-  table: each roster player, calculated awards and winning pool names only.
-  Exclude projected awards from that public summary, not from organizer
-  calculations. Known non-winners show 0.00/no pools; missing/overflowed money
-  and unavailable sources remain explicit. This is not payment or finalization.
-  Award-card breakdown actions lazily load allowlisted winnings explanations, never
-  protected edit/audit history. Keep pending money out, exact shares intact,
-  newer totals explicit, and abort/ignore closed or superseded reads.
-- Review notices use already-loaded canonical data, without extra global scans.
-  Flag required manual ties, stale inputs/teams/decisions, unavailable required
-  inputs, unassigned awards and budget issues; do not flag normally covered
-  skins, automatically pooled ties or ordinary future unplayed holes.
-- KP is one separate competition per saved round, using saved default-tee par 3
-  holes/lengths/stroke indexes, never personal tees or current catalogs. Whole
-  feet/inches require on-green confirmation; explicit zero is a hole-in-one.
-  Sparse contenders suffice; absent/No measurement is unknown, not zero or
-  missed green. Stage measured/clear/No measurement with existing conditional
-  score writes, preserve KP on raw-only clients, and acknowledge before advancing.
-  No browser persistence of KP drafts. Owner-only close/reopen does not finalize
-  ordinary golf; closed KP refuses changed entries while preserving raw scoring.
-  Tie choices bind to exact measured contenders/single-use identities and hole
-  amounts. Choose one tied winner or split all, explicitly selecting extra-cent
-  recipients. One canonical round pot is a genuine existing-budget purse source;
+- Settle `(N*d_i - sum(d)) * rateMinor` once per explicitly linked combination
+  or group, with separate sources and the actual participant count. N stays four
+  for partnered games. Solo never settles; a blank or zero rate is points-only.
+- Dot units stay whole points. Keep all legacy Churchie math and saved values.
+- "Total to settle" sums positive net balances, never absolute balances or dots.
+- Private score and correction receipts keep changed-award snapshots bound to
+  their rule and inputs. Public views explain current awards without private
+  actors, and never claim to be a historical audit browser.
+
+## Purse
+
+- Purse management is owner-only. Admitted active-event readers may see plans
+  and winnings, never management or audit identities.
+- Attribute team pots to individual members. Ties for an occupied place pool,
+  unless the organizer explicitly resolves them.
+- Keep remainders unallocated, partial results projected, and stale decisions
+  readable for repair.
+- Show event purse navigation only for the authoritative workspace
+  `purseConfigured`. Never calculate winnings or add requests just for the link.
+- Public purse is a course or round pool selector plus an event-wide winnings
+  table: each roster player, their calculated awards and winning pool names.
+  - Projected awards stay out of this public summary (organizer calculations
+    keep them). Known non-winners show 0.00 and no pools. Missing or overflowed
+    money and unavailable sources stay explicit.
+  - Award-card breakdowns lazily load allowlisted winnings explanations, never
+    protected edit or audit history. Keep pending money out, exact shares
+    intact and newer totals explicit; abort or ignore closed or superseded reads.
+- Review notices use already-loaded canonical data, with no extra global scans.
+  Flag required manual ties, stale inputs, teams or decisions, unavailable
+  required inputs, unassigned awards and budget issues. Do not flag normally
+  covered skins, automatically pooled ties or ordinary future unplayed holes.
+
+## KP (closest to the pin)
+
+- One separate competition per saved round, on the saved default-tee par 3
+  holes, lengths and stroke indexes, never personal tees or current catalogs.
+- Entries are whole feet and inches with on-green confirmation; explicit zero is
+  a hole-in-one. Sparse contenders are enough. Absent or "No measurement" is
+  unknown, not zero or a missed green.
+- Stage measured, cleared and "No measurement" entries in the existing
+  conditional score write. Keep KP through raw-only saves and acknowledge before
+  advancing. Never persist KP drafts in the browser.
+- Only the owner closes or reopens KP; that does not finalize ordinary golf.
+  Closed KP refuses changed entries but keeps raw scoring open.
+- A tie choice binds to the exact measured contenders, single-use identities and
+  hole amounts: one tied winner, or split among all with extra-cent recipients
+  chosen explicitly. Unresolved or stale ties never claim full allocation.
+- One canonical round pot is a genuine purse source within the existing budget.
   100.00 is an unsaved editor default, never automatically configured money.
-  Only after closure exclude empty holes and divide equally per winning hole,
-  with cents to longest winning default-tee hole then harder/lower stroke index.
-  Ambiguous required inputs block allocation; all-empty stays unawarded without
-  rollover. Unresolved/stale ties never claim fully allocated money. Preserve
-  existing public/legacy permissions, ordinary captures, Churchie and other purses.
-- Event-wide skins is an independently enabled version-1 event competition,
-  never a replacement for primary overall or round Skins games.
-  Details use captured-hole navigation and one saved comparison, without row
-  outcomes or repeated covering-name lists. Keep winner cards unchanged.
-  Preserve selection across refresh/retry and retain all golfer rows.
-  Compete each round/hole separately, sum actual wins across all configured
-  rounds, no carry.
-  Lowest net numeric strokes uses 100% captured CH/personal tees. Only net ties
-  prefer actual gross birdie-or-better on personal par, then lower qualifying
-  gross; equal qualifying gross stays tied, gross par never breaks a tie.
-  Wait for all field dispositions; pickup/X7/DNF are ineligible and missing net
-  inputs unavailable, not scratch. Later independent holes may resolve.
-  Owner configuration is conditional/idempotent/audited; public active readers
-  may view, testers may not, archives owner-only readonly. Reuse bounded
-  quota-charged coherent aggregate reads and digest paging. One explicit event
-  skins purse pot divides floor(minor units / awarded skins) per skin, multiplying
-  actual wins, leaving cents unallocated. No winners reserves the whole pot;
-  pending holes mean projected shares and unknown final denominator. No default
-  stake, budget increase, auto-reallocation, transfers or automatic finalization.
-- Show event purse navigation only for authoritative workspace
-  `purseConfigured`; do not calculate winnings or add requests just to show a link.
+- Only after closure, drop empty holes and divide equally per winning hole.
+  Extra cents go to the longest winning default-tee hole, then the harder (lower)
+  stroke index. Ambiguous required inputs block allocation. All-empty stays
+  unawarded, with no rollover.
+- Keep existing public and legacy permissions, ordinary captures, Churchie and
+  other purses unchanged.
+
+## Event-wide skins
+
+- An independently enabled version 1 event competition. It never replaces the
+  primary overall or round Skins games.
+- Each round and hole competes separately; sum actual wins across all
+  configured rounds, with no carry.
+- Lowest net numeric strokes wins, with 100% captured CH and personal tees. Only
+  a net tie looks further: actual gross birdie or better on personal par, then
+  lower qualifying gross. Equal qualifying gross stays tied; gross par never
+  breaks a tie.
+- Wait for every field disposition. Pickup, X7 and DNF are ineligible. Later
+  independent holes may still resolve.
+- Owner-only configuration. Public active-event readers may view; testers may
+  not. Archives are owner-only and read-only. Reuse the bounded, quota-charged,
+  coherent aggregate reads and digest paging.
+- Details use captured-hole navigation and one saved comparison, without row
+  outcomes or repeated covering-name lists. Winner cards stay unchanged. Keep
+  the selection across refresh and retry, and every golfer row.
+- One explicit event skins pot pays `floor(cents / awarded skins)` per skin,
+  times each golfer's wins; leftover cents stay unallocated. No winners reserves
+  the whole pot. Pending holes mean projected shares and an unknown final
+  denominator. No default stake, budget increase, automatic reallocation or
+  finalization.

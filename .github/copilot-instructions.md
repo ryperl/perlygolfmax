@@ -15,23 +15,24 @@
 
 ## Module boundaries
 
-- `src/domain/`: readonly TypeScript models; no React, fixtures, browser APIs,
-  or infrastructure dependencies. Do not invent unfinished scoring contracts.
-- `src/demo/`: explicitly fictional fixtures importing domain models only.
-- `src/contracts/`: runtime network validation shared by client and API; no UI
+- `src/domain/`: readonly TypeScript models. No React, fixtures, browser APIs or
+  infrastructure dependencies. Do not invent unfinished scoring contracts.
+- `src/demo/`: explicitly fictional fixtures that import domain models only.
+- `src/contracts/`: runtime network validation shared by client and API. No UI
   or provider SDK dependencies.
-- `src/client/`: browser identity/API adapters, composed by `src/app/`.
-- `api/src/`: separate Functions workspace; JWT trust, concrete event storage
-  and request limits. Import shared domain/contracts, never UI or fixtures.
-- `src/features/<feature>/`: cohesive UI and co-located tests. Receive data via
-  typed props; import another feature only through its public `index.ts`.
-  Stateful workflow controllers may receive injected typed client interfaces;
-  app constructs adapters, and features never construct identity/browser SDKs.
-- `src/app/`: composition root, navigation, global presentation. This layer
+- `src/client/`: browser identity and API adapters, composed by `src/app/`.
+- `api/src/`: separate Functions workspace for JWT trust, concrete event storage
+  and request limits. Imports shared domain and contracts, never UI or fixtures.
+- `src/features/<feature>/`: cohesive UI with co-located tests.
+  - Features receive data through typed props.
+  - A feature imports another feature only through its public `index.ts`.
+  - Stateful workflow controllers may receive injected, typed client interfaces.
+    The app constructs adapters; features never construct identity or browser SDKs.
+- `src/app/`: composition root, navigation and global presentation. This layer
   wires fixtures into feature views, never the reverse.
 - `src/test/`: test setup only. Browser smoke tests belong in `tests/smoke/`.
 - Keep exports explicit, dependencies downward, and files responsibility-focused.
-  Avoid generic repositories/services or placeholder modules for future features.
+  Avoid generic repositories or services, and placeholder modules for future features.
 
 ## Code readability
 
@@ -56,62 +57,133 @@ Much existing code is very dense; improve the code you touch, gradually.
 - Tidy only what you are already changing. Do not mass-reformat files or mix
   large style-only rewrites into a behavior change; propose those separately.
 
-## Implementation and verification
+## Terms
+
+- **HI** Handicap Index, **NH** explicit no handicap, **CH** Course Handicap,
+  **SO** strokes off the lowest CH in the whole saved playing group.
+- **Pickup**, **X7**, **DNF**: unfinished holes. `X7` keeps a pickup's reported
+  seven in recorded totals but is never a completed numeric score. Blank
+  shorthand stays unplayed.
+- **Canonical group-first card**: the card that holds group-wide receipts.
+- **Raw-only save**: strokes without declarations or specials, for example from
+  an older client. It keeps the saved extras.
+
+## UI
 
 - Preserve strict TypeScript, readonly inputs, semantic HTML, keyboard access,
   visible focus, and narrow-screen layout. No `any` or unchecked type assertions.
 - Use theme variables for component colors. Keep UI copy honest about demo,
   persistence, synchronization, sign-in, and offline behavior.
-- Reuse round-theme accents in configured round order, not date-sorted order.
-  Scope the selected tone over round views, not only their picker, and use
-  round tokens for contextual selections/rails. Do not override global accent
-  tokens: save actions, status feedback and golf score marks keep their meaning.
-  Keep score fields neutral, status colors semantic and round names visible;
-  verify light/dark text contrast and never use color as the only identifier.
-- Keep public views compact and informative: remove redundant metrics and
-  routine explanatory text. Prefer small inline SVGs for familiar meaning,
-  retaining accessible labels and essential state/error explanations.
-- Keep recovery actionable for the user's role; never ask players to update
-  APIs, repair deployment settings or manage retry IDs. Preserve drafts and
-  distinguish unconfirmed writes. Log safe operation/error/correlation fields
-  through existing developer telemetry, never scores, identities or secrets.
-- Shape network reads for their display purpose. Use explicit allowlisted
-  summary contracts instead of sending full scorecards, captures or editing
-  context to simple public views. Preserve server authority, exact money,
-  freshness, coherent snapshots, compatibility and distributed request budgets.
-- Add co-located success and edge-case tests for each changed component/module.
+- Round theme accents follow configured round order, not date order. Apply the
+  selected round's tone across its views, and use round tokens for contextual
+  selections and rails.
+- Never override global accent tokens: save actions, status feedback and score
+  marks keep their meaning. Keep score fields neutral, status colors semantic,
+  round names visible and light and dark contrast checked. Color is never the
+  only identifier.
+- Keep public views compact: no redundant metrics or routine explanatory text.
+  Prefer small inline SVGs with accessible labels; keep essential state and
+  error explanations.
+- Keep recovery actionable for the user's role. Never ask players to update
+  APIs, repair deployment settings or manage retry IDs.
+- Preserve drafts. Distinguish unconfirmed writes; only an acknowledged write
+  claims "Saved".
+- Log only safe operation, error and correlation fields through the existing
+  developer telemetry. Never scores, identities or secrets.
+
+## Shared rules
+
+Every area relies on these; area files do not repeat them.
+
+### Authority and writes
+
+- Authority comes from verified grants and stored policy, never a client flag.
+  Never fabricate an owner, account, member row, tenant or object identity.
+  CORS and Functions keys are not user authentication.
+- Every event write is conditional on the revisions it depends on (event, card,
+  game or grant). Conflicts go to explicit review, never a silent overwrite.
+- Retries are idempotent, with a stable retry identity bound to the payload.
+- Each accepted change records an immutable audit receipt. Keep operation IDs,
+  actor GUIDs, revisions and raw timestamps off player screens.
+- Never rewrite raw cards, captured inputs or original receipts. Corrections
+  add input revisions and recompute derived results.
+- Charge reads and writes to the durable site and event request budgets. Limits
+  hold across instances and fail closed on missing configuration or a
+  limit-store failure.
+- Score writes stay within 4 KiB. Setup, game, purse and declaration writes use
+  12 KiB staged parts that publish immutable fragments atomically. Legacy inline
+  data stays readable.
+- Paged reads are bound to one digest: never mix pages or show a partial set.
+  Keep progress across quota waits and abort safely.
+
+### Versions and older clients
+
+- A change to results or stored shape is a new opt-in rule version: a request
+  marker (such as `nines=2`) plus an advertised API capability.
+- An older client gets HTTP 426 before any mutation for anything it cannot
+  represent, never alternate totals or lost drafts. Unaffected rounds read as
+  before.
+- Saved definitions without a marker keep their original rules. Never silently
+  rescore, convert or migrate them.
+- The UI disables what the API does not advertise; never infer backend support
+  from a frontend default. Unknown flag values fail closed.
+- Decoders validate markers and keep transmitted numbers, never a local recount.
+
+### Scoring and results
+
+- Scoring is online-only. Do not infer admission, offline durability, team
+  rules or permission to unlock scored rounds.
+- The first saved score captures the round inputs and locks setup. Score, audit
+  and grant checks stay atomic.
+- Results come from acknowledged saved scores, never drafts or projections.
+- Keep pending, unavailable and zero distinct. Keep unplayed, pickup, DNF and
+  incomplete totals explicit.
+- Missing net inputs are unavailable, never scratch, zero or NH.
+- Net games use full captured CH or SO, on personal tees; Stableford keeps its
+  allowance. Specials and calls are personal gross. See `docs/game-rules.md`.
+- Nothing finalizes a round or event.
+- Money is exact integer cents; users type dollars (`1`, `.50`). Amounts are
+  planned pays and collects; the app never moves money.
+
+### Partner order receipts
+
+Churchie v3, rotating Dots v3, Sixes and first-tee Wolf choose the P1–P4 order
+in score entry on the group's first played hole.
+
+- Save it once as a conditional, immutable receipt on the canonical group-first
+  card, not as a setup edit.
+- Missing order leaves results pending and raw scoring open.
+- The server marks an order recovered after scoring as late.
+- Raw-only saves, clears, corrections and retries never erase or reshuffle it.
+
+### Network reads
+
+- Shape reads for their display. Simple public views get allowlisted summary
+  contracts, never full scorecards, captures or editing context.
+- Preserve server authority, exact money, freshness, coherent snapshots,
+  compatibility and request budgets.
+
+## Verification
+
+- Add co-located success and edge-case tests for each changed component or module.
 - Run `npm run check:lockfile`, `npm run typecheck`, `npm run lint`, `npm test`,
-  `npm run build`, and `npm run test:smoke`; inspect individual suite outcomes.
-- If adding offline behavior later, define private-data caching, update handling,
-  and storage/synchronization semantics explicitly before adding a service worker.
-- Scoring is online-only. First saved
-  scores lock setup inputs; preserve atomic score/audit/grant checks, explicit
-  unplayed/pickup/DNF and incomplete totals. Do not infer admission, offline
-  durability, team rules or permission to unlock scored rounds.
-  `X7` preserves a pickup's reported seven in recorded totals, but never makes
-  that hole a completed numeric score. Blank shorthand stays unplayed.
-- Keep limits effective across instances; fail closed on missing configuration
-  or limit-store failure. CORS and Functions keys are not user authentication.
+  `npm run build`, and `npm run test:smoke`. Inspect each suite's outcome.
+- Before adding offline behavior, define private-data caching, update handling,
+  and storage and synchronization semantics. Only then add a service worker.
 - Read `docs/operations.md` before identity, infrastructure, deployment or
-  recovery changes. Preserve existing SWA/DNS and identity/data continuity;
-  IaC scaffolding and execution require their separate approvals.
+  recovery changes. Preserve existing SWA and DNS setup and identity and data
+  continuity. IaC scaffolding and IaC execution each need their own approval.
 
 ## Area rules
 
-Detailed rules live in `.github/instructions/`, one file per area. Copilot and
-Claude Code (through the `.claude/rules` link) load each file only when a
-matching file is in play. Read the relevant file before changing an area it
-covers, even from a shared file its globs miss.
+Detailed rules live in `.github/instructions/<area>.instructions.md`. Copilot
+and Claude Code (through the `.claude/rules` link) load a file only when a
+matching file is in play. Read the relevant one before changing its area, even
+from a shared file its globs miss. Areas: `access`, `api-operations`,
+`catalogs-handicaps`, `churchie`, `dots`, `event-setup`, `money` (settlement,
+purse, KP, event-wide skins), `nines-sixes`, `results` (Stableford, standings,
+teams, differentials), `score-entry`, `stroke-games` (Ball Drop, Skins, Stroke
+Play, Nassau) and `wolf`.
 
-- `access.instructions.md`: Access, archives and public scoring.
-- `catalogs-handicaps.instructions.md`: Catalogs, handicaps, tees and corrections.
-- `score-entry.instructions.md`: Score entry and scorecards.
-- `results.instructions.md`: Stableford, handicap rules, standings, teams and differentials.
-- `stroke-games.instructions.md`: Ball Drop, Skins, Stroke Play and Nassau.
-- `wolf.instructions.md`: Wolf.
-- `dots.instructions.md`: Dots.
-- `nines-sixes.instructions.md`: Nines and Sixes.
-- `churchie.instructions.md`: Churchie.
-- `money.instructions.md`: Settlement, purse, KP and event-wide skins.
-- `event-setup.instructions.md`: Event setup, dates and schedule.
-- `api-operations.instructions.md`: API hosting and operations.
+How each game is played is in `docs/game-rules.md`; read it before changing
+game scoring.

@@ -15,35 +15,38 @@ paths:
 
 # Wolf
 
-These rules load only for matching files. The repository-wide rules in
-`.github/copilot-instructions.md` always apply as well.
+How Wolf scores is in `docs/game-rules.md` ("How each game scores").
 
-- Legacy Wolf version 1 uses explicit foursome order and group starting hole,
-  best ball and net
-  off lowest captured CH. Partnered wins/losses transfer +/-2 each; Blind Wolf
-  (after drives) transfers +/-6 versus +/-2 each; pre-drive PIG +/-9 versus +/-3
-  each. Signed balance ranks, zero sum per hole; ties zero/no carry. No second
-  settlement or per-dot cash rate. Preserve saved choices, server-marked late
-  recovery and honest honor-system timing. Nassau/Wolf setup locks after first
-  score; unchanged peers survive other edits. Store declarations on canonical
-  group-first cards through conditional saves, preserve raw-only extras and
-  require authoritative supported kinds. Legacy testers cannot see or author
-  these match ledgers/declarations. Ordinary score transports stay 4 KiB;
-  dedicated declaration parts reuse 12 KiB staging and immutable fragments.
-- New Wolf is version 2, never an automatic conversion of saved version 1.
-  Partnered High/Low each earns 1 per winning teammate, no deductions/carry.
-  Solo Blind Wolf earns 2 per winning-side player; PIG earns 3. No opponent-count
-  multiplier. Use the actual playing circuit and captured personal inputs.
-  Lowest combined Wolf plus explicitly linked prefix specials chooses both
-  final played holes after 16/7 in 18/9 holes. Persist the pre-write candidate
-  receipt, use the next printed rotation for ties, and preserve the chosen Wolf
-  after final holes start even when earlier corrections change standings.
-  Put Wolf declaration before scores with name-only partner options. Remind
-  who still needs a solo Wolf/PIG using acknowledged choices only; never block
-  play or override comeback selection to enforce the reminder.
-  New first-tee-order games choose First/Second/Third/Fourth Wolf in entry at
-  the group's saved starting hole before declaration; never in setup. Store one
-  immutable canonical card receipt, retain raw-only edits/clears/retries, mark
-  late recovery on the server, and keep missing order pending without blocking
-  raw scores. Unmarked saved orders and comeback proofs stay unchanged.
-  Require `wolfOrders=1`/`wolfOrderVersion: 1` before affected reads/publications.
+## Both versions
+
+- Use the actual playing circuit and captured personal inputs.
+- Store declarations on the canonical group-first card through conditional
+  saves, keeping extras through raw-only saves. Require the authoritative
+  supported declaration kinds.
+- Legacy testers cannot see or author Wolf ledgers or declarations.
+- Wolf and Nassau setup lock after the first score; unchanged peer games survive
+  edits to other games.
+- Keep saved choices, server-marked late recovery and honest honor-system timing.
+
+## Legacy Wolf (version 1)
+
+- A signed balance ranks golfers and sums to zero on each hole. Ties score zero,
+  with no carry. No second settlement or per-dot cash rate.
+
+## New Wolf (version 2)
+
+- Never an automatic conversion of a saved version 1 game.
+- No deductions, no carry and no opponent-count multiplier.
+- Comeback: after hole 16 of 18 (7 of 9), the golfer with the lowest combined
+  Wolf points plus explicitly linked prefix specials is Wolf on both final
+  played holes. Persist the candidate receipt before the write; ties go to the
+  next golfer in the printed rotation. Once the final holes start, keep the
+  chosen Wolf even if earlier corrections change standings.
+- Put the declaration before scores, with name-only partner options.
+- Remind who still needs a solo Wolf or PIG from acknowledged choices only.
+  Never block play or override the comeback choice to enforce it.
+- First-tee-order games choose First to Fourth Wolf in score entry, at the
+  saved starting hole, before the declaration, never in setup. The order is a
+  partner order receipt. Unmarked saved orders and comeback proofs stay
+  unchanged. Require `wolfOrders=1` and `wolfOrderVersion: 1` before affected
+  reads and publications.
