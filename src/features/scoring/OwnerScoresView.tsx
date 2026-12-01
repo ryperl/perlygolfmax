@@ -249,7 +249,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     // Raw-score intent comes from the unpruned draft: a declaration-only draft adopts the refreshed strokes,
     // even when the deleted game's declarations were all it held.
     update(key, { text: (stored.kp !== undefined || stored.nassau !== undefined || stored.wolf !== undefined
-      || stored.dots !== undefined || stored.sixes !== undefined) && !stored.rawEdited
+      || stored.dots !== undefined || stored.sixes !== undefined || stored.churchie !== undefined) && !stored.rawEdited
       ? scoreEntryText(savedHole(currentCard, hole.number)) : local.text,
       baseEtag: currentCard.etag, status: 'draft', mustWrite: true,
       ...(local.rawEdited ? { rawEdited: true } : {}),
