@@ -55,3 +55,14 @@ export function scoredChangeProblem(previous: RoundGameDefinition, next: RoundGa
   }
   return null;
 }
+
+/**
+ * True when two game lists hold the same games with the same settings, Sweep rules included. Sweep rules can
+ * now be the only change in a save, so an acknowledgement must confirm them too.
+ */
+export function identicalGameLists(left: readonly RoundGameDefinition[], right: readonly RoundGameDefinition[]): boolean {
+  return left.length === right.length && left.every((game, index) => {
+    const other = right[index];
+    return other !== undefined && identicalGameDefinitions(game, other);
+  });
+}

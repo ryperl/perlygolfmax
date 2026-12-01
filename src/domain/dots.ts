@@ -478,17 +478,28 @@ export function keepsUncountedDotsClaims(next: DotsHoleRecord | undefined, saved
   return playersKept && contestsKept;
 }
 
-/** One golfer's conflicts on a saved hole as `rules` count it, keyed by code and specials. */
-function countedConflictKeys(record: DotsHoleRecord, player: DotsPlayerDeclaration, rules: DotsSpecialRules,
-  round: DotRoundInput): ReadonlySet<string> {
+type SpecialsGame = DotsGameDefinition | ChurchieGameDefinitionV3;
+
+/** The automatic specials (Birdie, String and so on) each golfer earned on each hole under `game`. */
+function automaticKindsByHole(game: SpecialsGame, round: DotRoundInput,
+  records: readonly DotsHoleRecord[]): (number: number, playerId: string) => readonly DotsSpecialKind[] {
+  const awards = dotsAutomaticWriteAwards(game, round, records);
+  return (number, playerId) => dotsSpecialCatalog.filter(({ kind }) => awards.some((award) =>
+    award.number === number && award.earnedBy === playerId && award.kind === kind)).map(({ kind }) => kind);
+}
+
+/** One golfer's conflicts on a saved hole as `game` counts it, keyed by code and specials. */
+function countedConflictKeys(record: DotsHoleRecord, player: DotsPlayerDeclaration, game: SpecialsGame,
+  round: DotRoundInput, automaticKinds: readonly DotsSpecialKind[]): ReadonlySet<string> {
   const layout = round.playerLayouts?.find((entry) => entry.playerId === player.playerId)?.layout ?? round.layout;
   const score = round.cards.find((card) => card.playerId === player.playerId)
     ?.holes.find((hole) => hole.number === record.number)?.score;
-  const issues = dotsCoexistenceWriteIssues(countedDotsDeclaration(player, rules), {
+  const issues = dotsCoexistenceWriteIssues(countedDotsDeclaration(player, game), {
     score,
     par: layout.find((hole) => hole.number === record.number)?.par,
     categoryPar: round.layout.find((hole) => hole.number === record.number)?.par,
-    contests: countedDotsRecord(record, rules).contests,
+    contests: countedDotsRecord(record, game).contests,
+    automaticKinds,
   });
   return new Set(issues.conflicts.map((issue) => `${issue.code}:${issue.kinds.join(':')}`));
 }
@@ -496,13 +507,17 @@ function countedConflictKeys(record: DotsHoleRecord, player: DotsPlayerDeclarati
 /**
  * True when changing a game's specials from `before` to `after` would turn a saved, switched-off claim back
  * on into a conflict on the same golfer's hole: with another claim (Hogan with Seve), a category (Seve with
- * KP), a failed call, or the saved score. The change must wait until those claims are repaired.
+ * KP), a failed call next to a claimed or automatic special, or the saved score. The change must wait until
+ * those claims are repaired.
  */
-export function reenabledClaimsConflict(records: readonly DotsHoleRecord[], before: DotsSpecialRules,
-  after: DotsSpecialRules, round: DotRoundInput): boolean {
+export function reenabledClaimsConflict(records: readonly DotsHoleRecord[], before: SpecialsGame,
+  after: SpecialsGame, round: DotRoundInput): boolean {
+  const automaticBefore = automaticKindsByHole(before, round, records);
+  const automaticAfter = automaticKindsByHole(after, round, records);
   return records.some((record) => record.players.some((player) => {
-    const existing = countedConflictKeys(record, player, before, round);
-    return [...countedConflictKeys(record, player, after, round)].some((key) => !existing.has(key));
+    const existing = countedConflictKeys(record, player, before, round, automaticBefore(record.number, player.playerId));
+    const next = countedConflictKeys(record, player, after, round, automaticAfter(record.number, player.playerId));
+    return [...next].some((key) => !existing.has(key));
   }));
 }
 const categories: readonly DotsContest['kind'][] = ['kp', 'blue-plate', 'long-drive'];

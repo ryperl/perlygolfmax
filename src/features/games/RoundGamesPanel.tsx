@@ -18,7 +18,8 @@ import { GameResults } from './GameResults';
 import { GameSettings } from './GameSettings';
 import { canManageAllRoundGames, canManageGame, canManageRoundGames } from './game-permissions';
 import { hasEditableHandicapAfterScoring } from '../../domain/game-money';
-import { allowedAfterScoring, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported } from './scored-game-settings';
+import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported }
+  from './scored-game-settings';
 import { InternalSettlement } from '../dots';
 import { gameDisplayName } from './game-presentation';
 import { dotsSpecialCatalog } from '../../domain/dots';
@@ -367,11 +368,11 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         return;
       }
       if (result.change.id !== attempt.id || result.change.expectedEtag !== attempt.etag
-        || !sameGameDefinitions(result.change.after, attempt.games)) {
+        || !identicalGameLists(result.change.after, attempt.games)) {
         setMessage('The response did not confirm these settings. Your draft is retained; retry to confirm.');
         return;
       }
-      if (!sameGameDefinitions(result.round.games?.configuration.games ?? [], attempt.games)) {
+      if (!identicalGameLists(result.round.games?.configuration.games ?? [], attempt.games)) {
         setEditor({ ...pending, conflict: true, latest: null });
         setMessage('Your save was acknowledged, but the latest settings differ. Refresh and review your game before saving again.');
         return;

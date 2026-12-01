@@ -104,6 +104,16 @@ describe('a Dots special switched off after scoring', () => {
     expect(reenabledClaimsConflict([failedMurphy], dotsGame(['dime']), dotsGame(['dime', 'murphy']), parRound())).toBe(true);
   });
 
+  it('notices a restored failed call next to an automatic award', () => {
+    // Golfer A made birdie, which Birdie awards automatically, but a saved Paree call failed on the same hole.
+    const birdieRound: DotRoundInput = { ...parRound(), cards: parRound().cards.map((card) => card.playerId === 'A'
+      ? { ...card, holes: [{ number: 1, score: { kind: 'strokes' as const, strokes: 3 } }] } : card) };
+    const failedParee: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: {},
+      calls: [{ id: 'fictional-paree', kind: 'paree', result: 'failure' }] }] };
+    expect(reenabledClaimsConflict([failedParee], dotsGame(['birdie']), dotsGame(['birdie', 'paree']), birdieRound)).toBe(true);
+    expect(reenabledClaimsConflict([failedParee], dotsGame(['birdie', 'paree']), dotsGame(['birdie', 'paree']), birdieRound)).toBe(false);
+  });
+
   it('refuses Dime with Super Dime only when both are counted', () => {
     const both: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: { dime: 1, 'super-dime': 1 }, calls: [] }] };
     const fictionalUuid = '00000000-0000-4000-8000-000000039900';

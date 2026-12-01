@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DotsGameDefinition } from '../../domain/dots';
-import { allowedAfterScoring, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported } from './scored-game-settings';
+import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported }
+  from './scored-game-settings';
 
 const dots: DotsGameDefinition = { id: '00000000-0000-4000-8000-000000039000', name: 'Fictional Dots', kind: 'dots', version: 1,
   groupNumber: 1, playerIds: ['00000000-0000-4000-8000-000000039001'], mode: 'individual', stakeMinor: null,
@@ -34,6 +35,12 @@ describe('what a scored game may still change', () => {
     const both = { ...dots, specials: [{ kind: 'dime' as const, units: 1 }, { kind: 'super-dime' as const, units: 1 }] };
     expect(scoredChangeProblem(superDimeOnly, both, round)).toMatch(/would conflict/);
     expect(scoredChangeProblem(superDimeOnly, { ...superDimeOnly, stakeMinor: 50 }, round)).toBeNull();
+  });
+
+  it('confirms a saved Sweep-only change', () => {
+    const manual = { ...dots, sweepRule: 'manual-v1' as const };
+    expect(identicalGameLists([manual], [manual])).toBe(true);
+    expect(identicalGameLists([dots], [manual])).toBe(false);
   });
 
   it('says what can still change', () => {
