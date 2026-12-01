@@ -246,8 +246,10 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       setNotice({ kind: 'attention', message: 'A staged game is no longer available. Use the saved value or discard its drafts before continuing.' });
       return;
     }
-    update(key, { text: (local.kp !== undefined || local.nassau !== undefined || local.wolf !== undefined || local.dots !== undefined
-      || local.sixes !== undefined) && !local.rawEdited
+    // Raw-score intent comes from the unpruned draft: a declaration-only draft adopts the refreshed strokes,
+    // even when the deleted game's declarations were all it held.
+    update(key, { text: (stored.kp !== undefined || stored.nassau !== undefined || stored.wolf !== undefined
+      || stored.dots !== undefined || stored.sixes !== undefined) && !stored.rawEdited
       ? scoreEntryText(savedHole(currentCard, hole.number)) : local.text,
       baseEtag: currentCard.etag, status: 'draft', mustWrite: true,
       ...(local.rawEdited ? { rawEdited: true } : {}),
