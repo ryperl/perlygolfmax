@@ -478,16 +478,32 @@ export function keepsUncountedDotsClaims(next: DotsHoleRecord | undefined, saved
   return playersKept && contestsKept;
 }
 
+/** One golfer's conflicts on a saved hole as `rules` count it, keyed by code and specials. */
+function countedConflictKeys(record: DotsHoleRecord, player: DotsPlayerDeclaration, rules: DotsSpecialRules,
+  round: DotRoundInput): ReadonlySet<string> {
+  const layout = round.playerLayouts?.find((entry) => entry.playerId === player.playerId)?.layout ?? round.layout;
+  const score = round.cards.find((card) => card.playerId === player.playerId)
+    ?.holes.find((hole) => hole.number === record.number)?.score;
+  const issues = dotsCoexistenceWriteIssues(countedDotsDeclaration(player, rules), {
+    score,
+    par: layout.find((hole) => hole.number === record.number)?.par,
+    categoryPar: round.layout.find((hole) => hole.number === record.number)?.par,
+    contests: countedDotsRecord(record, rules).contests,
+  });
+  return new Set(issues.conflicts.map((issue) => `${issue.code}:${issue.kinds.join(':')}`));
+}
+
 /**
  * True when changing a game's specials from `before` to `after` would turn a saved, switched-off claim back
- * on into a conflict with another claim on the same golfer's hole (Hogan with Seve, say). Such a conflict
- * would make the whole game unavailable, so the change must wait until the claims are repaired.
+ * on into a conflict on the same golfer's hole: with another claim (Hogan with Seve), a category (Seve with
+ * KP), a failed call, or the saved score. The change must wait until those claims are repaired.
  */
 export function reenabledClaimsConflict(records: readonly DotsHoleRecord[], before: DotsSpecialRules,
-  after: DotsSpecialRules): boolean {
-  const conflicts = (player: DotsPlayerDeclaration, rules: DotsSpecialRules) =>
-    dotsDeclarationIssues(countedDotsDeclaration(player, rules)).conflicts.length > 0;
-  return records.some((record) => record.players.some((player) => conflicts(player, after) && !conflicts(player, before)));
+  after: DotsSpecialRules, round: DotRoundInput): boolean {
+  return records.some((record) => record.players.some((player) => {
+    const existing = countedConflictKeys(record, player, before, round);
+    return [...countedConflictKeys(record, player, after, round)].some((key) => !existing.has(key));
+  }));
 }
 const categories: readonly DotsContest['kind'][] = ['kp', 'blue-plate', 'long-drive'];
 const parQualified: readonly DotsSpecialKind[] = ['hogan', 'seve', 'sandy', 'haz-par', 'chippy'];

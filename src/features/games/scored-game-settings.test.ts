@@ -27,7 +27,8 @@ describe('what a scored game may still change', () => {
     const golfer = dots.playerIds[0] ?? '';
     const record = { number: 1, gameId: dots.id, gameEtag: 'fictional-revision', contests: [],
       players: [{ playerId: golfer, counts: { dime: 1, 'super-dime': 1 }, calls: [] }] };
-    const round = { groups: [{ number: 1, playerIds: dots.playerIds }], cards: [{ playerId: golfer, displayName: 'Fictional golfer',
+    const layout = [{ number: 1, par: 4, sourceId: 1, allocation: 1, length: 300 }];
+    const round = { layout, groups: [{ number: 1, playerIds: dots.playerIds }], cards: [{ playerId: golfer, displayName: 'Fictional golfer',
       etag: 'fictional-card', updatedAt: null, holes: [{ number: 1, score: { kind: 'strokes' as const, strokes: 4, dots: [record] } }] }] };
     const superDimeOnly = { ...dots, specials: [{ kind: 'super-dime' as const, units: 1 }] };
     const both = { ...dots, specials: [{ kind: 'dime' as const, units: 1 }, { kind: 'super-dime' as const, units: 1 }] };

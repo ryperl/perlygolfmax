@@ -3,6 +3,7 @@ import { changeAllowedAfterScoring, changesHandicap, identicalGameDefinitions, w
 import type { RoundScores } from '../../domain/scoring';
 import { nassauRecordsFor } from '../../domain/game-declarations';
 import { specialsChangeRestoresConflict } from '../../domain/scored-claims';
+import type { DotRoundInput } from '../../domain/dot-context';
 
 /**
  * True when every given round's API advertises that specials, Sweep rules and handicap rules of a money
@@ -42,11 +43,13 @@ function hasManualPress(game: RoundGameDefinition, round: Pick<RoundScores, 'gro
  * the same cases; checking here gives the scorer a message they can act on.
  */
 export function scoredChangeProblem(previous: RoundGameDefinition, next: RoundGameDefinition,
-  round: Pick<RoundScores, 'groups' | 'cards'>): string | null {
+  round: Pick<RoundScores, 'groups' | 'cards' | 'layout' | 'playerTees'>): string | null {
   if (changesHandicap(previous, next) && hasManualPress(previous, round)) {
     return 'This game has a manual press, which keeps its score basis and handicap rule. Your draft is retained.';
   }
-  if (specialsChangeRestoresConflict(previous, next, round.groups, round.cards)) {
+  const dotRound: DotRoundInput = { layout: round.layout, groups: round.groups, cards: round.cards,
+    playerLayouts: round.playerTees?.map((entry) => ({ playerId: entry.playerId, layout: entry.profile.holes })) ?? [] };
+  if (specialsChangeRestoresConflict(previous, next, dotRound)) {
     return 'Switching this special back on would conflict with another special saved for the same golfer and hole. '
       + 'Correct those holes in score entry first. Your draft is retained.';
   }

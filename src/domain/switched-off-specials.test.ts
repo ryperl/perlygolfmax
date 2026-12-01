@@ -88,8 +88,20 @@ describe('a Dots special switched off after scoring', () => {
 
   it('notices when switching a special back on would restore a conflicting claim', () => {
     const saved: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: { hogan: 1, seve: 1 }, calls: [] }] };
-    expect(reenabledClaimsConflict([saved], dotsGame(['seve']), dotsGame(['seve', 'hogan']))).toBe(true);
-    expect(reenabledClaimsConflict([saved], dotsGame(['seve']), dotsGame(['seve', 'other']))).toBe(false);
+    expect(reenabledClaimsConflict([saved], dotsGame(['seve']), dotsGame(['seve', 'hogan']), parRound())).toBe(true);
+    expect(reenabledClaimsConflict([saved], dotsGame(['seve']), dotsGame(['seve', 'other']), parRound())).toBe(false);
+  });
+
+  it('also notices a restored category win or failed call that conflicts on the same hole', () => {
+    // A par 3, so KP is a category hole; golfer A won KP and also claimed Seve.
+    const parThree: DotRoundInput = { ...parRound(), layout: [{ number: 1, par: 3, sourceId: 1, allocation: 1, length: 150 }] };
+    const kpAndSeve: DotsHoleRecord = { ...claims, contests: [{ kind: 'kp', status: 'awarded', winnerId: 'A' }],
+      players: [{ playerId: 'A', counts: { seve: 1 }, calls: [] }] };
+    expect(reenabledClaimsConflict([kpAndSeve], dotsGame(['seve']), dotsGame(['seve', 'kp']), parThree)).toBe(true);
+    // A failed Murphy rules out a Dime on the same hole.
+    const failedMurphy: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: { dime: 1 },
+      calls: [{ id: 'fictional-murphy', kind: 'murphy', result: 'failure' }] }] };
+    expect(reenabledClaimsConflict([failedMurphy], dotsGame(['dime']), dotsGame(['dime', 'murphy']), parRound())).toBe(true);
   });
 
   it('refuses Dime with Super Dime only when both are counted', () => {

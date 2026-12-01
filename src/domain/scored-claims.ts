@@ -1,6 +1,5 @@
 import type { RoundGameDefinition } from './games.js';
-import type { RoundGroup } from './setup.js';
-import type { Scorecard } from './scoring.js';
+import type { DotRoundInput } from './dot-context.js';
 import { reenabledClaimsConflict } from './dots.js';
 import { churchieV3Records } from './churchie-v3.js';
 import { dotsRecordsFor } from './game-declarations.js';
@@ -11,12 +10,12 @@ import { dotsRecordsFor } from './game-declarations.js';
  * game unavailable, so the change has to wait until the claims are repaired. Other games never conflict.
  */
 export function specialsChangeRestoresConflict(previous: RoundGameDefinition, next: RoundGameDefinition,
-  groups: readonly RoundGroup[], cards: readonly Scorecard[]): boolean {
+  round: DotRoundInput): boolean {
   if (previous.kind === 'dots' && next.kind === 'dots') {
-    return reenabledClaimsConflict(dotsRecordsFor(next, groups, cards), previous, next);
+    return reenabledClaimsConflict(dotsRecordsFor(next, round.groups, round.cards), previous, next, round);
   }
   if (previous.kind === 'churchy' && next.kind === 'churchy' && previous.version === 3 && next.version === 3) {
-    return reenabledClaimsConflict(churchieV3Records(next, groups, cards), previous, next);
+    return reenabledClaimsConflict(churchieV3Records(next, round.groups, round.cards), previous, next, round);
   }
   return false;
 }

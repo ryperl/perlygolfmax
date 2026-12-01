@@ -334,7 +334,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     if (changed.length === 0) return;
     const cards = await this.cards(eventId, state.round, state.lock);
     const conflict = changed.some(({ previous, game }) =>
-      specialsChangeRestoresConflict(previous, game, state.round.groups, cards));
+      specialsChangeRestoresConflict(previous, game, dotRound(state.round, cards)));
     if (conflict) throw new ApiError(409, 'SPECIAL_CLAIMS_CONFLICT');
   }
 

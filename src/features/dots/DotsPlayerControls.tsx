@@ -61,7 +61,9 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
   function countState(kind: DotsSpecialKind) {
     const count = declaration.counts[kind] ?? 0;
     const replacement: DotsSpecialKind | null = kind === 'dime' ? 'super-dime' : kind === 'super-dime' ? 'dime' : null;
-    const savedAlternative = replacement !== null && (saved?.counts[replacement] ?? 0) > 0 && active(replacement) && count <= 0;
+    // A switched-off saved alternative is not counted, so it never locks its replacement.
+    const countedSaved = saved && countedDotsDeclaration(saved, game);
+    const savedAlternative = replacement !== null && (countedSaved?.counts[replacement] ?? 0) > 0 && active(replacement) && count <= 0;
     const positive = { ...declaration, counts: { ...declaration.counts, [kind]: 1 } };
     const additions = validate(positive).conflicts.filter((issue) => issue.kinds.includes(kind));
     const additionBlocked = additions.some((issue) => issue.code !== 'DIME_SUPER_DIME');

@@ -237,3 +237,13 @@ describe('a special switched off after scoring', () => {
     expect(changed).toHaveBeenLastCalledWith({ playerId: 'a', counts: { hogan: 1, seve: 1 }, calls: [] });
   });
 });
+
+describe('a switched-off Dime', () => {
+  it('never locks a replacement Super Dime', () => {
+    const superDimeOnly: DotsGameDefinition = { ...game, specials: [{ kind: 'super-dime', units: 1 }] };
+    const saved: DotsPlayerDeclaration = { playerId: 'a', counts: { dime: 1 }, calls: [] };
+    render(<DotsPlayerControls game={superDimeOnly} declaration={saved} saved={saved} name="Fictional golfer" par={4}
+      score={{ kind: 'strokes', strokes: 4 }} coexistenceRules onChange={vi.fn()} />);
+    expect(screen.getByRole('checkbox', { name: 'Super Dime for Fictional golfer' })).toBeEnabled();
+  });
+});
