@@ -35,7 +35,7 @@ export function NinesSettings({ draft, groups, playerIds, playerName, onChange }
       </select>
     </label>
     {selectionCurrent && <p>{golfers.map(playerName).join(' · ')}</p>}
-    <label>Stake per point (USD)
+    <label>Stake per point ($)
       <input inputMode="decimal" value={draft.stake ?? ''} aria-describedby={stakeHint} placeholder="Points only"
         onChange={(event) => { onChange({ ...draft, stake: event.target.value }); }} />
     </label>

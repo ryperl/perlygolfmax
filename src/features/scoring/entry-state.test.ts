@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fictionalChange, fictionalRoundScores, scoreResult } from '../../client/scoring.test-support';
 import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole, scoreLabel } from './entry-state';
-import { churchyFixture } from '../../domain/churchy.test-support';
+import { churchieFixture } from '../../domain/churchie.test-support';
 import type { DotsHoleRecord } from '../../domain/dots';
 import { fictionalId } from '../../client/catalog.test-support';
 
@@ -36,20 +36,20 @@ describe('hole entry state', () => {
     expect(rawOnly.wolf).toBeUndefined();
     expect(rawOnly.nassau).toBeUndefined();
   });
-  it('retains Churchy selections and press intent when raw strokes change, fail, or need conflict review', () => {
-    const f = churchyFixture();
+  it('retains Churchie selections and press intent when raw strokes change, fail, or need conflict review', () => {
+    const f = churchieFixture();
     const card = f.cards[0];
     if (!card) throw new Error('Missing fictional golfer');
-    const original = { ...editedDraft('4', card), churchy: { ...f.extras, murphy: true, murphyPresses: 2 as const },
-      churchyCounts: { sandyCount: '2', otherDots: '-1.5' } };
+    const original = { ...editedDraft('4', card), churchie: { ...f.extras, murphy: true, murphyPresses: 2 as const },
+      churchieCounts: { sandyCount: '2', otherDots: '-1.5' } };
     const edited = editedDraft('X7', card, original);
-    expect(edited.churchy).toEqual(original.churchy);
-    expect(edited.churchyCounts).toEqual(original.churchyCounts);
-    const score = entryScore(edited.text, edited.churchy);
+    expect(edited.churchie).toEqual(original.churchie);
+    expect(edited.churchieCounts).toEqual(original.churchieCounts);
+    const score = entryScore(edited.text, edited.churchie);
     if (!score) throw new Error('Missing fictional disposition');
-    expect(score).toMatchObject({ kind: 'picked-up', reportedStrokes: 7, churchy: original.churchy });
-    expect(conflictedDraft(score, card, 1, edited).churchy).toEqual(original.churchy);
-    expect(conflictedDraft(score, card, 1, edited).churchyCounts).toEqual(original.churchyCounts);
+    expect(score).toMatchObject({ kind: 'picked-up', reportedStrokes: 7, churchy: original.churchie });
+    expect(conflictedDraft(score, card, 1, edited).churchie).toEqual(original.churchie);
+    expect(conflictedDraft(score, card, 1, edited).churchieCounts).toEqual(original.churchieCounts);
   });
   it('captures a null baseline once and never silently adopts a later projection during further edits', () => {
     const original = cardFor(fictionalRoundScores, fictionalChange.playerId);

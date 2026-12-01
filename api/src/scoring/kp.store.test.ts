@@ -69,19 +69,19 @@ describe('KP atomic lifecycle, authority, history and canonical purse integratio
     expect(reopened.round.cards[0]?.holes[0]?.score.kp).toEqual(entry);
     await expect(f.scores.saveKp(member, event.id, f.roundId, closed, reopened.round.kp?.etag ?? null, identifier(906))).rejects.toMatchObject({ status: 404 });
   });
-  it('keeps closed KP intact when a valid Churchy special is edited through an older raw-plus-dots client', async () => {
+  it('keeps closed KP intact when a valid Churchie special is edited through an older raw-plus-dots client', async () => {
     const f = await kpStoreFixture();
     const game = { id: identifier(980), kind: 'churchy' as const, version: 1 as const, basis: 'net' as const,
       name: 'Churchy Game', currency: 'USD' as const, amountPerDotMinor: 100, groupNumber: 1, playerIds: f.playerIds };
     const games = await f.scores.saveGames(creator, event.id, f.roundId, [game], null, identifier(981));
-    const churchy = { gameId: game.id, gameEtag: games.round.games?.configuration.etag ?? '',
+    const churchie = { gameId: game.id, gameEtag: games.round.games?.configuration.etag ?? '',
       paree: false, murphy: false, murphyPresses: 0 as const, sandy: false, pully: false };
     const first = await f.scores.write(f.actor, event.id, f.roundId, f.playerId, 1,
-      { kind: 'strokes', strokes: 3, kp: entry, churchy }, null, identifier(982));
+      { kind: 'strokes', strokes: 3, kp: entry, churchy: churchie }, null, identifier(982));
     await f.scores.saveKp(creator, event.id, f.roundId, { ...f.selection, status: 'closed' },
       first.round.kp?.etag ?? null, identifier(983));
     const changed = await f.scores.write(f.actor, event.id, f.roundId, f.playerId, 1,
-      { kind: 'strokes', strokes: 3, churchy: { ...churchy, murphy: true } }, first.round.cards[0]?.etag ?? null, identifier(984));
+      { kind: 'strokes', strokes: 3, churchy: { ...churchie, murphy: true } }, first.round.cards[0]?.etag ?? null, identifier(984));
     expect(changed.change.after).toMatchObject({ kp: entry, churchy: { murphy: true } });
     expect(changed.round.kp?.status).toBe('closed');
     expect(isScoreWriteResult(changed)).toBe(true);

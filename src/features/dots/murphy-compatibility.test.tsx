@@ -22,14 +22,14 @@ function Editor({ score, initial, changed }: {
 }
 
 describe('Murphy target-aware special compatibility', () => {
-  it('allows Sandy and Pully with a missed birdie Murphy followed by gross par and recomputes when the target changes', async () => {
+  it('allows Sandy and Poley with a missed birdie Murphy followed by gross par and recomputes when the target changes', async () => {
     const user = userEvent.setup(), changed = vi.fn();
     render(<Editor score={{ kind: 'strokes', strokes: 4 }} changed={changed}
       initial={{ playerId: 'a', counts: {}, calls: [{ id: 'call', kind: 'murphy',
         result: 'pending', murphyTarget: 'birdie' }] }} />);
     expect(screen.getByText('Missed · opponents earn · needs 3 or better')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Increase Sandy for Fictional golfer' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Pully for Fictional golfer' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Poley for Fictional golfer' }));
     expect(changed).toHaveBeenLastCalledWith(expect.objectContaining({ counts: { sandy: 1, pully: 1 } }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'Murphy for birdie · Fictional golfer' }));
@@ -42,6 +42,6 @@ describe('Murphy target-aware special compatibility', () => {
       initial={{ playerId: 'a', counts: {}, calls: [{ id: 'call', kind: 'murphy',
         result: 'pending', murphyTarget: 'birdie' }] }} />);
     expect(screen.getByRole('button', { name: 'Increase Sandy for Fictional golfer' })).toBeDisabled();
-    expect(screen.getByRole('checkbox', { name: 'Pully for Fictional golfer' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'Poley for Fictional golfer' })).toBeDisabled();
   });
 });

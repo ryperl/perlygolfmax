@@ -64,7 +64,7 @@ export function SixesSettings({ draft, groups, playerIds, playerName, onChange }
     <label><input type="checkbox" checked={draft.sixesHighLowSweep === true} aria-describedby={sweepHint}
       onChange={(event) => { onChange({ ...draft, sixesHighLowSweep: event.target.checked }); }} /> High/Low Sweep</label>
     <small id={sweepHint}>One extra point each when the same partners win both High and Low on a hole.</small>
-    <label>Stake per point (USD)
+    <label>Stake per point ($)
       <input inputMode="decimal" value={draft.stake ?? ''} aria-describedby={stakeHint} placeholder="Points only"
         onChange={(event) => { onChange({ ...draft, stake: event.target.value }); }} />
     </label>

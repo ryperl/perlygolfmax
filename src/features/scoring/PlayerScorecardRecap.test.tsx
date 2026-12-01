@@ -41,7 +41,7 @@ describe('individual traditional scorecard recap', () => {
     expect(screen.getByText(/Main match only; presses are in Games/)).toBeVisible();
     expect(screen.queryByRole('row', { name: /Match Play points/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/Nassau match bets/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Planned net settlement · USD')).not.toBeInTheDocument();
+    expect(screen.queryByText('Planned net settlement')).not.toBeInTheDocument();
   });
   it('keeps the estimate collapsed until requested and refreshes the expanded saved value', async () => {
     const { round, card } = fixture();

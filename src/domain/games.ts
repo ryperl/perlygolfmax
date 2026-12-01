@@ -4,7 +4,7 @@ import { sameNinesDefinition } from './nines.js';
 import type { SixesGameDefinition, SixesResults } from './sixes.js';
 import { sameSixesDefinition } from './sixes.js';
 import type { PublicScoreIdentity } from './public-access.js';
-import type { ChurchyGameDefinition, ChurchyResults } from './churchy.js';
+import type { ChurchieGameDefinition, ChurchieResults } from './churchie.js';
 import type { WolfGameDefinition, WolfResults } from './wolf.js';
 import type { NassauGameDefinition, MatchPlayGameDefinition, NassauResults } from './nassau.js';
 import type { DotsGameDefinition, DotsResults } from './dots.js';
@@ -103,7 +103,7 @@ export interface StrokePlayGameDefinition extends StrokeGameDefinition {
 
 export type StablefordGameDefinition = IndividualGameDefinition | TeamGameDefinition;
 export type NewRoundGameDefinition = BallDropGameDefinition | SkinsGameDefinition | StrokePlayGameDefinition;
-export type RoundGameDefinition = StablefordGameDefinition | NewRoundGameDefinition | ChurchyGameDefinition | WolfGameDefinition
+export type RoundGameDefinition = StablefordGameDefinition | NewRoundGameDefinition | ChurchieGameDefinition | WolfGameDefinition
   | NassauGameDefinition | MatchPlayGameDefinition | DotsGameDefinition | NinesGameDefinition
   | SixesGameDefinition;
 export const roundGameKinds = ['stableford', 'ball-drop', 'skins', 'churchy', 'stroke-play', 'wolf', 'nassau', 'match-play', 'dots', 'nines',
@@ -208,7 +208,7 @@ export interface GamePlayerResult {
 export interface RoundGameResult {
   readonly kind?: 'ball-drop' | 'skins' | 'churchy' | 'stroke-play' | 'wolf' | 'nassau' | 'match-play' | 'dots' | 'nines'
     | 'sixes';
-  readonly churchy?: ChurchyResults;
+  readonly churchy?: ChurchieResults;
   readonly nines?: NinesResults;
   readonly sixes?: SixesResults;
   readonly wolf?: WolfResults;
@@ -382,6 +382,6 @@ export function gameResultUnit(game: RoundGameDefinition): string {
     : game.kind === 'stroke-play' ? 'strokes' : game.kind === 'ball-drop' ? 'to par' : game.kind === 'skins' ? 'skins' : 'points';
 }
 
-export function visibleGames(games: readonly RoundGameDefinition[], churchyEnabled: boolean | undefined): readonly RoundGameDefinition[] {
-  return games.filter((game) => game.kind !== 'churchy' || churchyEnabled === true);
+export function visibleGames(games: readonly RoundGameDefinition[], churchieEnabled: boolean | undefined): readonly RoundGameDefinition[] {
+  return games.filter((game) => game.kind !== 'churchy' || churchieEnabled === true);
 }

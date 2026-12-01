@@ -12,10 +12,10 @@ import { ScoreSaveIndicator } from './ScoreSaveIndicator';
 import type { ScoreFeedbackState } from './ScoreSaveIndicator';
 import './scoring.css';
 import type { RoundGameDefinition } from '../../domain/games';
-import type { ChurchySpecials } from '../../domain/churchy';
-import { ChurchyDots } from '../churchy';
-import type { ChurchyCountTexts } from '../churchy';
-import { emptyChurchySpecials } from '../../domain/churchy';
+import type { ChurchieSpecials } from '../../domain/churchie';
+import { ChurchieDots } from '../churchie';
+import type { ChurchieCountTexts } from '../churchie';
+import { emptyChurchieSpecials } from '../../domain/churchie';
 import type { SavedGrossProgress } from './saved-gross-progress';
 import { savedGrossProgressLabel } from './saved-gross-progress';
 import { CourseHandicap } from './CourseHandicap';
@@ -46,10 +46,10 @@ export interface GroupHoleEntryProps {
   readonly kpEligible?: boolean;
   readonly kpClosed?: boolean;
   readonly onKpEdit?: (playerId: string, value: KpEntry | null) => void;
-  readonly churchy?: RoundGameDefinition | undefined;
+  readonly churchie?: RoundGameDefinition | undefined;
   readonly gameEtag?: string | null;
-  readonly onDotsEdit?: (playerId: string, value: ChurchySpecials, counts?: ChurchyCountTexts) => void;
-  readonly churchyV2Supported?: boolean;
+  readonly onDotsEdit?: (playerId: string, value: ChurchieSpecials, counts?: ChurchieCountTexts) => void;
+  readonly churchieV2Supported?: boolean;
   readonly groups: readonly RoundGroup[];
   readonly groupNumber: number;
   readonly layout: readonly CourseHole[];
@@ -71,8 +71,8 @@ export interface GroupHoleEntryProps {
 }
 
 export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, readOnly, unsavedCount, focusHole, feedbackState,
-  onGroupChange, onHoleChange, onEdit, onReview, onDiscard, onDiscardAll, onSave, onRefresh, churchy, gameEtag, onDotsEdit,
-  kpEligible, kpClosed, onKpEdit, gameControls, playerGameControls, beforeScores, churchyV2Supported = false }: GroupHoleEntryProps) {
+  onGroupChange, onHoleChange, onEdit, onReview, onDiscard, onDiscardAll, onSave, onRefresh, churchie, gameEtag, onDotsEdit,
+  kpEligible, kpClosed, onKpEdit, gameControls, playerGameControls, beforeScores, churchieV2Supported = false }: GroupHoleEntryProps) {
   const previous = adjacentHole(layout, hole.number, -1);
   const next = adjacentHole(layout, hole.number, 1);
   const last = next?.number === groupStartingHole(groups.find((group) => group.number === groupNumber), layout);
@@ -237,13 +237,13 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
             onOpen={cancelMovement} onChange={(value) => { cancelMovement(); onKpEdit(row.playerId, value); }} />}
           {playerGameControls?.(row.playerId)}
           </div>
-          {churchy?.kind === 'churchy' && churchy.version !== 3 && churchy.playerIds.includes(row.playerId) && gameEtag && onDotsEdit && <>
-            <ChurchyDots name={row.displayName} number={hole.number} game={churchy}
-              disabled={disabled || churchy.version === 2 && !churchyV2Supported}
-              counts={row.draft?.churchyCounts} value={
-                row.draft?.churchy ?? row.saved.churchy ?? emptyChurchySpecials(churchy, gameEtag)
-              } onChange={(value, counts) => { cancelMovement(); onDotsEdit(row.playerId, { ...value, gameId: churchy.id, gameEtag }, counts); }} />
-            {churchy.version === 2 && !churchyV2Supported && <p className="entry-error">Churchie special edits are temporarily unavailable in this app version. Your changes are kept.</p>}
+          {churchie?.kind === 'churchy' && churchie.version !== 3 && churchie.playerIds.includes(row.playerId) && gameEtag && onDotsEdit && <>
+            <ChurchieDots name={row.displayName} number={hole.number} game={churchie}
+              disabled={disabled || churchie.version === 2 && !churchieV2Supported}
+              counts={row.draft?.churchieCounts} value={
+                row.draft?.churchie ?? row.saved.churchy ?? emptyChurchieSpecials(churchie, gameEtag)
+              } onChange={(value, counts) => { cancelMovement(); onDotsEdit(row.playerId, { ...value, gameId: churchie.id, gameEtag }, counts); }} />
+            {churchie.version === 2 && !churchieV2Supported && <p className="entry-error">Churchie special edits are temporarily unavailable in this app version. Your changes are kept.</p>}
           </>}
           {rows.length === 1 && <div className="quick-scores" aria-label={`Quick scores for ${row.displayName}`}>{quickScores.map((value) => <button type="button" key={value}
             aria-label={`${pickedUp ? 'X' : ''}${String(value)} ${pickedUp ? 'pickup' : 'strokes'} for ${row.displayName}`}

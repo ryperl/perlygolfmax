@@ -259,10 +259,10 @@ describe('organizer round corrections', () => {
     })).rejects.toMatchObject({ status: 403, code: 'EVENT_MANAGEMENT_FORBIDDEN' });
   });
 
-  it('rejects fixed-roster/incompatible-tee changes and invalid Churchy grouping/order', async () => {
+  it('rejects fixed-roster/incompatible-tee changes and invalid Churchie grouping/order', async () => {
     const f = await correctionFixture();
     const ids = f.ids;
-    const churchy = {
+    const churchie = {
       id: identifier(720),
       name: 'Churchy Game',
       kind: 'churchy' as const,
@@ -277,7 +277,7 @@ describe('organizer round corrections', () => {
       creator,
       event.id,
       f.roundId,
-      [f.teamGame, churchy],
+      [f.teamGame, churchie],
       f.games.round.games?.configuration.etag ?? null,
       identifier(602),
     );
@@ -319,7 +319,7 @@ describe('organizer round corrections', () => {
         gamesEtag: model.gamesEtag ?? null,
         inputRevision: model.inputRevision ?? null,
       },
-      reason: 'Fictional changed Churchy order.',
+      reason: 'Fictional changed Churchie order.',
       correction: {
         teeProfileId: model.teeProfileId,
         groups: [{ number: 1, playerIds: [ids[1] ?? '', ids[0] ?? '', ids[2] ?? '', ids[3] ?? ''] }],

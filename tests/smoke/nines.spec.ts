@@ -32,7 +32,7 @@ test('Nines can be set up, scored, ranked and settled beside another group on a 
     await expect(setup.getByRole('option')).toHaveText(['Choose a saved group of three', 'Group 2']);
     await editor.getByLabel('Score basis').selectOption('net');
     await editor.getByLabel('Net handicap rule').selectOption('group-low-v1');
-    await setup.getByLabel('Stake per point (USD)').fill('.25');
+    await setup.getByLabel('Stake per point ($)').fill('.25');
     for (const control of await editor.getByRole('combobox').all()) {
       expect(await control.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     }
@@ -52,8 +52,8 @@ test('Nines can be set up, scored, ranked and settled beside another group on a 
     // Money in points, not dots: (3 x 86 - 162) x $0.25 = $24.00 due.
     const settlement = page.getByRole('region', { name: /internal settlement/ });
     await expect(settlement).toContainText('86 points');
-    await expect(settlement).toContainText('Due USD 24.00');
-    await expect(settlement).toContainText('Owes USD 25.50');
+    await expect(settlement).toContainText('Due $24.00');
+    await expect(settlement).toContainText('Owes $25.50');
     await expect(settlement).not.toContainText('dots');
     await expect(settlement.getByRole('region', { name: 'Combined earned points and planned money' })).toBeVisible();
 

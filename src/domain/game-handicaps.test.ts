@@ -8,7 +8,7 @@ import { calculateGameResults, stablefordPoints } from './stableford.js';
 import { publishedCourseHandicaps } from './playing-handicaps.js';
 import { strokeGameFixture, strokeGameId } from './stroke-games.test-support.js';
 import { matchGamesFixture } from './match-games.test-support.js';
-import { churchyV3Fixture } from './churchy-v3.test-support.js';
+import { churchieV3Fixture } from './churchie-v3.test-support.js';
 import { playingCircuit, skinsCarryCircuit } from './round-navigation.js';
 import { nassauRecordsFor } from './game-declarations.js';
 import { ballDropFormat, strokeGameCards } from './stroke-games.test-support.js';
@@ -130,7 +130,7 @@ describe('explicit captured game handicaps', () => {
   });
 
   it.each(['full-course-v1', 'group-low-v1'] as const)('applies %s across every supported round net calculator', (handicapRule) => {
-    const f = strokeGameFixture(18), m = matchGamesFixture(), c = churchyV3Fixture(18, 1, 'tee');
+    const f = strokeGameFixture(18), m = matchGamesFixture(), c = churchieV3Fixture(18, 1, 'tee');
     const round = indexedRound();
     const stableford = { id: strokeGameId(910), name: 'Fictional Stableford', preset: 'standard' as const,
       basis: 'net' as const, handicapAllowancePercent: 95, points: stablefordPoints('standard'), handicapRule };
@@ -184,7 +184,7 @@ describe('explicit captured game handicaps', () => {
   });
 
   it('never net-qualifies Churchie or linked Dots specials/calls under SO', () => {
-    const f = churchyV3Fixture(18, 1, 'tee'), m = matchGamesFixture(), round = indexedRound();
+    const f = churchieV3Fixture(18, 1, 'tee'), m = matchGamesFixture(), round = indexedRound();
     const wolf = { ...m.wolf, version: 2 as const, basis: 'net' as const, handicapRule: 'group-low-v1' as const, stakeMinor: null };
     const specials = ['string', 'birdy-string', 'birdie', 'eagle', 'paree', 'murphy', 'pully-murphy'] as const;
     const churchie = { ...f.game, handicapRule: 'group-low-v1' as const,
@@ -197,8 +197,8 @@ describe('explicit captured game handicaps', () => {
           mode: 'partner' as const, partnerId: f.ids[1] ?? '' } }] } : {}) },
     })) }));
     const linked = calculateGameResults([wolf, dots], round, cards);
-    const churchy = calculateGameResults([churchie], round, cards)[0]?.churchy;
-    const awards = [...linked[1]?.dots?.awards ?? [], ...churchy?.awards ?? []];
+    const churchieResult = calculateGameResults([churchie], round, cards)[0]?.churchy;
+    const awards = [...linked[1]?.dots?.awards ?? [], ...churchieResult?.awards ?? []];
     expect(awards.filter((award) => award.earnedBy === f.ids[0] && award.number !== null && award.number <= 3)).toEqual([]);
     expect(awards.filter((award) => award.kind === 'birdie' || award.kind === 'eagle' || award.kind === 'birdy-string')).toEqual([]);
     const first = linked[0]?.wolf?.holes[0];

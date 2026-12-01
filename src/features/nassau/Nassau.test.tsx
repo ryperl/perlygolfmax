@@ -147,7 +147,7 @@ describe('Nassau saved match UI', () => {
     expect(within(board).getByText('Overall', { exact: true })).toBeVisible();
     expect(board).toHaveTextContent('Stake per side $1.01');
     expect(board).toHaveTextContent('Press of Front (holes 1–9)');
-    expect(board).toHaveTextContent('Planned net settlement · USD');
+    expect(board).toHaveTextContent('Planned net settlement');
     expect(within(screen.getByRole('region', { name: 'Nassau planned settlement' })).getAllByText('Pending', { exact: true })).toHaveLength(3);
     expect(board.querySelector('.nassau-bet details')).not.toHaveAttribute('open');
     expect(board).not.toHaveTextContent(press.id);

@@ -4,6 +4,26 @@ import { PlayerName } from '../player-names';
 import { playerInitials } from '../../domain/player-initials';
 import './internal-settlement.css';
 
+type Pairwise = InternalGameSettlement['pairwise'][number];
+
+/** A golfer's net planned amount: "Due $x" when collecting, "Owes $x" when paying, "$0.00" when even. */
+function netMoneyLabel(minor: number | null): string {
+  if (minor === null) return 'Unavailable';
+  if (minor > 0) return `Due ${formatMoney(minor, 'USD')}`;
+  if (minor < 0) return `Owes ${formatMoney(-minor, 'USD')}`;
+  return formatMoney(0, 'USD');
+}
+
+/**
+ * One head-to-head comparison from this golfer's side, worded like the net total:
+ * "Owes Alex $2.00" when this golfer is behind Alex, "Due $2.00 from Alex" when ahead.
+ */
+function pairwiseLabel(pair: Pairwise, playerId: string, name: (id: string) => string): string {
+  const amount = formatMoney(pair.amountMinor, 'USD');
+  if (pair.fromPlayerId === playerId) return `Owes ${name(pair.toPlayerId)} ${amount}`;
+  return `Due ${amount} from ${name(pair.fromPlayerId)}`;
+}
+
 export function InternalSettlement({ settlement, gameNames = [], ranked = false, progress = [], sourceLabels = ['Base', 'Specials'], provisional = false,
   unit = 'dots' }: {
   readonly settlement: InternalGameSettlement;
@@ -16,8 +36,6 @@ export function InternalSettlement({ settlement, gameNames = [], ranked = false,
   readonly unit?: 'dots' | 'points';
 }) {
   const singular = unit === 'dots' ? 'dot' : 'point';
-  const money = (minor: number | null) => minor === null ? 'Unavailable' : minor > 0 ? `Due ${formatMoney(minor, 'USD')}`
-    : minor < 0 ? `Owes ${formatMoney(-minor, 'USD')}` : formatMoney(0, 'USD');
   const name = (id: string) => settlement.players.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable';
   const pointsOnly = settlement.status === 'points-only';
   const sources = gameNames.join(' + ');
@@ -52,17 +70,16 @@ export function InternalSettlement({ settlement, gameNames = [], ranked = false,
                   && <small className="internal-settlement-source">{baseLabel} {player.baseDots ?? '—'} + {specialLabel} {player.specialDots ?? '—'}</small>}
                 {progressLabel && <small className="internal-settlement-source">{progressLabel}</small>}
               </span>
-              <strong className="internal-settlement-money">{pointsOnly ? 'Points-only' : money(settlement.status === 'unavailable' ? null : player.netMinor)}</strong>
+              <strong className="internal-settlement-money">{pointsOnly ? 'Points-only' : netMoneyLabel(settlement.status === 'unavailable' ? null : player.netMinor)}</strong>
               <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
             </summary>
             <div className="internal-settlement-calculation">
               <p>{pointsOnly ? `Earned ${unit} only; no money configured.` : `How calculated · One net amount across the ${settlement.players.length === 4 ? 'foursome' : `${String(settlement.players.length)} players`}.`}</p>
               {!pointsOnly && settlement.status !== 'unavailable' && total !== null && player.totalDots !== null && settlement.stakeMinor !== null
                 && player.netMinor !== null && <p>({settlement.players.length} × {player.totalDots} − {String(total)}) × {formatMoney(settlement.stakeMinor, 'USD')}
-                  {' = '}{money(player.netMinor)}</p>}
+                  {' = '}{netMoneyLabel(player.netMinor)}</p>}
               {!pointsOnly && <ul>{settlement.pairwise.filter((pair) => pair.fromPlayerId === player.playerId || pair.toPlayerId === player.playerId)
-                .map((pair, index) => <li key={index}>{pair.fromPlayerId === player.playerId ? 'Behind' : 'Ahead of'} {
-                  name(pair.fromPlayerId === player.playerId ? pair.toPlayerId : pair.fromPlayerId)}: {formatMoney(pair.amountMinor, 'USD')}</li>)}</ul>}
+                .map((pair, index) => <li key={index}>{pairwiseLabel(pair, player.playerId, name)}</li>)}</ul>}
               {!pointsOnly && <p>Comparisons explain this net amount, not additional payments.</p>}
             </div>
           </details></li>;

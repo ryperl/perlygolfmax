@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calculateChurchyResults } from '../domain/churchy.js';
-import type { ChurchyGameDefinition } from '../domain/churchy.js';
+import { calculateChurchieResults } from '../domain/churchie.js';
+import type { ChurchieGameDefinition } from '../domain/churchie.js';
 import { strokeGameFixture, strokeGameId, strokeGamesRound } from '../domain/stroke-games.test-support.js';
 import type { DotsGameDefinition } from '../domain/dots.js';
 import type { Scorecard } from '../domain/scoring.js';
@@ -253,10 +253,10 @@ describe('lean routine round scores', () => {
     expect(decodeRoundScores(round)).toEqual(round);
   });
 
-  it('omits Churchy award explanations but preserves per-hole numeric awards, lanes, carry and settlement', () => {
+  it('omits Churchie award explanations but preserves per-hole numeric awards, lanes, carry and settlement', () => {
     const base = leanScoresFixture();
     for (const version of [1, 2] as const) {
-      const game: ChurchyGameDefinition = {
+      const game: ChurchieGameDefinition = {
         id: strokeGameId(970), name: 'Churchy Game', kind: 'churchy', basis: 'net',
         groupNumber: 1, playerIds: base.cards.map((card) => card.playerId), currency: 'USD', amountPerDotMinor: 50,
         ...(version === 1 ? { version: 1 } : { version: 2, enabledSpecials: ['birdie', 'eagle'] }),
@@ -264,7 +264,7 @@ describe('lean routine round scores', () => {
       const cards = base.cards.map((card) => ({ ...card, holes: card.holes.map((hole) => ({
         ...hole, score: { kind: 'strokes' as const, strokes: 3 },
       })) }));
-      const result = calculateChurchyResults(game, cards.map((card) => ({
+      const result = calculateChurchieResults(game, cards.map((card) => ({
         playerId: card.playerId, displayName: card.displayName, layout: base.layout, handicap: 0,
       })), cards);
       const round = { ...base, cards, internalSettlements: [],

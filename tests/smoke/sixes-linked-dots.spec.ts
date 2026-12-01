@@ -30,8 +30,8 @@ test('Dots can be linked to 3s through the form and settle once with it on a nar
     await editor.getByLabel('Dots playing group').selectOption('1');
     await editor.getByLabel('Dots mode').selectOption({ label: 'Link to earned Wolf, Sixes or 3s' });
     await editor.getByLabel('Linked game').selectOption({ label: '3s' });
-    await expect(editor.getByText('3s: current partners from the saved order · USD 0.50 per point difference')).toBeVisible();
-    await expect(editor.getByLabel('USD per dot difference')).toHaveCount(0);
+    await expect(editor.getByText('3s: current partners from the saved order · $0.50 per point difference')).toBeVisible();
+    await expect(editor.getByLabel('$ per dot difference')).toHaveCount(0);
     // Partners share specials, so Assassin stays available.
     await expect(editor.getByRole('checkbox', { name: /^Assassin/u })).toBeEnabled();
     await editor.getByRole('checkbox', { name: 'Sandy', exact: true }).check();
@@ -47,9 +47,9 @@ test('Dots can be linked to 3s through the form and settle once with it on a nar
     const settlement = games.getByRole('region', { name: 'Group 1 3s + Dots internal settlement' });
     await expect(settlement).toContainText('3s 30 + Dots 1');
     await expect(settlement).toContainText('3s 18 + Dots 1');
-    await expect(settlement).toContainText('Due USD 25.00');
-    await expect(settlement).toContainText('Due USD 1.00');
-    await expect(settlement).toContainText('Owes USD 25.00');
+    await expect(settlement).toContainText('Due $25.00');
+    await expect(settlement).toContainText('Due $1.00');
+    await expect(settlement).toContainText('Owes $25.00');
     await expect(games.getByRole('region', { name: /internal settlement/u })).toHaveCount(1);
 
     // The leaderboard opens on the combined standings.

@@ -17,7 +17,7 @@ describe('PurseResults', () => {
     ] }] };
     const calculation = calculatePurse(plan, value.workspace, value.roundScores);
     render(<PurseResults value={value} plan={plan} calculation={calculation} />);
-    expect(screen.getByText(/exceed the planned budget by USD/)).toHaveTextContent('0.01');
+    expect(screen.getByText(/exceed the planned budget by \$/)).toHaveTextContent('0.01');
     expect(screen.getByText('Tie remainder').nextElementSibling).toHaveTextContent('0.01');
     expect(screen.getByText('Unallocated').nextElementSibling).toHaveTextContent('0.01');
     expect(screen.getByText(/not payments, transfers, or finalization/)).toBeVisible();

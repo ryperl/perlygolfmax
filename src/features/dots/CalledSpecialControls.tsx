@@ -1,4 +1,5 @@
 import { dotsCallResult } from '../../domain/dots';
+import { dotsSpecialLabel } from '../../domain/dot-award-labels';
 import type { DotsCall } from '../../domain/dots';
 import type { HoleScore } from '../../domain/scoring';
 
@@ -14,7 +15,7 @@ export function CalledSpecialControls({ kind, calls, name, score, par, blocked, 
   readonly validateCalls?: ((calls: readonly DotsCall[]) => boolean) | undefined;
 }) {
   const selected = calls.filter((call) => call.kind === kind);
-  const label = kind === 'murphy' ? 'Murphy' : kind === 'paree' ? 'Paree' : 'Pully Murphy';
+  const label = dotsSpecialLabel(kind);
   function newCall(id: string = crypto.randomUUID()): DotsCall {
     return { id, kind, result: 'pending',
       ...(kind === 'murphy' ? { murphyTarget: 'par', murphyPresses: 0 }

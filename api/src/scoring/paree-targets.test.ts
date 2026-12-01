@@ -7,7 +7,7 @@ import { dotsHighLowRoundScores } from '../../../src/contracts/dots-high-low-rul
 import { dotsRulesV3RoundScores } from '../../../src/contracts/dots-rules-v3.js';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import type { ChurchyGameDefinitionV3, ChurchySpecialsV3 } from '../../../src/domain/churchy.js';
+import type { ChurchieGameDefinitionV3, ChurchieSpecialsV3 } from '../../../src/domain/churchie.js';
 import type { DotsCall, DotsPlayerDeclaration } from '../../../src/domain/dots.js';
 import type { HoleScore, RoundScores } from '../../../src/domain/scoring.js';
 import { murphyRoundScores } from '../../../src/domain/murphy-transport.js';
@@ -32,7 +32,7 @@ const query = (murphy: boolean, paree: boolean, lean = false) =>
 
 async function fixture() {
   const f = await publicFixture();
-  const game: ChurchyGameDefinitionV3 = { id: identifier(27000), name: 'Churchie', kind: 'churchy', version: 3,
+  const game: ChurchieGameDefinitionV3 = { id: identifier(27000), name: 'Churchie', kind: 'churchy', version: 3,
     basis: 'net', groupNumber: 1, playerIds: f.input.playerIds.slice(0, 4), orderMode: 'approach',
     amountPerDotMinor: 50, currency: 'USD', specials: [{ kind: 'paree', units: 2 }, { kind: 'murphy', units: 1 }, { kind: 'sandy', units: 1 }] };
   const round = (await f.scores.saveGames(f.actor, event.id, f.roundId, [game], null, identifier(27001))).round;
@@ -40,7 +40,7 @@ async function fixture() {
   if (!source) throw new Error('Missing fictional source');
   const paree: DotsCall = { id: identifier(27002), kind: 'paree', result: 'pending', pareeTarget: 'par' };
   const extras = (playerId = source, calls: readonly DotsCall[] = [paree],
-    counts: DotsPlayerDeclaration['counts'] = {}): ChurchySpecialsV3 => ({
+    counts: DotsPlayerDeclaration['counts'] = {}): ChurchieSpecialsV3 => ({
     version: 3, gameId: game.id, gameEtag: round.games?.configuration.etag ?? 'missing', number: 1,
     rotation: { playerIds: game.playerIds }, contests: [], players: [{ playerId, counts, calls }],
   });

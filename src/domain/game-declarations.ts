@@ -8,7 +8,7 @@ import type { WolfResults } from './wolf.js';
 import type { DotsGameDefinition, DotsHoleRecord } from './dots.js';
 import type { SixesHoleRecord } from './sixes.js';
 import type { DotRoundInput } from './dot-context.js';
-import { sameChurchySpecials } from './churchy.js';
+import { sameChurchieSpecials } from './churchie.js';
 
 function sameValue(left: unknown, right: unknown): boolean {
   if (Array.isArray(left)) return Array.isArray(right) && left.length === right.length
@@ -153,7 +153,7 @@ export function scoreMatchesIntent(saved: HoleScore, intent: HoleScore): boolean
       if (saved.churchy?.version !== 3 || saved.churchy.gameId !== intent.churchy.gameId
         || saved.churchy.number !== intent.churchy.number
         || intent.churchy.rotation && !sameValue(intent.churchy.rotation.playerIds, saved.churchy.rotation?.playerIds)
-        || !sameChurchySpecials(saved.churchy, { ...intent.churchy,
+        || !sameChurchieSpecials(saved.churchy, { ...intent.churchy,
           ...(saved.churchy.rotation ? { rotation: saved.churchy.rotation } : {}) })) return false;
     } else if (intent.churchy && saved.churchy?.version === 3) return false;
     return sameNassauRecords(mergeNassauRecords(intent.nassau ?? [], saved.nassau), saved.nassau)
@@ -230,7 +230,7 @@ export function wolfResultPlayers(wolf: WolfResults): readonly GamePlayerResult[
 export function scoreDeclarationIntent(score: HoleScore, saved: HoleScore): HoleScore {
   const { nassau, wolf, dots, sixes, churchy, ...raw } = score;
   return { ...raw,
-    ...(churchy && (churchy.version !== 3 || !sameChurchySpecials(churchy, saved.churchy)) ? { churchy } : {}),
+    ...(churchy && (churchy.version !== 3 || !sameChurchieSpecials(churchy, saved.churchy)) ? { churchy } : {}),
     ...(nassau && !sameNassauRecords(mergeNassauRecords(nassau, saved.nassau), saved.nassau) ? { nassau } : {}),
     ...(wolf && !sameWolfRecords(mergeWolfRecords(wolf, saved.wolf), saved.wolf) ? { wolf } : {}),
     ...(dots && !sameDotsRecords(mergeDotsRecords(dots, saved.dots), saved.dots) ? { dots } : {}),

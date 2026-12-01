@@ -79,7 +79,7 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
         <input type="checkbox" checked={count > 0} disabled={locked} aria-label={`${label(special.kind)} for ${name}`}
           title={locked && reason ? coexistenceMessage(reason, label) : undefined}
           onChange={(event) => { changeCount(special.kind, event.target.checked ? 1 : 0); }} />
-        <span>{special.kind === 'super-dime' ? <>Super<wbr />Dime</> : label(special.kind)}{count > 1 && <small> ×{count}</small>}</span>
+        <span>{label(special.kind)}{count > 1 && <small> ×{count}</small>}</span>
       </label>;
     })}</div>}
     {manual.filter((special) => special.kind === 'sandy' || special.kind === 'other').map((special) => {

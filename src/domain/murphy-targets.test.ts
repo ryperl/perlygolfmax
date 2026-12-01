@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dotsAutomaticWriteConflicts, dotsCallResult, dotsDeclarationWriteIssues } from './dots.js';
 import type { DotsCall, DotsPlayerDeclaration } from './dots.js';
 import type { HoleScore } from './scoring.js';
-import { churchyV3Fixture } from './churchy-v3.test-support.js';
+import { churchieV3Fixture } from './churchie-v3.test-support.js';
 import { calculateGameResults } from './stableford.js';
 import { murphyRoundScores } from './murphy-transport.js';
 import { publishedCourseHandicaps } from './playing-handicaps.js';
@@ -26,12 +26,12 @@ describe('score-derived Churchie Murphy targets', () => {
   it('never derives unmarked legacy calls or invents a call from the score', () => {
     expect(dotsCallResult({ id: call.id, kind: 'murphy', result: 'failure' }, strokes(3), 4)).toBe('failure');
     expect(dotsCallResult({ id: call.id, kind: 'murphy', result: 'pending' }, strokes(3), 4)).toBe('pending');
-    const f = churchyV3Fixture(9);
+    const f = churchieV3Fixture(9);
     expect(f.round().games?.results[0]?.churchy?.awards?.filter((award) => award.kind === 'murphy')).toEqual([]);
   });
 
   it.each([0, 1, 2] as const)('scales total stake by %i + 1 and recalculates cross-card calls without changing their canonical value', (murphyPresses) => {
-    const f = churchyV3Fixture(9), anchor = f.ids[0], source = f.ids[1];
+    const f = churchieV3Fixture(9), anchor = f.ids[0], source = f.ids[1];
     if (!anchor || !source) throw new Error('Missing fictional golfers');
     const marked = { ...call, murphyPresses };
     const declaration = { ...f.declaration(1, f.ids), players: [{ playerId: source, counts: {}, calls: [marked,
@@ -64,7 +64,7 @@ describe('score-derived Churchie Murphy targets', () => {
   });
 
   it('checks a pending call resolving to failure even when its manual specials and canonical card were unchanged', () => {
-    const f = churchyV3Fixture(9), source = f.ids[1];
+    const f = churchieV3Fixture(9), source = f.ids[1];
     if (!source) throw new Error('Missing fictional source');
     const records = [{ ...f.declaration(1, f.ids), players: [failed(source)] }];
     const after = { layout: f.snapshot.teeProfile.holes, groups: f.snapshot.groups, cards: f.cards };
@@ -77,7 +77,7 @@ describe('score-derived Churchie Murphy targets', () => {
   });
 
   it('uses the captured personal tee par, not the default tee or handicap allowance, and projects identical legacy outcomes', () => {
-    const f = churchyV3Fixture(9), anchor = f.ids[0], source = f.ids[1];
+    const f = churchieV3Fixture(9), anchor = f.ids[0], source = f.ids[1];
     if (!anchor || !source) throw new Error('Missing fictional golfers');
     const snapshot = { ...f.snapshot, playerTees: [{ playerId: source, profile: { ...f.snapshot.teeProfile,
       holes: f.snapshot.teeProfile.holes.map((hole) => hole.number === 1 ? { ...hole, par: 5 } : hole) } }] };

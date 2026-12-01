@@ -20,7 +20,7 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
   readonly specials: readonly DotsSpecialSelection[];
   readonly mode: DotsGameDefinition['mode'];
   readonly supportedKinds: readonly DotsSpecialKind[];
-  readonly context: 'dots' | 'churcie';
+  readonly context: 'dots' | 'churchie';
   readonly onChange: (specials: readonly DotsSpecialSelection[]) => void;
   readonly store: DotPresetStore | undefined;
   readonly manualSweep?: boolean;

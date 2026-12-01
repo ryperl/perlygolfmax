@@ -14,11 +14,21 @@ export function moneyText(minor: number): string {
   return `${String(exact / 100n)}.${String(exact % 100n).padStart(2, '0')}`;
 }
 
+/**
+ * Formats exact cents for players with the currency symbol, such as `$1.00`.
+ * en-US symbols keep the other purse currencies distinct: `CA$1.00`, `A$1.00`, `€1.00`, `£1.00`.
+ */
 export function formatMoney(minor: number | null, currency: PurseCurrency): string {
   if (minor === null || !Number.isSafeInteger(minor) || minor < 0) return 'Unavailable';
   const exact = BigInt(minor);
   const fraction = String(exact % 100n).padStart(2, '0');
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency', currency, currencyDisplay: 'code', minimumFractionDigits: 2, maximumFractionDigits: 2,
-  }).formatToParts(exact / 100n).map((part) => part.type === 'fraction' ? fraction : part.value).join('');
+  const formatter = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'symbol',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  // Format the whole units as a BigInt and splice in the exact cents, so no amount passes through floating point.
+  return formatter.formatToParts(exact / 100n).map((part) => part.type === 'fraction' ? fraction : part.value).join('');
 }

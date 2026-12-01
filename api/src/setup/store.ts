@@ -333,7 +333,7 @@ export class TableWorkspaceStore {
     return { access, workspace, round, roundRow, games, lock };
   }
 
-  private reviewWarnings(before: RoundSnapshot, after: RoundSnapshot, gamesChanged: boolean, churchyPresent: boolean): readonly RoundReviewWarning[] {
+  private reviewWarnings(before: RoundSnapshot, after: RoundSnapshot, gamesChanged: boolean, churchiePresent: boolean): readonly RoundReviewWarning[] {
     const warnings: RoundReviewWarning[] = [];
     if (kpCaptureIdentity(before) !== kpCaptureIdentity(after)) warnings.push({
       code: 'kp-review-required',
@@ -343,12 +343,12 @@ export class TableWorkspaceStore {
       code: 'team-review-required',
       message: 'Competition team assignments changed; review game team standings.',
     });
-    if (churchyPresent && (gamesChanged || canonical(before.players) !== canonical(after.players)
+    if (churchiePresent && (gamesChanged || canonical(before.players) !== canonical(after.players)
       || canonical(before.groups) !== canonical(after.groups)
       || before.teeProfile.id !== after.teeProfile.id
       || canonical(before.playerTees ?? []) !== canonical(after.playerTees ?? []))) warnings.push({
       code: 'churchy-review-required',
-      message: 'Churchy inputs changed; review Churchy results and pending settlements.',
+      message: 'Churchie inputs changed; review Churchie results and pending settlements.',
     });
     if (warnings.some((warning) => warning.code !== 'kp-review-required')
       || canonical(before.players) !== canonical(after.players)
@@ -589,12 +589,12 @@ export class TableWorkspaceStore {
       && !skinsCarryCircuit(updatedRound.teeProfile.holes.map((hole) => hole.number), updatedRound.groups, roster)) {
       throw new ApiError(400, 'SKINS_FOURSOME_REQUIRED');
     }
-    const churchyGames = state.games?.games.filter((game) => game.kind === 'churchy') ?? [];
-    for (const churchy of churchyGames) {
-      const group = updatedRound.groups.find((entry) => entry.number === churchy.groupNumber);
-      if (!group || group.playerIds.length !== 4 || (churchy.version === 3
-        ? !group.playerIds.every((id) => churchy.playerIds.includes(id))
-        : group.playerIds.some((id, index) => id !== churchy.playerIds[index]))) {
+    const churchieGames = state.games?.games.filter((game) => game.kind === 'churchy') ?? [];
+    for (const churchie of churchieGames) {
+      const group = updatedRound.groups.find((entry) => entry.number === churchie.groupNumber);
+      if (!group || group.playerIds.length !== 4 || (churchie.version === 3
+        ? !group.playerIds.every((id) => churchie.playerIds.includes(id))
+        : group.playerIds.some((id, index) => id !== churchie.playerIds[index]))) {
         throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
       }
     }
@@ -616,7 +616,7 @@ export class TableWorkspaceStore {
         throw new ApiError(400, 'INVALID_GAME_TEAMS');
       }
     }
-    const warnings = this.reviewWarnings(state.round, updatedRound, gamesChanged, churchyGames.length > 0);
+    const warnings = this.reviewWarnings(state.round, updatedRound, gamesChanged, churchieGames.length > 0);
     const withWarnings: RoundSnapshot = { ...updatedRound, ...(warnings.length ? { reviewWarnings: warnings } : { reviewWarnings: [] }) };
     const before = correctionInput(state.round, state.games?.games);
     const after = correctionInput(withWarnings, updatedGames);

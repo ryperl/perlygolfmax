@@ -11,7 +11,7 @@ import { aggregateTeamGameResults } from '../domain/team-games.js';
 import { boundedText, isDateOnly } from './catalog.js';
 import { isEventRevision, isRecord, isUuid } from './events.js';
 import { isStrokeGameResult } from './stroke-games.js';
-import { isChurchyDefinition, isChurchyResult } from './churchy.js';
+import { isChurchieDefinition, isChurchieResult } from './churchie.js';
 import { isPublicScoreIdentity } from './public-access.js';
 import { isWolfDefinition, isWolfResults } from './wolf.js';
 import { isPressMatchDefinition, isNassauResults } from './nassau.js';
@@ -53,7 +53,7 @@ export function isRoundGameDefinition(value: unknown): value is RoundGameDefinit
   if (isRecord(value) && value.kind === 'dots') return isDotsDefinition(value);
   if (isRecord(value) && value.kind === 'wolf') return isWolfDefinition(value);
   if (isRecord(value) && (value.kind === 'nassau' || value.kind === 'match-play')) return isPressMatchDefinition(value);
-  if (isRecord(value) && value.kind === 'churchy') return isChurchyDefinition(value);
+  if (isRecord(value) && value.kind === 'churchy') return isChurchieDefinition(value);
   if (isRecord(value) && value.kind === 'nines') return isNinesDefinition(value);
   if (isRecord(value) && value.kind === 'sixes') return isSixesDefinition(value);
   if (isRecord(value) && (value.kind === 'ball-drop' || value.kind === 'skins' || value.kind === 'stroke-play')) {
@@ -242,7 +242,7 @@ export function isRoundGamesView(value: unknown, context?: RoundGameScoringConte
       continue;
     }
     if (game?.kind === 'churchy') {
-      if (!isChurchyResult(result, game)) return false;
+      if (!isChurchieResult(result, game)) return false;
       seen.add(result.gameId);
       continue;
     }

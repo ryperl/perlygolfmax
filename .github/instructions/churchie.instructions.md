@@ -1,5 +1,5 @@
 ---
-applyTo: "docs/game-rules.md,src/features/games/**,**/games.ts,**/internal-game*,**/game-negotiation*,api/src/scoring/store.ts,api/src/scoring/handlers.ts,**/churchy*,src/features/churchy/**,api/src/churchy/**,**/*murphy*,**/*pully*"
+applyTo: "docs/game-rules.md,src/features/games/**,**/games.ts,**/internal-game*,**/game-negotiation*,api/src/scoring/store.ts,api/src/scoring/handlers.ts,**/churchie*,src/features/churchie/**,api/src/churchie/**,**/*murphy*,**/*pully*"
 paths:
   - "docs/game-rules.md"
   - "src/features/games/**"
@@ -8,9 +8,9 @@ paths:
   - "**/game-negotiation*"
   - "api/src/scoring/store.ts"
   - "api/src/scoring/handlers.ts"
-  - "**/churchy*"
-  - "src/features/churchy/**"
-  - "api/src/churchy/**"
+  - "**/churchie*"
+  - "src/features/churchie/**"
+  - "api/src/churchie/**"
   - "**/*murphy*"
   - "**/*pully*"
 ---
@@ -23,6 +23,10 @@ How each version is played is in `docs/game-rules.md` ("How each game scores").
 
 - Display Churchie; keep the internal `churchy` kinds and keys and the
   `CHURCHY_GAME_ENABLED` switch compatible.
+- Name new code, files, components and CSS classes Churchie. Only saved and
+  wire values keep the old spellings: the `churchy` kind and score key, flags
+  such as `churchyRulesVersions`, `CHURCHY_*` codes, `churcie-*` result reasons
+  and the saved default names `Churcie` and `Churchy Game`.
 - The API defaults on. `CHURCHY_GAME_ENABLED=false` turns off every Churchie
   surface and its specific mutations without erasing saved definitions, specials
   or audits, or blocking ordinary score and other game edits.
@@ -65,7 +69,7 @@ How each version is played is in `docs/game-rules.md` ("How each game scores").
 - Target-aware Murphy is an explicit par or birdie choice per call, with the
   outcome derived from gross score against personal par. Blanks stay pending;
   pickup and DNF miss. A missed birdie Murphy followed by par may coexist with a
-  valid Sandy or Pully.
+  valid Sandy or Poley.
 - Use the called checkbox and 1x, 2x or 3x stakes. Never infer a call from a
   score.
 - Keep manual calls until explicit opt-in. Keep target identities and raw-only

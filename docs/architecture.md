@@ -69,7 +69,7 @@ Everything is readonly input to pure functions. It holds the shapes of events,
 rounds, tees and cards, plus the calculations the server is authoritative
 for: handicap strokes and Course Handicap (`playing-handicaps.ts`,
 `handicap-strokes.ts`), each game (`stableford.ts`, `stroke-games.ts`,
-`nassau.ts`, `wolf.ts`, `dots.ts`, `churchy-v3.ts`, `nines.ts`, `kp.ts`), money
+`nassau.ts`, `wolf.ts`, `dots.ts`, `churchie-v3.ts`, `nines.ts`, `kp.ts`), money
 (`money.ts`, `dot-settlement.ts`, `purse.ts`) and leaderboards.
 
 Because both the browser and the API import it, one calculation runs on both
@@ -183,7 +183,7 @@ Each folder under `api/src/` owns one area and usually has a `handlers.ts`
 | `admission/` | Legacy account-player invitations |
 | `test-access/` | Legacy tester links |
 | `event-administration/` | Organizer archive, restore and deletion |
-| `churchy/` | Churchie kill switch configuration |
+| `churchie/` | Churchie kill switch configuration |
 
 ### A handler's steps
 

@@ -7,12 +7,12 @@ import { cardFor, conflictedDraft, entryKey, entryScore, savedHole } from './ent
 import type { HoleDraft } from './entry-state';
 import { scoreAccessKey, writablePlayerIds } from './score-access';
 import { isHoleScore } from '../../contracts/scoring';
-import { validChurchyCounts } from '../churchy';
-import { churchySpecialsMatchGame, churchyV3Records, sameChurchySpecials } from '../../domain/churchy';
+import { validChurchieCounts } from '../churchie';
+import { churchieSpecialsMatchGame, churchyV3Records, sameChurchieSpecials } from '../../domain/churchie';
 import { dotsAutomaticWriteConflicts, dotsCoexistenceWriteConflicts, dotsDeclarationWriteIssues } from '../../domain/dots';
 import { isEmptyDotsRecord } from '../../domain/dots';
 import type { DotsHoleRecord, DotsPlayerDeclaration } from '../../domain/dots';
-import type { ChurchySpecials } from '../../domain/churchy';
+import type { ChurchieSpecials } from '../../domain/churchie';
 import { dotsRecordsFor } from '../../domain/game-declarations';
 import type { DotRoundInput } from '../../domain/dot-context';
 import type { SixesHoleRecord } from '../../domain/sixes';
@@ -58,9 +58,9 @@ function sixesOrderSavedElsewhere(round: RoundScores, staged: readonly SixesHole
   });
 }
 
-function unlessEmptyAndUnsaved(churchy: ChurchySpecials | undefined, saved: HoleScore): ChurchySpecials | undefined {
-  if (churchy?.version !== 3 || saved.churchy !== undefined) return churchy;
-  return isEmptyDotsRecord(churchy) ? undefined : churchy;
+function unlessEmptyAndUnsaved(churchie: ChurchieSpecials | undefined, saved: HoleScore): ChurchieSpecials | undefined {
+  if (churchie?.version !== 3 || saved.churchy !== undefined) return churchie;
+  return isEmptyDotsRecord(churchie) ? undefined : churchie;
 }
 
 export interface GroupWrite {
@@ -86,15 +86,15 @@ export function planGroup(round: RoundScores, playerIds: readonly string[], hole
     const card = cardFor(round, playerId);
     const saved = savedHole(card, holeNumber);
     const draft = drafts.get(entryKey(playerId, holeNumber));
-    const draftChurchy = unlessEmptyAndUnsaved(draft?.churchy, saved);
+    const draftChurchie = unlessEmptyAndUnsaved(draft?.churchie, saved);
     const draftDots = draft?.dots?.filter((record) => !emptyAndUnsaved(record, saved));
-    if (draft?.churchyCounts && !validChurchyCounts(draft.churchyCounts)) { invalid.push(playerId); continue; }
-    if (draftChurchy && !sameChurchySpecials(draftChurchy, saved.churchy)) {
-      const specials = draftChurchy;
+    if (draft?.churchieCounts && !validChurchieCounts(draft.churchieCounts)) { invalid.push(playerId); continue; }
+    if (draftChurchie && !sameChurchieSpecials(draftChurchie, saved.churchy)) {
+      const specials = draftChurchie;
       const game = round.games?.configuration.games.find((game) => game.kind === 'churchy' && game.id === specials.gameId);
       if (round.churchyEnabled !== true || game?.kind !== 'churchy'
         || game.version !== 1 && !round.churchyRulesVersions?.includes(game.version)
-        || !churchySpecialsMatchGame(specials, game)
+        || !churchieSpecialsMatchGame(specials, game)
         || specials.version === 3 && changedDeclarationConflicts(specials.players,
           saved.churchy?.version === 3 && saved.churchy.gameId === specials.gameId
             && saved.churchy.number === specials.number ? saved.churchy.players : undefined)) { invalid.push(playerId); continue; }
@@ -107,7 +107,7 @@ export function planGroup(round: RoundScores, playerIds: readonly string[], hole
       const previous = saved.dots?.find((entry) => entry.gameId === record.gameId && entry.number === record.number);
       return changedDeclarationConflicts(record.players, previous?.players);
     })) { invalid.push(playerId); continue; }
-    const entry = draft ? entryScore(draft.text, draftChurchy ?? saved.churchy, draft.kp !== undefined ? draft.kp : saved.kp,
+    const entry = draft ? entryScore(draft.text, draftChurchie ?? saved.churchy, draft.kp !== undefined ? draft.kp : saved.kp,
       draft.nassau, draft.wolf, draftDots, chosenSixesOrders(draft.sixes)) : saved;
     if (!entry || !isHoleScore(entry)) { invalid.push(playerId); continue; }
     // Another scorer may have saved a different order since this draft began; keep the draft for review.

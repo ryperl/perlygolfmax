@@ -59,9 +59,9 @@ describe('Dots special mode compatibility', () => {
     if (count === 1) {
       expect(onChange.mock.lastCall?.[0].stake).toBe('');
       expect(screen.getByText('Solo stats only · No money or opponent payments.')).toBeVisible();
-      expect(screen.queryByLabelText('USD per dot difference')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('$ per dot difference')).not.toBeInTheDocument();
     } else {
-      expect(screen.getByLabelText('USD per dot difference')).toHaveValue('.50');
+      expect(screen.getByLabelText('$ per dot difference')).toHaveValue('.50');
     }
     expect(screen.getByLabelText('Assassin · Automatic')).toBeDisabled();
     expect(screen.getByLabelText('Sweep · Automatic')).toBeDisabled();
@@ -73,7 +73,7 @@ describe('Dots special mode compatibility', () => {
       groups={[{ number: 1, playerIds: ids }]} players={f.round.cards} wolves={[]} onChange={onChange} />);
     expect(screen.getByRole('option', { name: 'Group 1 · 2 players' })).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent('Individual Dots for this group size is temporarily unavailable in this app version');
-    expect(screen.getByLabelText('USD per dot difference')).toHaveValue('.50');
+    expect(screen.getByLabelText('$ per dot difference')).toHaveValue('.50');
     fireEvent.change(screen.getByLabelText('Dots playing group'), { target: { value: '1' } });
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -197,7 +197,7 @@ describe('Dots special mode compatibility', () => {
     expect(screen.getByLabelText('Sweep units')).toBeDisabled();
     expect(screen.getByLabelText('Assassin units')).toHaveValue(3);
     expect(screen.getAllByText(/This saved selection is retained for review/)).toHaveLength(2);
-    fireEvent.change(screen.getByLabelText('USD per dot difference'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('$ per dot difference'), { target: { value: '0' } });
     expect(onChange).toHaveBeenLastCalledWith({ stake: '0' });
     view.rerender(<DotsSettings {...props} draft={{ ...draft, stake: '0' }} />);
     expect(screen.getByLabelText('Sweep · Automatic')).toBeChecked();

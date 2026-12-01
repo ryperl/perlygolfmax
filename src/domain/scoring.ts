@@ -13,9 +13,9 @@ import type { DotAwardAudit } from './dot-audit.js';
 import { GameDeclarationConflictError, mergeDotsRecords, mergeNassauRecords, mergeSixesRecords, mergeWolfRecords, sameDotsRecords,
   sameNassauRecords, sameSixesRecords, sameWolfRecords } from './game-declarations.js';
 import type { PlayerTeeProfile } from './tees.js';
-import type { ChurchySpecials } from './churchy.js';
+import type { ChurchieSpecials } from './churchie.js';
 import type { RoundDifferential } from './round-differential.js';
-import { sameChurchySpecials } from './churchy.js';
+import { sameChurchieSpecials } from './churchie.js';
 import type { KpConfiguration, KpEntry } from './kp.js';
 import { sameKpEntry } from './kp.js';
 import type { PurseCurrency } from './purse.js';
@@ -26,7 +26,7 @@ export type HoleScore = (
   | { readonly kind: 'strokes'; readonly strokes: number }
   | { readonly kind: 'picked-up'; readonly reportedStrokes?: number }
   | { readonly kind: 'did-not-finish' }) & {
-    readonly churchy?: ChurchySpecials; readonly kp?: KpEntry | null;
+    readonly churchy?: ChurchieSpecials; readonly kp?: KpEntry | null;
     /** Shared game-ID-bound match/press ledger; the game kind and proof distinguish Nassau from Match Play. */
     readonly nassau?: readonly NassauHoleRecord[]; readonly wolf?: readonly WolfHoleRecord[];
     readonly dots?: readonly DotsHoleRecord[];
@@ -205,7 +205,7 @@ export const maximumExactHoleStrokes = Math.floor(Number.MAX_SAFE_INTEGER / 18);
 
 export function sameHoleScore(left: HoleScore, right: HoleScore): boolean {
   return left.kind === right.kind
-    && sameChurchySpecials(left.churchy, right.churchy)
+    && sameChurchieSpecials(left.churchy, right.churchy)
     && sameKpEntry(left.kp, right.kp)
     && sameNassauRecords(left.nassau, right.nassau)
     && sameWolfRecords(left.wolf, right.wolf)
@@ -217,20 +217,20 @@ export function sameHoleScore(left: HoleScore, right: HoleScore): boolean {
 
 /** Omission by older clients preserves independently saved extras; explicit KP null clears. */
 export function preserveScoreExtras(score: HoleScore, saved: HoleScore): HoleScore {
-  const savedChurchy = saved.churchy?.version === 3 ? saved.churchy : undefined;
-  const churchy = score.churchy?.version === 3 && saved.churchy?.version === 3 && saved.churchy.rotation
+  const savedChurchie = saved.churchy?.version === 3 ? saved.churchy : undefined;
+  const churchie = score.churchy?.version === 3 && saved.churchy?.version === 3 && saved.churchy.rotation
     ? { ...score.churchy, rotation: saved.churchy.rotation } : score.churchy;
   if (score.churchy?.version === 3 && saved.churchy?.version === 3 && saved.churchy.rotation
     && (score.churchy.gameId !== saved.churchy.gameId || score.churchy.number !== saved.churchy.number
       || score.churchy.rotation && (score.churchy.rotation.playerIds.length !== saved.churchy.rotation.playerIds.length
-        || score.churchy.rotation.playerIds.some((id, i) => id !== savedChurchy?.rotation?.playerIds[i])))) {
+        || score.churchy.rotation.playerIds.some((id, i) => id !== savedChurchie?.rotation?.playerIds[i])))) {
     throw new GameDeclarationConflictError('A saved Churchie order cannot be replaced.', 'CHURCHY_ORDER_CONFLICT');
   }
-  if (savedChurchy?.rotation && score.churchy && score.churchy.version !== 3) {
+  if (savedChurchie?.rotation && score.churchy && score.churchy.version !== 3) {
     throw new GameDeclarationConflictError('A saved Churchie order cannot be replaced.', 'CHURCHY_ORDER_CONFLICT');
   }
   return { ...score,
-    ...(churchy ? { churchy } : {}),
+    ...(churchie ? { churchy: churchie } : {}),
     ...(score.churchy === undefined && saved.churchy ? { churchy: saved.churchy } : {}),
     ...(score.kp === undefined && saved.kp !== undefined ? { kp: saved.kp } : {}),
     ...(score.nassau !== undefined ? { nassau: mergeNassauRecords(score.nassau, saved.nassau) }

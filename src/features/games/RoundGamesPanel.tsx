@@ -20,7 +20,7 @@ import { canManageAllRoundGames, canManageGame, canManageRoundGames } from './ga
 import { InternalSettlement } from '../dots';
 import { gameDisplayName } from './game-presentation';
 import { dotsSpecialCatalog } from '../../domain/dots';
-import { hasCustomChurchyName } from '../../contracts/churchy-names';
+import { hasCustomChurchieName } from '../../contracts/churchie-names';
 import { hasGameHandicapRules } from '../../contracts/game-handicaps';
 import { skinsCarryCircuit } from '../../domain/round-navigation';
 import './games.css';
@@ -216,7 +216,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       setMessage('Wolf High/Low Sweep is temporarily unavailable in this app version. Your draft is retained.');
       return;
     }
-    if ([...(previousGame ? [previousGame] : []), ...(game ? [game] : [])].some(hasCustomChurchyName)
+    if ([...(previousGame ? [previousGame] : []), ...(game ? [game] : [])].some(hasCustomChurchieName)
       && (round.churchyCustomNames !== true || editingRound.churchyCustomNames !== true)) {
       setMessage('Custom Churchie names are temporarily unavailable in this app version. Your draft is retained.');
       return;
@@ -238,9 +238,9 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       setMessage('These Dots specials are temporarily unavailable in this app version. Your draft is retained.');
       return;
     }
-    const explicitChurchyUpgrade = previousGame?.kind === 'churchy' && previousGame.version === 2
+    const explicitChurchieUpgrade = previousGame?.kind === 'churchy' && previousGame.version === 2
       && game?.kind === 'churchy' && game.version === 3 && !round.setupLocked && !editingRound.setupLocked;
-    if (game?.kind === 'churchy' && (previousGame?.kind === 'churchy' && previousGame.version !== game.version && !explicitChurchyUpgrade
+    if (game?.kind === 'churchy' && (previousGame?.kind === 'churchy' && previousGame.version !== game.version && !explicitChurchieUpgrade
       || previousGame === undefined && (game.version !== 3 || round.setupLocked || editingRound.setupLocked)
       || game.version !== 1 && (!round.churchyRulesVersions?.includes(game.version) || !editingRound.churchyRulesVersions?.includes(game.version)))) {
       setMessage('Churchie rules support is required before creating or editing this game. Saved rules versions cannot be converted.');
@@ -314,11 +314,11 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     const intended = game && replaceGame(editor.base, game);
     if (!intended) {
       setMessage(editor.draft.kind === 'wolf' || editor.draft.kind === 'nassau' || editor.draft.kind === 'match-play'
-        ? 'Check the game name, saved playing group, distinct participants and order. Enter USD dollars and cents, or choose No planned money.'
+        ? 'Check the game name, saved playing group, distinct participants and order. Enter dollars and cents, or choose No planned money.'
         : editor.draft.kind === 'dots' ? (!game && dotsDraftProblem(editor.draft, editor.roster.map((card) => card.playerId), editor.base))
-          || 'Choose a saved playing group, compatible mode and enabled specials with positive whole units. Solo play is stats-only; otherwise use a valid optional USD rate with at most two decimal places.'
+          || 'Choose a saved playing group, compatible mode and enabled specials with positive whole units. Solo play is stats-only; otherwise use a valid optional dollar rate with at most two decimal places.'
         : editor.draft.kind === 'churchy'
-        ? 'Choose a complete saved foursome, order all four golfers, and enter USD dollars and cents per dot (zero or more). Choose one Churchie game per group.'
+        ? 'Choose a complete saved foursome, order all four golfers, and enter dollars and cents per dot (zero or more). Choose one Churchie game per group.'
         : editor.draft.kind === 'nines' ? ninesDraftProblem(editor.draft, editor.roster.map((card) => card.playerId), editingRound.groups)
           ?? 'Check the game name, the saved group of three and the stake per point.'
         : editor.draft.kind === 'sixes' ? sixesDraftProblem(editor.draft, editor.roster.map((card) => card.playerId), editingRound.groups)
@@ -467,7 +467,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         <GameSettings draft={editor.draft} disabled={disabled || editor.latest?.eventStatus === 'archived'} notice={message}
           presetStore={presetStore}
           roster={editor.roster}
-          churchyEnabled={round.churchyEnabled === true} groups={editingRound.groups}
+          churchieEnabled={round.churchyEnabled === true} groups={editingRound.groups}
           defaultGroupNumber={defaultGroupNumber}
           supportedGameKinds={round.supportedGameKinds?.filter((kind) => supportsRoundGame(editingRound, kind))}
           games={editor.base} internalOnly={!canManageAllRoundGames(editingRound)}
@@ -485,16 +485,16 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
             && supportsDotsSpecials(editingRound, [{ kind, units: 1 }])).map((special) => special.kind)}
           dotsIndividualPlayerCounts={([1, 2, 3, 4] as const).filter((count) =>
             supportsIndividualDotsPlayerCount(round, count) && supportsIndividualDotsPlayerCount(editingRound, count))}
-          churchyV2Supported={round.churchyRulesVersions?.includes(2) === true && editingRound.churchyRulesVersions?.includes(2) === true}
-          churchyV3Supported={round.churchyRulesVersions?.includes(3) === true && editingRound.churchyRulesVersions?.includes(3) === true}
-          churchyCustomNamesSupported={round.churchyCustomNames === true && editingRound.churchyCustomNames === true}
+          churchieV2Supported={round.churchyRulesVersions?.includes(2) === true && editingRound.churchyRulesVersions?.includes(2) === true}
+          churchieV3Supported={round.churchyRulesVersions?.includes(3) === true && editingRound.churchyRulesVersions?.includes(3) === true}
+          churchieCustomNamesSupported={round.churchyCustomNames === true && editingRound.churchyCustomNames === true}
           holeNumbers={editingRound.layout.map((hole) => hole.number)}
           gameHandicapsSupported={round.gameHandicapRules === 1 && editingRound.gameHandicapRules === 1}
           ninesLinkedDotsSupported={round.ninesLinkedDots === true && editingRound.ninesLinkedDots === true}
           sixesLinkedDotsSupported={round.sixesLinkedDots === true && editingRound.sixesLinkedDots === true}
           ballDropThreeNetSupported={round.ballDropThreeNet === true && editingRound.ballDropThreeNet === true}
           setupLocked={round.setupLocked || editingRound.setupLocked}
-          allowChurchyCreation={!editor.base.some((game) => game.id === editor.draft.id)}
+          allowChurchieCreation={!editor.base.some((game) => game.id === editor.draft.id)}
           saveDisabled={editor.conflict || unsupportedSweep || unsupportedWolfOrder || unsupportedDotsRules} cancelDisabled={working} retry={editor.attempt !== null && !saving}
           onChange={change} onSave={() => { void save(); }} onCancel={() => {
             setEditor(null);

@@ -1,6 +1,6 @@
 import type { RoundScores } from '../domain/scoring.js';
 import { calculateInternalGameResults } from '../domain/internal-games.js';
-import { calculateChurchyResults } from '../domain/churchy.js';
+import { calculateChurchieResults } from '../domain/churchie.js';
 import { sameJsonValue } from './round-context.js';
 
 export class StringRulesClientUpdateRequired extends Error {
@@ -26,7 +26,7 @@ export function stringRoundScores(round: RoundScores, negotiated = false): Round
       if (!sameJsonValue(result, internal.get(game.id))) throw new StringRulesClientUpdateRequired();
     } else if (game?.kind === 'churchy' && game.version === 3) {
       const group = round.groups.find((entry) => entry.number === game.groupNumber);
-      const expected = calculateChurchyResults(game, round.cards.map((card) => {
+      const expected = calculateChurchieResults(game, round.cards.map((card) => {
         const personal = round.playerTees?.find((entry) => entry.playerId === card.playerId)?.profile;
         return { playerId: card.playerId, displayName: card.displayName, layout: personal?.holes ?? round.layout,
           handicap: !(personal?.strokeAllocation ?? round.teeStrokeAllocation) ? 'missing-stroke-index'

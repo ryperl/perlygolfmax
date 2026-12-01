@@ -76,8 +76,8 @@ describe('compact KP ticket', () => {
     const view = render(card(round));
     expect(screen.getByText('Tie resolved · Split')).toBeVisible();
     const awards = within(screen.getByLabelText('Hole 1 awards'));
-    expect(awards.getByText(/USD\s+50\.01/)).toBeVisible();
-    expect(awards.getByText(/USD\s+50\.00/)).toBeVisible();
+    expect(awards.getByText(/\$50\.01/)).toBeVisible();
+    expect(awards.getByText(/\$50\.00/)).toBeVisible();
     const changed = { ...round, cards: round.cards.map((card) => ({ ...card, holes: card.holes.map((hole) => ({
       ...hole, score: { ...hole.score, ...(hole.score.kp?.kind === 'measured'
         ? { kp: { ...hole.score.kp, measurementId: fictionalId(980) } } : {}) },
@@ -103,10 +103,10 @@ describe('compact KP ticket', () => {
     const view = render(card(chosen));
     expect(screen.getByText('Tie resolved · Selected')).toBeVisible();
     expect(screen.getByRole('heading', { level: 4 })).toHaveTextContent(chosen.cards[1]?.displayName ?? '');
-    expect(screen.getByText(/USD\s+100\.01/)).toBeVisible();
+    expect(screen.getByText(/\$100\.01/)).toBeVisible();
     view.rerender(card(measured([12, 24], 'closed', 0)));
     expect(screen.getByText('Allocated award')).toBeVisible();
-    expect(screen.getByText(/USD\s+0\.00/)).toBeVisible();
+    expect(screen.getByText(/\$0\.00/)).toBeVisible();
   });
   it('keeps known shares projected while another hole needs review, and invents no award without a configured pot', () => {
     const source = measured([12, 24]);

@@ -53,7 +53,7 @@ describe('Dots linked to Sixes and 3s', () => {
     expect(screen.getByRole('option', { name: 'Link to earned Wolf, Sixes or 3s' })).toBeEnabled();
     await user.selectOptions(screen.getByLabelText('Dots mode'), 'linked');
     await user.selectOptions(screen.getByLabelText('Linked game'), sixes.id);
-    expect(screen.getByText('3s: current partners from the saved order · USD 1.00 per point difference')).toBeVisible();
+    expect(screen.getByText('3s: current partners from the saved order · $1.00 per point difference')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Save game' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ kind: 'dots', mode: 'linked', linkedGameId: sixes.id,
       groupNumber: 1, playerIds: sixes.playerIds }));

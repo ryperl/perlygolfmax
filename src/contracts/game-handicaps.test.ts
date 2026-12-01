@@ -4,7 +4,7 @@ import type { RoundGameDefinition } from '../domain/games.js';
 import type { RoundScores } from '../domain/scoring.js';
 import { strokeGameFixture, strokeGameId, strokeGamesRound } from '../domain/stroke-games.test-support.js';
 import { matchGamesFixture } from '../domain/match-games.test-support.js';
-import { churchyV3Fixture } from '../domain/churchy-v3.test-support.js';
+import { churchieV3Fixture } from '../domain/churchie-v3.test-support.js';
 import { publishedCourseHandicaps } from '../domain/playing-handicaps.js';
 import { isRoundGameDefinition } from './games.js';
 import { decodeRoundScores, isRoundScores } from './scoring.js';
@@ -12,7 +12,7 @@ import { leanRoundScores } from './lean-round-scores.js';
 import { gameHandicapRoundScores, GameHandicapClientUpdateRequired } from './game-handicaps.js';
 
 function fixture(handicapRule: 'full-course-v1' | 'group-low-v1' = 'group-low-v1') {
-  const f = strokeGameFixture(18), m = matchGamesFixture(), c = churchyV3Fixture(18, 1, 'tee');
+  const f = strokeGameFixture(18), m = matchGamesFixture(), c = churchieV3Fixture(18, 1, 'tee');
   const snapshot = { ...f.snapshot, players: f.snapshot.players.map((player, index) => ({
     ...player, handicapIndex: { ...player.handicapIndex, value: ['+2', '4', '8', '3'][index] ?? '0' },
   })) };

@@ -31,7 +31,7 @@ function CompatibleEditor({ initial, changed }: {
 }
 
 describe('quick per-golfer Dots choices', () => {
-  it('blocks Chippy/Pully in both directions for one source without blocking another golfer or hiding repairable saved claims', () => {
+  it('blocks Chippy/Poley in both directions for one source without blocking another golfer or hiding repairable saved claims', () => {
     const changed = vi.fn<(declaration: DotsPlayerDeclaration) => void>();
     function Current({ initial }: { readonly initial: DotsPlayerDeclaration }) {
       const [value, setValue] = useState(initial);
@@ -41,17 +41,17 @@ describe('quick per-golfer Dots choices', () => {
     }
     const view = render(<Current initial={{ playerId: 'a', counts: {}, calls: [] }} />);
     fireEvent.click(screen.getByLabelText('Chippy for Fictional golfer'));
-    expect(screen.getByLabelText('Pully for Fictional golfer')).toBeDisabled();
-    expect(screen.getByLabelText('Pully for Fictional golfer')).toHaveAttribute('title', expect.stringContaining('Chippy'));
+    expect(screen.getByLabelText('Poley for Fictional golfer')).toBeDisabled();
+    expect(screen.getByLabelText('Poley for Fictional golfer')).toHaveAttribute('title', expect.stringContaining('Chippy'));
     fireEvent.click(screen.getByLabelText('Chippy for Fictional golfer'));
-    fireEvent.click(screen.getByLabelText('Pully for Fictional golfer'));
+    fireEvent.click(screen.getByLabelText('Poley for Fictional golfer'));
     expect(screen.getByLabelText('Chippy for Fictional golfer')).toBeDisabled();
     view.unmount();
     render(<Current initial={{ playerId: 'a', counts: { chippy: 1, pully: 1 }, calls: [] }} />);
     expect(screen.getByLabelText('Chippy for Fictional golfer')).toBeEnabled();
-    expect(screen.getByLabelText('Pully for Fictional golfer')).toBeEnabled();
+    expect(screen.getByLabelText('Poley for Fictional golfer')).toBeEnabled();
     expect(screen.getByRole('alert')).toHaveTextContent('same golfer on this hole');
-    fireEvent.click(screen.getByLabelText('Pully for Fictional golfer'));
+    fireEvent.click(screen.getByLabelText('Poley for Fictional golfer'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(changed.mock.lastCall?.[0].counts).toEqual({ chippy: 1 });
   });
@@ -61,7 +61,7 @@ describe('quick per-golfer Dots choices', () => {
     const props = { game: compatibleGame, declaration: { playerId: 'a', counts: {}, calls: [] }, saved: undefined,
       name: 'Fictional golfer', par: 5, coexistenceRules: true, onChange: changed };
     const view = render(<DotsPlayerControls {...props} score={{ kind: 'strokes', strokes: 6 }} />);
-    for (const label of ['Hogan', 'Seve', 'Haz Par', 'Chippy', 'Pully']) expect(screen.getByLabelText(`${label} for Fictional golfer`)).toBeDisabled();
+    for (const label of ['Hogan', 'Seve', 'Haz Par', 'Chippy', 'Poley']) expect(screen.getByLabelText(`${label} for Fictional golfer`)).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Increase Sandy for Fictional golfer' })).toBeDisabled();
     expect(screen.getByLabelText('Gorilla for Fictional golfer')).toBeEnabled();
     view.rerender(<DotsPlayerControls {...props} score={{ kind: 'picked-up', reportedStrokes: 7 }}
@@ -125,7 +125,7 @@ describe('quick per-golfer Dots choices', () => {
     await user.selectOptions(paree, 'failure');
     expect(paree).toHaveValue('failure');
     expect(screen.getByRole('button', { name: 'Increase Sandy for Fictional golfer' })).toBeDisabled();
-    for (const label of ['Hogan', 'Seve', 'Pully', 'Sticky', 'SuperDime', 'Haz Par', 'Chippy']) {
+    for (const label of ['Hogan', 'Seve', 'Poley', 'Sticky', 'Super Dime', 'Haz Par', 'Chippy']) {
       expect(screen.getByRole('checkbox', { name: `${label} for Fictional golfer` })).toBeDisabled();
     }
     expect(screen.getByRole('button', { name: 'Increase Other for Fictional golfer' })).toBeEnabled();
@@ -166,7 +166,7 @@ describe('quick per-golfer Dots choices', () => {
     expect(screen.getByRole('button', { name: 'Increase Sandy for Fictional golfer' })).toBeEnabled();
   });
 
-  it('uses the Sticky alias without emitting a disabled SuperDime claim, but still clears a selected unsaved alternative', async () => {
+  it('uses the Sticky alias without emitting a disabled Super Dime claim, but still clears a selected unsaved alternative', async () => {
     const user = userEvent.setup(), onChange = vi.fn<(value: DotsPlayerDeclaration) => void>();
     const props = { game: { ...game, specials: [{ kind: 'dime' as const, units: 1 }] },
       declaration: { playerId: 'a', counts: {}, calls: [] }, saved: undefined,

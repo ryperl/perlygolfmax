@@ -39,8 +39,8 @@ describe('Dots linked to Nines setup', () => {
     fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'linked' } });
     expect(changes.mock.lastCall?.[0]).toMatchObject({ dotsMode: 'linked' });
     fireEvent.change(screen.getByLabelText('Linked game'), { target: { value: nines.id } });
-    expect(screen.getByText(/^Nines: each golfer plays alone · USD\s1\.00 per point difference$/u)).toBeVisible();
-    expect(screen.queryByLabelText('USD per dot difference')).not.toBeInTheDocument();
+    expect(screen.getByText(/^Nines: each golfer plays alone · \$1\.00 per point difference$/u)).toBeVisible();
+    expect(screen.queryByLabelText('$ per dot difference')).not.toBeInTheDocument();
   });
 
   it('keeps partner modes and the Nines link closed when the API cannot link Dots to Nines', () => {
@@ -52,7 +52,7 @@ describe('Dots linked to Nines setup', () => {
   it('uses individual special rules, so Assassin cannot be chosen', () => {
     renderTrioEditor(true, { dotsMode: 'linked' });
     expect(screen.getByRole('checkbox', { name: /^Assassin/u })).toBeDisabled();
-    expect(screen.getByRole('checkbox', { name: /^Birdie/u })).toBeEnabled();
+    expect(screen.getByRole('checkbox', { name: 'Birdie · Automatic' })).toBeEnabled();
   });
 
   it('drops Assassin when the Nines game is chosen as the link', () => {

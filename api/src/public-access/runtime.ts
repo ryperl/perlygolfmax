@@ -9,7 +9,7 @@ import { TableRequestLimiter } from '../limits.js';
 import { ApiError } from '../errors.js';
 import type { PublicApi } from './handlers.js';
 import { TablePublicEventStore } from './store.js';
-import { churchyEnabled } from '../churchy/config.js';
+import { churchieEnabled } from '../churchie/config.js';
 import { TableQuickRoundStore } from '../quick-round/store.js';
 
 export function createPublicApi(env: NodeJS.ProcessEnv): PublicApi {
@@ -24,7 +24,7 @@ export function createPublicApi(env: NodeJS.ProcessEnv): PublicApi {
   const denyCatalog = () => false;
   const workspace = new TableWorkspaceStore(table, new TableCourseCatalog(table, denyCatalog),
     new TablePlayerCatalog(table, denyCatalog), denyCatalog);
-  const scores = new TableScoreStore(table, workspace, () => churchyEnabled(env));
+  const scores = new TableScoreStore(table, workspace, () => churchieEnabled(env));
   return { publicEvents: new TablePublicEventStore(table), limiter: new TableRequestLimiter(table),
     workspace, scores, quickRounds: new TableQuickRoundStore(table, workspace), purse: new TablePurseStore(table, workspace, scores) };
 }

@@ -1,5 +1,5 @@
 import type { DotAward, DotHoleContext, DotRoundInput } from './dot-context.js';
-import type { ChurchyGameDefinitionV3 } from './churchy.js';
+import type { ChurchieGameDefinitionV3 } from './churchie.js';
 import type { HoleScore } from './scoring.js';
 import type { GamePlayerResult } from './games.js';
 import { dotsRotationContext } from './dots-rotation.js';
@@ -21,18 +21,18 @@ export const dotsSpecialCatalog: readonly {
   { kind: 'long-drive', label: 'Long Drive', description: 'Longest qualifying fairway drive on each par 5; category carry.', defaultUnits: 1, automatic: false },
   { kind: 'paree', label: 'Paree', description: 'Separately called fairway-bunker recovery, gross par or better; failure awards opponents.', defaultUnits: 1, automatic: false },
   { kind: 'sandy', label: 'Sandy', description: 'Each bunker recovery, gross par or better.', defaultUnits: 1, automatic: false },
-  { kind: 'pully', label: 'Pully', description: 'Hole a putt longer than the flagstick for gross par or birdie.', defaultUnits: 1, automatic: false },
-  { kind: 'dime', label: 'Dime', description: 'Approach inside the flagstick; replaced by SuperDime.', defaultUnits: 1, automatic: false },
-  { kind: 'super-dime', label: 'SuperDime', description: 'Approach inside the putter, replacing Dime.', defaultUnits: 1, automatic: false },
+  { kind: 'pully', label: 'Poley', description: 'Hole a putt longer than the flagstick for gross par or birdie.', defaultUnits: 1, automatic: false },
+  { kind: 'dime', label: 'Dime', description: 'Approach inside the flagstick; replaced by Super Dime.', defaultUnits: 1, automatic: false },
+  { kind: 'super-dime', label: 'Super Dime', description: 'Approach inside the putter, replacing Dime.', defaultUnits: 1, automatic: false },
   { kind: 'kp', label: 'KP', description: 'Closest qualifying GIR on each par 3; category carry.', defaultUnits: 1, automatic: false },
   { kind: 'murphy', label: 'Murphy', description: 'Called up-and-down, gross par or better; failure awards opponents.', defaultUnits: 1, automatic: false },
-  { kind: 'pully-murphy', label: 'Pully Murphy', description: 'Separately called long gross par putt; failure awards opponents.', defaultUnits: 1, automatic: false },
+  { kind: 'pully-murphy', label: 'Poley Murphy', description: 'Separately called long gross par putt; failure awards opponents.', defaultUnits: 1, automatic: false },
   { kind: 'haz-par', label: 'Haz Par', description: 'Hazard recovery, gross par or better.', defaultUnits: 1, automatic: false },
   { kind: 'gorilla', label: 'Gorilla', description: 'Reach a personal par-5 green in two, regardless of final score.', defaultUnits: 1, automatic: false },
   { kind: 'birdie', label: 'Birdie', description: 'Exactly one under personal gross par.', defaultUnits: 2, automatic: true },
   { kind: 'eagle', label: 'Eagle', description: 'Exactly two under personal gross par, not also Birdie.', defaultUnits: 5, automatic: true },
   { kind: 'string', label: 'String', description: 'Third consecutive personal gross par or better, and every subsequent qualifying hole. Birdie String replaces String when both qualify.', defaultUnits: 1, automatic: true },
-  { kind: 'birdy-string', label: 'BirdyString', description: 'Third consecutive personal gross birdie or better, and every subsequent qualifying hole. Replaces String on that hole only.', defaultUnits: 1, automatic: true },
+  { kind: 'birdy-string', label: 'Birdie String', description: 'Third consecutive personal gross birdie or better, and every subsequent qualifying hole. Replaces String on that hole only.', defaultUnits: 1, automatic: true },
   { kind: 'blue-plate', label: 'Blue Plate', description: 'Closest qualifying GIR on each par 5; category carry.', defaultUnits: 1, automatic: false },
   { kind: 'king-of-the-hill', label: 'King of the Hill', description: 'Individual round-end ownership of every award in a category; never shared or multiplied.', defaultUnits: 1, automatic: true },
   { kind: 'assassin', label: 'Assassin', description: 'A partnered pair holds both closest qualifying approaches or both longest qualifying par-5 drives. '
@@ -43,6 +43,26 @@ export const dotsSpecialCatalog: readonly {
   { kind: 'pickup', label: 'Pickup', description: 'Explicitly selected pickup awards opponents; never inferred from a score.', defaultUnits: 1, automatic: false },
   { kind: 'other', label: 'Other', description: 'Manually agreed whole-count catch-all, entered once for the earning golfer.', defaultUnits: 1, automatic: false },
 ];
+
+// Some specials were renamed on screen (Pully to Poley, BirdyString to Birdie String, SuperDime to Super Dime).
+// Saved Dots award reasons and Churchie v3 hole receipts carry the special's name, and decoders compare them
+// exactly with a local recount, so those names keep the original spelling.
+const savedNameOverrides: ReadonlyMap<string, string> = new Map([
+  ['pully', 'Pully'],
+  ['pully-murphy', 'Pully Murphy'],
+  ['birdy-string', 'BirdyString'],
+  ['super-dime', 'SuperDime'],
+]);
+
+/**
+ * The name a Dots special carries inside saved results (award reasons and Churchie v3 receipts). It can differ
+ * from the on-screen catalog label, which may be renamed without rescoring saved rounds.
+ */
+export function dotsSpecialSavedName(kind: string): string {
+  const override = savedNameOverrides.get(kind);
+  if (override !== undefined) return override;
+  return dotsSpecialCatalog.find((entry) => entry.kind === kind)?.label ?? kind;
+}
 
 export interface DotsSpecialSelection { readonly kind: DotsSpecialKind; readonly units: number }
 export interface DotsHighLowSettings {
@@ -266,7 +286,7 @@ export function dotsCoexistenceWriteIssues(declaration: DotsPlayerDeclaration, c
 
 /** Compare source-hole issues, permitting unchanged historical conflicts and unrelated peer saves. */
 export function dotsCoexistenceWriteConflicts(
-  game: DotsGameDefinition | ChurchyGameDefinitionV3, before: DotRoundInput, after: DotRoundInput,
+  game: DotsGameDefinition | ChurchieGameDefinitionV3, before: DotRoundInput, after: DotRoundInput,
   previous: readonly DotsHoleRecord[], records: readonly DotsHoleRecord[],
 ): readonly string[] {
   const sourceCategories = (contests: readonly DotsContest[], playerId: string) =>
@@ -296,7 +316,7 @@ export function dotsCoexistenceWriteConflicts(
 }
 
 /** Reuse score qualifications and acknowledged order without revalidating historical manual declarations. */
-function dotsAutomaticWriteAwards(game: DotsGameDefinition | ChurchyGameDefinitionV3,
+function dotsAutomaticWriteAwards(game: DotsGameDefinition | ChurchieGameDefinitionV3,
   round: DotRoundInput, records: readonly DotsHoleRecord[]): readonly DotAward[] {
   const automatic = game.specials.filter((selection) =>
     ['birdie', 'eagle', 'string', 'birdy-string'].some((kind) => kind === selection.kind));
@@ -324,7 +344,7 @@ function dotsAutomaticWriteAwards(game: DotsGameDefinition | ChurchyGameDefiniti
 
 /** Reject newly earned automatic conflicts, including streaks affected by an earlier score edit. */
 export function dotsAutomaticWriteConflicts(
-  game: DotsGameDefinition | ChurchyGameDefinitionV3,
+  game: DotsGameDefinition | ChurchieGameDefinitionV3,
   before: DotRoundInput, after: DotRoundInput,
   previous: readonly DotsHoleRecord[], records: readonly DotsHoleRecord[],
 ): readonly string[] {
@@ -613,7 +633,7 @@ export function calculateDots(
           review(hole, call.kind, 'score-qualification', playerId); continue;
         }
         add(call.kind, playerId, result === 'failure' ? opponents(playerId) : own(playerId),
-          1 + (call.murphyPresses ?? 0), 'manual', [hole.number], `${dotsSpecialCatalog.find((entry) => entry.kind === call.kind)?.label ?? call.kind} call: ${result}.`, call.id,
+          1 + (call.murphyPresses ?? 0), 'manual', [hole.number], `${dotsSpecialSavedName(call.kind)} call: ${result}.`, call.id,
           call.murphyTarget !== undefined || call.pareeTarget !== undefined
             || call.murphyPresses !== undefined ? 1 : context.multiplier);
       }

@@ -162,7 +162,7 @@ test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% 
     expect(await entryGroup.locator('caption').evaluate((element) => getComputedStyle(element).clipPath)).toBe('inset(50%)');
     await entryGroup.screenshot({ path: testInfo.outputPath('kp-entry-closed-roster.png') });
     await expect(page.getByText(/Closest on-green ball on each|ordinary golf scoring remains open|Round pot:/)).toHaveCount(0);
-    await expect(page.getByRole('article', { name: 'KP hole 1 results' })).toContainText('USD 33.34');
+    await expect(page.getByRole('article', { name: 'KP hole 1 results' })).toContainText('$33.34');
     await expect(page.getByRole('article', { name: 'KP hole 4 results' })).toContainText('No qualifying measurement');
     const tie = page.getByRole('article', { name: 'KP hole 2 results' });
     const winner = tie.getByRole('combobox', { name: 'Chosen winner', exact: true });
@@ -178,8 +178,8 @@ test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% 
     await expect(tie).toContainText('Tie resolved · Split');
     const awards = tie.locator('.kp-ticket-awards');
     await expect(awards).toContainText('Allocated award');
-    await expect(awards.getByText('Fictional golfer 1', { exact: true }).locator('..')).toContainText(/USD\s+16.67/);
-    await expect(awards.getByText('Fictional golfer 2', { exact: true }).locator('..')).toContainText(/USD\s+16.66/);
+    await expect(awards.getByText('Fictional golfer 1', { exact: true }).locator('..')).toContainText(/\$16.67/);
+    await expect(awards.getByText('Fictional golfer 2', { exact: true }).locator('..')).toContainText(/\$16.66/);
     for (const theme of ['light', 'dark']) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
       const colors = await tie.evaluate((element) => {
@@ -202,7 +202,7 @@ test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% 
     const pool = page.getByText('Fictional daily KP · calculated', { exact: true });
     await expect(pool).toBeVisible();
     await pool.click();
-    await expect(page.getByText('Total pot: USD 100.00.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Total pot: $100.00.', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Fictional round' }).click();
     await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
     await expect(page.getByRole('button', { name: 'KP for Fictional golfer 1', exact: true })).toBeDisabled();

@@ -30,8 +30,8 @@ test('Dots can be linked to Nines through the form and settle once with it on a 
     await editor.getByLabel('Dots playing group').selectOption('2');
     await editor.getByLabel('Dots mode').selectOption('linked');
     await editor.getByLabel('Linked game').selectOption({ label: 'Nines' });
-    await expect(editor.getByText('Nines: each golfer plays alone · USD 0.25 per point difference')).toBeVisible();
-    await expect(editor.getByLabel('USD per dot difference')).toHaveCount(0);
+    await expect(editor.getByText('Nines: each golfer plays alone · $0.25 per point difference')).toBeVisible();
+    await expect(editor.getByLabel('$ per dot difference')).toHaveCount(0);
     // Each golfer plays alone, so Assassin cannot be chosen. The specials list starts open for this Dots version.
     await expect(editor.getByRole('checkbox', { name: /^Assassin/u })).toBeDisabled();
     await editor.getByRole('checkbox', { name: 'Sandy', exact: true }).check();
@@ -47,8 +47,8 @@ test('Dots can be linked to Nines through the form and settle once with it on a 
     const settlement = games.getByRole('region', { name: 'Group 2 Nines + Dots internal settlement' });
     await expect(settlement).toContainText('Nines 56 + Dots 1');
     await expect(settlement).toContainText('57 points');
-    await expect(settlement).toContainText('Due USD 2.00');
-    await expect(settlement).toContainText('Owes USD 25.75');
+    await expect(settlement).toContainText('Due $2.00');
+    await expect(settlement).toContainText('Owes $25.75');
     await expect(games.getByRole('region', { name: /internal settlement/u })).toHaveCount(1);
 
     // The leaderboard opens on the combined standings.

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { dotsSpecialCatalog } from '../../domain/dots';
-import { defaultChurchySpecialSelections } from '../../domain/churchy';
+import { defaultChurchieSpecialSelections } from '../../domain/churchie';
 import type { DotsGameDefinition, DotsSpecialKind, DotsSpecialSelection } from '../../domain/dots';
 import type { DotPresetStore } from '../../client/dot-presets';
 import { DotPresetControls } from './DotPresetControls';
@@ -12,16 +12,24 @@ export interface DotSpecialsSettingsProps {
   readonly mode: DotsGameDefinition['mode'];
   readonly onChange: (specials: readonly DotsSpecialSelection[]) => void;
   readonly supportedKinds?: readonly DotsSpecialKind[];
-  readonly context?: 'dots' | 'churcie';
+  readonly context?: 'dots' | 'churchie';
   readonly presetStore?: DotPresetStore;
   readonly manualSweep?: boolean;
+}
+
+// Churchie calls Dime "Sticky", but Super Dime keeps its own name, so only a standalone Dime is aliased.
+const standaloneDime = /(?<!Super )\bDime\b/gu;
+
+/** A Dots catalog description as Churchie players read it, with Dime called Sticky. */
+function churchieDescription(description: string): string {
+  return description.replace(standaloneDime, 'Sticky');
 }
 
 export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds = legacyDotsSpecialKinds,
   context = 'dots', presetStore, manualSweep = false }: DotSpecialsSettingsProps) {
   const [expanded, setExpanded] = useState<DotsSpecialKind | null>(null);
   const helpId = useId();
-  const defaults = context === 'churcie' ? builtInDefaultUnits : undefined;
+  const defaults = context === 'churchie' ? builtInDefaultUnits : undefined;
   const available = dotsSpecialCatalog.filter((special) => supportedKinds.includes(special.kind)
     && dotSpecialModeCompatible(special.kind, mode, manualSweep));
   const allSelected = available.every((special) => specials.some((entry) => entry.kind === special.kind));
@@ -74,7 +82,7 @@ export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds =
         {expanded === special.kind && <p className="dots-special-description" id={descriptionId}>
           {context === 'dots' && manualSweep && special.kind === 'sweep'
             ? 'Scorer-declared Sweep. Shared with current teammates; independent of automatic category and High/Low sweeps.'
-            : context === 'churcie' ? special.description.replace(/\bDime\b/gu, 'Sticky') : special.description}
+            : context === 'churchie' ? churchieDescription(special.description) : special.description}
         </p>}
         {incompatible && <small className="dots-special-reason">{unsupported ? `${label} requires advertised API support.`
           : special.kind === 'sweep' ? 'Sweep requires a linked game with actual High and Low results.'
@@ -87,4 +95,4 @@ export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds =
   </fieldset>;
 }
 
-const builtInDefaultUnits = new Map(defaultChurchySpecialSelections.map((special) => [special.kind, special.units]));
+const builtInDefaultUnits = new Map(defaultChurchieSpecialSelections.map((special) => [special.kind, special.units]));

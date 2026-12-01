@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { churchyV3Fixture } from '../domain/churchy-v3.test-support.js';
+import { churchieV3Fixture } from '../domain/churchie-v3.test-support.js';
 import { murphyRoundScores, murphyScoreChange } from '../domain/murphy-transport.js';
 import type { ScoreChange } from '../domain/scoring.js';
-import { isChurchySpecials } from './churchy.js';
+import { isChurchieSpecials } from './churchie.js';
 import { isDotsHoleRecord } from './dots.js';
 import { decodeRoundScores, isHoleScore, isRoundScores, isScoreChange } from './scoring.js';
 import { leanRoundScores, leanScoreWriteResult } from './lean-round-scores.js';
 
 function fixture() {
-  const f = churchyV3Fixture(9), anchor = f.ids[0];
+  const f = churchieV3Fixture(9), anchor = f.ids[0];
   if (!anchor) throw new Error('Missing fictional anchor');
   const extras = { ...f.declaration(1, f.ids), players: [{ playerId: anchor, counts: { sandy: 1, pully: 1 }, calls: [{
     id: '00000000-0000-4000-8000-000000000910', kind: 'murphy' as const, result: 'pending' as const,
@@ -28,12 +28,12 @@ describe('score-derived Murphy strict codecs and legacy projections', () => {
   it('accepts only canonical pending par/birdie markers on Churchie v3 and ordinary Dots Murphy calls', () => {
     const f = fixture();
     for (const murphyTarget of ['par', 'birdie']) {
-      expect(isChurchySpecials({ ...f.extras, players: f.extras.players.map((player) => ({ ...player,
+      expect(isChurchieSpecials({ ...f.extras, players: f.extras.players.map((player) => ({ ...player,
         calls: player.calls.map((call) => ({ ...call, murphyTarget })) })) })).toBe(true);
     }
     for (const patch of [{ result: 'success' }, { result: 'failure' }, { murphyTarget: 'bogey' },
       { murphyTarget: null }, { kind: 'paree' }, { kind: 'pully-murphy' }, { murphyPresses: 3 }]) {
-      expect(isChurchySpecials({ ...f.extras, players: f.extras.players.map((player) => ({ ...player,
+      expect(isChurchieSpecials({ ...f.extras, players: f.extras.players.map((player) => ({ ...player,
         calls: player.calls.map((call) => ({ ...call, ...patch })) })) })).toBe(false);
     }
     const dots = Object.fromEntries(Object.entries(f.extras).filter(([key]) => key !== 'version'));

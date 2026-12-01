@@ -12,7 +12,7 @@ import { stablefordPoints } from '../../../src/domain/stableford.js';
 import { scoringFixture } from '../../test/scoring-fixtures.js';
 import type { RoundGameDefinition } from '../../../src/domain/games.js';
 import type { HoleScore } from '../../../src/domain/scoring.js';
-import { defaultChurchySpecialSelections } from '../../../src/domain/churchy.js';
+import { defaultChurchieSpecialSelections } from '../../../src/domain/churchie.js';
 import { isRoundCorrectionReceipt } from '../../../src/contracts/round-corrections.js';
 import { TableWorkspaceStore } from './store.js';
 import { ApiError } from '../errors.js';
@@ -322,10 +322,10 @@ describe('catalog-manager scoped event player Handicap Index refresh', () => {
     const wolf = { id: identifier(1300), name: 'Fictional Net Wolf', kind: 'wolf' as const, version: 2 as const,
       basis: 'net' as const, groupNumber: 1, playerIds: f.input.playerIds, allowPig: true, stakeMinor: null,
       ...(kind === 'wolf-sweep' ? { highLowSweep: true as const } : {}) };
-    const churchy = { id: identifier(1301), name: 'Churchie', kind: 'churchy' as const, version: 3 as const,
+    const churchie = { id: identifier(1301), name: 'Churchie', kind: 'churchy' as const, version: 3 as const,
       basis: 'net' as const, groupNumber: 1, playerIds: f.input.playerIds, orderMode: 'approach' as const,
-      amountPerDotMinor: 50, currency: 'USD' as const, specials: defaultChurchySpecialSelections };
-    const games: readonly RoundGameDefinition[] = kind === 'churchy' ? [churchy] : kind === 'wolf-sweep' ? [wolf] : [wolf, {
+      amountPerDotMinor: 50, currency: 'USD' as const, specials: defaultChurchieSpecialSelections };
+    const games: readonly RoundGameDefinition[] = kind === 'churchy' ? [churchie] : kind === 'wolf-sweep' ? [wolf] : [wolf, {
       id: identifier(1302), name: 'Fictional Linked Dots', kind: 'dots', version: 1,
       groupNumber: 1, playerIds: f.input.playerIds, mode: 'linked', linkedGameId: wolf.id,
       specials: [{ kind: 'sweep', units: 1 }],
@@ -334,7 +334,7 @@ describe('catalog-manager scoped event player Handicap Index refresh', () => {
     for (const [index, playerId] of f.input.playerIds.entries()) {
       const score: HoleScore = { kind: 'strokes', strokes: index === 1 ? 4 : 5,
         ...(index === 0 ? kind === 'churchy' ? { churchy: {
-          version: 3 as const, gameId: churchy.id, gameEtag: round.games?.configuration.etag ?? '',
+          version: 3 as const, gameId: churchie.id, gameEtag: round.games?.configuration.etag ?? '',
           number: 1, players: [], contests: [], rotation: { playerIds: f.input.playerIds },
         } } : { wolf: [{ number: 1, choice: { gameId: wolf.id, gameEtag: round.games?.configuration.etag ?? '',
           mode: 'partner' as const, partnerId } }] } : {}) };
@@ -364,7 +364,7 @@ describe('catalog-manager scoped event player Handicap Index refresh', () => {
     if (kind === 'churchy') expect(correction?.warnings.map((warning) => warning.code)).toContain('churchy-review-required');
     const audit = correction?.dotAwardAudit?.find((entry) => entry.kind === (kind === 'churchy' ? 'churchy' : 'wolf'));
     expect(audit?.inputRevision).toBe(identifier(1340));
-    expect(audit?.configuration).toEqual(kind === 'churchy' ? churchy : wolf);
+    expect(audit?.configuration).toEqual(kind === 'churchy' ? churchie : wolf);
     expect(audit?.after.map((award) => award.kind)).toContain(kind === 'churchy' ? 'low' : 'wolf-high');
     if (kind === 'wolf-dots') {
       expect(correction?.dotAwardAudit?.find((entry) => entry.kind === 'dots')?.after.map((award) => award.kind)).toContain('sweep');

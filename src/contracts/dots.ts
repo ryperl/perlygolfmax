@@ -65,7 +65,7 @@ export function isDotsHoleRecord(value: unknown): value is DotsHoleRecord {
   return validateDotsHoleRecord(value, true);
 }
 
-export function isChurchyV3HoleRecord(value: unknown): value is DotsHoleRecord {
+export function isChurchieV3HoleRecord(value: unknown): value is DotsHoleRecord {
   return validateDotsHoleRecord(value);
 }
 

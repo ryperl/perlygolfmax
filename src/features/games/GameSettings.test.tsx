@@ -7,8 +7,8 @@ import { newGameDraft, setFormat, setGameKind } from './game-draft';
 import { draftFromGame } from './game-draft';
 import { teamLeaderboardGame, teamLeaderboardRound } from '../../client/leaderboard.test-support';
 import { fictionalId } from '../../client/catalog.test-support';
-import { churchyFixture } from '../../domain/churchy.test-support';
-import { defaultChurchySpecials } from '../../domain/churchy';
+import { churchieFixture } from '../../domain/churchie.test-support';
+import { defaultChurchieSpecials } from '../../domain/churchie';
 
 function SettingsHarness({ team = false }: { readonly team?: boolean }) {
   const [draft, setDraft] = useState(() => team ? draftFromGame(teamLeaderboardGame) : newGameDraft());
@@ -20,12 +20,12 @@ function SettingsHarness({ team = false }: { readonly team?: boolean }) {
 describe('GameSettings', () => {
   it.each(['wolf', 'nassau', 'match-play', 'dots', 'churchy'] as const)(
     'places the %s playing group immediately after Type and Name', (kind) => {
-      const f = churchyFixture();
+      const f = churchieFixture();
       const { container } = render(<GameSettings draft={setGameKind(newGameDraft(), kind, f.cards.length)}
         onChange={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} disabled={false} saveDisabled={false}
         cancelDisabled={false} retry={false} roster={f.cards} groups={f.snapshot.groups}
-        supportedGameKinds={['wolf', 'nassau', 'match-play', 'dots', 'churchy']} churchyEnabled
-        churchyV3Supported churchyCustomNamesSupported />);
+        supportedGameKinds={['wolf', 'nassau', 'match-play', 'dots', 'churchy']} churchieEnabled
+        churchieV3Supported churchieCustomNamesSupported />);
       const fields = [...container.querySelectorAll('input,select')];
       expect(fields.slice(0, 3)).toEqual([
         screen.getByLabelText('Game type'), screen.getByLabelText('Game name'),
@@ -34,29 +34,29 @@ describe('GameSettings', () => {
     });
 
   it.each([1, 2, 3] as const)('edits the actual version-%i Churchie name only with capability, without changing its rules', (version) => {
-    const f = churchyFixture();
-    const game = version === 1 ? f.game : version === 2 ? { ...f.game, version, enabledSpecials: defaultChurchySpecials }
+    const f = churchieFixture();
+    const game = version === 1 ? f.game : version === 2 ? { ...f.game, version, enabledSpecials: defaultChurchieSpecials }
       : { ...f.game, version, name: 'Churchie', orderMode: 'approach' as const, specials: [] };
     const draft = draftFromGame(game);
     const onChange = vi.fn();
     const props = { draft, disabled: false, saveDisabled: false, cancelDisabled: false, retry: false,
-      onChange, onSave: vi.fn(), onCancel: vi.fn(), churchyEnabled: true, churchyV2Supported: true, churchyV3Supported: true };
+      onChange, onSave: vi.fn(), onCancel: vi.fn(), churchieEnabled: true, churchieV2Supported: true, churchieV3Supported: true };
     const view = render(<GameSettings {...props} />);
     expect(screen.getByLabelText('Game name')).toHaveValue(game.name);
     expect(screen.getByLabelText('Game name')).toBeDisabled();
     expect(screen.getByText(/Custom Churchie names are temporarily unavailable/)).toBeVisible();
-    view.rerender(<GameSettings {...props} churchyCustomNamesSupported />);
+    view.rerender(<GameSettings {...props} churchieCustomNamesSupported />);
     expect(screen.getByLabelText('Game name')).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Game name'), { target: { value: 'Fictional evening game' } });
     expect(onChange).toHaveBeenLastCalledWith({ ...draft, name: 'Fictional evening game', preserveName: true });
     expect(screen.getByLabelText('Game type')).toHaveValue('churchy');
     expect(screen.getByLabelText('Game type')).toBeDisabled();
-    view.rerender(<GameSettings {...props} churchyCustomNamesSupported setupLocked />);
+    view.rerender(<GameSettings {...props} churchieCustomNamesSupported setupLocked />);
     expect(screen.getByLabelText('Game name')).toBeDisabled();
   });
 
   it('defaults group-scoped kinds from saved round groups and keeps custom names and manual group choices', () => {
-    const f = churchyFixture();
+    const f = churchieFixture();
     const groups = [...f.snapshot.groups].reverse();
     const first = groups[0], second = groups[1];
     if (!first || !second) throw new Error('Missing fictional groups.');
@@ -66,7 +66,7 @@ describe('GameSettings', () => {
       return <GameSettings draft={draft} onChange={setDraft} onSave={vi.fn()} onCancel={vi.fn()}
         roster={f.cards} groups={groups} disabled={false} saveDisabled={false} cancelDisabled={false} retry={false}
         supportedGameKinds={['dots', 'wolf', 'nassau', 'match-play']} wolfV2Supported
-        churchyEnabled churchyV3Supported allowChurchyCreation defaultGroupNumber={defaultGroupNumber} />;
+        churchieEnabled churchieV3Supported allowChurchieCreation defaultGroupNumber={defaultGroupNumber} />;
     }
     render(<Fixture />);
     fireEvent.change(screen.getByLabelText('Game type'), { target: { value: 'dots' } });
@@ -86,23 +86,23 @@ describe('GameSettings', () => {
   });
 
   it('uses fixed named v2 toggles and locks group, order and specials after scoring while retaining stake editing', () => {
-    const f = churchyFixture();
-    const draft = draftFromGame({ ...f.game, version: 2 as const, enabledSpecials: defaultChurchySpecials });
+    const f = churchieFixture();
+    const draft = draftFromGame({ ...f.game, version: 2 as const, enabledSpecials: defaultChurchieSpecials });
     const onChange = vi.fn();
     const props = { draft, disabled: false, saveDisabled: false, cancelDisabled: false, retry: false,
       onChange, onSave: vi.fn(), onCancel: vi.fn(), groups: f.snapshot.groups, roster: f.cards,
-      churchyEnabled: true, churchyV2Supported: true };
+      churchieEnabled: true, churchieV2Supported: true };
     const view = render(<GameSettings {...props} />);
     fireEvent.click(screen.getByLabelText('Eagle · 4'));
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ churchySpecials: defaultChurchySpecials.filter((key) => key !== 'eagle') }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ churchieSpecials: defaultChurchieSpecials.filter((key) => key !== 'eagle') }));
     expect(screen.queryByLabelText(/custom|reason/i)).toBeNull();
     view.rerender(<GameSettings {...props} setupLocked />);
     expect(screen.getByLabelText('Churchie playing group')).toBeDisabled();
     expect(screen.getByLabelText('P1')).toBeDisabled();
     expect(screen.getByLabelText('Eagle · 4')).toBeDisabled();
-    expect(screen.getByLabelText('USD per dot')).toBeEnabled();
-    view.rerender(<GameSettings {...props} churchyV2Supported={false} />);
-    expect(screen.getByLabelText('USD per dot')).toBeDisabled();
+    expect(screen.getByLabelText('$ per dot')).toBeEnabled();
+    view.rerender(<GameSettings {...props} churchieV2Supported={false} />);
+    expect(screen.getByLabelText('$ per dot')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save game' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel editing' })).toBeEnabled();
   });

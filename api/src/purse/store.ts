@@ -12,7 +12,7 @@ import { isPurseChange, isPurseConfiguration } from '../../../src/contracts/purs
 import { isPrivateUpload, maximumPrivateWriteBytes } from '../../../src/contracts/private-values.js';
 import { stringRoundScores } from '../../../src/contracts/string-rules.js';
 import { categorySweepRoundScores } from '../../../src/contracts/category-sweeps.js';
-import { requireChurchyNames } from '../../../src/contracts/churchy-names.js';
+import { requireChurchieNames } from '../../../src/contracts/churchie-names.js';
 import { requireSweepRules } from '../../../src/contracts/sweep-rules.js';
 import { requireGameHandicapRules } from '../../../src/contracts/game-handicaps.js';
 import { requireGameCalculations } from '../../../src/contracts/game-calculations.js';
@@ -103,13 +103,13 @@ export class TablePurseStore {
   }
 
   async receive(identity: AccountIdentity, eventId: string, expected: string | null, requestId: string, body: unknown,
-    stringRules = true, dotsCalls = true, chargeRead: (units: number) => Promise<void> = () => Promise.resolve(), categorySweeps = true, churchyNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true) {
+    stringRules = true, dotsCalls = true, chargeRead: (units: number) => Promise<void> = () => Promise.resolve(), categorySweeps = true, churchieNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true) {
     const access = await this.access(identity, eventId, true);
     if (access.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
     requireWolfOrdersInValue(body, wolfOrders);
     requireDotsRulesV3InValue(body, dotsRulesV3);
     requireDotsHighLowInValue(body, dotsHighLow);
-    if (!dotsCalls || !stringRules || !categorySweeps || !churchyNames || !sweepRules || !gameHandicaps || !gameCalculations || !wolfOrders || !dotsHighLow || !dotsRulesV3
+    if (!dotsCalls || !stringRules || !categorySweeps || !churchieNames || !sweepRules || !gameHandicaps || !gameCalculations || !wolfOrders || !dotsHighLow || !dotsRulesV3
       || !clientSupportsAllNegotiatedGames()) {
       const state = await this.source(identity, eventId, chargeRead);
       for (const round of state.roundScores) {
@@ -117,7 +117,7 @@ export class TablePurseStore {
         requireGameSupport(round.games?.configuration.games ?? []);
         stringRoundScores(round, stringRules);
         categorySweepRoundScores(round, categorySweeps);
-        requireChurchyNames(round.games?.configuration.games ?? [], churchyNames);
+        requireChurchieNames(round.games?.configuration.games ?? [], churchieNames);
         requireSweepRules(round.games?.configuration.games ?? [], sweepRules);
         requireGameHandicapRules(round.games?.configuration.games ?? [], gameHandicaps);
         requireGameCalculations(round, gameCalculations, undefined, true);
@@ -149,7 +149,7 @@ export class TablePurseStore {
 
   async save(identity: AccountIdentity, eventId: string, plan: PursePlan, resolutions: readonly PurseTieResolution[],
     expected: string | null, requestId: string, chargeRead: (units: number) => Promise<void>,
-    publication?: StagedPublication, stringRules = true, dotsCalls = true, categorySweeps = true, churchyNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true): Promise<PurseWriteResult> {
+    publication?: StagedPublication, stringRules = true, dotsCalls = true, categorySweeps = true, churchieNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true): Promise<PurseWriteResult> {
     if (!isUuid(requestId) || expected !== null && !isEventRevision(expected)) throw new ApiError(400, 'INVALID_PURSE_SETUP');
     if (Buffer.byteLength(JSON.stringify({ plan, resolutions }), 'utf8') > maximumPrivateWriteBytes) throw new ApiError(413, 'REQUEST_TOO_LARGE');
     const access = await this.access(identity, eventId, true);
@@ -162,7 +162,7 @@ export class TablePurseStore {
     if (!dotsCalls) for (const round of state.roundScores) murphyRoundScores(round, true, true, false);
     for (const round of state.roundScores) stringRoundScores(round, stringRules);
     for (const round of state.roundScores) categorySweepRoundScores(round, categorySweeps);
-    for (const round of state.roundScores) requireChurchyNames(round.games?.configuration.games ?? [], churchyNames);
+    for (const round of state.roundScores) requireChurchieNames(round.games?.configuration.games ?? [], churchieNames);
     for (const round of state.roundScores) requireSweepRules(round.games?.configuration.games ?? [], sweepRules);
     for (const round of state.roundScores) requireGameHandicapRules(round.games?.configuration.games ?? [], gameHandicaps);
     for (const round of state.roundScores) requireGameCalculations(round, gameCalculations, undefined, true);

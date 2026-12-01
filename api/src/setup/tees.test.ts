@@ -6,7 +6,7 @@ import { teeFixture } from '../../test/tee-fixtures.js';
 import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event, member } from '../../test/fixtures.js';
 import type { RoundGameDefinition } from '../../../src/domain/games.js';
-import { defaultChurchySpecialSelections } from '../../../src/domain/churchy.js';
+import { defaultChurchieSpecialSelections } from '../../../src/domain/churchie.js';
 import { decodeRoundScores } from '../../../src/contracts/scoring.js';
 import { leanRoundScores } from '../../../src/contracts/lean-round-scores.js';
 
@@ -26,7 +26,7 @@ describe('organizer per-golfer captured tees', () => {
         : kind === 'wolf' ? { ...base, kind, version: 2, groupNumber: 1, playerIds: ids, allowPig: true, stakeMinor: null }
         : kind === 'dots' ? { id: base.id, name: base.name, version: 1, kind, groupNumber: 1, playerIds: ids, mode: 'individual', stakeMinor: null, specials: [{ kind: 'birdie', units: 1 }] }
         : kind === 'churchy-3' ? { ...base, name: 'Churchie', kind: 'churchy', version: 3, groupNumber: 1, playerIds: ids,
-          orderMode: 'approach', amountPerDotMinor: 0, currency: 'USD', specials: defaultChurchySpecialSelections }
+          orderMode: 'approach', amountPerDotMinor: 0, currency: 'USD', specials: defaultChurchieSpecialSelections }
         : { ...base, name: 'Churchy Game', kind: 'churchy', groupNumber: 1,
           playerIds: ids, amountPerDotMinor: 0, currency: 'USD',
           ...(kind === 'churchy-2' ? { version: 2 as const, enabledSpecials: ['birdie'] as const } : { version: 1 as const }) };

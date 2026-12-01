@@ -2,7 +2,7 @@ import { HttpRequest, InvocationContext } from '@azure/functions';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { DotsGameDefinition } from '../../../src/domain/dots.js';
-import type { ChurchyGameDefinitionV3 } from '../../../src/domain/churchy.js';
+import type { ChurchieGameDefinitionV3 } from '../../../src/domain/churchie.js';
 import { decodeRoundScores, isScoreHistoryPage, isScoreWriteResult } from '../../../src/contracts/scoring.js';
 import { isRecord } from '../../../src/contracts/events.js';
 import { maximumGameConfigurationBytes } from '../../../src/domain/games.js';
@@ -217,7 +217,7 @@ describe('Dots HTTP namespaces and public internal authority', () => {
   });
   it.each(['owner', 'public'] as const)('accepts Churchie v3 canonical declarations on the dedicated %s route without raising ordinary limits', async (role) => {
     const f = await fixture();
-    const game: ChurchyGameDefinitionV3 = { id: f.game.id, name: 'Churchie', kind: 'churchy', version: 3,
+    const game: ChurchieGameDefinitionV3 = { id: f.game.id, name: 'Churchie', kind: 'churchy', version: 3,
       basis: 'net', currency: 'USD', amountPerDotMinor: 50, groupNumber: 1, playerIds: f.game.playerIds,
       orderMode: 'approach', specials: [{ kind: 'dime', units: 1 }, { kind: 'murphy', units: 2 }] };
     const configured = await f.scores.saveGames(f.actor, event.id, f.roundId, [game], null, identifier(24500));

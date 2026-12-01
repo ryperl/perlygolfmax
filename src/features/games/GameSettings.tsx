@@ -5,16 +5,16 @@ import type { RoundGameKind } from '../../domain/games';
 import { roundGameKinds } from '../../domain/games';
 import type { GameDraft } from './game-draft';
 import { addBand, buildGame, defaultGameGroup, resetTeamAssignments, setFormat, setGameKind, setNassauVariant, setPreset,
-  setSixesRotation, teamDraftFeedback, upgradeChurchyDraft } from './game-draft';
+  setSixesRotation, teamDraftFeedback, upgradeChurchieDraft } from './game-draft';
 import type { RoundGroup } from '../../domain/setup';
-import { churchyPairs, defaultChurchySpecials } from '../../domain/churchy';
+import { churchiePairs, defaultChurchieSpecials } from '../../domain/churchie';
 import type { RoundGameDefinition } from '../../domain/games';
 import { DotsPlayingGroupSelect, DotsSettings, DotSpecialsSettings } from '../dots';
 import type { DotPresetStore } from '../../client/dot-presets';
 import type { DotsSpecialKind } from '../../domain/dots';
 import type { PlayerCourseHandicap } from '../../domain/scoring';
 import { dotsSpecialCatalog } from '../../domain/dots';
-import { ChurcieOrderControls } from '../churchy';
+import { ChurchieOrderControls } from '../churchie';
 import { NinesSettings } from './NinesSettings';
 import { SixesSettings } from './SixesSettings';
 import { savedGameKindChangeAllowed } from '../../domain/internal-game-management';
@@ -54,11 +54,11 @@ interface GameSettingsProps {
   readonly onSave: () => void;
   readonly onCancel: () => void;
   readonly roster?: readonly { readonly playerId: string; readonly displayName: string }[];
-  readonly churchyEnabled?: boolean;
+  readonly churchieEnabled?: boolean;
   readonly groups?: readonly RoundGroup[];
   readonly defaultGroupNumber?: number | undefined;
   readonly setupLocked?: boolean;
-  readonly allowChurchyCreation?: boolean;
+  readonly allowChurchieCreation?: boolean;
   readonly supportedGameKinds?: readonly RoundGameKind[] | undefined;
   readonly games?: readonly RoundGameDefinition[];
   readonly internalOnly?: boolean;
@@ -66,9 +66,9 @@ interface GameSettingsProps {
   readonly wolfHighLowSweepSupported?: boolean;
   readonly wolfOrderSupported?: boolean;
   readonly dotsManualSweepSupported?: boolean;
-  readonly churchyV2Supported?: boolean;
-  readonly churchyV3Supported?: boolean;
-  readonly churchyCustomNamesSupported?: boolean;
+  readonly churchieV2Supported?: boolean;
+  readonly churchieV3Supported?: boolean;
+  readonly churchieCustomNamesSupported?: boolean;
   readonly holeNumbers?: readonly number[];
   readonly dotsV2Supported?: boolean;
   readonly dotsHighLowSupported?: boolean;
@@ -101,10 +101,10 @@ function scoreLabel(value: number): string {
 
 export function GameSettings({
   draft, disabled, saveDisabled, cancelDisabled, retry, onChange, onSave, onCancel, roster = [],
-  churchyEnabled = false, groups = [], setupLocked = false, allowChurchyCreation = false, supportedGameKinds,
-  games = [], internalOnly = false, wolfV2Supported = false, churchyV2Supported = false, dotsV2Supported = false,
-  dotsIndividualPlayerCounts = [4], dotsSpecialKinds, presetStore, existing = false, churchyV3Supported = false,
-  churchyCustomNamesSupported = false, holeNumbers = [], defaultGroupNumber,
+  churchieEnabled = false, groups = [], setupLocked = false, allowChurchieCreation = false, supportedGameKinds,
+  games = [], internalOnly = false, wolfV2Supported = false, churchieV2Supported = false, dotsV2Supported = false,
+  dotsIndividualPlayerCounts = [4], dotsSpecialKinds, presetStore, existing = false, churchieV3Supported = false,
+  churchieCustomNamesSupported = false, holeNumbers = [], defaultGroupNumber,
   wolfHighLowSweepSupported = false, wolfOrderSupported = false, dotsManualSweepSupported = false, dotsHighLowSupported = false,
   dotsV3Supported = false, courseHandicaps = [],
   gameHandicapsSupported = false, ninesLinkedDotsSupported = false, sixesLinkedDotsSupported = false, ballDropThreeNetSupported = false, notice = '',
@@ -123,17 +123,17 @@ export function GameSettings({
   const stableford = draft.kind === undefined || draft.kind === 'stableford';
   const matchGame = draft.kind === 'nassau' || draft.kind === 'match-play' || draft.kind === 'wolf';
   const matchLocked = (matchGame || draft.kind === 'dots' || draft.kind === 'nines' || draft.kind === 'sixes') && setupLocked;
-  const churchyLocked = setupLocked;
+  const churchieLocked = setupLocked;
   const [teamQuery, setTeamQuery] = useState('');
   const [golferQuery, setGolferQuery] = useState('');
   const [teamPage, setTeamPage] = useState(0);
   const rosterIds = roster.map((player) => player.playerId);
   const dotsPlayerCount = (draft.dotsPlayerIds ?? draft.dotsPlayers ?? []).length;
-  const selectedChurchyGroup = groups.find((group) => group.number === draft.churchyGroup);
+  const selectedChurchieGroup = groups.find((group) => group.number === draft.churchieGroup);
   const numbers = [...holeNumbers].sort((a, b) => a - b);
-  const start = numbers.indexOf(selectedChurchyGroup?.startingHole ?? numbers[0] ?? 0);
+  const start = numbers.indexOf(selectedChurchieGroup?.startingHole ?? numbers[0] ?? 0);
   const circuit = start < 0 ? [] : [...numbers.slice(start), ...numbers.slice(0, start)];
-  const gameGroup = draft.kind === 'churchy' ? draft.churchyGroup : draft.groupNumber;
+  const gameGroup = draft.kind === 'churchy' ? draft.churchieGroup : draft.groupNumber;
   const startGroups = matchGame || draft.kind === 'churchy' || draft.kind === 'dots' || draft.kind === 'nines'
     || draft.kind === 'sixes'
     ? groups.filter((group) => group.number === gameGroup) : groups;
@@ -161,7 +161,7 @@ export function GameSettings({
   return (
     <form className="game-settings" onSubmit={submit} noValidate aria-label="Game settings">
       <fieldset disabled={disabled || matchLocked || draft.kind === 'churchy'
-        && (draft.churchyVersion === 2 && !churchyV2Supported || draft.churchyVersion === 3 && !churchyV3Supported)}>
+        && (draft.churchieVersion === 2 && !churchieV2Supported || draft.churchieVersion === 3 && !churchieV3Supported)}>
         <legend>Edit game</legend>
         <label>Game type<select value={gameTypeValue(draft)}
           disabled={draft.kind === 'churchy' || existing && (internalOnly || draft.kind === 'match-play' || draft.kind === 'wolf' && draft.wolfVersion !== 2)} onChange={(event) => {
@@ -183,10 +183,10 @@ export function GameSettings({
               || !internalOnly && (kind === 'stroke-play' || kind === 'nassau' || kind === 'nines'
                 || kind === 'match-play' && !existing)) && supportedGameKinds?.includes(kind)
             || kind === 'dots' && supportedGameKinds?.includes('dots')
-            || kind === 'churchy' && churchyEnabled && churchyV3Supported && allowChurchyCreation && !setupLocked) {
+            || kind === 'churchy' && churchieEnabled && churchieV3Supported && allowChurchieCreation && !setupLocked) {
             onChange(defaultGameGroup(setGameKind(gameHandicapsSupported
               ? { ...draft, handicapRule: 'full-course-v1' } : draft, kind, roster.length), groups, dotsIndividualPlayerCounts,
-              (draft.kind === 'churchy' ? draft.churchyGroup : draft.groupNumber) ?? defaultGroupNumber));
+              (draft.kind === 'churchy' ? draft.churchieGroup : draft.groupNumber) ?? defaultGroupNumber));
           }
         }}>
           {!internalOnly && <><option value="stableford">Stableford</option><option value="ball-drop">Ball Drop</option><option value="skins">Skins</option>
@@ -200,11 +200,11 @@ export function GameSettings({
           <option value="wolf" disabled={setupLocked || !supportedGameKinds?.includes('wolf') || !existing && !wolfV2Supported
             || kindClosed('wolf')}>Wolf / PIG · Earned dots</option>
           <option value="dots" disabled={setupLocked || !supportedGameKinds?.includes('dots') || kindClosed('dots')}>Dots · Separate specials</option>
-          {churchyEnabled && (draft.kind === 'churchy' || churchyV3Supported && allowChurchyCreation && !churchyLocked) && <option value="churchy">Churchie</option>}
+          {churchieEnabled && (draft.kind === 'churchy' || churchieV3Supported && allowChurchieCreation && !churchieLocked) && <option value="churchy">Churchie</option>}
         </select></label>
         {kindHint && <small>{kindHint}</small>}
         <label>Game name
-          <input value={draft.name} disabled={draft.kind === 'churchy' && (churchyLocked || !churchyCustomNamesSupported)} maxLength={100} onChange={(event) => {
+          <input value={draft.name} disabled={draft.kind === 'churchy' && (churchieLocked || !churchieCustomNamesSupported)} maxLength={100} onChange={(event) => {
             onChange({ ...draft, name: event.target.value, preserveName: true });
           }} />
         </label>
@@ -227,7 +227,7 @@ export function GameSettings({
           <small>Shared by every game in the playing group. {setupLocked ? 'Locked by saved scoring.'
             : internalOnly ? 'Only authorized round setup can change the start; game editing does not grant setup access.'
               : 'Cancel game editing and change the start in round setup before scoring.'}</small>
-          {draft.kind === 'churchy' && draft.churchyVersion !== 3 && <small>Legacy Churchie retains printed-hole partner/stake rules.
+          {draft.kind === 'churchy' && draft.churchieVersion !== 3 && <small>Legacy Churchie retains printed-hole partner/stake rules.
             An eligible unstarted version-2 game can explicitly upgrade to version 3 below.</small>}
         </section>
         {draft.kind === 'nassau' && <div><label>Starting-hole order
@@ -241,14 +241,14 @@ export function GameSettings({
         {draft.kind === 'dots' && <DotsPlayingGroupSelect draft={draft} groups={groups}
           individualPlayerCounts={dotsIndividualPlayerCounts} ninesLinkSupported={ninesLinkedDotsSupported}
           onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
-        {draft.kind === 'churchy' && <label>Churchie playing group<select value={draft.churchyGroup ?? ''} disabled={churchyLocked} onChange={(event) => {
+        {draft.kind === 'churchy' && <label>Churchie playing group<select value={draft.churchieGroup ?? ''} disabled={churchieLocked} onChange={(event) => {
           const group = groups.find((entry) => entry.number === Number(event.target.value));
-          if (group?.playerIds.length === 4) onChange({ ...draft, churchyGroup: group.number, churchyPlayers: group.playerIds });
+          if (group?.playerIds.length === 4) onChange({ ...draft, churchieGroup: group.number, churchiePlayers: group.playerIds });
         }}>
           <option value="">Choose saved foursome</option>
           {groups.filter((entry) => entry.playerIds.length === 4).map((group) => <option key={group.number} value={group.number}>Group {group.number}</option>)}
         </select></label>}
-        {draft.kind === 'churchy' && !churchyCustomNamesSupported
+        {draft.kind === 'churchy' && !churchieCustomNamesSupported
           && <small>Custom Churchie names are temporarily unavailable in this app version. Your saved name is unchanged.</small>}
         {stableford && <label>Points preset
           <select value={draft.preset} onChange={(event) => {
@@ -334,7 +334,7 @@ export function GameSettings({
               </label>
               {!wolfHighLowSweepSupported && <small>High/Low Sweep is temporarily unavailable in this app version.</small>}
               {legacyWolfSweep && <small>Remove or explicitly convert the legacy linked High/Low Sweep in Dots before enabling this option.</small>}
-              <label>USD per dot difference<span>$ <input aria-label="USD per dot difference" inputMode="decimal" value={draft.stake ?? ''}
+              <label>$ per dot difference<span>$ <input aria-label="$ per dot difference" inputMode="decimal" value={draft.stake ?? ''}
                 onChange={(event) => { onChange({ ...draft, stake: event.target.value }); }} /></span></label>
               <small>Optional dollars and cents. Blank or 0 means points-only; one individual settlement per opponent.</small>
               {!wolfV2Supported && <p>Earned Wolf editing is temporarily unavailable in this app version.</p>}
@@ -373,7 +373,7 @@ export function GameSettings({
               </select></label>)}
             </fieldset>)}
             {(draft.kind === 'match-play' ? [{ label: 'Match', index: 2 }]
-              : ['Front', 'Back', 'Overall'].map((label, index) => ({ label, index }))).map(({ label, index }) => <label key={label}>{label} stake per side · USD $<input inputMode="decimal"
+              : ['Front', 'Back', 'Overall'].map((label, index) => ({ label, index }))).map(({ label, index }) => <label key={label}>{label} stake per side · $<input inputMode="decimal"
               value={draft.nassauStakes?.[index] ?? ''} onChange={(event) => { onChange({ ...draft,
                 nassauStakes: [0, 1, 2].map((position) => position === index ? event.target.value : draft.nassauStakes?.[position] ?? '') }); }} /></label>)}
             <button type="button" onClick={() => { onChange({ ...draft, nassauStakes: ['0', '0', '0'] }); }}>No planned money</button>
@@ -396,66 +396,66 @@ export function GameSettings({
           sixes={games.filter((game) => game.kind === 'sixes')} sixesLinkSupported={sixesLinkedDotsSupported}
           onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
         {draft.kind === 'churchy' && <section aria-label="Churchie setup">
-          {draft.churchyGroup && <h3>Group {draft.churchyGroup} · Churchie</h3>}
-          {draft.churchyVersion === 3 && <>
-            <label>Choose Churchie partners<select value={draft.churchyOrderMode ?? 'approach'} disabled={churchyLocked}
+          {draft.churchieGroup && <h3>Group {draft.churchieGroup} · Churchie</h3>}
+          {draft.churchieVersion === 3 && <>
+            <label>Choose Churchie partners<select value={draft.churchieOrderMode ?? 'approach'} disabled={churchieLocked}
               onChange={(event) => {
                 const mode = event.target.value;
-                if (mode === 'tee' || mode === 'approach') onChange({ ...draft, churchyOrderMode: mode });
+                if (mode === 'tee' || mode === 'approach') onChange({ ...draft, churchieOrderMode: mode });
               }}><option value="approach">After the first approach shots</option><option value="tee">Set the order at the tee</option></select></label>
-            {draft.churchyOrderMode === 'tee' ? <ChurcieOrderControls mode="tee" value={draft.churchyPlayers ?? []}
-              players={(selectedChurchyGroup?.playerIds ?? []).flatMap((id) => {
+            {draft.churchieOrderMode === 'tee' ? <ChurchieOrderControls mode="tee" value={draft.churchiePlayers ?? []}
+              players={(selectedChurchieGroup?.playerIds ?? []).flatMap((id) => {
                 const player = roster.find((player) => player.playerId === id);
                 return player ? [player] : [];
-              })} circuit={circuit} disabled={churchyLocked}
-              onChange={(ids) => { onChange({ ...draft, churchyPlayers: ids }); }} />
+              })} circuit={circuit} disabled={churchieLocked}
+              onChange={(ids) => { onChange({ ...draft, churchiePlayers: ids }); }} />
               : <p>Choose closest, farthest and next farthest in score entry after approaches on the group&apos;s first played hole.</p>}
-            <fieldset disabled={churchyLocked} className="churcie-specials-container"><details className="game-specials-disclosure">
-              <summary>Specials and presets · {(draft.churchySpecialSelections ?? []).length} selected</summary>
-              <DotSpecialsSettings mode="linked" context="churcie"
-              specials={draft.churchySpecialSelections ?? []}
+            <fieldset disabled={churchieLocked} className="churchie-specials-container"><details className="game-specials-disclosure">
+              <summary>Specials and presets · {(draft.churchieSpecialSelections ?? []).length} selected</summary>
+              <DotSpecialsSettings mode="linked" context="churchie"
+              specials={draft.churchieSpecialSelections ?? []}
               supportedKinds={dotsSpecialCatalog.map((special) => special.kind)}
               {...(presetStore ? { presetStore } : {})}
-              onChange={(specials) => { onChange({ ...draft, churchySpecialSelections: specials }); }} />
+              onChange={(specials) => { onChange({ ...draft, churchieSpecialSelections: specials }); }} />
             </details></fieldset>
           </>}
-          {draft.churchyVersion !== 3 && (draft.churchyPlayers ?? []).map((id, index) => <label key={index}>P{index + 1}<select value={id} disabled={churchyLocked} onChange={(event) => {
-            const ids = [...(draft.churchyPlayers ?? [])];
+          {draft.churchieVersion !== 3 && (draft.churchiePlayers ?? []).map((id, index) => <label key={index}>P{index + 1}<select value={id} disabled={churchieLocked} onChange={(event) => {
+            const ids = [...(draft.churchiePlayers ?? [])];
             const previousIndex = ids.indexOf(event.target.value);
-            if (previousIndex >= 0) { ids[previousIndex] = id; ids[index] = event.target.value; onChange({ ...draft, churchyPlayers: ids }); }
-          }}>{groups.find((group) => group.number === draft.churchyGroup)?.playerIds.map((playerId) => <option key={playerId} value={playerId}>
+            if (previousIndex >= 0) { ids[previousIndex] = id; ids[index] = event.target.value; onChange({ ...draft, churchiePlayers: ids }); }
+          }}>{groups.find((group) => group.number === draft.churchieGroup)?.playerIds.map((playerId) => <option key={playerId} value={playerId}>
             {roster.find((player) => player.playerId === playerId)?.displayName ?? 'Golfer unavailable'}
           </option>)}</select></label>)}
-          {draft.churchyVersion === 2 && <fieldset disabled={churchyLocked}><legend>Enabled specials · fixed dots</legend>
-            {defaultChurchySpecials.map((key) => <label key={key}><input type="checkbox"
-              checked={draft.churchySpecials?.includes(key) ?? true} onChange={(event) => {
-                const current = draft.churchySpecials ?? defaultChurchySpecials;
-                onChange({ ...draft, churchySpecials: event.target.checked ? [...current, key] : current.filter((entry) => entry !== key) });
+          {draft.churchieVersion === 2 && <fieldset disabled={churchieLocked}><legend>Enabled specials · fixed dots</legend>
+            {defaultChurchieSpecials.map((key) => <label key={key}><input type="checkbox"
+              checked={draft.churchieSpecials?.includes(key) ?? true} onChange={(event) => {
+                const current = draft.churchieSpecials ?? defaultChurchieSpecials;
+                onChange({ ...draft, churchieSpecials: event.target.checked ? [...current, key] : current.filter((entry) => entry !== key) });
               }} />{key[0]?.toUpperCase()}{key.slice(1)} · {key === 'birdie' ? '2' : key === 'eagle' ? '4' : key === 'murphy' ? '1 / 2 / 3' : key === 'sweep' ? 'current stake' : '1'}</label>)}
             <small>Other dots always available.</small>
           </fieldset>}
-          {draft.churchyVersion === 2 && churchyV3Supported && !churchyLocked && <>
+          {draft.churchieVersion === 2 && churchieV3Supported && !churchieLocked && <>
             <p>Saved legacy rules are unchanged. Updated rules add approach ordering, shared specials and par-or-better Sandy.</p>
-            <button type="button" onClick={() => { onChange(upgradeChurchyDraft(draft, selectedChurchyGroup?.startingHole ?? numbers[0] ?? 1)); }}>Use updated Churchie rules</button>
+            <button type="button" onClick={() => { onChange(upgradeChurchieDraft(draft, selectedChurchieGroup?.startingHole ?? numbers[0] ?? 1)); }}>Use updated Churchie rules</button>
           </>}
           <details><summary>Partners and rules</summary>
-          {draft.churchyVersion !== 3 && [1, 4, 7].map((number) => <p key={number}>Holes {number}–{number + 2} and {number + 9}–{number + 11}: {churchyPairs(draft.churchyPlayers ?? [], number)?.map((pair) =>
+          {draft.churchieVersion !== 3 && [1, 4, 7].map((number) => <p key={number}>Holes {number}–{number + 2} and {number + 9}–{number + 11}: {churchiePairs(draft.churchiePlayers ?? [], number)?.map((pair) =>
             pair.map((id) => roster.find((entry) => entry.playerId === id)?.displayName ?? 'Golfer unavailable').join(' + ')).join(' vs ') ?? 'Choose a foursome'}</p>)}
-          {draft.churchyVersion === 3 && <p>Partners change every three played holes from the group&apos;s actual start.
+          {draft.churchieVersion === 3 && <p>Partners change every three played holes from the group&apos;s actual start.
             Closest + farthest, then closest + next farthest, then closest + the remaining golfer; repeat after nine played holes.
             Stakes 1, 2, 3 follow the playing circuit. Murphy presses multiply its configured units; Sweep uses its units times the current stake.</p>}
           <p>High and Low carry independently across all holes. Stakes 1, 2, 3 repeat; sweep adds only the current stake.
             Both partners earn the full dots. Net ball comparisons use the selected handicap rule and captured personal tees; specials remain gross.</p>
-          {draft.churchyVersion === 2 && <p>Birdie 2 and Eagle 4 require exactly one and two under gross par respectively, never both.
+          {draft.churchieVersion === 2 && <p>Birdie 2 and Eagle 4 require exactly one and two under gross par respectively, never both.
             Sandy counts each qualifying occurrence on exact gross par. Sticky is a scorer-confirmed approach inside the flagstick; Other accepts whole dots.</p>}
           </details>
-          <label>USD per dot · $<input aria-label="USD per dot" inputMode="decimal" value={draft.amountPerDotMinor ?? ''} onChange={(event) => {
+          <label>$ per dot<input aria-label="$ per dot" inputMode="decimal" value={draft.amountPerDotMinor ?? ''} onChange={(event) => {
             onChange({ ...draft, amountPerDotMinor: event.target.value });
           }} /></label>
-          <small>{draft.churchyVersion === 3 ? 'Per-opponent planned settlement; blank or 0 is points-only. Nothing paid.'
-            : draft.churchyVersion === 2 ? 'Per-opponent planned settlement; 0 is points-only. Nothing paid.'
+          <small>{draft.churchieVersion === 3 ? 'Per-opponent planned settlement; blank or 0 is points-only. Nothing paid.'
+            : draft.churchieVersion === 2 ? 'Per-opponent planned settlement; 0 is points-only. Nothing paid.'
             : 'Dollars and cents: 1.00 = $1 per dot; 0 = no planned money. Planned shared pot only, no payments.'}</small>
-          {churchyLocked && <p>Saved scoring locks foursome and order; the organizer can still edit the planned amount per dot.</p>}
+          {churchieLocked && <p>Saved scoring locks foursome and order; the organizer can still edit the planned amount per dot.</p>}
         </section>}
         {draft.kind === 'skins' && <label>Carry tied skins forward
           <input type="checkbox" checked={draft.carryovers ?? false} onChange={(event) => {
@@ -568,9 +568,9 @@ export function GameSettings({
         <p className="game-hint">Pickup and DNF receive the lowest configured points. Enter strokes on the scorecard.</p></>}
       </fieldset>
       {matchLocked && <p>Saved scoring locks Dots, Nassau and Wolf setup. Other games can still be edited.</p>}
-      {draft.kind === 'churchy' && draft.churchyVersion === 2 && !churchyV2Supported
+      {draft.kind === 'churchy' && draft.churchieVersion === 2 && !churchieV2Supported
         && <p>Churchie edits are temporarily unavailable in this app version. Saved games are unchanged.</p>}
-      {draft.kind === 'churchy' && draft.churchyVersion === 3 && !churchyV3Supported
+      {draft.kind === 'churchy' && draft.churchieVersion === 3 && !churchieV3Supported
         && <p>Updated Churchie edits are temporarily unavailable in this app version. Saved games are unchanged.</p>}
       {draft.kind !== 'churchy' && supportedGameKinds === undefined && <p>Stroke Play, Wolf and Nassau setup are temporarily unavailable in this app version.</p>}
       {notice && <p ref={noticeRef} role="status" className="game-notice">{notice}</p>}
@@ -579,8 +579,8 @@ export function GameSettings({
           || draft.kind === 'dots' && draft.dotsMode === 'rotating' && !dotsV2Supported
           || draft.kind === 'dots' && (draft.dotsMode ?? 'individual') === 'individual'
             && dotsPlayerCount > 0 && !dotsIndividualPlayerCounts.includes(dotsPlayerCount)
-          || draft.kind === 'churchy' && draft.churchyVersion === 2 && !churchyV2Supported
-          || draft.kind === 'churchy' && draft.churchyVersion === 3 && !churchyV3Supported
+          || draft.kind === 'churchy' && draft.churchieVersion === 2 && !churchieV2Supported
+          || draft.kind === 'churchy' && draft.churchieVersion === 3 && !churchieV3Supported
           || draft.format !== undefined && !buildGame(draft, rosterIds)
           || (draft.kind === 'nines' || draft.kind === 'sixes') && !buildGame(draft, rosterIds)}>{retry ? 'Retry save' : 'Save game'}</button>
         <button type="button" disabled={cancelDisabled} onClick={onCancel}>Cancel editing</button>
