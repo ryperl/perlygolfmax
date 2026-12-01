@@ -29,8 +29,8 @@ How both games score, alone and with linked Dots, is in `docs/game-rules.md`.
   Nines stake; linked Dots has no stake.
 - In linked Dots every golfer plays alone: individual special rules, no Assassin
   or automatic Sweep, and Walk or Pickup awards both opponents.
-- Linked Dots requires `nines=2` and `ninesLinkedDots`; `nines=1` clients get 426
-  for those rounds.
+- Linked Dots requires `nines=2` and `ninesLinkedDots`; `nines=1` clients get
+  426 for those rounds.
 
 ## Sixes and 3s
 
@@ -46,5 +46,5 @@ How both games score, alone and with linked Dots, is in `docs/game-rules.md`.
   special rules and Assassin apply. No automatic Sweep (Sixes owns it); manual
   and Category Sweep still work. One combined settlement at the Sixes stake;
   linked Dots has no stake.
-- Linked Dots requires `sixes=2` and `sixesLinkedDots`; `sixes=1` clients get 426
-  for those rounds.
+- Linked Dots requires `sixes=2` and `sixesLinkedDots`; `sixes=1` clients get
+  426 for those rounds.

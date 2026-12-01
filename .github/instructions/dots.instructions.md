@@ -29,8 +29,8 @@ What each special means, and how String, King and Assassin work, is in
 
 - Legacy version 1 modes are individual, fixed partners or explicitly linked
   neutral contexts, never a Wolf-owned special subsystem.
-- Individual play uses every golfer in a saved group of one to four; two or three
-  players never form teams. Solo is stats-only: blank or zero rate, no
+- Individual play uses every golfer in a saved group of one to four; two or
+  three players never form teams. Solo is stats-only: blank or zero rate, no
   opponents, no money.
 - Fixed, rotating and linked modes need four players. Smaller individual groups
   need explicit `dotsIndividualPlayerCounts` support, otherwise only legacy
@@ -51,9 +51,9 @@ What each special means, and how String, King and Assassin work, is in
 - Ordinary Dots shares called Paree (par) and Murphy (par or birdie) outcomes.
   Murphy pays an explicit 1x, 2x or 3x stake times configured units, never the
   hole stake.
-- Calls require separate `dotsCalls=score-v1` and `dotsCallTargets` support. Keep
-  manual legacy calls until opt-in, and keep target IDs and echoes from raw-only
-  or old clients.
+- Calls require separate `dotsCalls=score-v1` and `dotsCallTargets` support.
+  Keep manual legacy calls until opt-in, and keep target IDs and echoes from
+  raw-only or old clients.
 
 ## Category specials and Sweeps
 
@@ -69,15 +69,16 @@ What each special means, and how String, King and Assassin work, is in
 - Optional second KP, Blue Plate and Long Drive picks never win extra category
   dots. Absent seconds mean no Assassin, not a pending decision. Hide seconds in
   individual and solo contexts.
-- Name the three Sweeps distinctly: Manual Sweep, High/Low Sweep, Category Sweep.
+- Name the three Sweeps distinctly: Manual Sweep, High/Low Sweep, Category
+  Sweep.
 - Unmarked legacy Sweep needs real linked High/Low outcomes. Explicit
   `sweepRule: "manual-v1"` allows a scorer-declared Sweep with normal units and
   sharing and no gross qualification; it stays independent of automatic Sweeps.
 - Wolf version 2 `highLowSweep: true` is a separate opt-in: one extra dot per
   partnered winning teammate who wins both High and Low, with no solo, carry or
   multiplier. Never enable both automatic sources for one match.
-- These Sweep rules require `sweepRules=2` and its capabilities. Keep legacy definitions,
-  audits and immutable final-hole Wolf choices.
+- These Sweep rules require `sweepRules=2` and its capabilities. Keep legacy
+  definitions, audits and immutable final-hole Wolf choices.
 
 ## Rotating Dots (3s and Sixes)
 
@@ -92,11 +93,13 @@ What each special means, and how String, King and Assassin work, is in
   before affected reads and publications. Require explicit `dotsRulesVersions`
   support, and keep group, input, revision and audit checks.
 - No retrospective reshuffle or implicit High/Low migration.
-- P1–P4 is a partner order receipt, cycling 12/34, 13/24, 14/23. Missing order is
+- P1–P4 is a partner order receipt in versions 2 and 3. Missing order is
   pending, never inferred fixed partners.
-- New first teams use tee flip or approach ranking (see `docs/game-rules.md`),
-  keeping the selected three- or six-hole period. Choose the method in a clear
-  setup step and the actual names on the first tee, on the first played hole.
+- The tee-flip cycle is 12/34, 13/24, 14/23; version 2 always uses it. The
+  approach-rank cycle (version 3 only) is 14/23, 13/24, 12/34.
+- New version 3 first teams use tee flip or approach ranking, keeping the
+  selected three- or six-hole period. Choose the method in a clear setup step,
+  and the actual names on the first tee, on the first played hole.
 - Show the initial Sixes order above the score fields; once acknowledged, show
   only current teams, not the future cycle.
 - Show hole stroke and net values, and individual round-only bonuses, without
@@ -119,10 +122,10 @@ Same-source-golfer and whole-hole exclusions, for new or changed declarations:
   a score creates. Use personal gross score and par, and require an explicit
   repair in the same save when a score change invalidates a claim. Negotiate
   `dotCoexistence=2`.
-- Old records stay compatible: accept valid old writes, keep historical reads and
-  calculations, and never make version 1 records unreadable or silently delete
-  old awards. Never silently clear saved choices or let an old conflict hide a
-  whole round. Keep each teammate's sources independent.
+- Old records stay compatible: accept valid old writes, keep historical reads
+  and calculations, and never make version 1 records unreadable or silently
+  delete old awards. Never silently clear saved choices or let an old conflict
+  hide a whole round. Keep each teammate's sources independent.
 
 ## Entry screen
 

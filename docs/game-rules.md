@@ -251,22 +251,24 @@ These descriptions moved here from the agent rule files in
 
 ### Ball Drop, Skins and Nassau
 
-**Ball Drop** counts balls from different golfers in an explicit foursome. The
-two-ball formats are 1 Net + 1 Gross, 2 Net and 2 Gross; 3 Net is described
-above. Counted balls are summed relative to each golfer's personal par, and the
-lowest total ranks first.
+**Ball Drop** uses an explicit foursome. Each hole takes the minimum valid
+combination of balls from different golfers: two balls for 1 Net + 1 Gross,
+2 Net and 2 Gross, or three for 3 Net (described above). Balls are summed
+relative to each golfer's personal par. Teams rank lowest total first.
 
 **Skins** compares individual numeric gross or net strokes across the whole
 round. A unique lowest score wins the skin. The golfer with the most skins ranks
 first.
 
 **Nassau** formats are singles, three pairwise individual matches, 1v2 best
-ball, and 2v2 best ball or aggregate. Net is off the match's lowest captured CH.
+ball, and 2v2 best ball or aggregate. Without a `handicapRule`, net is off the
+match's lowest captured CH; with one, it uses full CH or whole-group SO.
 
 ### Wolf
 
 **Legacy Wolf (version 1)** uses an explicit foursome order and the group's
-starting hole, best ball, and net off the lowest captured CH.
+starting hole and best ball. Without a `handicapRule`, net is off the lowest
+captured CH; with one, it uses full CH or whole-group SO.
 
 - A partnered win or loss transfers 2 points each way (+2 / -2 per player).
 - Blind Wolf, declared after the drives, transfers 6 to or from the Wolf against
@@ -292,8 +294,9 @@ whole-number Other counts per hole, shared by the team.
 
 - An explicit P1–P4 order rotates partners in three-hole blocks. Stakes of 1, 2
   and 3 repeat.
-- Net compares each pair's highest and lowest numeric strokes, using captured CH
-  minus the foursome's lowest CH, on each golfer's personal tee.
+- Net compares each pair's highest and lowest numeric strokes on each golfer's
+  personal tee. Without a `handicapRule`, net is captured CH minus the
+  foursome's lowest CH; with one, it uses full CH or whole-group SO.
 - High and Low carry independently across the turn. Sweep is worth the current
   stake only.
 - Earned dots credit both partners in full, never netted.
@@ -315,7 +318,8 @@ All qualifications use personal gross score and par.
   separately called Paree is on the same hole.
 - Pully allows a long par or birdie putt. A called Pully Murphy keeps its long
   par requirement.
-- A Birdie does not imply Hogan, but a qualifying manual Hogan may stack with it.
+- A Birdie does not imply Hogan, but a qualifying manual Hogan may stack with
+  it.
 - SuperDime replaces Dime. Eagle never also earns Birdie.
 - **String** pays on the third consecutive hole of gross par or better, then on
   every further qualifying hole in the run. **BirdyString** is the same with
@@ -324,8 +328,8 @@ All qualifications use personal gross score and par.
   String run continues for a later par.
 - **King** needs every eligible category-hole award, owned directly or through a
   carry. It is an individual 1x bonus.
-- **Assassin** needs both approach qualifiers, or both longest drives, on one side
-  of a 2-v-2 match.
+- **Assassin** needs both approach qualifiers, or both longest drives, on one
+  side of a 2-v-2 match.
 
 ## Protocol and legacy compatibility
 

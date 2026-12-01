@@ -3,7 +3,8 @@
 ## Public repository safety
 
 - Commit fictional demo data only. Never commit real trip details, names,
-  handicaps, emails, scores, credentials, account identifiers, or corporate feeds.
+  handicaps, emails, scores, credentials, account identifiers, or corporate
+  feeds.
 - Keep local `.npmrc` and environment files ignored. The lockfile must use only
   public npm URLs with integrity hashes; run `npm run check:lockfile`.
 - Install through the approved local feed when required. After dependency
@@ -27,12 +28,14 @@
   - Features receive data through typed props.
   - A feature imports another feature only through its public `index.ts`.
   - Stateful workflow controllers may receive injected, typed client interfaces.
-    The app constructs adapters; features never construct identity or browser SDKs.
+    The app constructs adapters; features never construct identity or browser
+    SDKs.
 - `src/app/`: composition root, navigation and global presentation. This layer
   wires fixtures into feature views, never the reverse.
 - `src/test/`: test setup only. Browser smoke tests belong in `tests/smoke/`.
-- Keep exports explicit, dependencies downward, and files responsibility-focused.
-  Avoid generic repositories or services, and placeholder modules for future features.
+- Keep exports explicit, dependencies downward, and files
+  responsibility-focused. Avoid generic repositories or services, and
+  placeholder modules for future features.
 
 ## Code readability
 
@@ -72,7 +75,8 @@ Much existing code is very dense; improve the code you touch, gradually.
 ## UI
 
 - Preserve strict TypeScript, readonly inputs, semantic HTML, keyboard access,
-  visible focus, and narrow-screen layout. No `any` or unchecked type assertions.
+  visible focus, and narrow-screen layout. No `any` or unchecked type
+  assertions.
 - Use theme variables for component colors. Keep UI copy honest about demo,
   persistence, synchronization, sign-in, and offline behavior.
 - Round theme accents follow configured round order, not date order. Apply the
@@ -114,9 +118,10 @@ Every area relies on these; area files do not repeat them.
   charged to. Limits
   hold across instances and fail closed on missing configuration or a
   limit-store failure.
-- Ordinary score writes stay within 4 KiB. Setup, game, purse and declaration
-  writes use 12 KiB staged parts that publish immutable fragments atomically.
-  Legacy inline data stays readable.
+- Ordinary score transports stay within 4 KiB, including legacy Churchie
+  version 1 and 2 extras. Setup, game and purse transports, and dedicated
+  declaration parts, use 12 KiB staging. Bounded staged writes publish immutable
+  fragments atomically. Legacy inline data stays readable.
 - Never mix digest-bound read pages or expose them partially. Keep progress
   across quota waits and abort safely.
 
@@ -153,9 +158,9 @@ Every area relies on these; area files do not repeat them.
 
 ### Partner order receipts
 
-Approach-order Churchie v3, rotating Dots v3, Sixes and first-tee Wolf choose
-the P1–P4 order in score entry on the group's first played hole. (Tee-order
-Churchie v3 uses the saved player order and has no receipt.)
+Approach-order Churchie v3, rotating Dots (versions 2 and 3), Sixes and
+first-tee Wolf choose the P1–P4 order in score entry on the group's first played
+hole. Tee-order Churchie v3 uses the saved player order and has no receipt.
 
 - Save it once as a conditional, immutable receipt on the canonical group-first
   card, not as a setup edit.
@@ -172,7 +177,8 @@ Churchie v3 uses the saved player order and has no receipt.)
 
 ## Verification
 
-- Add co-located success and edge-case tests for each changed component or module.
+- Add co-located success and edge-case tests for each changed component or
+  module.
 - Run `npm run check:lockfile`, `npm run typecheck`, `npm run lint`, `npm test`,
   `npm run build`, and `npm run test:smoke`. Inspect each suite's outcome.
 - Before adding offline behavior, define private-data caching, update handling,

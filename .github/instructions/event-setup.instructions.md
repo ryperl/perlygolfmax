@@ -42,6 +42,7 @@ blank clears it.
 - Read the complete, bounded directory before sorting events by date globally.
   A failed read keeps its progress and never publishes a partial list as
   globally sorted.
-- Events: dated events earliest first, then undated events, with ID breaking ties.
+- Events: dated events earliest first, then undated events, with ID breaking
+  ties.
 - Rounds: display by date, with configured order breaking ties. Never change the
   stored order or score cursors.

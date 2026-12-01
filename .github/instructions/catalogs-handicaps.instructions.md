@@ -30,8 +30,8 @@ paths:
     profile edits, index history, account fields or catalog administration.
   - The server authors fresh IDs, observation dates and the unverified
     public-player attribution.
-  - Bind the retry to the allowlisted payload and charge the durable site
-    catalog-write quota.
+  - Bind immutable retries to the allowlisted payload and charge the durable
+    site catalog-write quota.
   - Advertise `publicPlayerCreation` before enabling the two-field Quick setup
     form. Keep unconfirmed entries and retry identity, separate from the
     conditional round save.
@@ -69,8 +69,8 @@ paths:
 
 ## Owner corrections
 
-- Event-local, conditional, idempotent and audited. They keep the roster and
-  the captured course and version.
+- Explicit owner corrections are event-local, conditional, idempotent and
+  audited. They keep the roster and the captured course and version.
 - The server authors changed HI observations. Never reuse an observation ID for
   a different value or trust client-authored observation identities.
 - Keep original capture receipts, raw cards and scoring locks. Bind score
@@ -87,6 +87,7 @@ paths:
   default tee, through shared domain handicap math, never roster HI or a game
   allowance.
 - Public scalar-only projections and private captured observations must agree.
+  Legacy missing inputs stay unavailable, never scratch or NH.
 - Scorecard stroke dots use the selected game's SO where it applies, otherwise
   the full server CH, with the captured personal or default tee's complete
   allocation. Never game allowances, current catalog HI or Churchie earned dots.
@@ -100,7 +101,8 @@ paths:
   the default. Capture only compatible layouts from the selected immutable
   course version.
 - Use each golfer's par, yardage, rating, slope and allocation throughout entry,
-  scorecards, handicap points and stroke standings. Never unlock scored captures.
+  scorecards, handicap points and stroke standings. Never unlock scored
+  captures.
 - Display names come from the current catalog for authorized event views. Never
   rewrite captured inputs, stored card revisions or audit receipts to spread a
   rename. Catalog profiles stay private.

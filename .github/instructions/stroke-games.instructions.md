@@ -21,7 +21,8 @@ How these games score is in `docs/game-rules.md` ("How each game scores").
 ## Ball Drop and Skins
 
 - Versioned stroke games, never Stableford presets, with no points or allowance
-  controls.
+  controls. Net uses full captured CH or an explicit saved-group-low SO, with
+  personal tees.
 - Pickup, X7 and DNF are ineligible, not penalties. Keep exact overflow, stale
   teams and saved versus draft values explicit.
 - New metrics may fund existing place-based purse prizes, attributed to team

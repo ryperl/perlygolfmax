@@ -37,13 +37,14 @@ An explicit product decision:
 - Keep organizer sign-in separate.
 - Public audits use a distinct unverified public-event actor, never a fake
   account or owner row.
-- Public scoring keeps event and card locks and the shared write rules.
+- Public scoring keeps event and card concurrency checks, locks, idempotency
+  and the shared request budgets.
 
 ## Quick rounds
 
-- Anyone may create a Quick round and edit its setup and games together,
-  including several playing groups. Gate this on the stored Quick-round policy,
-  never a client flag, fake owner or member row.
+- New Quick rounds allow anonymous creation and collaborative setup and game
+  editing, including several playing groups. Gate these writes on the stored
+  Quick-round policy, never a client flag, fake owner or member row.
 - General setup of ordinary events stays protected (the public game setup
   below is a separate, narrow exception).
 - Publish only allowlisted course selections and player names with scalar HI or
@@ -122,7 +123,8 @@ An explicit product decision:
   renew on reads or reactivate revoked or archived grants. Keep conditional
   event, owner and link checks and expiry audit receipts.
 - Keep old API and audit compatibility, but old UI links open the public event
-  and discard the secret. Revoking a legacy link cannot disable public access.
+  and discard the secret. Revoking a legacy link cannot disable the separate
+  public access.
 
 ## Trip tabs
 

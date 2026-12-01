@@ -68,8 +68,8 @@ How each version is played is in `docs/game-rules.md` ("How each game scores").
   valid Sandy or Pully.
 - Use the called checkbox and 1x, 2x or 3x stakes. Never infer a call from a
   score.
-- Keep manual calls until explicit opt-in, and keep target identities through
-  raw-only saves.
+- Keep manual calls until explicit opt-in. Keep target identities and raw-only
+  saves.
 - Negotiate the target-aware transport and capability, and project compatible
   reads for older clients. Never make an old browser reject a whole scorecard.
 - Paree has its own par-target opt-in, capability and negotiation, with a
@@ -102,8 +102,8 @@ How each version is played is in `docs/game-rules.md` ("How each game scores").
 - Keep legacy and new extras through raw-only saves. Validate game version,
   enabled fields, group, revision and counters on the server.
 - Comparisons with no approved rule are unavailable, never penalties or
-  automatic ties: High when both pairs are incomplete, and Low when a pair has no
-  numeric ball. Keep carry uncertainty.
+  automatic ties: High when both pairs are incomplete, and Low when a pair has
+  no numeric ball. Keep carry uncertainty.
 - Stage specials in the same score write, with game revision and selected-group
   checks. No offline dots, second write or optimistic results.
 - Setup and order lock after scoring. Stake edits need owner authority, except

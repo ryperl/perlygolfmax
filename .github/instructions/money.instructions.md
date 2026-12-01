@@ -19,9 +19,10 @@ paths:
 
 ## Internal game settlement
 
-- Settle `(N*d_i - sum(d)) * rateMinor` once per explicitly linked combination
-  or group, with separate sources and the actual participant count. N stays four
-  for partnered games. Solo never settles; a blank or zero rate is points-only.
+- Internal USD settlement is `(N*d_i - sum(d)) * rateMinor`, once per
+  explicitly linked combination or group, with separate sources and the actual
+  participant count. N stays four for partnered games. Solo never settles; a
+  blank or zero rate is points-only.
 - Dot units stay whole points. Keep all legacy Churchie math and saved values.
 - "Total to settle" sums positive net balances, never absolute balances or dots.
 - Private score and correction receipts keep changed-award snapshots bound to
@@ -44,8 +45,8 @@ paths:
     keep them). Known non-winners show 0.00 and no pools. Missing or overflowed
     money and unavailable sources stay explicit.
   - Award-card breakdowns lazily load allowlisted winnings explanations, never
-    protected edit or audit history. Keep pending money out, exact shares
-    intact and newer totals explicit; abort or ignore closed or superseded reads.
+    protected edit or audit history. Keep pending money out, exact shares intact
+    and newer totals explicit; abort or ignore closed or superseded reads.
 - Review notices use already-loaded canonical data, with no extra global scans.
   Flag required manual ties, stale inputs, teams or decisions, unavailable
   required inputs, unassigned awards and budget issues. Do not flag normally
@@ -69,9 +70,9 @@ paths:
 - One canonical round pot is a genuine purse source within the existing budget.
   100.00 is an unsaved editor default, never automatically configured money.
 - Only after closure, drop empty holes and divide equally per winning hole.
-  Extra cents go to the longest winning default-tee hole, then the harder (lower)
-  stroke index. Ambiguous required inputs block allocation. All-empty stays
-  unawarded, with no rollover.
+  Extra cents go to the longest winning default-tee hole, then the harder
+  (lower) stroke index. Ambiguous required inputs block allocation. All-empty
+  stays unawarded, with no rollover.
 - Keep existing public and legacy permissions, ordinary captures, Churchie and
   other purses unchanged.
 

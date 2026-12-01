@@ -29,8 +29,8 @@ paths:
 - Pickup and DNF earn the minimum configured points; unplayed stays pending.
   Missing net inputs are never a zero handicap.
 - Explicit game handicap rules leave unmarked legacy results unchanged. New UI
-  net games default to full CH. SO subtracts the lowest full CH in the entire
-  saved playing group, never a match pair or competition team.
+  net games default to full CH. A selected SO subtracts the lowest full CH in
+  the entire saved playing group, never a match pair or competition team.
 - Starting holes are shared round setup, not per-game writes. New Nassau keeps
   printed Front and Back membership, in actual circuit order. Details are in
   `docs/game-rules.md`.

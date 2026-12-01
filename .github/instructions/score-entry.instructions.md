@@ -24,7 +24,8 @@ paths:
 - Present golfer scores as hole-ordered scorecards, not audit records.
 - Show one net money amount per golfer, with optional calculation details.
 - Combine standings only for an authoritative explicit Wolf and Dots link, never
-  unrelated games or foursomes. Keep pending, unavailable and points-only states.
+  unrelated games or foursomes. Keep pending, unavailable and points-only
+  states.
 
 ## Entry screen
 
@@ -50,8 +51,8 @@ paths:
   is the total relative handicap, not this hole's strokes. Keep labels generic
   and the existing rule scope.
 - After saving, show gross progress against personal par, such as `Thru 6 +2`,
-  `E` or `-2`. Count only acknowledged numeric holes; missing, pickup, X7 and DNF
-  never count as par or turn the total into "Incomplete". Keep overall
+  `E` or `-2`. Count only acknowledged numeric holes; missing, pickup, X7 and
+  DNF never count as par or turn the total into "Incomplete". Keep overall
   completeness separate, no scores distinct from even par, drafts out, and add
   no reads just for this.
 

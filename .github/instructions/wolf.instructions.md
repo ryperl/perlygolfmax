@@ -22,10 +22,12 @@ How Wolf scores is in `docs/game-rules.md` ("How each game scores").
 - Store declarations on the canonical group-first card through conditional
   saves, keeping extras through raw-only saves. Require the authoritative
   supported declaration kinds.
-- Legacy testers cannot see or author Wolf ledgers or declarations.
+- Legacy testers cannot see or author Wolf or Nassau match ledgers or
+  declarations.
 - Wolf and Nassau setup lock after the first score; unchanged peer games survive
   edits to other games.
-- Keep saved choices, server-marked late recovery and honest honor-system timing.
+- Keep saved choices, server-marked late recovery and honest honor-system
+  timing.
 
 ## Legacy Wolf (version 1)
 
