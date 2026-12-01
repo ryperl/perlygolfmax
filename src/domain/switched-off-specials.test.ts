@@ -8,6 +8,7 @@ import type { DotRoundInput } from './dot-context.js';
 import { countedChurchieSpecials, hasUncountedChurchieClaims, keepsUncountedChurchieClaims } from './churchie.js';
 import type { ChurchieGameDefinitionV2, ChurchieGameDefinitionV3, ChurchieSpecialsV3 } from './churchie.js';
 import { churchieV2Fixture } from './churchie-v2.test-support.js';
+import { churchieV3Fixture } from './churchie-v3.test-support.js';
 import { strokeGameCards } from './stroke-games.test-support.js';
 import { calculateGameResults } from './stableford.js';
 
@@ -112,6 +113,20 @@ describe('a Dots special switched off after scoring', () => {
       calls: [{ id: 'fictional-paree', kind: 'paree', result: 'failure' }] }] };
     expect(reenabledClaimsConflict([failedParee], dotsGame(['birdie']), dotsGame(['birdie', 'paree']), birdieRound)).toBe(true);
     expect(reenabledClaimsConflict([failedParee], dotsGame(['birdie', 'paree']), dotsGame(['birdie', 'paree']), birdieRound)).toBe(false);
+  });
+
+  it('sees automatic awards on the starting hole of a tee-order Churchie game too', () => {
+    const f = churchieV3Fixture(18, 1, 'tee');
+    const golfer = f.ids[0] ?? '';
+    const par = f.snapshot.teeProfile.holes.find((hole) => hole.number === 1)?.par ?? 4;
+    // The starting hole holds the group's saved record: a failed Paree for a golfer who then made birdie.
+    const record: ChurchieSpecialsV3 = { ...f.declaration(1), players: [{ playerId: golfer, counts: {},
+      calls: [{ id: 'fictional-paree', kind: 'paree', result: 'failure' }] }] };
+    const cards = f.cards.map((card) => card.playerId === golfer ? { ...card, holes: card.holes.map((hole) =>
+      hole.number === 1 ? { ...hole, score: { kind: 'strokes' as const, strokes: par - 1, churchy: record } } : hole) } : card);
+    const round: DotRoundInput = { layout: f.snapshot.teeProfile.holes, groups: f.snapshot.groups, cards };
+    const withoutBirdie = { ...f.game, specials: f.game.specials.filter((special) => special.kind !== 'birdie') };
+    expect(reenabledClaimsConflict([record], withoutBirdie, f.game, round)).toBe(true);
   });
 
   it('refuses Dime with Super Dime only when both are counted', () => {

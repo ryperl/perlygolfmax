@@ -326,9 +326,15 @@ function dotsAutomaticWriteAwards(game: DotsGameDefinition | ChurchieGameDefinit
   if (game.version !== 1) {
     const layout = game.kind === 'churchy' ? [...round.layout].sort((a, b) => a.number - b.number) : round.layout;
     const first = round.groups.find((group) => group.number === game.groupNumber)?.startingHole ?? layout[0]?.number;
-    const receipts = records.map((record) => ({ ...record, players: [], contests: [] }));
+    const receipts: DotsHoleRecord[] = records.map((record) => ({ ...record, players: [], contests: [] }));
     if (game.kind === 'churchy' && game.orderMode === 'tee' && first !== undefined) {
-      receipts.push({ number: first, gameId: game.id, gameEtag: '', players: [], contests: [], rotation: { playerIds: game.playerIds } });
+      // Tee-order Churchie has no saved order receipt, so its order joins the starting hole's record. A second
+      // record for that hole would make the whole set invalid and hide every automatic award.
+      const rotation = { playerIds: game.playerIds };
+      const index = receipts.findIndex((record) => record.number === first);
+      const existing = receipts[index];
+      if (existing) receipts[index] = { ...existing, rotation };
+      else receipts.push({ number: first, gameId: game.id, gameEtag: '', players: [], contests: [], rotation });
     }
     const definition: DotsGameDefinition = {
       id: game.id, name: game.name, groupNumber: game.groupNumber, playerIds: game.playerIds,
