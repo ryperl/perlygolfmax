@@ -118,6 +118,26 @@ describe('saved per-hole dot breakdown', () => {
       .toEqual(['Sandy', 'Manual Sweep', 'High/Low Sweep']);
   });
 
+  it('shows a saved Long Drive Assassin as Big Dick and keeps Assassin for Blue Plate, with the same dots', () => {
+    const f = rotatingHighLowFixture();
+    const { a } = requireIds(f.ids);
+    const saved = f.result;
+    const dots = saved?.dots;
+    const sandy = dots?.holes.find((hole) => hole.number === 1)?.awards[0];
+    if (!saved || !dots || !sandy) throw new Error('Missing fictional Sandy award');
+    // Saved derived Assassins record their category contest at the end of the award id.
+    const assassins = [
+      { ...sandy, kind: 'assassin' as const, source: 'derived' as const, id: `${f.game.id}:1:assassin:${a}:blue-plate` },
+      { ...sandy, kind: 'assassin' as const, source: 'derived' as const, id: `${f.game.id}:1:assassin:${a}:long-drive` },
+    ];
+    const holes = dots.holes.map((hole) => hole.number === 1 ? { ...hole, awards: [...hole.awards, ...assassins] } : hole);
+    const result = { ...saved, dots: { ...dots, holes } };
+    const detail = dotHoleBreakdown({ definition: f.game, result }, a, 1, f.cards);
+    const specials = detail.entries.filter((entry) => entry.lane === 'specials');
+    expect(specials.map((entry) => entry.label)).toEqual(['Sandy', 'Assassin', 'Big Dick']);
+    expect(specials.map((entry) => entry.dots)).toEqual([sandy.dots, sandy.dots, sandy.dots]);
+  });
+
   it('refuses a rotating High/Low breakdown when the High/Low results are missing', () => {
     const f = rotatingHighLowFixture();
     const { a } = requireIds(f.ids);
@@ -162,6 +182,27 @@ describe('saved per-hole dot breakdown', () => {
     const detail = dotHoleBreakdown(game, a, 1, modern.cards);
     expect(detail.entries.filter((entry) => entry.lane === 'specials').map((entry) => entry.label))
       .toEqual(['Murphy · missed call', 'Paree', 'Walk']);
+  });
+
+  it('names a Churchie v3 Long Drive Assassin Big Dick by pairing it with the saved Assassin award', () => {
+    const modern = churchyV3Fixture(18, 1, 'tee');
+    const rotating = rotatingHighLowFixture();
+    const result = calculateGameResults([modern.game], modern.snapshot, modern.cards)[0];
+    const template = rotating.result?.dots?.holes.find((hole) => hole.number === 1)?.awards[0];
+    const [a, b, c] = modern.game.playerIds;
+    if (!result?.churchy || !template || !a || !b || !c) throw new Error('Missing fictional Churchie results');
+    // On one par 5, a wins Blue Plate Assassin then Long Drive Assassin; c's Assassin has no saved award to pair.
+    const assassin = (playerId: string) =>
+      ({ special: 'Assassin', playerId, outcome: 'made' as const, winners: [a, b], dots: 1 });
+    const specials = [assassin(a), assassin(a), assassin(c)];
+    const saved = (contest: string) => ({ ...template, kind: 'assassin', number: 1, earnedBy: a,
+      id: `${modern.game.id}:1:assassin:${a}:${contest}` });
+    const awards = [saved('blue-plate'), saved('long-drive')];
+    const holes = result.churchy.holes.map((hole) => hole.number === 1 ? { ...hole, specials } : hole);
+    const game = { definition: modern.game, result: { ...result, churchy: { ...result.churchy, holes, awards } } };
+    const detail = dotHoleBreakdown(game, a, 1, modern.cards);
+    expect(detail.entries.filter((entry) => entry.lane === 'specials').map((entry) => entry.label))
+      .toEqual(['Assassin', 'Big Dick', 'Assassin']);
   });
 
   it('preserves legacy signed Wolf transfers, known zero and pending or missing results', () => {
