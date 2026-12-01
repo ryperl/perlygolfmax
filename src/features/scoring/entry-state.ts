@@ -1,5 +1,6 @@
 import { parseScoreEntry, scoreEntryText } from '../../contracts/scoring';
 import type { HoleScore, RoundScores, ScoreChange, Scorecard } from '../../domain/scoring';
+import type { RoundGameDefinition } from '../../domain/games';
 import type { ChurchieSpecials } from '../../domain/churchie';
 import type { KpEntry } from '../../domain/kp';
 import type { NassauHoleRecord } from '../../domain/nassau';
@@ -25,6 +26,36 @@ export interface HoleDraft {
   readonly mustWrite?: boolean;
   readonly conflictAt?: number;
   readonly acknowledged?: ScoreChange;
+}
+
+/** Keeps only the records of games still saved in the round. */
+function savedOnly<T>(records: readonly T[] | undefined, gameId: (record: T) => string,
+  saved: ReadonlySet<string>): readonly T[] | undefined {
+  const kept = records?.filter((record) => saved.has(gameId(record)));
+  return kept?.length ? kept : undefined;
+}
+
+/**
+ * A draft without the declarations of games that were deleted from the round. They can no longer be
+ * saved, and keeping them would force the scorer to discard the whole draft, strokes included.
+ */
+export function withoutDeletedGameRecords(draft: HoleDraft, games: readonly RoundGameDefinition[]):
+  { readonly draft: HoleDraft; readonly dropped: boolean } {
+  const saved = new Set(games.map((game) => game.id));
+  const { nassau, wolf, dots, sixes, churchie, churchieCounts, ...rest } = draft;
+  const keptNassau = savedOnly(nassau, (record) => record.gameId, saved);
+  const keptWolf = savedOnly(wolf, (record) => record.choice.gameId, saved);
+  const keptDots = savedOnly(dots, (record) => record.gameId, saved);
+  const keptSixes = savedOnly(sixes, (record) => record.gameId, saved);
+  const churchieKept = churchie !== undefined && saved.has(churchie.gameId);
+  const pruned: HoleDraft = { ...rest,
+    ...(keptNassau ? { nassau: keptNassau } : {}), ...(keptWolf ? { wolf: keptWolf } : {}),
+    ...(keptDots ? { dots: keptDots } : {}), ...(keptSixes ? { sixes: keptSixes } : {}),
+    ...(churchieKept ? { churchie } : {}), ...(churchieKept && churchieCounts ? { churchieCounts } : {}) };
+  const dropped = keptNassau?.length !== nassau?.length || keptWolf?.length !== wolf?.length
+    || keptDots?.length !== dots?.length || keptSixes?.length !== sixes?.length
+    || churchie !== undefined && !churchieKept;
+  return { draft: dropped ? pruned : draft, dropped };
 }
 
 export function entryKey(playerId: string, holeNumber: number): string {
