@@ -391,7 +391,7 @@ export function dotsManualKindsFor(game: Pick<DotsGameDefinition, 'sweepRule'>):
   return game.sweepRule === 'manual-v1' ? [...dotsManualKinds, 'sweep'] : dotsManualKinds;
 }
 
-type DotsSpecialRules = Pick<DotsGameDefinition, 'specials' | 'sweepRule'>;
+export type DotsSpecialRules = Pick<DotsGameDefinition, 'specials' | 'sweepRule'>;
 
 /** Assassin needs the KP and Blue Plate winners, so those contests still count while it is on. */
 function contestCounted(kind: DotsContest['kind'], enabled: ReadonlySet<string>): boolean {
@@ -476,6 +476,18 @@ export function keepsUncountedDotsClaims(next: DotsHoleRecord | undefined, saved
     return savedContest !== undefined && sameContest(contest, savedContest);
   });
   return playersKept && contestsKept;
+}
+
+/**
+ * True when changing a game's specials from `before` to `after` would turn a saved, switched-off claim back
+ * on into a conflict with another claim on the same golfer's hole (Hogan with Seve, say). Such a conflict
+ * would make the whole game unavailable, so the change must wait until the claims are repaired.
+ */
+export function reenabledClaimsConflict(records: readonly DotsHoleRecord[], before: DotsSpecialRules,
+  after: DotsSpecialRules): boolean {
+  const conflicts = (player: DotsPlayerDeclaration, rules: DotsSpecialRules) =>
+    dotsDeclarationIssues(countedDotsDeclaration(player, rules)).conflicts.length > 0;
+  return records.some((record) => record.players.some((player) => conflicts(player, after) && !conflicts(player, before)));
 }
 const categories: readonly DotsContest['kind'][] = ['kp', 'blue-plate', 'long-drive'];
 const parQualified: readonly DotsSpecialKind[] = ['hogan', 'seve', 'sandy', 'haz-par', 'chippy'];

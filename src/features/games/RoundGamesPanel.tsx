@@ -18,7 +18,7 @@ import { GameResults } from './GameResults';
 import { GameSettings } from './GameSettings';
 import { canManageAllRoundGames, canManageGame, canManageRoundGames } from './game-permissions';
 import { hasEditableHandicapAfterScoring } from '../../domain/game-money';
-import { allowedAfterScoring, lockedAfterScoringMessage, scoredSettingsSupported } from './scored-game-settings';
+import { allowedAfterScoring, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported } from './scored-game-settings';
 import { InternalSettlement } from '../dots';
 import { gameDisplayName } from './game-presentation';
 import { dotsSpecialCatalog } from '../../domain/dots';
@@ -177,6 +177,12 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       && allowedAfterScoring(previousGame, game, settingsSupported);
     if (game !== null && scoredLocked && lockedMoneyGame && !changeAllowed) {
       setMessage(lockedAfterScoringMessage(settingsSupported));
+      return;
+    }
+    const scoredProblem = game !== null && scoredLocked && previousGame !== undefined
+      ? scoredChangeProblem(previousGame, game, editingRound) : null;
+    if (scoredProblem) {
+      setMessage(scoredProblem);
       return;
     }
     if (game && hasGameHandicapRules(game)

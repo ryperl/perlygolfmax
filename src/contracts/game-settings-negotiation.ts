@@ -57,6 +57,14 @@ function scan(value: unknown, found: ClaimScan): void {
   for (const entry of Object.values(value)) scan(entry, found);
 }
 
+/**
+ * Older browsers reject any record holding both Dime and Super Dime, even without its game alongside (a
+ * score-history page, say). A newer save can keep a switched-off Dime next to a counted Super Dime.
+ */
+function holdsDimeAndSuperDime(record: DotsHoleRecord): boolean {
+  return record.players.some((player) => (player.counts.dime ?? 0) > 0 && (player.counts['super-dime'] ?? 0) > 0);
+}
+
 function dotsRecordUncounted(record: DotsHoleRecord, games: readonly (DotsGameDefinition | ChurchieGameDefinition)[]): boolean {
   return games.some((game) => game.kind === 'dots' && hasUncountedDotsClaims(record, game));
 }
@@ -68,11 +76,14 @@ function churchieExtrasUncounted(extras: ChurchieSpecials,
 
 /**
  * True when a value holds a Dots or Churchie game together with a saved claim for one of its specials
- * that is switched off. Without the game alongside, an older client has nothing to recount.
+ * that is switched off, or any record with both Dime and Super Dime. Without the game alongside, an older
+ * client has nothing else to recount.
  */
 export function containsUncountedSpecialClaim(value: unknown): boolean {
   const found: ClaimScan = { games: new Map(), dotsRecords: [], churchieExtras: [] };
   scan(value, found);
+  const records = [...found.dotsRecords, ...found.churchieExtras.flatMap((extras) => extras.version === 3 ? [extras] : [])];
+  if (records.some(holdsDimeAndSuperDime)) return true;
   if (found.games.size === 0) return false;
   return found.dotsRecords.some((record) => dotsRecordUncounted(record, found.games.get(record.gameId) ?? []))
     || found.churchieExtras.some((extras) => churchieExtrasUncounted(extras, found.games.get(extras.gameId) ?? []));

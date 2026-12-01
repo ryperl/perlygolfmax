@@ -119,7 +119,9 @@ labels changed.
   Calculation, validation and coexistence count only enabled parts
   (`countedDotsRecord`), so a switched-off claim never blocks a round. Switching
   it back on counts it again. Writes may keep or clear such claims, never add or
-  change them (`keepsUncountedDotsClaims`).
+  change them (`keepsUncountedDotsClaims`). Switching a special back on is
+  refused (409 `SPECIAL_CLAIMS_CONFLICT`) while a restored claim would conflict
+  with a newer one on the same golfer's hole.
 - Older browsers would still count those claims, so a round holding one needs
   `gameSettings=1`; others get 426 `GAME_SETTINGS_CLIENT_UPDATE_REQUIRED` before
   any score, game, KP, purse or staged write.

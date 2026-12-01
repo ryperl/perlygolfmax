@@ -1,6 +1,8 @@
 import type { RoundGameDefinition } from '../../domain/games';
-import { changeAllowedAfterScoring, identicalGameDefinitions, withMoneyFrom } from '../../domain/game-money';
+import { changeAllowedAfterScoring, changesHandicap, identicalGameDefinitions, withMoneyFrom } from '../../domain/game-money';
 import type { RoundScores } from '../../domain/scoring';
+import { nassauRecordsFor } from '../../domain/game-declarations';
+import { specialsChangeRestoresConflict } from '../../domain/scored-claims';
 
 /**
  * True when every given round's API advertises that specials, Sweep rules and handicap rules of a money
@@ -27,4 +29,26 @@ export function lockedAfterScoringMessage(settingsSupported: boolean): string {
       + 'Stakes, specials and handicap rules can still change. Your draft is retained.';
   }
   return `Saved scoring locks the golfers, sides and rules of ${games}. Only the money can change. Your draft is retained.`;
+}
+
+/** True when a Nassau or Match Play game has a saved manual press, which was proved under its handicap rule. */
+function hasManualPress(game: RoundGameDefinition, round: Pick<RoundScores, 'groups' | 'cards'>): boolean {
+  if (game.kind !== 'nassau' && game.kind !== 'match-play') return false;
+  return nassauRecordsFor(game, round.groups, round.cards).some((record) => record.presses.length > 0);
+}
+
+/**
+ * Explains why the saved scores block an otherwise allowed change, or null when they do not. The API refuses
+ * the same cases; checking here gives the scorer a message they can act on.
+ */
+export function scoredChangeProblem(previous: RoundGameDefinition, next: RoundGameDefinition,
+  round: Pick<RoundScores, 'groups' | 'cards'>): string | null {
+  if (changesHandicap(previous, next) && hasManualPress(previous, round)) {
+    return 'This game has a manual press, which keeps its score basis and handicap rule. Your draft is retained.';
+  }
+  if (specialsChangeRestoresConflict(previous, next, round.groups, round.cards)) {
+    return 'Switching this special back on would conflict with another special saved for the same golfer and hole. '
+      + 'Correct those holes in score entry first. Your draft is retained.';
+  }
+  return null;
 }

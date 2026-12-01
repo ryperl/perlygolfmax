@@ -13,7 +13,8 @@ import { retainMurphyTargets } from './murphy-write.js';
 import type { GameChange, GameConfiguration, RoundGameDefinition, RoundGameResult } from '../../../src/domain/games.js';
 import type { DotsGameDefinition } from '../../../src/domain/dots.js';
 import { gameTeamsMatchRoster, isStablefordGame, sameGameDefinitions, roundGameKinds } from '../../../src/domain/games.js';
-import { changeAllowedAfterScoring, changesHandicap, hasEditableHandicapAfterScoring } from '../../../src/domain/game-money.js';
+import { changeAllowedAfterScoring, changesHandicap, hasEditableHandicapAfterScoring, identicalGameDefinitions }
+  from '../../../src/domain/game-money.js';
 import { maximumPrivateWriteBytes } from '../../../src/contracts/private-values.js';
 import { calculateGameResults } from '../../../src/domain/stableford.js';
 import { isGameChange, isRoundGameDefinitions } from '../../../src/contracts/games.js';
@@ -56,6 +57,7 @@ import { requireDotsRulesV3, requireDotsRulesV3InValue } from '../../../src/cont
 import { dotsDefinitionMatchesRound, dotsRecordsMatchGame } from '../../../src/contracts/dots.js';
 import { countedDotsRecord, dotsAutomaticWriteConflicts, dotsCoexistenceWriteConflicts, dotsDeclarationIssues, dotsDeclarationWriteIssues,
   dotsFirstPlayedHole, dotsSpecialCatalog, keepsUncountedDotsClaims } from '../../../src/domain/dots.js';
+import { specialsChangeRestoresConflict } from '../../../src/domain/scored-claims.js';
 import { DotsCoexistenceClientUpdateRequired } from '../../../src/contracts/dot-coexistence.js';
 import { dotRound, definitionCards, validateInternalGameChanges } from './internal-games.js';
 import { buildDotAwardAudit } from './dot-audit.js';
@@ -315,6 +317,25 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     const pressed = changed.some((game) => nassauRecordsFor(game, state.round.groups, cards)
       .some((record) => record.presses.length > 0));
     if (pressed) throw new ApiError(409, 'NASSAU_PRESS_HANDICAP_LOCKED');
+  }
+
+  /**
+   * Switching a special back on counts its saved claims again. When one would then conflict with another
+   * claim on the same golfer's hole, the whole game would become unavailable, so the change is refused
+   * until the claims are repaired. Reads scorecards only when a Dots or Churchie game's specials change.
+   */
+  private async requireReenabledClaimsCompatible(eventId: string,
+    state: Awaited<ReturnType<TableScoreStore['snapshot']>>, games: readonly RoundGameDefinition[]): Promise<void> {
+    const changed = games.flatMap((game) => {
+      const previous = state.games?.games.find((entry) => entry.id === game.id);
+      const specialsGame = game.kind === 'dots' || game.kind === 'churchy' && game.version === 3;
+      return previous && specialsGame && !identicalGameDefinitions(previous, game) ? [{ previous, game }] : [];
+    });
+    if (changed.length === 0) return;
+    const cards = await this.cards(eventId, state.round, state.lock);
+    const conflict = changed.some(({ previous, game }) =>
+      specialsChangeRestoresConflict(previous, game, state.round.groups, cards));
+    if (conflict) throw new ApiError(409, 'SPECIAL_CLAIMS_CONFLICT');
   }
 
   private async requireCalculationWriter(identity: ScoreActor, eventId: string, roundId: string,
@@ -596,6 +617,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         throw new ApiError(409, 'MATCH_SETUP_LOCKED');
       }
       await this.requireHandicapChangeWithoutPresses(eventId, state, games);
+      await this.requireReenabledClaimsCompatible(eventId, state, games);
     }
     for (const game of games) {
       const previous = state.games?.games.find((entry) => entry.id === game.id);

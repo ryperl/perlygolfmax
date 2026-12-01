@@ -49,6 +49,12 @@ describe('saved claims for switched-off specials', () => {
     expect(containsUncountedSpecialClaim(replay)).toBe(true);
   });
 
+  it('finds Dime with Super Dime even without the game, since older clients reject that record outright', () => {
+    const record = { number: 1, gameId: dotsId, gameEtag: revision, contests: [],
+      players: [{ playerId: golfers[0], counts: { dime: 1, 'super-dime': 1 }, calls: [] }] };
+    expect(containsUncountedSpecialClaim({ changes: [{ after: { kind: 'strokes', strokes: 4, dots: [record] } }] })).toBe(true);
+  });
+
   it('ignores claims without their game alongside, since an older client has nothing to recount', () => {
     const { cards } = roundWith([]);
     expect(containsUncountedSpecialClaim({ cards })).toBe(false);

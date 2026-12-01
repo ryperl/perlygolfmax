@@ -13,7 +13,7 @@ import { TablePurseStore } from '../purse/store.js';
 /** Individual Dots with Other and Dime: neither needs a qualifying score, so any saved hole can claim them. */
 type IndividualDots = Extract<DotsGameDefinition, { readonly mode: 'individual' }>;
 
-function dots(ids: readonly string[], kinds: readonly ('other' | 'dime')[] = ['other', 'dime']): IndividualDots {
+function dots(ids: readonly string[], kinds: readonly ('other' | 'dime' | 'super-dime')[] = ['other', 'dime']): IndividualDots {
   return { id: identifier(38000), name: 'Fictional Dots', kind: 'dots', version: 1, groupNumber: 1,
     playerIds: ids.slice(0, 4), mode: 'individual', stakeMinor: 100, specials: kinds.map((kind) => ({ kind, units: 1 })) };
 }
@@ -125,6 +125,23 @@ describe('Dots specials switched off after scoring', () => {
       { kind: 'strokes', strokes: 4 }, cardEtag(switchedOff.round, f.playerId), identifier(38053)));
     expect(tester.change.after).toEqual({ kind: 'strokes', strokes: 4 });
     expect(switchedOff.round.games?.configuration.games).toHaveLength(1);
+  });
+
+  it('refuses to switch a special back on while its saved claim would conflict with a newer one', async () => {
+    const f = await scoredDots();
+    // Dime is switched off and Super Dime added on the same hole; Dime and Super Dime cannot both count.
+    const superDime = dots(f.input.playerIds, ['other', 'super-dime']);
+    const switched = await runWithGameSettingsSupport(true, () => f.scores.saveGames(creator, event.id, f.roundId,
+      [superDime], f.scored.round.games?.configuration.etag ?? null, identifier(38060)));
+    const both = await runWithGameSettingsSupport(true, () => f.scores.write(creator, event.id, f.roundId, f.playerId, 1,
+      { kind: 'strokes', strokes: 4, dots: [claims(switched.round, f.playerId, { other: 1, dime: 1, 'super-dime': 1 })] },
+      cardEtag(switched.round, f.playerId), identifier(38061)));
+    expect(points(both.round, f.playerId)).toBe(2);
+    const before = new Map(f.rows);
+    await expect(runWithGameSettingsSupport(true, () => f.scores.saveGames(creator, event.id, f.roundId,
+      [dots(f.input.playerIds, ['other', 'dime', 'super-dime'])], switched.round.games?.configuration.etag ?? null,
+      identifier(38062)))).rejects.toMatchObject({ status: 409, code: 'SPECIAL_CLAIMS_CONFLICT' });
+    expect(new Map(f.rows)).toEqual(before);
   });
 
   it('keeps golfers and mode locked after scoring', async () => {

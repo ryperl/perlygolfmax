@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calculateDots, countedDotsRecord, dotsRecordsMatchGame, dotsSpecialCatalog, hasUncountedDotsClaims, keepsUncountedDotsClaims }
+import { calculateDots, countedDotsRecord, dotsRecordsMatchGame, dotsSpecialCatalog, hasUncountedDotsClaims, keepsUncountedDotsClaims,
+  reenabledClaimsConflict }
   from './dots.js';
 import { isDotsHoleRecord } from '../contracts/dots.js';
 import type { DotsGameDefinition, DotsHoleRecord, DotsSpecialKind } from './dots.js';
@@ -83,6 +84,12 @@ describe('a Dots special switched off after scoring', () => {
     const callCleared: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: { hogan: 1, dime: 1 }, calls: [] }] };
     expect(keepsUncountedDotsClaims(hoganCleared, saved, otherOnly)).toBe(true);
     expect(keepsUncountedDotsClaims(callCleared, saved, otherOnly)).toBe(true);
+  });
+
+  it('notices when switching a special back on would restore a conflicting claim', () => {
+    const saved: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: { hogan: 1, seve: 1 }, calls: [] }] };
+    expect(reenabledClaimsConflict([saved], dotsGame(['seve']), dotsGame(['seve', 'hogan']))).toBe(true);
+    expect(reenabledClaimsConflict([saved], dotsGame(['seve']), dotsGame(['seve', 'other']))).toBe(false);
   });
 
   it('refuses Dime with Super Dime only when both are counted', () => {
