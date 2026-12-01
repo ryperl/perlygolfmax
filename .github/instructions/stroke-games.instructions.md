@@ -55,4 +55,6 @@ How these games score is in `docs/game-rules.md` ("How each game scores").
 - Manual presses use acknowledged two-down positions. Automatic presses fire
   once per bet and may themselves be pressed. Keep immutable and stale receipts.
 - Stakes stay editable after the first score. Press proofs are compared without
-  their stake values, so a stake edit never makes a press stale.
+  their stake values, so a stake edit never makes a press stale. Older browsers
+  compare proofs in full, so a round with a repriced press needs
+  `nassauStakes=1`; others get 426 `NASSAU_STAKES_CLIENT_UPDATE_REQUIRED`.

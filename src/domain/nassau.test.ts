@@ -1,3 +1,4 @@
+import { containsRepricedNassauPress } from '../contracts/nassau-stakes-negotiation.js';
 import { describe, expect, it } from 'vitest';
 import type { NassauGameDefinition, NassauHandicapInputs, NassauHoleRecord, NassauManualPress, NassauRoundContext, NassauVariant } from './nassau.js';
 import { calculateNassau, calculateNassauFromHandicaps, nassauConfigurationIssues, nassauManualBetId, nassauMatchId,
@@ -370,6 +371,10 @@ describe('Nassau presses and historical proofs', () => {
     expect(result.matches[0]?.bets.find((bet) => bet.manualPress?.id === press.id))
       .toMatchObject({ origin: 'manual', stakeMinor: 50 });
     expect(validateNassauManualPress(repriced, f.snapshot, cards, [], press).valid).toBe(true);
+    // Older browsers compare proofs in full, so a repriced press must be negotiated with them.
+    expect(containsRepricedNassauPress({ games: [f.game], records })).toBe(false);
+    expect(containsRepricedNassauPress({ games: [repriced], records })).toBe(true);
+    expect(containsRepricedNassauPress({ records })).toBe(false);
   });
 
   it('creates automatic children from manual presses and binds manual declarations to the parent segment', () => {
