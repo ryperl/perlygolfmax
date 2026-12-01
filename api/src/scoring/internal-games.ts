@@ -1,5 +1,6 @@
 import type { RoundGameDefinition } from '../../../src/domain/games.js';
 import { sameGameDefinitions } from '../../../src/domain/games.js';
+import { changesOnlyMoney } from '../../../src/domain/game-money.js';
 import type { RoundSnapshot } from '../../../src/domain/setup.js';
 import type { Scorecard } from '../../../src/domain/scoring.js';
 import type { DotRoundInput } from '../../../src/domain/dot-context.js';
@@ -102,8 +103,10 @@ export function validateInternalGameChanges(
         affected.add(previous.groupNumber);
       }
     }
-    if (round.scoringStarted && (game.kind === 'dots' || game.kind === 'wolf' && game.version === 2
-      || previous?.kind === 'dots' || previous?.kind === 'wolf' && previous.version === 2)) {
+    const lockedOnceScored = game.kind === 'dots' || game.kind === 'wolf' && game.version === 2
+      || previous?.kind === 'dots' || previous?.kind === 'wolf' && previous.version === 2;
+    const moneyOnly = previous !== undefined && changesOnlyMoney(previous, game);
+    if (round.scoringStarted && lockedOnceScored && !moneyOnly) {
       throw new ApiError(409, 'MATCH_SETUP_LOCKED');
     }
     if (game.kind === 'dots' && !dotsDefinitionMatchesRound(game, dotRound(round, definitionCards(round)))) {

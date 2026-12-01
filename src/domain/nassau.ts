@@ -412,10 +412,37 @@ function optionAt(
     pressingSide: lead > 0 ? 'b' : 'a', proof: proofFor(game, round, match, bet, after, lead, published) };
 }
 
+/** Positions of the money values inside a press proof: the game's three stakes, then the bet's stake. */
+const proofGameStakePositions = [5, 6, 7];
+const proofBetStakePosition = 5;
+
+/**
+ * The press proof with its stake values blanked out. Stakes may change after scoring starts, and a
+ * press stays valid when they do: it inherits whatever its parent bet is now worth. Every other part
+ * of the proof (golfers, sides, handicaps, the hole-by-hole position) must still match exactly.
+ */
+function proofWithoutStakes(proof: string): string {
+  const separator = proof.indexOf(':');
+  if (separator < 0) return proof;
+  let parts: unknown;
+  try {
+    parts = JSON.parse(proof.slice(separator + 1));
+  } catch {
+    return proof;
+  }
+  if (!Array.isArray(parts)) return proof;
+  const [game, round, bet, ...rest] = parts as unknown[];
+  if (!Array.isArray(game) || !Array.isArray(bet)) return proof;
+  const blankedGame = (game as unknown[]).map((value, index) => proofGameStakePositions.includes(index) ? null : value);
+  const blankedBet = (bet as unknown[]).map((value, index) => index === proofBetStakePosition ? null : value);
+  return `${proof.slice(0, separator)}:${JSON.stringify([blankedGame, round, blankedBet, ...rest])}`;
+}
+
 function sameOption(press: NassauManualPress, option: NassauPressOption | null): boolean {
   return option !== null && press.parentBetId === option.parentBetId && press.matchId === option.matchId
     && press.startHole === option.startHole && press.declaredAfterHole === option.declaredAfterHole
-    && press.pressingSide === option.pressingSide && press.proof === option.proof;
+    && press.pressingSide === option.pressingSide
+    && (press.proof === option.proof || proofWithoutStakes(press.proof) === proofWithoutStakes(option.proof));
 }
 
 export function calculateNassau(

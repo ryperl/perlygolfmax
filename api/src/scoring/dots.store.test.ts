@@ -132,6 +132,12 @@ describe('persisted independent Dots and earned Wolf authority', () => {
     const raw = await f.scores.write(actor, event.id, f.roundId, f.playerId, 1,
       { kind: 'strokes', strokes: 4 }, etag(reloaded, f.playerId), identifier(23020));
     expect(raw.change.after.dots).toEqual([special]);
+    if (count === 1) return;
+    // After scoring, the organizer can still change the rate; every played hole is repriced.
+    const repriced = await f.scores.saveGames(creator, event.id, f.roundId, [{ ...game, stakeMinor: 100 }],
+      raw.round.games?.configuration.etag ?? null, identifier(23040));
+    expect(repriced.round.internalSettlements?.[0]?.players.map((player) => player.netMinor))
+      .toEqual(reloaded.internalSettlements?.[0]?.players.map((player) => (player.netMinor ?? 0) * 2));
   });
 
   it('rejects solo cash, partial groups, and nonindividual small-group setup', async () => {

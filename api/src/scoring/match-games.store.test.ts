@@ -125,6 +125,18 @@ describe('persisted Nassau and Wolf declarations', () => {
               playerTeeSelections: model.playerTeeSelections },
           })).rejects.toMatchObject({ code: 'MATCH_SETUP_CHANGED' });
         }
+        // The stake stays editable after scoring, and the earlier press survives, repriced at the new stake.
+        const writer = quick ? actor : creator;
+        const latest = await f.scores.get(writer, eventId, f.roundId);
+        const pressed = latest.games?.results[0]?.nassau?.matches[0]?.bets.find((bet) => bet.manualPress?.id === identifier(28020));
+        expect(pressed).toMatchObject({ stakeMinor: 101 });
+        expect(pressed?.status).not.toBe('stale');
+        const repriced = await f.scores.saveGames(writer, eventId, f.roundId,
+          [{ ...game, stakes: { ...game.stakes, overallMinor: 50 } }], latest.games?.configuration.etag ?? null, identifier(28026));
+        const nassau = repriced.round.games?.results[0]?.nassau;
+        expect(nassau?.stalePresses).toEqual(latest.games?.results[0]?.nassau?.stalePresses);
+        expect(nassau?.matches[0]?.bets.find((bet) => bet.manualPress?.id === identifier(28020)))
+          .toMatchObject({ status: pressed?.status, stakeMinor: 50 });
       },
     );
   }

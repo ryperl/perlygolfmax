@@ -89,13 +89,17 @@ describe('Nines through the API, without disturbing older browsers', () => {
     await expect(f.saveAsNewClient([f.game], null, 31005)).rejects.toMatchObject({ code: 'INVALID_NINES_GROUP' });
   });
 
-  it('locks Nines once scoring starts, so the stake and opponents cannot change mid-round', async () => {
+  it('locks Nines opponents once scoring starts, but lets the stake change and reprice the round', async () => {
     const f = await fixture();
     const saved = await f.saveAsNewClient([f.game], null, 31006);
     await runWithNinesSupport(true, () => f.scores.write(creator, event.id, f.roundId, f.ids[0] ?? '', 1,
       { kind: 'strokes', strokes: 4 }, null, identifier(31007)));
-    await expect(f.saveAsNewClient([{ ...f.game, stakeMinor: 500 }], saved.round.games?.configuration.etag ?? null, 31008))
+    const reordered = { ...f.game, playerIds: [...f.game.playerIds].reverse() };
+    await expect(f.saveAsNewClient([reordered], saved.round.games?.configuration.etag ?? null, 31008))
       .rejects.toMatchObject({ code: 'MATCH_SETUP_LOCKED' });
+    const repriced = await f.saveAsNewClient([{ ...f.game, stakeMinor: 500 }],
+      saved.round.games?.configuration.etag ?? null, 31009);
+    expect(repriced.round.games?.configuration.games).toEqual([{ ...f.game, stakeMinor: 500 }]);
   });
 
   it('an older browser saving a hole score on a round with Nines is refused before anything is stored', async () => {

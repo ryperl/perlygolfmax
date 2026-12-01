@@ -12,6 +12,7 @@ import { retainMurphyTargets } from './murphy-write.js';
 import type { GameChange, GameConfiguration, RoundGameDefinition, RoundGameResult } from '../../../src/domain/games.js';
 import type { DotsGameDefinition } from '../../../src/domain/dots.js';
 import { gameTeamsMatchRoster, isStablefordGame, sameGameDefinitions, roundGameKinds } from '../../../src/domain/games.js';
+import { changesOnlyMoney } from '../../../src/domain/game-money.js';
 import { maximumPrivateWriteBytes } from '../../../src/contracts/private-values.js';
 import { calculateGameResults } from '../../../src/domain/stableford.js';
 import { isGameChange, isRoundGameDefinitions } from '../../../src/contracts/games.js';
@@ -530,14 +531,18 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     validateInternalGameChanges(state.games?.games ?? [], games, state.round,
       state.publicAccess === true && state.event.quickRound !== true);
     const grant = this.writer(state, undefined, true, true);
-    // Money games lock once scoring starts, so stakes and opponents cannot change mid-round.
+    // Money games lock once scoring starts, so golfers, sides and order cannot change mid-round.
+    // Their stakes stay editable: payouts are recalculated from the saved setup on every read.
     const lockedKinds: readonly string[] = ['nassau', 'match-play', 'wolf', 'dots', 'nines', 'sixes'];
     const previousMatches = state.games?.games.filter((game) => lockedKinds.includes(game.kind ?? 'stableford')) ?? [];
-    if (state.round.scoringStarted && (
-      previousMatches.some((previous) => !games.some((game) => sameGameDefinitions([game], [previous])))
-      || games.some((game) => lockedKinds.includes(game.kind ?? 'stableford')
-        && !previousMatches.some((previous) => sameGameDefinitions([game], [previous]))))) {
-      throw new ApiError(409, 'MATCH_SETUP_LOCKED');
+    if (state.round.scoringStarted) {
+      const previousMatchKept = (previous: RoundGameDefinition) =>
+        games.some((game) => changesOnlyMoney(previous, game));
+      const nextMatchAllowed = (game: RoundGameDefinition) => !lockedKinds.includes(game.kind ?? 'stableford')
+        || previousMatches.some((previous) => changesOnlyMoney(previous, game));
+      if (!previousMatches.every(previousMatchKept) || !games.every(nextMatchAllowed)) {
+        throw new ApiError(409, 'MATCH_SETUP_LOCKED');
+      }
     }
     for (const game of games) {
       const previous = state.games?.games.find((entry) => entry.id === game.id);
@@ -559,7 +564,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     for (const game of nextChurchie) {
       const previous = savedChurchie.find((entry) => entry.id === game.id);
       if (state.round.scoringStarted && (game.version === 3 || previous?.version === 3)
-        && (!previous || !sameGameDefinitions([game], [previous]))) throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
+        && (!previous || !changesOnlyMoney(previous, game))) throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       if (!previous && state.games?.games.some((saved) => saved.id === game.id)) {
         throw new ApiError(400, 'CHURCHY_REQUIRES_NEW_GAME');
       }

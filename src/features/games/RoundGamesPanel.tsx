@@ -17,6 +17,7 @@ import { buildGame, defaultGameGroup, dotsDraftProblem, draftFromGame, newGameDr
 import { GameResults } from './GameResults';
 import { GameSettings } from './GameSettings';
 import { canManageAllRoundGames, canManageGame, canManageRoundGames } from './game-permissions';
+import { changesOnlyMoney } from '../../domain/game-money';
 import { InternalSettlement } from '../dots';
 import { gameDisplayName } from './game-presentation';
 import { dotsSpecialCatalog } from '../../domain/dots';
@@ -158,19 +159,22 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       setMessage('Editing this game is temporarily unavailable in this app version. Your draft is retained.');
       return;
     }
-    if ((round.setupLocked || editingRound.setupLocked) && (editor.draft.kind === 'nassau' || editor.draft.kind === 'match-play'
-      || editor.draft.kind === 'wolf' || editor.draft.kind === 'dots' || editor.draft.kind === 'nines'
-      || editor.draft.kind === 'sixes')) {
-      setMessage('Dots, Nassau, Match Play, Wolf, Nines, Sixes and 3s must be configured before the first saved score. '
-        + 'Other game settings remain editable.');
-      return;
-    }
     if (editor.draft.kind === 'churchy' && round.churchyEnabled !== true) {
       setMessage('Churchie disabled. Cancel editing and refresh; ordinary scores and other games remain available.');
       return;
     }
     const game = buildGame(editor.draft, editor.roster.map((card) => card.playerId));
     const previousGame = editor.base.find((entry) => entry.id === editor.draft.id);
+    const lockedMoneyGame = editor.draft.kind === 'nassau' || editor.draft.kind === 'match-play'
+      || editor.draft.kind === 'wolf' || editor.draft.kind === 'dots' || editor.draft.kind === 'nines'
+      || editor.draft.kind === 'sixes';
+    // After the first saved score, a money game may only change its stake.
+    const onlyMoneyChanged = game !== null && previousGame !== undefined && changesOnlyMoney(previousGame, game);
+    if ((round.setupLocked || editingRound.setupLocked) && lockedMoneyGame && !onlyMoneyChanged) {
+      setMessage('Saved scoring locks the golfers, sides and rules of Dots, Nassau, Match Play, Wolf, Nines, Sixes and 3s. '
+        + 'Only the money can change. Your draft is retained.');
+      return;
+    }
     if (game && hasGameHandicapRules(game)
       && (round.gameHandicapRules !== 1 || editingRound.gameHandicapRules !== 1)) {
       setMessage('These handicap or carry options are temporarily unavailable in this app version. Your draft is retained.');
@@ -449,7 +453,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       </div>)}
       {round.setupLocked && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play' || game.kind === 'wolf'
         || game.kind === 'dots' || game.kind === 'nines' || game.kind === 'sixes')
-        && <p className="game-hint">Setup locked by saved scoring. Score entry retains hole declarations.</p>}
+        && <p className="game-hint">Setup locked by saved scoring; stakes can still change. Score entry retains hole declarations.</p>}
       {!editor && !archived && canManage && <button type="button" disabled={disabled || games.length >= maximumGamesPerRound}
         onClick={() => { open(); }}>Add game</button>}
       {games.length >= maximumGamesPerRound && <p>This round has reached the 16-game limit.</p>}
