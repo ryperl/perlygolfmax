@@ -146,7 +146,7 @@ describe('Churchie atomic audited storage and authoritative kill switch', () => 
         { kind: 'did-not-finish', churchy: { ...special, otherDots: 2 } }, null, identifier(840));
       expect(saved.change.after.churchy).toEqual({ ...special, otherDots: 2 });
     });
-    it('keeps game versions immutable and locks v2 toggles/order while retaining owner stake edits', async () => {
+    it('keeps game versions immutable and locks v2 order while retaining owner stake and specials edits', async () => {
       const f = await scoringFixture();
       const legacy = game(f.input.playerIds);
       const configured = await f.scores.saveGames(creator, event.id, f.roundId, [legacy], null, identifier(850));
@@ -160,15 +160,13 @@ describe('Churchie atomic audited storage and authoritative kill switch', () => 
       await expect(fresh.scores.saveGames(creator, event.id, fresh.roundId,
         [{ ...legacy, id: definition.id }], revision, identifier(853))).rejects.toMatchObject({ code: 'CHURCHY_REQUIRES_NEW_GAME' });
       await fresh.write();
-      for (const [index, edit] of [
-        { enabledSpecials: [] }, { playerIds: [...definition.playerIds].reverse() },
-      ].entries()) {
-        await expect(fresh.scores.saveGames(creator, event.id, fresh.roundId,
-          [{ ...definition, ...edit }], revision, identifier(854 + index))).rejects.toMatchObject({ code: 'CHURCHY_SETUP_LOCKED' });
-      }
+      await expect(fresh.scores.saveGames(creator, event.id, fresh.roundId,
+        [{ ...definition, playerIds: [...definition.playerIds].reverse(), enabledSpecials: [] }], revision, identifier(854)))
+        .rejects.toMatchObject({ code: 'CHURCHY_SETUP_LOCKED' });
+      // Specials and the rate per dot stay editable after scoring; results are recalculated.
       const stakes = await fresh.scores.saveGames(creator, event.id, fresh.roundId,
-        [{ ...definition, amountPerDotMinor: 50 }], revision, identifier(856));
-      expect(stakes.round.games?.configuration.games[0]).toMatchObject({ amountPerDotMinor: 50, version: 2 });
+        [{ ...definition, amountPerDotMinor: 50, enabledSpecials: ['paree' as const] }], revision, identifier(856));
+      expect(stakes.round.games?.configuration.games[0]).toMatchObject({ amountPerDotMinor: 50, version: 2, enabledSpecials: ['paree'] });
       const scored = await scoringFixture();
       await scored.write();
       await expect(scored.scores.saveGames(creator, event.id, scored.roundId,
