@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { calculateDots, countedDotsRecord, dotsSpecialCatalog, hasUncountedDotsClaims, keepsUncountedDotsClaims } from './dots.js';
+import type { DotsGameDefinition, DotsHoleRecord, DotsSpecialKind } from './dots.js';
+import type { DotRoundInput } from './dot-context.js';
+import { countedChurchieSpecials, hasUncountedChurchieClaims, keepsUncountedChurchieClaims } from './churchie.js';
+import type { ChurchieGameDefinitionV2, ChurchieGameDefinitionV3, ChurchieSpecialsV3 } from './churchie.js';
+import { churchieV2Fixture } from './churchie-v2.test-support.js';
+import { strokeGameCards } from './stroke-games.test-support.js';
+import { calculateGameResults } from './stableford.js';
+
+const golfers = ['A', 'B', 'C', 'D'];
+
+function dotsGame(kinds: readonly DotsSpecialKind[]): DotsGameDefinition {
+  return { id: 'dots-A', name: 'Fictional Dots', kind: 'dots', version: 1, groupNumber: 1, playerIds: golfers,
+    mode: 'individual', stakeMinor: null,
+    specials: kinds.map((kind) => ({ kind, units: dotsSpecialCatalog.find((entry) => entry.kind === kind)?.defaultUnits ?? 1 })) };
+}
+
+/** One par 4 where every golfer made par: Sandy qualifies, and Other needs no score. */
+function parRound(): DotRoundInput {
+  const layout = [{ number: 1, par: 4, sourceId: 1, allocation: 1, length: 300 }];
+  return { layout, groups: [{ number: 1, playerIds: golfers }],
+    cards: golfers.map((playerId) => ({ playerId, displayName: playerId, etag: null, updatedAt: null,
+      holes: [{ number: 1, score: { kind: 'strokes' as const, strokes: 4 } }] })) };
+}
+
+/** Golfer A claimed a Sandy and two Other dots on hole 1. */
+const claims: DotsHoleRecord = { number: 1, gameId: 'dots-A', gameEtag: 'revision-A', contests: [],
+  players: [{ playerId: 'A', counts: { sandy: 1, other: 2 }, calls: [] }] };
+
+const totals = (game: DotsGameDefinition) => calculateDots(game, parRound(), [claims]).players.map((player) => player.totalPoints);
+
+describe('a Dots special switched off after scoring', () => {
+  it('stops counting on every played hole, and counts again when switched back on', () => {
+    const both = dotsGame(['sandy', 'other']);
+    const otherOnly = dotsGame(['other']);
+    expect(totals(both)).toEqual([3, 0, 0, 0]);
+    // Before Phase 3 the saved Sandy made the whole game unavailable; now it is simply not counted.
+    const switchedOff = calculateDots(otherOnly, parRound(), [claims]);
+    expect(switchedOff.issues).toEqual([]);
+    expect(switchedOff.players.map((player) => player.totalPoints)).toEqual([2, 0, 0, 0]);
+    expect(totals(both)).toEqual([3, 0, 0, 0]);
+  });
+
+  it('keeps the saved record whole and only leaves the switched-off parts out of the count', () => {
+    const otherOnly = dotsGame(['other']);
+    expect(hasUncountedDotsClaims(claims, otherOnly)).toBe(true);
+    expect(countedDotsRecord(claims, otherOnly).players[0]?.counts).toEqual({ other: 2 });
+    expect(claims.players[0]?.counts).toEqual({ sandy: 1, other: 2 });
+    expect(countedDotsRecord(claims, dotsGame(['sandy', 'other']))).toBe(claims);
+  });
+
+  it('leaves out a zero count, a call and a contest for a switched-off special too', () => {
+    const record: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: { hogan: 0 },
+      calls: [{ id: 'fictional-call', kind: 'paree', result: 'success' }] }],
+    contests: [{ kind: 'kp', status: 'no-qualifier' }] };
+    const counted = countedDotsRecord(record, dotsGame(['other']));
+    expect(counted.players[0]).toEqual({ playerId: 'A', counts: {}, calls: [] });
+    expect(counted.contests).toEqual([]);
+    // Assassin needs the KP winner, so a KP contest still counts while Assassin is on.
+    expect(countedDotsRecord(record, dotsGame(['assassin'])).contests).toEqual(record.contests);
+  });
+
+  it('lets a write keep or clear switched-off claims, but never add or change them', () => {
+    const otherOnly = dotsGame(['other']);
+    const cleared: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: { other: 1 }, calls: [] }] };
+    const added: DotsHoleRecord = { ...claims, players: [{ playerId: 'B', counts: { sandy: 1 }, calls: [] }] };
+    const changed: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: { sandy: 2, other: 2 }, calls: [] }] };
+    expect(keepsUncountedDotsClaims(claims, claims, otherOnly)).toBe(true);
+    expect(keepsUncountedDotsClaims(cleared, claims, otherOnly)).toBe(true);
+    expect(keepsUncountedDotsClaims(added, claims, otherOnly)).toBe(false);
+    expect(keepsUncountedDotsClaims(changed, claims, otherOnly)).toBe(false);
+    expect(keepsUncountedDotsClaims(claims, undefined, otherOnly)).toBe(false);
+  });
+});
+
+describe('a Churchie special switched off after scoring', () => {
+  it('stops counting a version 2 claim on played holes, and counts it again when switched back on', () => {
+    const f = churchieV2Fixture();
+    const cards = strokeGameCards(f.cards, 1, [{ kind: 'strokes', strokes: 4, churchy: { ...f.extras, sticky: true, otherDots: 1 } }]);
+    const withoutSticky: ChurchieGameDefinitionV2 = { ...f.game, enabledSpecials: f.game.enabledSpecials.filter((key) => key !== 'sticky') };
+    const points = (game: ChurchieGameDefinitionV2) =>
+      calculateGameResults([game], f.snapshot, cards)[0]?.players.map((player) => player.totalPoints);
+    const switchedOff = calculateGameResults([withoutSticky], f.snapshot, cards)[0];
+    expect(switchedOff?.players.every((player) => player.status !== 'unavailable')).toBe(true);
+    const [withSticky, stickyOff] = [points(f.game), points(withoutSticky)];
+    // Sticky is one dot for golfer A and their partner, so both drop by one; the Other dot still counts.
+    expect(stickyOff?.[0]).toBe((withSticky?.[0] ?? 0) - 1);
+    expect(stickyOff?.[1]).toBe((withSticky?.[1] ?? 0) - 1);
+    expect(stickyOff?.[0]).toBeGreaterThan(0);
+  });
+
+  it('leaves out only the switched-off version 2 flags, and keeps or clears them on a write', () => {
+    const f = churchieV2Fixture();
+    const saved = { ...f.extras, murphy: true, murphyPresses: 1 as const, sticky: true };
+    const noMurphy: ChurchieGameDefinitionV2 = { ...f.game, enabledSpecials: ['sticky'] };
+    expect(hasUncountedChurchieClaims(saved, noMurphy)).toBe(true);
+    expect(countedChurchieSpecials(saved, noMurphy)).toMatchObject({ murphy: false, murphyPresses: 0, sticky: true });
+    expect(countedChurchieSpecials(saved, f.game)).toBe(saved);
+    expect(keepsUncountedChurchieClaims(saved, saved, noMurphy)).toBe(true);
+    expect(keepsUncountedChurchieClaims({ ...saved, murphy: false, murphyPresses: 0 }, saved, noMurphy)).toBe(true);
+    expect(keepsUncountedChurchieClaims({ ...saved, murphyPresses: 2 }, saved, noMurphy)).toBe(false);
+    expect(keepsUncountedChurchieClaims({ ...f.extras, paree: true }, f.extras, { ...f.game, enabledSpecials: [] })).toBe(false);
+  });
+
+  it('treats a version 3 record like Dots', () => {
+    const f = churchieV2Fixture();
+    const { enabledSpecials, ...common } = f.game;
+    expect(enabledSpecials.length).toBeGreaterThan(0);
+    const game: ChurchieGameDefinitionV3 = { ...common, version: 3, orderMode: 'tee', specials: [{ kind: 'other', units: 1 }] };
+    const record: ChurchieSpecialsV3 = { version: 3, number: 1, gameId: game.id, gameEtag: 'revision-A', contests: [],
+      players: [{ playerId: game.playerIds[0] ?? '', counts: { sandy: 1, other: 1 }, calls: [] }] };
+    expect(countedChurchieSpecials(record, game).players[0]?.counts).toEqual({ other: 1 });
+    expect(keepsUncountedChurchieClaims(record, record, game)).toBe(true);
+    expect(keepsUncountedChurchieClaims(record, undefined, game)).toBe(false);
+  });
+});
