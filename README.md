@@ -850,8 +850,8 @@ ledgers/declarations and cannot submit new ones.
 
 After the first saved score, a money game's stake can still change: Nassau front,
 back and overall, the Match Play stake, the Dots, earned Wolf, Nines and Sixes
-stake, and the Churchie rate per dot. Golfers, sides, order, specials and handicap
-rules stay locked. Payouts are always derived from the saved setup, so a new
+stake, and the Churchie rate per dot. Golfers, sides, order, specials, Sweep and
+handicap rules stay locked. Payouts are always derived from the saved setup, so a new
 stake reprices every hole already played. Manual presses keep their receipts and
 inherit the new stake. Legacy Wolf and linked Dots have no stake of their own and
 stay fully locked. In organizer events, public visitors still cannot change a

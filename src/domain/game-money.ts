@@ -53,29 +53,22 @@ export function withMoneyFrom(game: RoundGameDefinition, source: RoundGameDefini
   return game;
 }
 
-/** JSON with object keys sorted, so two definitions compare by content regardless of key order. */
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value !== null && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, entry]) => entry !== undefined)
-      .sort(([left], [right]) => left.localeCompare(right));
-    return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${canonicalJson(entry)}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
+/**
+ * `sameGameDefinitions` skips two scoring rules: Wolf's High/Low Sweep and the Dots Sweep rule.
+ * Both change earned points, so a scored game must keep them exactly as saved.
+ */
+function sameSweepRules(previous: RoundGameDefinition, next: RoundGameDefinition): boolean {
+  const previousWolfSweep = previous.kind === 'wolf' ? previous.highLowSweep === true : undefined;
+  const nextWolfSweep = next.kind === 'wolf' ? next.highLowSweep === true : undefined;
+  const previousDotsSweep = previous.kind === 'dots' ? previous.sweepRule ?? null : undefined;
+  const nextDotsSweep = next.kind === 'dots' ? next.sweepRule ?? null : undefined;
+  return previousWolfSweep === nextWolfSweep && previousDotsSweep === nextDotsSweep;
 }
 
 /**
  * True when `next` is the same game as `previous` apart from its money settings (or identical).
- *
- * When the stake is unchanged this is exactly `sameGameDefinitions`, so resaving an unchanged peer
- * game behaves as before. When the stake does change, every other field must match exactly:
- * `sameGameDefinitions` skips some rule fields (such as Wolf High/Low Sweep and the Dots Sweep rule),
- * and a stake edit must never carry a scoring change along with it.
+ * Golfers, sides, order, specials, handicap and Sweep rules must all match.
  */
 export function changesOnlyMoney(previous: RoundGameDefinition, next: RoundGameDefinition): boolean {
-  const withPreviousMoney = withMoneyFrom(next, previous);
-  if (!sameGameDefinitions([withPreviousMoney], [previous])) return false;
-  const stakeChanged = !sameGameDefinitions([next], [previous]);
-  return !stakeChanged || canonicalJson(withPreviousMoney) === canonicalJson(previous);
+  return sameGameDefinitions([withMoneyFrom(next, previous)], [previous]) && sameSweepRules(previous, next);
 }

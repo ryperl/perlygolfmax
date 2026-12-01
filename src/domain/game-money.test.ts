@@ -83,6 +83,12 @@ describe('money edits after scoring starts', () => {
     expect(changesOnlyMoney(dots, { ...dots, stakeMinor: 50, sweepRule: 'manual-v1' as const })).toBe(false);
   });
 
+  it('refuses a Sweep rule change even when the stake is unchanged', () => {
+    const earnedWolf: WolfGameDefinition = { ...legacyWolf, version: 2, stakeMinor: 100 };
+    expect(changesOnlyMoney(earnedWolf, { ...earnedWolf, highLowSweep: true as const })).toBe(false);
+    expect(changesOnlyMoney(dots, { ...dots, sweepRule: 'manual-v1' as const })).toBe(false);
+  });
+
   it('accepts a stake change regardless of the order of the definition keys', () => {
     const reordered = Object.fromEntries(Object.entries({ ...dots, stakeMinor: 50 }).reverse()) as unknown as DotsGameDefinition;
     expect(changesOnlyMoney(dots, reordered)).toBe(true);
