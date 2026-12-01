@@ -148,6 +148,16 @@ describe('older browsers and deleted games', () => {
     expect(isRecord('jsonBody' in newer ? newer.jsonBody : undefined)).toBe(true);
   });
 
+  it('refuses an older browser’s first deletion before writing anything', async () => {
+    const f = await fixture();
+    await f.scoredWithOrder();
+    const etag = await f.gamesEtag();
+    const before = new Map(f.rows);
+    await expect(f.asOlderBrowser(() => f.scores.saveGames(creator, event.id, f.roundId, [f.points], etag,
+      identifier(34075)))).rejects.toMatchObject({ status: 426, code: gameRemovalClientUpdateCode });
+    expect(new Map(f.rows)).toEqual(before);
+  });
+
   it('refuses older browsers’ score, game, KP and purse writes before changing anything', async () => {
     const f = await fixture();
     await f.scoredWithOrder();

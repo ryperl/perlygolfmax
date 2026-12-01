@@ -8,6 +8,7 @@ import { creator, event, member } from '../../test/fixtures.js';
 import { canonical } from '../catalog/entities.js';
 import { TableEventStore } from '../events/store.js';
 import { gameChangeKey, gameConfigurationKey } from './games.js';
+import { runWithGameRemovalSupport } from '../game-negotiation.js';
 
 function game(number = 700, basis: 'gross' | 'net' = 'gross', preset: 'standard' | 'modified' = 'standard'): StablefordGameDefinition {
   return { id: identifier(number), name: `Fictional ${basis} ${preset}`, preset, basis,
@@ -101,8 +102,8 @@ describe('saved round games and authoritative results', () => {
     await expect(f.scores.saveGames(creator, event.id, f.roundId, definitions, null, identifier(801))).rejects.toMatchObject({ code: 'GAMES_CHANGED' });
     expect(f.submit).toHaveBeenCalledOnce();
     // Deleting a game is an ordinary conditional save; deletion itself is covered in game-removal.store.test.ts.
-    const deleted = await f.scores.saveGames(creator, event.id, f.roundId, [game()],
-      first.round.games?.configuration.etag ?? null, identifier(802));
+    const deleted = await runWithGameRemovalSupport(true, () => f.scores.saveGames(creator, event.id, f.roundId, [game()],
+      first.round.games?.configuration.etag ?? null, identifier(802)));
     expect(deleted.round.games?.configuration.games).toEqual([game()]);
   });
 

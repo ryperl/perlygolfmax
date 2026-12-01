@@ -2,7 +2,7 @@ import type { TableClient, TransactionAction } from '@azure/data-tables';
 import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts } from '../../../src/domain/linked-dots.js';
 import type { DotHoleContext } from '../../../src/domain/dot-context.js';
 import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupportsNassauStakes, clientSupportsNines,
-  clientSupportsSixes, requireGameSupport }
+  clientSupportsSixes, requireGameRemovalClient, requireGameSupport }
   from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
@@ -526,6 +526,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       throw new ApiError(413, 'REQUEST_TOO_LARGE');
     }
     const state = await this.snapshot(identity, eventId, roundId);
+    // The response guard sees only the final games, so an older client's deletion is refused here, before writing.
+    if (state.games?.games.some((saved) => !games.some((game) => game.id === saved.id))) requireGameRemovalClient();
     await this.requireCalculationWriter(identity, eventId, roundId, gameCalculations,
       [...state.games?.games ?? [], ...games]);
     requireStringRules([...state.games?.games ?? [], ...games], stringRules);

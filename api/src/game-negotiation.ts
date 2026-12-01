@@ -115,6 +115,14 @@ export function requireGameSupport(value: unknown): void {
   throw new GameClientUpdateRequired(code);
 }
 
+/** Refuses, before any change, a game save from a client that predates deleting games when it deletes one. */
+export function requireGameRemovalClient(): void {
+  if (supportsGameRemoval()) return;
+  const state = requestState.getStore();
+  if (state) state.updateCode = gameRemovalClientUpdateCode;
+  throw new GameClientUpdateRequired(gameRemovalClientUpdateCode);
+}
+
 function requestedNinesLevel(request: HttpRequest): NinesLevel {
   const values = request.query.getAll('nines');
   if (values.length !== 1) return 0;
