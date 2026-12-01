@@ -226,9 +226,9 @@ describe('separate Dots in the scoring workflow', () => {
     // Another scorer saves 3 strokes, then someone deletes the Dots game.
     act(() => {
       const current = store.read();
+      if (!current.games) throw new Error('Missing fictional games');
       store.replace({ ...current,
-        games: current.games && { configuration: { ...current.games.configuration, etag: 'fictional-games-2', games: [] },
-          results: [] },
+        games: { configuration: { ...current.games.configuration, etag: 'fictional-games-2', games: [] }, results: [] },
         cards: current.cards.map((card) => card.playerId === first.playerId
           ? { ...card, etag: 'fictional-refreshed-card', holes: card.holes.map((hole) => hole.number === 1
             ? { ...hole, score: { kind: 'strokes', strokes: 3 } } : hole) } : card) });
