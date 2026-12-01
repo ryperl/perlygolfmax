@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { GameDraft } from './game-draft';
+import { hasEditableHandicap, hasEditableSweep, hasScoredRuleSettings, sweepChecked, withBasis, withSweep } from './scored-rule-fields';
 
 interface ScoredRuleSettingsProps {
   readonly draft: GameDraft;
@@ -9,47 +10,6 @@ interface ScoredRuleSettingsProps {
   /** A linked Dots game still uses the legacy automatic Sweep, so Wolf's own High/Low Sweep stays off. */
   readonly legacyWolfSweep: boolean;
   readonly onChange: (draft: GameDraft) => void;
-}
-
-/** True when the game has a score basis and handicap rule that stay editable after scoring starts. */
-function hasEditableHandicap(draft: GameDraft): boolean {
-  switch (draft.kind) {
-    case 'nassau':
-    case 'match-play':
-    case 'nines':
-    case 'sixes':
-      return true;
-    case 'wolf':
-      return draft.wolfVersion === 2;
-    default:
-      return false;
-  }
-}
-
-/** True when the game has a High/Low Sweep option that stays editable after scoring starts. */
-function hasEditableSweep(draft: GameDraft): boolean {
-  return draft.kind === 'sixes' || draft.kind === 'wolf' && draft.wolfVersion === 2;
-}
-
-/** True when this game shows rules that can still change after scoring starts. */
-export function hasScoredRuleSettings(draft: GameDraft): boolean {
-  return hasEditableHandicap(draft) || hasEditableSweep(draft);
-}
-
-function sweepChecked(draft: GameDraft): boolean {
-  if (draft.kind === 'sixes') return draft.sixesHighLowSweep === true;
-  return draft.wolfHighLowSweep === true;
-}
-
-function withSweep(draft: GameDraft, checked: boolean): GameDraft {
-  if (draft.kind === 'sixes') return { ...draft, sixesHighLowSweep: checked };
-  return { ...draft, wolfHighLowSweep: checked };
-}
-
-/** Strokes off the lowest golfer only applies to net play, so gross falls back to the full handicap rule. */
-function withBasis(draft: GameDraft, basis: 'gross' | 'net'): GameDraft {
-  if (basis === 'gross' && draft.handicapRule === 'group-low-v1') return { ...draft, basis, handicapRule: 'full-course-v1' };
-  return { ...draft, basis };
 }
 
 /**

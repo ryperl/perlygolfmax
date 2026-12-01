@@ -3,6 +3,7 @@ import { fictionalRoundScores } from '../../client/scoring.test-support';
 import { canManageGame, canManageRoundGames } from './game-permissions';
 import type { NinesGameDefinition } from '../../domain/nines';
 import type { WolfGameDefinition } from '../../domain/wolf';
+import type { DotsGameDefinition } from '../../domain/dots';
 
 describe('game management permissions', () => {
   it('admits only owners or explicitly capable public Quick rounds', () => {
@@ -31,5 +32,15 @@ describe('game management permissions', () => {
       kind: 'wolf', version: 1, basis: 'net', groupNumber: 1, playerIds, allowPig: false };
     expect(canManageGame({ ...fictionalRoundScores, setupLocked: false }, legacyWolf)).toBe(true);
     expect(canManageGame({ ...fictionalRoundScores, setupLocked: true }, legacyWolf)).toBe(false);
+  });
+
+  it('opens scored linked Dots for its specials only when the API supports settings after scoring', () => {
+    const playerIds = fictionalRoundScores.cards.slice(0, 4).map((card) => card.playerId);
+    const linkedDots: DotsGameDefinition = { id: '00000000-0000-4000-8000-000000001502', name: 'Fictional linked Dots',
+      kind: 'dots', version: 1, groupNumber: 1, playerIds, mode: 'linked', linkedGameId: '00000000-0000-4000-8000-000000001501',
+      specials: [{ kind: 'birdie', units: 2 }] };
+    const scored = { ...fictionalRoundScores, setupLocked: true, internalGamesSupported: true };
+    expect(canManageGame(scored, linkedDots)).toBe(false);
+    expect(canManageGame({ ...scored, scoredGameSettings: true }, linkedDots)).toBe(true);
   });
 });
