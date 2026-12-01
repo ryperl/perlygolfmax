@@ -80,6 +80,8 @@ export interface RoundScores {
   readonly sixesLinkedDots?: true;
   /** The API can save and score the Ball Drop 3 Net format. */
   readonly ballDropThreeNet?: true;
+  /** The API can delete a saved game from the round, before or after scoring starts. */
+  readonly gameRemoval?: true;
   readonly wolfHighLowSweep?: true;
   readonly wolfOrderVersion?: 1;
   readonly sweepRulesVersion?: 2;

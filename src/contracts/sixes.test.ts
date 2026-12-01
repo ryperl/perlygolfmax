@@ -77,8 +77,13 @@ describe('Sixes order receipt contract', () => {
     const f = fixture();
     expect(isRoundScores(f.round)).toBe(true);
     expect(isRoundScores(f.publish(f.cardsWith(f.ids[1])))).toBe(false);
+  });
+
+  it('ignores a receipt left by a deleted game, on any card', () => {
+    const f = fixture();
     const orphan = { ...f.record, gameId: strokeGameId(1799) };
-    expect(isRoundScores(f.publish(f.cardsWith(f.anchor, orphan)))).toBe(false);
+    expect(isRoundScores(f.publish(f.cardsWith(f.anchor, orphan)))).toBe(true);
+    expect(isRoundScores(f.publish(f.cardsWith(f.ids[1], orphan)))).toBe(true);
   });
 });
 

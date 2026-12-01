@@ -15,6 +15,19 @@ export function canManageRoundGames(round: RoundScores): boolean {
     && permissions.canManageInternalGames === true && !round.setupLocked && round.eventStatus !== 'archived';
 }
 
+/**
+ * Whether this viewer may delete a saved game. Deleting never changes a kept game's rules, so the
+ * scored setup lock does not apply; public visitors in organizer-run events keep their narrower
+ * scope, which the API ends at the first score.
+ */
+export function canDeleteGame(round: RoundScores, game: RoundGameDefinition): boolean {
+  if (round.eventStatus === 'archived' || round.gameRemoval !== true) return false;
+  if (game.kind === 'churchy' && round.churchyEnabled !== true) return false;
+  if (canManageAllRoundGames(round)) return true;
+  return canManageRoundGames(round) && (game.kind === 'dots' || game.kind === 'wolf' && game.version === 2
+    || game.kind === 'churchy');
+}
+
 export function canManageGame(round: RoundScores, game: RoundGameDefinition): boolean {
   if (round.eventStatus === 'archived') return false;
   if (game.kind === 'wolf' && game.version === 2 && !round.wolfRulesVersions?.includes(2)) return false;

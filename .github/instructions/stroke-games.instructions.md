@@ -28,7 +28,7 @@ How these games score is in `docs/game-rules.md` ("How each game scores").
 - New metrics may fund existing place-based purse prizes, attributed to team
   members, never per-skin transfers.
 - Overall Stableford accepts Stableford only. Refuse to convert a bound game
-  until its selection is removed.
+  until its selection is removed; deleting it unbinds the round instead.
 - Ball Drop uses explicit foursomes. A hole waits for all four saved
   dispositions; fewer numeric balls than the format counts is unavailable. 3 Net
   requires `ballDrop=2` and the advertised `ballDropThreeNet`.

@@ -36,7 +36,9 @@ paths:
 - Attribute team pots to individual members. Ties for an occupied place pool,
   unless the organizer explicitly resolves them.
 - Keep remainders unallocated, partial results projected, and stale decisions
-  readable for repair.
+  readable for repair. A prize from a deleted round game stays saved and
+  unavailable (`missing-game`) until the organizer changes it; never rewrite
+  the plan from a game save.
 - Show event purse navigation only for the authoritative workspace
   `purseConfigured`. Never calculate winnings or add requests just for the link.
 - Public purse is a course or round pool selector plus an event-wide winnings

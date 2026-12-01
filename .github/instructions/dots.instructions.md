@@ -41,6 +41,8 @@ labels changed.
   need explicit `dotsIndividualPlayerCounts` support, otherwise only legacy
   four-player individual play is allowed.
 - Standalone contexts stay independent until explicitly linked.
+- Linked Dots has no stake of its own, so deleting its Wolf, Nines or Sixes
+  base deletes it in the same save; the API refuses a save that keeps it.
 - Dots cannot stack with Churchie. Thief is still deferred. Sixes and 3s
   High/Low is rotating Dots or the top-level Sixes game.
 

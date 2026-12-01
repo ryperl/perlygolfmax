@@ -1,12 +1,13 @@
 import type { TableClient, TransactionAction } from '@azure/data-tables';
 import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts } from '../../../src/domain/linked-dots.js';
 import type { DotHoleContext } from '../../../src/domain/dot-context.js';
-import { clientSupportsAllNegotiatedGames, clientSupportsNassauStakes, clientSupportsNines, clientSupportsSixes, requireGameSupport }
+import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupportsNassauStakes, clientSupportsNines,
+  clientSupportsSixes, requireGameSupport }
   from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
 import type { ScoreActor } from '../../../src/domain/test-access.js';
-import type { EventWorkspace, RoundPlayerSnapshot, RoundSnapshot } from '../../../src/domain/setup.js';
+import type { EventWorkspace, OverallCompetition, RoundPlayerSnapshot, RoundSnapshot } from '../../../src/domain/setup.js';
 import type { GameWriteResult, HoleScore, RoundScores, Scorecard, ScoreChange, ScoreHistoryPage, ScoreWriteResult } from '../../../src/domain/scoring.js';
 import { createHash } from 'node:crypto';
 import { retainMurphyTargets } from './murphy-write.js';
@@ -128,6 +129,12 @@ function linkedDotsWriteContexts(game: DotsGameDefinition, games: readonly Round
   const sixes = linkedSixesGame(game, games, round.groups);
   if (sixes) return sixesDotsContexts(sixes, { layoutNumbers, groups: round.groups, cards });
   return results.find((result) => result.gameId === game.linkedGameId)?.wolf?.contexts ?? [];
+}
+
+/** The game a round contributes to the overall Stableford competition, if one is selected. */
+function overallStablefordBinding(competition: OverallCompetition | undefined, roundId: string) {
+  if (competition?.kind !== 'stableford') return undefined;
+  return competition.roundGames.find((binding) => binding.roundId === roundId);
 }
 
 export class TableScoreStore {
@@ -276,16 +283,19 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
 
   /**
    * Older browsers reject a round holding a Nassau or Match Play press that a later stake change
-   * repriced, so they are refused before anything is saved, not only on the reply. Clients sending
-   * `nassauStakes=1` and legacy testers (who never see match ledgers) skip the extra scorecard read.
+   * repriced, or scorecard records of a deleted game, so they are refused before anything is saved,
+   * not only on the reply. Clients sending `nassauStakes=1` and `gameRemoval=1`, and legacy testers
+   * (who never see match ledgers or versioned records), skip the extra scorecard read.
    */
   private async requireRepricedPressSupport(eventId: string,
     state: Awaited<ReturnType<TableScoreStore['snapshot']>>, cards?: readonly Scorecard[],
     proposed: readonly RoundGameDefinition[] = []): Promise<void> {
-    if (clientSupportsNassauStakes() || state.testerLink) return;
+    if (state.testerLink) return;
     // Proposed games count too: the first stake change on a round with a press must be refused as well.
     const games = [...state.games?.games ?? [], ...proposed];
-    if (!games.some((game) => game.kind === 'nassau' || game.kind === 'match-play')) return;
+    const pressesMatter = !clientSupportsNassauStakes()
+      && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play');
+    if (!pressesMatter && clientSupportsGameRemoval()) return;
     requireGameSupport({ games, cards: cards ?? await this.cards(eventId, state.round, state.lock) });
   }
 
@@ -384,6 +394,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         dotsManualSweep: true as const, wolfHighLowSweep: true as const, ninesLinkedDots: true as const,
         sixesLinkedDots: true as const,
         ballDropThreeNet: true as const,
+        gameRemoval: true as const,
         dotsSpecialKinds: dotsSpecialCatalog.map((entry) => entry.kind),
         internalGamesSupported: true, pullyMurphyTargets: true as const } : {}),
       supportedGameKinds: roundGameKinds.filter((kind) => (kind !== 'churchy' || this.churchieEnabled())
@@ -555,8 +566,9 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     const lockedKinds: readonly string[] = ['nassau', 'match-play', 'wolf', 'dots', 'nines', 'sixes'];
     const previousMatches = state.games?.games.filter((game) => lockedKinds.includes(game.kind ?? 'stableford')) ?? [];
     if (state.round.scoringStarted) {
-      const previousMatchKept = (previous: RoundGameDefinition) =>
-        games.some((game) => changesOnlyMoney(previous, game));
+      // A deleted game is gone, not changed; a kept one may change only its stake.
+      const previousMatchKept = (previous: RoundGameDefinition) => !games.some((game) => game.id === previous.id)
+        || games.some((game) => changesOnlyMoney(previous, game));
       const nextMatchAllowed = (game: RoundGameDefinition) => !lockedKinds.includes(game.kind ?? 'stableford')
         || previousMatches.some((previous) => changesOnlyMoney(previous, game));
       if (!previousMatches.every(previousMatchKept) || !games.every(nextMatchAllowed)) {
@@ -601,12 +613,11 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       }
     }
-    if (savedChurchie.some((previous) => !games.some((game) => game.id === previous.id && game.kind === 'churchy'))) {
-      throw new ApiError(409, 'CHURCHY_REMOVAL_NOT_SUPPORTED');
-    }
-    const competition = state.workspace.overallCompetition;
-    if (competition?.kind === 'stableford' && competition.roundGames.some((binding) => binding.roundId === roundId
-      && !games.some((game) => game.id === binding.gameId && isStablefordGame(game)))) {
+    const overallBinding = overallStablefordBinding(state.workspace.overallCompetition, roundId);
+    // Deleting the selected game unbinds the round; converting it to another kind is still refused.
+    const overallGameDeleted = overallBinding !== undefined && !games.some((game) => game.id === overallBinding.gameId);
+    if (overallBinding && !overallGameDeleted
+      && !games.some((game) => game.id === overallBinding.gameId && isStablefordGame(game))) {
       throw new ApiError(400, 'INVALID_OVERALL_GAME');
     }
     // Unchanged stale peers must survive while their assignments are repaired one game at a time.
@@ -619,7 +630,6 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     }
     const before = state.games;
     if ((before?.etag ?? null) !== expectedEtag) throw new ApiError(409, 'GAMES_CHANGED');
-    if (before?.games.some((saved) => !games.some((game) => game.id === saved.id))) throw new ApiError(409, 'GAME_REMOVAL_NOT_SUPPORTED');
     const recordedAt = new Date().toISOString();
     const actor: GameChange['recordedBy'] = 'kind' in identity
       ? { kind: 'public-score', eventId: identity.eventId } : { tenantId: identity.tenantId, objectId: identity.objectId };
@@ -633,6 +643,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       content: await stagePrivateContent(this.table, eventId, gameConfigurationKey(roundId), identity, canonical(gameConfigurationContent(eventId, roundId, games))),
     };
     const changeContent = await stagePrivateContent(this.table, eventId, gameChangeKey(roundId, requestId), identity, canonical(change));
+    const unbinding = overallGameDeleted ? [await this.workspace.overallGameUnbinding(identity, eventId, roundId)] : [];
     try {
       await this.table.submitTransaction([
         ['update', { partitionKey: eventId, rowKey: 'event', gameRoundIds: canonical(configuredRounds) }, 'Merge', { etag: state.summary.etag }],
@@ -642,6 +653,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         ] satisfies TransactionAction] : []),
         expectedEtag === null ? ['create', entity] : ['update', entity, 'Replace', { etag: expectedEtag }],
         ['create', { partitionKey: eventId, rowKey: gameChangeKey(roundId, requestId), kind: 'game-change', roundId, content: changeContent }],
+        ...unbinding,
       ]);
     } catch (error) {
       const committed = await this.replayGames(identity, eventId, roundId, games, expectedEtag, requestId);
@@ -685,7 +697,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       requireGameSupport(current?.games ?? []);
       requireDotsHighLow(current?.games ?? [], dotsHighLow);
     }
-    if (!clientSupportsNassauStakes() && head) {
+    if ((!clientSupportsNassauStakes() || !clientSupportsGameRemoval()) && head) {
       const proposed = isRecord(body) && isRoundGameDefinitions(body.games) ? body.games : [];
       await this.requireRepricedPressSupport(eventId, await this.snapshot(identity, eventId, roundId), undefined, proposed);
     }
