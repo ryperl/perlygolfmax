@@ -17,6 +17,14 @@ export interface DotSpecialsSettingsProps {
   readonly manualSweep?: boolean;
 }
 
+// Churchie calls Dime "Sticky", but Super Dime keeps its own name, so only a standalone Dime is aliased.
+const standaloneDime = /(?<!Super )\bDime\b/gu;
+
+/** A Dots catalog description as Churchie players read it, with Dime called Sticky. */
+function churchieDescription(description: string): string {
+  return description.replace(standaloneDime, 'Sticky');
+}
+
 export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds = legacyDotsSpecialKinds,
   context = 'dots', presetStore, manualSweep = false }: DotSpecialsSettingsProps) {
   const [expanded, setExpanded] = useState<DotsSpecialKind | null>(null);
@@ -74,7 +82,7 @@ export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds =
         {expanded === special.kind && <p className="dots-special-description" id={descriptionId}>
           {context === 'dots' && manualSweep && special.kind === 'sweep'
             ? 'Scorer-declared Sweep. Shared with current teammates; independent of automatic category and High/Low sweeps.'
-            : context === 'churchie' ? special.description.replace(/\bDime\b/gu, 'Sticky') : special.description}
+            : context === 'churchie' ? churchieDescription(special.description) : special.description}
         </p>}
         {incompatible && <small className="dots-special-reason">{unsupported ? `${label} requires advertised API support.`
           : special.kind === 'sweep' ? 'Sweep requires a linked game with actual High and Low results.'

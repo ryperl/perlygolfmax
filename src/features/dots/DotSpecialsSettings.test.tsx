@@ -78,6 +78,14 @@ describe('shared specials setup and presets', () => {
     expect(screen.getByLabelText('Other')).toBeChecked();
   });
 
+  it('calls Dime Sticky in Churchie descriptions without renaming Super Dime', () => {
+    render(<Editor mode="linked" context="churchie" supportedKinds={allKinds} onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'About Sticky' }));
+    expect(screen.getByText('Approach inside the flagstick; replaced by Super Dime.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'About Super Dime' }));
+    expect(screen.getByText('Approach inside the putter, replacing Sticky.')).toBeVisible();
+  });
+
   it('copies the explicitly applied preset without implicit changes or live bindings', () => {
     const onChange = vi.fn<DotSpecialsSettingsProps['onChange']>();
     render(<Editor mode="linked" context="churchie" supportedKinds={allKinds} onChange={onChange} />);
