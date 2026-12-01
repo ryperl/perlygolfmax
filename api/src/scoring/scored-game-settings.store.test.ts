@@ -10,7 +10,9 @@ import { runWithGameSettingsSupport } from '../game-negotiation.js';
 import { TablePurseStore } from '../purse/store.js';
 
 /** Individual Dots with Other and Dime: neither needs a qualifying score, so any saved hole can claim them. */
-function dots(ids: readonly string[], kinds: readonly ('other' | 'dime')[] = ['other', 'dime']): DotsGameDefinition {
+type IndividualDots = Extract<DotsGameDefinition, { readonly mode: 'individual' }>;
+
+function dots(ids: readonly string[], kinds: readonly ('other' | 'dime')[] = ['other', 'dime']): IndividualDots {
   return { id: identifier(38000), name: 'Fictional Dots', kind: 'dots', version: 1, groupNumber: 1,
     playerIds: ids.slice(0, 4), mode: 'individual', stakeMinor: 100, specials: kinds.map((kind) => ({ kind, units: 1 })) };
 }
@@ -113,7 +115,7 @@ describe('Dots specials switched off after scoring', () => {
     const f = await scoredDots();
     const before = new Map(f.rows);
     await expect(runWithGameSettingsSupport(true, () => f.scores.saveGames(creator, event.id, f.roundId,
-      [{ ...f.game, playerIds: [...f.game.playerIds].reverse(), specials: [{ kind: 'other', units: 2 }] }],
+      [{ ...f.game, playerIds: [...f.game.playerIds].reverse(), specials: [{ kind: 'other' as const, units: 2 }] }],
       f.scored.round.games?.configuration.etag ?? null, identifier(38030)))).rejects.toMatchObject({ code: 'MATCH_SETUP_LOCKED' });
     expect(new Map(f.rows)).toEqual(before);
   });
