@@ -119,6 +119,20 @@ describe('deleting a saved game from a round', () => {
     expect(dotsOnly.round.games?.configuration.games).toEqual([f.points, f.sixes]);
   });
 
+  it('deletes a Churchie game but never converts it to another kind under the same ID', async () => {
+    const f = await fixture();
+    const churchie: RoundGameDefinition = { id: identifier(34060), name: 'Churchy Game', kind: 'churchy', version: 1,
+      basis: 'net', groupNumber: 1, playerIds: f.ids, amountPerDotMinor: 0, currency: 'USD' };
+    await f.saveGames([f.points, churchie], null, 34061);
+    const etag = await f.gamesEtag();
+    const before = new Map(f.rows);
+    await expect(f.saveGames([f.points, { ...stableford(34060) }], etag, 34062))
+      .rejects.toMatchObject({ status: 400, code: 'CHURCHY_REQUIRES_NEW_GAME' });
+    expect(new Map(f.rows)).toEqual(before);
+    const deleted = await f.saveGames([f.points], etag, 34063);
+    expect(deleted.round.games?.configuration.games).toEqual([f.points]);
+  });
+
   it('still locks the rules of a scored game that is kept', async () => {
     const f = await fixture();
     await f.scoredWithOrder();

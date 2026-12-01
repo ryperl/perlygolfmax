@@ -607,6 +607,10 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     }
     const savedChurchie = state.games?.games.filter((game) => game.kind === 'churchy') ?? [];
     const nextChurchie = games.filter((game) => game.kind === 'churchy');
+    // A saved Churchie game may be deleted, but never resaved under its ID as another kind.
+    if (savedChurchie.some((previous) => games.some((game) => game.id === previous.id && game.kind !== 'churchy'))) {
+      throw new ApiError(400, 'CHURCHY_REQUIRES_NEW_GAME');
+    }
     if (!this.churchieEnabled() && !sameGameDefinitions(savedChurchie, nextChurchie)) {
       throw new ApiError(403, 'CHURCHY_DISABLED');
     }
