@@ -114,9 +114,9 @@ Every area relies on these; area files do not repeat them.
   charged to. Limits
   hold across instances and fail closed on missing configuration or a
   limit-store failure.
-- Ordinary score writes stay within 4 KiB. Setup, game, purse and declaration writes use
-  12 KiB staged parts that publish immutable fragments atomically. Legacy inline
-  data stays readable.
+- Ordinary score writes stay within 4 KiB. Setup, game, purse and declaration
+  writes use 12 KiB staged parts that publish immutable fragments atomically.
+  Legacy inline data stays readable.
 - Never mix digest-bound read pages or expose them partially. Keep progress
   across quota waits and abort safely.
 
