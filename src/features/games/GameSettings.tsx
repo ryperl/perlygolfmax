@@ -18,6 +18,7 @@ import { ChurcieOrderControls } from '../churchy';
 import { NinesSettings } from './NinesSettings';
 import { SixesSettings } from './SixesSettings';
 import { savedGameKindChangeAllowed } from '../../domain/internal-game-management';
+import { dotsNetHint } from './dots-net-hint';
 
 type DraftKind = NonNullable<GameDraft['kind']>;
 
@@ -307,9 +308,7 @@ export function GameSettings({
             {(draft.kind === 'churchy' || draft.kind === 'wolf') && ' Specials remain personal gross.'}
             {!gameHandicapsSupported && ' Requires updated API support.'}</small>
         </div>}
-        {draft.kind === 'dots' && <small>{draft.dotsMode === 'linked'
-          ? 'Net comparisons use the explicitly linked Wolf game’s saved handicap rule. Edit that game separately; this does not change it.'
-          : 'No net ball comparison in standalone Dots.'} All specials and calls qualify on personal gross scores, never SO.</small>}
+        {draft.kind === 'dots' && <small>{dotsNetHint(draft, games)} All specials and calls qualify on personal gross scores, never SO.</small>}
         {matchGame && <section aria-label={`${draft.kind === 'wolf' ? 'Wolf' : draft.kind === 'match-play' ? 'Match Play' : 'Nassau'} setup`}>
           <p>Configure before this round&apos;s first saved score. Setup locks once scoring starts.
             {draft.handicapRule === undefined && <> Legacy net uses captured CH off the lowest {draft.kind === 'nassau' || draft.kind === 'match-play' ? 'within each match' : 'of the four golfers'}.</>}</p>

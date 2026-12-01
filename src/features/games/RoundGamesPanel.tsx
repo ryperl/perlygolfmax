@@ -108,6 +108,8 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       && (round.games?.configuration.games.length ?? 0) < maximumGamesPerRound ? createEditor(round, undefined, defaultGroupNumber) : null);
   const [message, setMessage] = useState('');
   const [working, setWorking] = useState(false);
+  // The attempt is recorded before its request goes out, so "Retry save" waits until that request has ended.
+  const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
   const dirtyCallback = useRef(onDirtyChange);
   const initiallyEditing = useRef(editor !== null);
@@ -339,6 +341,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     setMessage('');
     inFlight.current = true;
     setWorking(true);
+    setSaving(true);
     try {
       const result = await onSave(attempt.games, attempt.etag, attempt.id);
       if (!result) {
@@ -368,6 +371,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     } finally {
       inFlight.current = false;
       setWorking(false);
+      setSaving(false);
     }
   }
 
@@ -491,7 +495,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           ballDropThreeNetSupported={round.ballDropThreeNet === true && editingRound.ballDropThreeNet === true}
           setupLocked={round.setupLocked || editingRound.setupLocked}
           allowChurchyCreation={!editor.base.some((game) => game.id === editor.draft.id)}
-          saveDisabled={editor.conflict || unsupportedSweep || unsupportedWolfOrder || unsupportedDotsRules} cancelDisabled={working} retry={editor.attempt !== null}
+          saveDisabled={editor.conflict || unsupportedSweep || unsupportedWolfOrder || unsupportedDotsRules} cancelDisabled={working} retry={editor.attempt !== null && !saving}
           onChange={change} onSave={() => { void save(); }} onCancel={() => {
             setEditor(null);
             setMessage(editor.attempt ? 'Closing editing does not undo an earlier save. Refresh to see the saved settings.' : '');

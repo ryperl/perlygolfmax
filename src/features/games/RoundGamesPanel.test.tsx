@@ -586,7 +586,9 @@ describe('RoundGamesPanel', () => {
     expect(screen.getByLabelText('Game name')).toBeDisabled();
     rerender(<RoundGamesPanel {...props} />);
     click('Save game');
-    click('Retry save');
+    // The label offers no retry while the first request is still in flight, and a second click sends nothing.
+    expect(screen.queryByRole('button', { name: 'Retry save' })).not.toBeInTheDocument();
+    click('Save game');
     expect(onSave).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: 'Cancel editing' })).toBeDisabled();
     if (!finish) throw new Error('Missing fictional completion.');
