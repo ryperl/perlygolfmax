@@ -25,6 +25,11 @@ paths:
 What each special means, and how String, King and Assassin work, is in
 `docs/game-rules.md` ("Dots specials").
 
+Poley, Birdie String and Super Dime were first named Pully, BirdyString and
+SuperDime. Keep the old `pully`, `birdy-string` and `super-dime` kinds, and the
+saved names from `dotsSpecialSavedName`, in saved results; only the screen
+labels changed.
+
 ## Play modes
 
 - Legacy version 1 modes are individual, fixed partners or explicitly linked
@@ -42,7 +47,7 @@ What each special means, and how String, King and Assassin work, is in
 ## Awards and calls
 
 - Each qualifying occurrence is shared with current teammates. Walk, manual
-  Pickup and failed called Paree, Murphy or Pully Murphy award the actual
+  Pickup and failed called Paree, Murphy or Poley Murphy award the actual
   opponents (none in solo play).
 - Derive streaks from acknowledged scores in actual play order, never drafts.
 - String rules version 2 recalculates existing and future derived results,
@@ -109,15 +114,15 @@ What each special means, and how String, King and Assassin work, is in
 
 Same-source-golfer and whole-hole exclusions, for new or changed declarations:
 
-- Blocked: Hogan with Seve; Pully with Dime or SuperDime; Hogan with Murphy or
-  Chippy; Chippy with Pully; Seve with a KP or Long Drive qualification; Sandy
+- Blocked: Hogan with Seve; Poley with Dime or Super Dime; Hogan with Murphy or
+  Chippy; Chippy with Poley; Seve with a KP or Long Drive qualification; Sandy
   with KP on a default-tee par 3. This includes first and second category
   qualifiers, never historical carry ownership.
 - Allowed: Hogan or Seve with Walk (with a warning); Seve with Blue Plate or
   Gorilla. Awards shared from different teammates may differ.
-- A failed Paree, Murphy or Pully Murphy excludes that golfer's same-hole
+- A failed Paree, Murphy or Poley Murphy excludes that golfer's same-hole
   par-or-better manual claims, made calls, earned automatic awards, and Dime,
-  Sticky and SuperDime.
+  Sticky and Super Dime.
 - Enforce these in the UI, group preflight and API alike, including conflicts
   a score creates. Use personal gross score and par, and require an explicit
   repair in the same save when a score change invalidates a claim. Negotiate

@@ -1,7 +1,7 @@
 import type { RoundScores, ScoreWriteResult } from '../domain/scoring.js';
 import type { RoundGameScoringContext } from '../domain/game-declarations.js';
 import { calculateInternalGameResults } from '../domain/internal-games.js';
-import { calculateChurchyResults } from '../domain/churchy.js';
+import { calculateChurchieResults } from '../domain/churchie.js';
 import { isRecord } from './events.js';
 import { isGameConfiguration } from './games.js';
 import type { WolfGameDefinition, WolfResults } from '../domain/wolf.js';
@@ -10,7 +10,7 @@ import { sameJsonValue } from './round-context.js';
 import { murphyRoundScores, murphyScoreChange } from '../domain/murphy-transport.js';
 import { stringRoundScores } from './string-rules.js';
 import { categorySweepRoundScores } from './category-sweeps.js';
-import { churchyNamesRoundScores } from './churchy-names.js';
+import { churchieNamesRoundScores } from './churchie-names.js';
 import { sweepRulesRoundScores, requireSweepRulesInValue } from './sweep-rules.js';
 import { coexistenceRoundScores } from './dot-coexistence.js';
 import { gameHandicapRoundScores } from './game-handicaps.js';
@@ -34,11 +34,11 @@ function leanWolf(value: WolfResults, game: WolfGameDefinition | undefined, roun
 }
 
 /** Omit evidence and duplicate derived views, never captured inputs or canonical write receipts. */
-export function leanRoundScores(input: RoundScores, murphyTargets = false, pareeTargets = false, stringRules = false, dotsCalls = false, categorySweeps = false, churchyNames = false, sweepRules = false, dotCoexistence = false, gameHandicaps = false, gameCalculations = false, wolfOrders = false, dotsHighLow = false, dotsRulesV3 = false) {
+export function leanRoundScores(input: RoundScores, murphyTargets = false, pareeTargets = false, stringRules = false, dotsCalls = false, categorySweeps = false, churchieNames = false, sweepRules = false, dotCoexistence = false, gameHandicaps = false, gameCalculations = false, wolfOrders = false, dotsHighLow = false, dotsRulesV3 = false) {
   input = dotsRulesV3RoundScores(input, dotsRulesV3);
   input = dotsHighLowRoundScores(wolfOrderRoundScores(input, wolfOrders), dotsHighLow);
   input = gameCalculationRoundScores(input, gameCalculations);
-  const round = gameHandicapRoundScores(coexistenceRoundScores(sweepRulesRoundScores(churchyNamesRoundScores(categorySweepRoundScores(stringRoundScores(murphyRoundScores(input, murphyTargets, pareeTargets, dotsCalls), stringRules), categorySweeps), churchyNames), sweepRules), dotCoexistence), gameHandicaps);
+  const round = gameHandicapRoundScores(coexistenceRoundScores(sweepRulesRoundScores(churchieNamesRoundScores(categorySweepRoundScores(stringRoundScores(murphyRoundScores(input, murphyTargets, pareeTargets, dotsCalls), stringRules), categorySweeps), churchieNames), sweepRules), dotCoexistence), gameHandicaps);
   const games = round.games;
   return {
     version: 1, kind: 'round-scores-lean', round: {
@@ -60,12 +60,12 @@ export function leanRoundScores(input: RoundScores, murphyTargets = false, paree
   };
 }
 
-export function leanScoreWriteResult(value: ScoreWriteResult, murphyTargets = false, pareeTargets = false, stringRules = false, dotsCalls = false, categorySweeps = false, churchyNames = false, sweepRules = false, dotCoexistence = false, gameHandicaps = false, gameCalculations = false, wolfOrders = false, dotsHighLow = false, dotsRulesV3 = false) {
+export function leanScoreWriteResult(value: ScoreWriteResult, murphyTargets = false, pareeTargets = false, stringRules = false, dotsCalls = false, categorySweeps = false, churchieNames = false, sweepRules = false, dotCoexistence = false, gameHandicaps = false, gameCalculations = false, wolfOrders = false, dotsHighLow = false, dotsRulesV3 = false) {
   requireDotsRulesV3InValue(value.change, dotsRulesV3);
   requireWolfOrdersInValue(value.change, wolfOrders);
   requireDotsHighLowInValue(value.change, dotsHighLow);
   if (!sweepRules) requireSweepRulesInValue(value.change);
-  return { round: leanRoundScores(value.round, murphyTargets, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3),
+  return { round: leanRoundScores(value.round, murphyTargets, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3),
     change: without(murphyScoreChange(value.change, murphyTargets, value.round, pareeTargets, dotsCalls), 'dotAwardAudit') };
 }
 
@@ -114,7 +114,7 @@ export function restoreLeanRoundGames(value: unknown, context: RoundGameScoringC
     } else if (game?.kind === 'churchy') {
       if (!isRecord(result.churchy) || !Array.isArray(result.churchy.holes)) return null;
       const group = context.groups.find((entry) => entry.number === game.groupNumber);
-      const expected = calculateChurchyResults(game, context.cards.map((card) => {
+      const expected = calculateChurchieResults(game, context.cards.map((card) => {
         const published = context.courseHandicaps?.find((entry) => entry.playerId === card.playerId);
         const personal = context.playerTees?.find((entry) => entry.playerId === card.playerId)?.profile;
         return { playerId: card.playerId, displayName: card.displayName, layout: personal?.holes ?? context.layout,

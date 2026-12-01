@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { GamePlayerResult, GameTeamResult, RoundGameDefinition, RoundGameResult } from '../../domain/games';
 import { gameResultTotal, gameResultUnit, isTeamGameDefinition } from '../../domain/games';
 import { ballDropResultHint, gameScoringLabel, gameUnavailableMessage } from './game-presentation';
-import { ChurchyResults } from '../churchy';
+import { ChurchieResults } from '../churchie';
 import { NassauResults } from '../nassau';
 import { WolfResults } from '../wolf';
 import { DotsResults } from '../dots';
@@ -60,7 +60,7 @@ export function GameResults({ game, result, holeNumbers, players, stringRulesVer
     if (scroll.current) scroll.current.scrollLeft = 0;
   }
 
-  if (game.kind === 'churchy') return <ChurchyResults game={game} result={result} />;
+  if (game.kind === 'churchy') return <ChurchieResults game={game} result={result} />;
   if (game.kind === 'nassau' || game.kind === 'match-play') return <NassauResults game={game} result={result?.nassau} {...(players ? { players } : {})} />;
   if (game.kind === 'wolf') return <WolfResults game={game} result={result?.wolf} />;
   if (game.kind === 'dots') {

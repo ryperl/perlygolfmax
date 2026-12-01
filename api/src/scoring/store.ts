@@ -34,7 +34,7 @@ import { assertEventAccessUnchanged, readEventAccess } from '../event-access.js'
 import type { EventAccess } from '../event-access.js';
 import { publishedCourseHandicaps, publishedPlayingHandicaps } from '../../../src/domain/playing-handicaps.js';
 import { activeTesterLink, testerLinkKey } from '../test-access/authority.js';
-import { churchySpecialsMatchGame, sameChurchySpecials, churchyV3Records, churchyV3RecordsMatchGame } from '../../../src/domain/churchy.js';
+import { churchieSpecialsMatchGame, sameChurchieSpecials, churchyV3Records, churchyV3RecordsMatchGame } from '../../../src/domain/churchie.js';
 import type { KpSelection, KpWriteResult } from '../../../src/domain/kp.js';
 import { calculateKp, calculateKpPayout, kpContext, sameKpEntry } from '../../../src/domain/kp.js';
 import { isKpSelection } from '../../../src/contracts/kp.js';
@@ -57,7 +57,7 @@ import { buildDotAwardAudit } from './dot-audit.js';
 import { requireStringRules } from './string-rules.js';
 import { requireCategorySweeps } from './category-sweeps.js';
 import { hasCategorySweeps } from '../../../src/contracts/category-sweeps.js';
-import { hasCustomChurchyName, requireChurchyNames } from '../../../src/contracts/churchy-names.js';
+import { hasCustomChurchieName, requireChurchieNames } from '../../../src/contracts/churchie-names.js';
 import { hasIndependentSweep, requireSweepRules, requireSweepRulesInValue } from '../../../src/contracts/sweep-rules.js';
 import { GameHandicapClientUpdateRequired, requireGameHandicapRules, requireGameHandicapRulesInValue } from '../../../src/contracts/game-handicaps.js';
 import { requireGameCalculations } from '../../../src/contracts/game-calculations.js';
@@ -130,7 +130,7 @@ function linkedDotsWriteContexts(game: DotsGameDefinition, games: readonly Round
 
 export class TableScoreStore {
   constructor(private readonly table: TableClient, private readonly workspace: TableWorkspaceStore,
-    private readonly churchyEnabled: () => boolean = () => true) {}
+    private readonly churchieEnabled: () => boolean = () => true) {}
 
   private async requireDotsCalls(eventId: string, state: Awaited<ReturnType<TableScoreStore['snapshot']>>, supported: boolean): Promise<void> {
     if (supported || state.testerLink || !state.games?.games.some((game) => game.kind === 'dots')) return;
@@ -146,7 +146,7 @@ private async kpProjection(eventId: string, roundId: string, configured: unknown
   return row ? { kp: { ...decode(await privateContent(this.table, eventId, `round-kp:${roundId}`, row.content), isKpSelection), etag: revision(row) } } : {};
 }
 
-async receiveKp(identity: AccountIdentity, eventId: string, roundId: string, body: unknown, expected: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchyNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true) {
+async receiveKp(identity: AccountIdentity, eventId: string, roundId: string, body: unknown, expected: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchieNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true) {
   await this.requireCalculationWriter(identity, eventId, roundId, gameCalculations);
   const state = await this.snapshot(identity, eventId, roundId, true);
   requireWolfOrders(state.games?.games ?? [], wolfOrders);
@@ -159,7 +159,7 @@ async receiveKp(identity: AccountIdentity, eventId: string, roundId: string, bod
   if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
   requireStringRules(state.games?.games ?? [], stringRules);
   requireCategorySweeps(state.games?.games ?? [], categorySweeps);
-  requireChurchyNames(state.games?.games ?? [], churchyNames);
+  requireChurchieNames(state.games?.games ?? [], churchieNames);
   requireSweepRules(state.games?.games ?? [], sweepRules);
   requireGameHandicapRules(state.games?.games ?? [], gameHandicaps);
   await this.requireDotsCalls(eventId, state, dotsCalls);
@@ -167,7 +167,7 @@ async receiveKp(identity: AccountIdentity, eventId: string, roundId: string, bod
 }
 
 async saveKp(identity: AccountIdentity, eventId: string, roundId: string, selection: KpSelection,
-  expectedEtag: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchyNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true): Promise<KpWriteResult> {
+  expectedEtag: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchieNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true): Promise<KpWriteResult> {
   await this.requireCalculationWriter(identity, eventId, roundId, gameCalculations);
   if (!isUuid(requestId) || !isKpSelection(selection)
     || expectedEtag !== null && !isEventRevision(expectedEtag)) throw new ApiError(400, 'INVALID_KP_SETUP');
@@ -178,7 +178,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   requireDotsHighLow(state.games?.games ?? [], dotsHighLow);
   requireStringRules(state.games?.games ?? [], stringRules);
   requireCategorySweeps(state.games?.games ?? [], categorySweeps);
-  requireChurchyNames(state.games?.games ?? [], churchyNames);
+  requireChurchieNames(state.games?.games ?? [], churchieNames);
   requireSweepRules(state.games?.games ?? [], sweepRules);
   requireGameHandicapRules(state.games?.games ?? [], gameHandicaps);
   await this.requireDotsCalls(eventId, state, dotsCalls);
@@ -347,7 +347,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       gameHandicapRules: 1,
       gameCalculationsVersion: 2,
       ...(!access.testerLink ? { dotsCoexistenceRulesVersion: 2 as const } : {}),
-      ...(visibleGames?.some(hasCustomChurchyName) ? { churchyCustomNames: true as const } : {}),
+      ...(visibleGames?.some(hasCustomChurchieName) ? { churchyCustomNames: true as const } : {}),
       ...(visibleGames?.some(hasIndependentSweep) ? { sweepRulesVersion: 2 as const } : {}),
       stringRulesVersion: 2,
       ...(hasCategorySweeps(visibleGames ?? []) ? { dotsCategorySweepsVersion: 1 as const } : {}),
@@ -356,8 +356,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       kpCaptureIdentity: kpCaptureIdentity(capturedRound),
       ...(access.testerLink && kpProjection.kp ? { kp: { ...kpProjection.kp, decisions: [] } } : kpProjection),
       ...(kpPot ? { kpPot } : {}),
-      churchyEnabled: this.churchyEnabled(),
-      ...(!access.testerLink && this.churchyEnabled() ? { churchyRulesVersions: [1, 2, 3] as const } : {}),
+      churchyEnabled: this.churchieEnabled(),
+      ...(!access.testerLink && this.churchieEnabled() ? { churchyRulesVersions: [1, 2, 3] as const } : {}),
       ...(!access.testerLink ? { wolfRulesVersions: [1, 2] as const, dotsRulesVersions: [1, 2, 3] as const,
         wolfOrderVersion: 1 as const,
         dotsHighLowVersion: 2 as const,
@@ -367,7 +367,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         ballDropThreeNet: true as const,
         dotsSpecialKinds: dotsSpecialCatalog.map((entry) => entry.kind),
         internalGamesSupported: true, pullyMurphyTargets: true as const } : {}),
-      supportedGameKinds: roundGameKinds.filter((kind) => (kind !== 'churchy' || this.churchyEnabled())
+      supportedGameKinds: roundGameKinds.filter((kind) => (kind !== 'churchy' || this.churchieEnabled())
         && (kind !== 'nines' || clientSupportsNines() && !access.testerLink)
         && (kind !== 'sixes' || clientSupportsSixes() && !access.testerLink)
         && (!access.testerLink || kind !== 'wolf' && kind !== 'nassau' && kind !== 'match-play' && kind !== 'dots')),
@@ -489,7 +489,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   }
 
   async saveGames(identity: AccountIdentity | PublicScoreIdentity, eventId: string, roundId: string, games: readonly RoundGameDefinition[],
-    expectedEtag: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchyNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true): Promise<GameWriteResult> {
+    expectedEtag: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchieNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true): Promise<GameWriteResult> {
     if (!isUuid(requestId) || !isRoundGameDefinitions(games) || games.length === 0
       || expectedEtag !== null && !isEventRevision(expectedEtag)) throw new ApiError(400, 'INVALID_GAME_SETUP');
     if (Buffer.byteLength(JSON.stringify({ games }), 'utf8') > maximumPrivateWriteBytes) {
@@ -504,7 +504,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     requireGameSupport([...state.games?.games ?? [], ...games]);
     requireDotsHighLow([...state.games?.games ?? [], ...games], dotsHighLow);
     requireCategorySweeps([...state.games?.games ?? [], ...games], categorySweeps);
-    requireChurchyNames([...state.games?.games ?? [], ...games], churchyNames);
+    requireChurchieNames([...state.games?.games ?? [], ...games], churchieNames);
     requireSweepRules([...state.games?.games ?? [], ...games], sweepRules);
     requireGameHandicapRules([...state.games?.games ?? [], ...games], gameHandicaps);
     await this.requireDotsCalls(eventId, state, dotsCalls);
@@ -551,13 +551,13 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       if (game.kind === 'nines' && !ninesGroupMatches(game, state.round.groups)) throw new ApiError(400, 'INVALID_NINES_GROUP');
       if (game.kind === 'sixes' && !sixesGroupMatches(game, state.round.groups)) throw new ApiError(400, 'INVALID_SIXES_GROUP');
     }
-    const savedChurchy = state.games?.games.filter((game) => game.kind === 'churchy') ?? [];
-    const nextChurchy = games.filter((game) => game.kind === 'churchy');
-    if (!this.churchyEnabled() && !sameGameDefinitions(savedChurchy, nextChurchy)) {
+    const savedChurchie = state.games?.games.filter((game) => game.kind === 'churchy') ?? [];
+    const nextChurchie = games.filter((game) => game.kind === 'churchy');
+    if (!this.churchieEnabled() && !sameGameDefinitions(savedChurchie, nextChurchie)) {
       throw new ApiError(403, 'CHURCHY_DISABLED');
     }
-    for (const game of nextChurchy) {
-      const previous = savedChurchy.find((entry) => entry.id === game.id);
+    for (const game of nextChurchie) {
+      const previous = savedChurchie.find((entry) => entry.id === game.id);
       if (state.round.scoringStarted && (game.version === 3 || previous?.version === 3)
         && (!previous || !sameGameDefinitions([game], [previous]))) throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       if (!previous && state.games?.games.some((saved) => saved.id === game.id)) {
@@ -577,7 +577,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       }
     }
-    if (savedChurchy.some((previous) => !games.some((game) => game.id === previous.id && game.kind === 'churchy'))) {
+    if (savedChurchie.some((previous) => !games.some((game) => game.id === previous.id && game.kind === 'churchy'))) {
       throw new ApiError(409, 'CHURCHY_REMOVAL_NOT_SUPPORTED');
     }
     const competition = state.workspace.overallCompetition;
@@ -629,7 +629,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   }
 
   async receiveGames(identity: AccountIdentity | PublicScoreIdentity,
-    eventId: string, roundId: string, body: unknown, expected: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchyNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true) {
+    eventId: string, roundId: string, body: unknown, expected: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchieNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true) {
     await this.requireCalculationWriter(identity, eventId, roundId, gameCalculations);
     if (!isUuid(roundId) || !isUuid(requestId)) throw new ApiError(400, 'INVALID_REQUEST_ID');
     const state = await this.access(identity, eventId);
@@ -647,13 +647,13 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     // The final save validates the complete captured workspace and games again.
     const head = await optionalRow(this.table, eventId, gameConfigurationKey(roundId));
     // Today's live site sends every earlier flag, so clients that did not ask for Nines or Ball Drop 3 Net must enter this check too.
-    if ((!stringRules || !categorySweeps || !churchyNames || !sweepRules || !gameHandicaps || !wolfOrders || !dotsHighLow || !dotsRulesV3
+    if ((!stringRules || !categorySweeps || !churchieNames || !sweepRules || !gameHandicaps || !wolfOrders || !dotsHighLow || !dotsRulesV3
       || !clientSupportsAllNegotiatedGames()) && head) {
       const current = await readGameConfiguration(this.table, eventId, roundId,
         configuredGameRounds(state.event.gameRoundIds), { row: head });
       requireStringRules(current?.games ?? [], stringRules);
       requireCategorySweeps(current?.games ?? [], categorySweeps);
-      requireChurchyNames(current?.games ?? [], churchyNames);
+      requireChurchieNames(current?.games ?? [], churchieNames);
       requireSweepRules(current?.games ?? [], sweepRules);
       requireGameHandicapRules(current?.games ?? [], gameHandicaps);
       requireWolfOrders(current?.games ?? [], wolfOrders);
@@ -661,7 +661,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       requireGameSupport(current?.games ?? []);
       requireDotsHighLow(current?.games ?? [], dotsHighLow);
     }
-    if (isRecord(body) && isRoundGameDefinitions(body.games)) requireChurchyNames(body.games, churchyNames);
+    if (isRecord(body) && isRoundGameDefinitions(body.games)) requireChurchieNames(body.games, churchieNames);
     if (!sweepRules) requireSweepRulesInValue(body);
     if (!gameHandicaps) requireGameHandicapRulesInValue(body);
     requireWolfOrdersInValue(body, wolfOrders);
@@ -719,7 +719,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   }
 
   async write(identity: ScoreActor, eventId: string, roundId: string, playerId: string, holeNumber: number,
-    score: HoleScore, expectedEtag: string | null, requestId: string, inputRevision?: string | null, stringRules = true, dotsCalls = true, categorySweeps = true, churchyNames = true, sweepRules = true, dotCoexistence = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true): Promise<ScoreWriteResult> {
+    score: HoleScore, expectedEtag: string | null, requestId: string, inputRevision?: string | null, stringRules = true, dotsCalls = true, categorySweeps = true, churchieNames = true, sweepRules = true, dotCoexistence = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true): Promise<ScoreWriteResult> {
     if (!isUuid(requestId) || !isUuid(playerId) || !isHoleScore(score) || !Number.isSafeInteger(holeNumber)
       || expectedEtag !== null && !isEventRevision(expectedEtag)
       || inputRevision !== undefined && inputRevision !== null && !isUuid(inputRevision)) throw new ApiError(400, 'INVALID_SCORE_WRITE');
@@ -740,8 +740,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
     requireStringRules(state.games?.games ?? [], stringRules);
     requireCategorySweeps(state.games?.games ?? [], categorySweeps);
-    requireChurchyNames((state.games?.games ?? []).filter((game) =>
-      !state.testerLink || game.kind === 'churchy' && game.version === 1), churchyNames);
+    requireChurchieNames((state.games?.games ?? []).filter((game) =>
+      !state.testerLink || game.kind === 'churchy' && game.version === 1), churchieNames);
     requireSweepRules((state.games?.games ?? []).filter((game) => !state.testerLink
       || game.kind === 'churchy' && game.version === 1), sweepRules);
     if (!sweepRules) requireSweepRulesInValue(score);
@@ -927,12 +927,12 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         throw new ApiError(409, 'KP_CONTEXT_CHANGED');
       }
     }
-    if (!sameChurchySpecials(savedScore.churchy, before.score.churchy)) {
-      if (!this.churchyEnabled()) throw new ApiError(403, 'CHURCHY_DISABLED');
+    if (!sameChurchieSpecials(savedScore.churchy, before.score.churchy)) {
+      if (!this.churchieEnabled()) throw new ApiError(403, 'CHURCHY_DISABLED');
       const extras = savedScore.churchy;
       const game = state.games?.games.find((entry) => entry.kind === 'churchy' && entry.id === extras?.gameId);
       if (!extras || game?.kind !== 'churchy' || state.games?.etag !== extras.gameEtag
-        || !game.playerIds.includes(playerId) || !churchySpecialsMatchGame(extras, game)) {
+        || !game.playerIds.includes(playerId) || !churchieSpecialsMatchGame(extras, game)) {
         throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
       }
       const group = state.round.groups.find((entry) => entry.number === game.groupNumber);
@@ -981,7 +981,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     }
     for (const game of state.games?.games ?? []) {
       if (game.kind !== 'dots' && (game.kind !== 'churchy' || game.version !== 3)) continue;
-      if (game.kind === 'churchy' && !this.churchyEnabled()) continue;
+      if (game.kind === 'churchy' && !this.churchieEnabled()) continue;
       const previous = game.kind === 'dots' ? dotsRecordsFor(game, state.round.groups, cards)
         : churchyV3Records(game, state.round.groups, cards);
       const records = game.kind === 'dots' ? dotsRecordsFor(game, state.round.groups, nextCards)
@@ -1078,7 +1078,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       holes: card.holes.map((hole) => hole.number === holeNumber ? { ...hole, score } : hole) } : card);
     for (const game of state.games?.games ?? []) {
       if (game.kind !== 'dots' && (game.kind !== 'churchy' || game.version !== 3)) continue;
-      if (game.kind === 'churchy' && !this.churchyEnabled()) continue;
+      if (game.kind === 'churchy' && !this.churchieEnabled()) continue;
       const previous = game.kind === 'dots' ? dotsRecordsFor(game, state.round.groups, cards)
         : churchyV3Records(game, state.round.groups, cards);
       const records = game.kind === 'dots' ? dotsRecordsFor(game, state.round.groups, next)
@@ -1091,7 +1091,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   }
 
   async receiveGameScore(identity: ScoreActor, eventId: string, roundId: string, playerId: string, holeNumber: number,
-    body: unknown, expected: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchyNames = true, sweepRules = true, dotCoexistence = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true) {
+    body: unknown, expected: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchieNames = true, sweepRules = true, dotCoexistence = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true) {
     await this.requireCalculationWriter(identity, eventId, roundId, gameCalculations);
     requirePullyMurphyTargets(body, gameCalculations);
     if (!isUuid(requestId) || !isUuid(playerId) || !Number.isInteger(holeNumber)
@@ -1107,7 +1107,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
     requireStringRules(state.games?.games ?? [], stringRules);
     requireCategorySweeps(state.games?.games ?? [], categorySweeps);
-    requireChurchyNames(state.games?.games ?? [], churchyNames);
+    requireChurchieNames(state.games?.games ?? [], churchieNames);
     requireSweepRules(state.games?.games ?? [], sweepRules);
     requireGameHandicapRules(state.games?.games ?? [], gameHandicaps);
     if (!sweepRules) requireSweepRulesInValue(body);

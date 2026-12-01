@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { calculateGameResults } from '../../domain/stableford';
 import { matchGamesFixture } from '../../domain/match-games.test-support';
-import { churchyFixture } from '../../domain/churchy.test-support';
-import { churchyV3Fixture } from '../../domain/churchy-v3.test-support';
+import { churchieFixture } from '../../domain/churchie.test-support';
+import { churchieV3Fixture } from '../../domain/churchie-v3.test-support';
 import { calculateInternalGameResults } from '../../domain/internal-games';
 import type { RoundGameScoringContext } from '../../domain/game-declarations';
 import type { DotsGameDefinition } from '../../domain/dots';
@@ -149,8 +149,8 @@ describe('saved per-hole dot breakdown', () => {
   });
 
   it.each([1, 2, 3] as const)('supports Churchie v%i without exposing private audit identity', (version) => {
-    const f = churchyFixture();
-    const modern = churchyV3Fixture(18, 1, 'tee');
+    const f = churchieFixture();
+    const modern = churchieV3Fixture(18, 1, 'tee');
     const game = version === 3 ? modern.game : version === 2 ? { ...f.game, version: 2 as const,
       enabledSpecials: ['sandy', 'birdie', 'sweep'] as const } : f.game;
     const snapshot = version === 3 ? modern.snapshot : f.snapshot;
@@ -167,7 +167,7 @@ describe('saved per-hole dot breakdown', () => {
   });
 
   it('marks a failed Churchie v3 call that awarded the opponents, but not their own calls or a Walk', () => {
-    const modern = churchyV3Fixture(18, 1, 'tee');
+    const modern = churchieV3Fixture(18, 1, 'tee');
     const result = calculateGameResults([modern.game], modern.snapshot, modern.cards)[0];
     const [a, b, c] = modern.game.playerIds;
     if (!result?.churchy || !a || !b || !c) throw new Error('Missing fictional Churchie results');
@@ -184,8 +184,24 @@ describe('saved per-hole dot breakdown', () => {
       .toEqual(['Murphy · missed call', 'Paree', 'Walk']);
   });
 
+  it('shows saved Churchie Pully and Pully Murphy specials as Poley without changing their dots', () => {
+    const modern = churchieV3Fixture(18, 1, 'tee');
+    const result = calculateGameResults([modern.game], modern.snapshot, modern.cards)[0];
+    const [a, b, c] = modern.game.playerIds;
+    if (!result?.churchy || !a || !b || !c) throw new Error('Missing fictional Churchie results');
+    // Saved receipts keep the original Pully spelling; c's failed Pully Murphy went to a and b.
+    const specials = [
+      { special: 'Pully', playerId: a, outcome: 'made' as const, winners: [a, b], dots: 1 },
+      { special: 'Pully Murphy', playerId: c, outcome: 'made' as const, winners: [a, b], dots: 1 },
+    ];
+    const holes = result.churchy.holes.map((hole) => hole.number === 1 ? { ...hole, specials } : hole);
+    const game = { definition: modern.game, result: { ...result, churchy: { ...result.churchy, holes } } };
+    const entries = dotHoleBreakdown(game, a, 1, modern.cards).entries.filter((entry) => entry.lane === 'specials');
+    expect(entries.map((entry) => [entry.label, entry.dots])).toEqual([['Poley', 1], ['Poley Murphy · missed call', 1]]);
+  });
+
   it('names a Churchie v3 Long Drive Assassin Big Dick by pairing it with the saved Assassin award', () => {
-    const modern = churchyV3Fixture(18, 1, 'tee');
+    const modern = churchieV3Fixture(18, 1, 'tee');
     const rotating = rotatingHighLowFixture();
     const result = calculateGameResults([modern.game], modern.snapshot, modern.cards)[0];
     const template = rotating.result?.dots?.holes.find((hole) => hole.number === 1)?.awards[0];

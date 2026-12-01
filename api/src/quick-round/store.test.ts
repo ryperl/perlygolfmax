@@ -272,7 +272,7 @@ describe('public Quick round authority and persistence', () => {
     expect([...f.rows.keys()].some((key) => key.startsWith(`${f.id}|member:`))).toBe(false);
   });
 
-  it('accepts existing team/stroke/Churchy definitions through the shared engine and honors the Churchy kill switch', async () => {
+  it('accepts existing team/stroke/Churchie definitions through the shared engine and honors the Churchie kill switch', async () => {
     const f = await fixture();
     await f.quick.create(f.id, f.input);
     const games: readonly RoundGameDefinition[] = [

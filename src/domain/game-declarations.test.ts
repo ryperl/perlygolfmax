@@ -92,7 +92,7 @@ describe('saved game declaration merging', () => {
     expect(nassauContextFromScores(old)).toBeNull();
   });
 
-  it('requires explicit new-kind capabilities while retaining old API baseline and Churchy flag behavior', () => {
+  it('requires explicit new-kind capabilities while retaining old API baseline and Churchie flag behavior', () => {
     for (const kind of ['stroke-play', 'wolf', 'nassau', 'match-play'] as const) {
       expect(supportsRoundGame({}, kind)).toBe(false);
       expect(supportsRoundGame({ supportedGameKinds: [kind] }, kind)).toBe(true);

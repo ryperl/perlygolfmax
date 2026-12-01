@@ -60,7 +60,7 @@ describe('Sixes and 3s game setup', () => {
     await user.click(within(setup).getByLabelText('High/Low Sweep'));
     await user.selectOptions(screen.getByLabelText('Score basis'), 'net');
     await user.selectOptions(screen.getByLabelText('Net handicap rule'), 'group-low-v1');
-    await user.type(within(setup).getByLabelText('Stake per point (USD)'), '.50');
+    await user.type(within(setup).getByLabelText('Stake per point ($)'), '.50');
     await user.click(screen.getByRole('button', { name: 'Save game' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ kind: 'sixes', version: 1, name: '3s', rotationHoles: 3,
       orderMode: 'approach', highLowSweep: true, basis: 'net', handicapRule: 'group-low-v1', groupNumber: 2,

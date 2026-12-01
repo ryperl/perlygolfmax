@@ -1,12 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { churchyFixture } from '../../domain/churchy.test-support';
+import { churchieFixture } from '../../domain/churchie.test-support';
 import { DotPointsCell } from './DotPointsCell';
 
 describe('existing dot cell details', () => {
   it('opens on the unchanged value, shows saved breakdown and closes with Escape restoring focus', () => {
-    const f = churchyFixture(), round = f.round(), card = f.cards[0];
+    const f = churchieFixture(), round = f.round(), card = f.cards[0];
     if (!card) throw new Error('Missing fictional card');
     const props = { game: { definition: f.game, result: round.games?.results[0] }, card, number: 1, text: 0, description: '0',
       players: f.cards };
@@ -23,7 +23,7 @@ describe('existing dot cell details', () => {
   });
 
   it('updates an open view from fresh data, distinguishes missing totals, and dismisses outside or on navigation', () => {
-    const f = churchyFixture(), card = f.cards[0];
+    const f = churchieFixture(), card = f.cards[0];
     if (!card) throw new Error('Missing fictional card');
     const props = { game: { definition: f.game, result: f.round().games?.results[0] }, card, number: 1, text: 0, description: '0',
       players: f.cards };
@@ -96,7 +96,7 @@ describe('existing dot cell details', () => {
 
 /** A complete fictional Churchie hole-1 cell for golfer 1. */
 function openableProps() {
-  const f = churchyFixture();
+  const f = churchieFixture();
   const card = f.cards[0];
   if (!card) throw new Error('Missing fictional card');
   const game = { definition: f.game, result: f.round().games?.results[0] };

@@ -151,7 +151,7 @@ for (const scenario of ['rotating-v3-tee', 'rotating-v3-approach', 'rotating-v3-
   });
 }
 
-test('Pully Murphy uses an explicit touch checkbox and saved personal gross score, retaining the call through raw correction', async ({ page }, testInfo) => {
+test('Poley Murphy uses an explicit touch checkbox and saved personal gross score, retaining the call through raw correction', async ({ page }, testInfo) => {
   const fixture = await openDotsFixture(page, testInfo, 'pully-targets');
   try {
     await page.setViewportSize({ width: 390, height: 900 });
@@ -159,7 +159,7 @@ test('Pully Murphy uses an explicit touch checkbox and saved personal gross scor
     for (const input of await form.locator('input[inputmode="numeric"]').all()) await input.fill('4');
     await form.getByRole('button', { name: 'Dots for Fictional golfer 1 · Fictional current Dots', exact: true }).click();
     const dialog = form.getByRole('dialog');
-    const called = dialog.getByRole('checkbox', { name: 'Pully Murphy called · Fictional golfer 1', exact: true });
+    const called = dialog.getByRole('checkbox', { name: 'Poley Murphy called · Fictional golfer 1', exact: true });
     await called.focus();
     await called.press('Space');
     await expect(called).toBeChecked();
@@ -183,7 +183,7 @@ test('Pully Murphy uses an explicit touch checkbox and saved personal gross scor
   } finally { await fixture.close(); }
 });
 
-test('same-source dot choices reject Chippy/Pully and Seve/KP/Long Drive while allowing Seve/Blue Plate/Gorilla', async ({ page }, testInfo) => {
+test('same-source dot choices reject Chippy/Poley and Seve/KP/Long Drive while allowing Seve/Blue Plate/Gorilla', async ({ page }, testInfo) => {
   const fixture = await openDotsFixture(page, testInfo, 'coexistence');
   try {
     await page.setViewportSize({ width: 320, height: 900 });
@@ -192,7 +192,7 @@ test('same-source dot choices reject Chippy/Pully and Seve/KP/Long Drive while a
     await form.getByRole('button', { name: 'Dots for Fictional golfer 1 · Fictional current Dots', exact: true }).click();
     const dialog = form.getByRole('dialog', { name: 'Dots · Fictional golfer 1', exact: true });
     await dialog.getByRole('checkbox', { name: 'Chippy for Fictional golfer 1', exact: true }).check();
-    await expect(dialog.getByRole('checkbox', { name: 'Pully for Fictional golfer 1', exact: true })).toBeDisabled();
+    await expect(dialog.getByRole('checkbox', { name: 'Poley for Fictional golfer 1', exact: true })).toBeDisabled();
     await dialog.getByRole('checkbox', { name: 'Chippy for Fictional golfer 1', exact: true }).uncheck();
     await dialog.getByRole('checkbox', { name: 'Seve for Fictional golfer 1', exact: true }).check();
     await expect(dialog.getByRole('checkbox', { name: 'Gorilla for Fictional golfer 1', exact: true })).toBeEnabled();
@@ -250,7 +250,7 @@ test('a changed score cannot leave its saved Hogan invalid and partial-save repa
     await form.getByRole('button', { name: 'Dots for Fictional golfer 1 · Fictional current Dots', exact: true }).click();
     await expect(dialog.getByRole('checkbox', { name: 'Hogan for Fictional golfer 1', exact: true })).toBeChecked();
     await expect(dialog.getByRole('checkbox', { name: 'Hogan for Fictional golfer 1', exact: true })).toBeEnabled();
-    await expect(dialog.getByRole('checkbox', { name: 'Pully for Fictional golfer 1', exact: true })).toBeDisabled();
+    await expect(dialog.getByRole('checkbox', { name: 'Poley for Fictional golfer 1', exact: true })).toBeDisabled();
     await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect(page.getByText(/Review all entries|Check every intended entry|Nothing sent/).first()).toBeVisible();
@@ -487,7 +487,7 @@ test('ordinary Dots shares called Paree/Murphy UX, birdie targets and presses wi
     await increase.click(); await increase.click(); await expect(increase).toBeDisabled();
     await dialog.getByRole('checkbox', { name: 'Paree called · Fictional golfer 2', exact: true }).check();
     await dialog.getByRole('button', { name: 'Increase Sandy for Fictional golfer 2', exact: true }).click();
-    await dialog.getByRole('checkbox', { name: 'Pully for Fictional golfer 2', exact: true }).check();
+    await dialog.getByRole('checkbox', { name: 'Poley for Fictional golfer 2', exact: true }).check();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     fixture.pauseNextFailure();
@@ -542,10 +542,10 @@ for (const count of [1, 2, 3] as const) {
       await expect(editor.getByRole('option', { name: 'Link to earned Wolf', exact: true })).toHaveJSProperty('disabled', true);
       await editor.getByLabel('Sandy', { exact: true }).check();
       if (count === 1) {
-        await expect(editor.getByLabel('USD per dot difference', { exact: true })).toHaveCount(0);
+        await expect(editor.getByLabel('$ per dot difference', { exact: true })).toHaveCount(0);
         await expect(editor).toContainText('Solo stats only');
       } else {
-        await editor.getByLabel('USD per dot difference', { exact: true }).fill('.50');
+        await editor.getByLabel('$ per dot difference', { exact: true }).fill('.50');
       }
       await editor.getByRole('button', { name: 'Save game', exact: true }).click();
       await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
@@ -572,7 +572,7 @@ for (const count of [1, 2, 3] as const) {
         await expect(settlement.getByText('Rate and settlement method', { exact: true })).toHaveCount(0);
       } else {
         await expect(settlement.locator('.internal-settlement-list > li').first().locator('summary'))
-          .toContainText(count === 2 ? 'Due USD 0.50' : 'Due USD 1.00');
+          .toContainText(count === 2 ? 'Due $0.50' : 'Due $1.00');
       }
       for (const theme of ['light', 'dark']) {
         await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.style.fontSize = '125%'; }, theme);
@@ -751,7 +751,7 @@ for (const rotationHoles of [3, 6] as const) {
       await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
       await editor.getByRole('combobox', { name: 'Dots mode', exact: true }).selectOption(`rotating-${String(rotationHoles)}`);
       await editor.getByLabel('Sandy', { exact: true }).check();
-      await editor.getByLabel('USD per dot difference', { exact: true }).fill('.50');
+      await editor.getByLabel('$ per dot difference', { exact: true }).fill('.50');
       await editor.getByRole('button', { name: 'Save game', exact: true }).click();
       await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
       expect(fixture.counters().configurations[0]?.find((game) => game.kind === 'dots')).toMatchObject({
@@ -842,9 +842,9 @@ test('per-golfer special choices prevent hard conflicts but allow Walk with a wa
     await dialog.getByRole('checkbox', { name: 'Walk for Fictional golfer 1', exact: true }).check();
     await expect(dialog.getByRole('note')).toContainText('This combination is allowed.');
     await dialog.getByRole('checkbox', { name: 'Hogan for Fictional golfer 1', exact: true }).uncheck();
-    await dialog.getByRole('checkbox', { name: 'Pully for Fictional golfer 1', exact: true }).check();
+    await dialog.getByRole('checkbox', { name: 'Poley for Fictional golfer 1', exact: true }).check();
     await expect(dialog.getByRole('checkbox', { name: 'Dime for Fictional golfer 1', exact: true })).toBeDisabled();
-    await expect(dialog.getByRole('checkbox', { name: 'SuperDime for Fictional golfer 1', exact: true })).toBeDisabled();
+    await expect(dialog.getByRole('checkbox', { name: 'Super Dime for Fictional golfer 1', exact: true })).toBeDisabled();
     expect(fixture.counters().writes).toBe(0);
   } finally { await fixture.close(); }
 });
@@ -864,7 +864,7 @@ for (const [theme, mode] of [['light', 'individual'], ['dark', 'fixed']] as cons
       await expect(editor.locator('option[value="skins"]')).toHaveCount(0);
       await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
       await editor.getByRole('combobox', { name: 'Dots mode', exact: true }).selectOption(mode);
-      await editor.getByLabel('USD per dot difference', { exact: true }).fill('.50');
+      await editor.getByLabel('$ per dot difference', { exact: true }).fill('.50');
       await editor.getByLabel('Sandy', { exact: true }).check();
       await editor.getByLabel('Paree', { exact: true }).check();
       await expect(editor.getByLabel('Sweep · Automatic', { exact: true })).toBeDisabled();
@@ -935,10 +935,10 @@ for (const [theme, mode] of [['light', 'individual'], ['dark', 'fixed']] as cons
       const settlement = page.getByRole('region', { name: 'Group 1 Dots internal settlement', exact: true });
       await expect(settlement).toContainText('Provisional settlement · Not paid');
       await expect(settlement.locator('.internal-settlement-list > li').filter({ has: page.getByText('Fictional golfer 1', { exact: true }) }).locator('summary'))
-        .toContainText(mode === 'individual' ? 'Due USD 6.50' : 'Due USD 3.00');
+        .toContainText(mode === 'individual' ? 'Due $6.50' : 'Due $3.00');
       await expect(settlement.getByText('Rate and settlement method').locator('..')).not.toHaveAttribute('open', '');
       await settlement.getByText('Rate and settlement method').click();
-      await expect(settlement).toContainText(mode === 'individual' ? 'Total to settle: USD 6.50' : 'Total to settle: USD 6.00');
+      await expect(settlement).toContainText(mode === 'individual' ? 'Total to settle: $6.50' : 'Total to settle: $6.00');
       await expect(results.getByText('Saved award explanations and score evidence', { exact: true })).toHaveCount(0);
       for (const record of failed?.score.dots ?? []) for (const player of record.players) for (const call of player.calls) {
         await expect(results).not.toContainText(call.id);
@@ -981,7 +981,7 @@ test('linked earned Wolf and Dots retain separate ledgers and one individual set
     const settlement = page.getByRole('region', { name: 'Group 1 Fictional earned Wolf + Fictional linked specials internal settlement', exact: true });
     await expect(settlement).toHaveCount(1);
     await expect(settlement.locator('.internal-settlement-list > li').filter({ has: page.getByText('Fictional golfer 1', { exact: true }) }).locator('summary'))
-      .toContainText('Due USD 22.50');
+      .toContainText('Due $22.50');
     expect(fixture.read().internalSettlements).toHaveLength(1);
     expect(fixture.read().internalSettlements?.[0]?.gameIds).toHaveLength(2);
     await page.getByRole('button', { name: 'Leaderboard', exact: true }).click();
@@ -991,7 +991,7 @@ test('linked earned Wolf and Dots retain separate ledgers and one individual set
     await expect(leaderboardGame).toHaveValue(/^combined:/);
     const combined = leaderboard.getByRole('list', { name: 'Combined standings', exact: true });
     await expect(combined.locator(':scope > li')).toHaveCount(4);
-    await expect(combined.locator(':scope > li').first()).toContainText('Due USD 22.50');
+    await expect(combined.locator(':scope > li').first()).toContainText('Due $22.50');
     await narrowControls(page, leaderboard);
     if (testInfo.project.name === 'iphone-16-pro-webkit') await leaderboard.screenshot({ path: 'coverage/mobile-combined-leaderboard.png' });
     expect(fixture.counters().pageErrors).toEqual([]);

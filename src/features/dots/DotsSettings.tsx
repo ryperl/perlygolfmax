@@ -258,7 +258,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
           if (other >= 0) { ids[other] = id; ids[index] = event.target.value; onChange({ dotsPlayers: ids }); }
         }}>{group?.playerIds.map((playerId) => <option key={playerId} value={playerId}>
           {players.find((player) => player.playerId === playerId)?.displayName ?? 'Golfer unavailable'}</option>)}</select></label>)}
-      <label className="dots-stake">USD per dot difference<span className="dots-stake-field"><span aria-hidden="true">$</span><input aria-label="USD per dot difference" inputMode="decimal" value={draft.stake ?? ''}
+      <label className="dots-stake">$ per dot difference<span className="dots-stake-field"><span aria-hidden="true">$</span><input aria-label="$ per dot difference" inputMode="decimal" value={draft.stake ?? ''}
         onChange={(event) => { onChange({ stake: event.target.value }); }} /></span></label>
       <small>Blank or 0: points only. Enter dollars, e.g. .50.</small>
     </>}
@@ -294,7 +294,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
         : 'Tee flip: first + second versus third + fourth.'}</p>}
       <p>{draft.dotsHighLow ? `${rule === 'group-low-v1' ? 'Off lowest golfer' : 'Full Course Handicap'} · Net High/Low${updated ? ' + automatic High/Low Sweep' : ''}`
         : 'Specials-only sharing; no High/Low contest.'} · Special scores stay gross.</p>
-      <p>{rate === null ? 'Check the USD rate before saving.' : rate === 0 ? 'Points only · No money configured.'
+      <p>{rate === null ? 'Check the dollar rate before saving.' : rate === 0 ? 'Points only · No money configured.'
         : `${formatMoney(rate, 'USD')} per dot difference · Planned settlement, not paid.`}</p>
       <details><summary>Selected special dots ({specials.length})</summary>
         <p>{specials.map((special) => `${special.kind === 'sweep' && manualSweep ? 'Manual Sweep'

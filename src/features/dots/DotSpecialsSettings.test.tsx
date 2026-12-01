@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createLocalDotPresetStore } from '../../client/dot-presets';
 import type { DotPresetStore } from '../../client/dot-presets';
-import { defaultChurchySpecialSelections } from '../../domain/churchy';
+import { defaultChurchieSpecialSelections } from '../../domain/churchie';
 import { dotsSpecialCatalog } from '../../domain/dots';
 import type { DotsSpecialSelection } from '../../domain/dots';
 import { DotSpecialsSettings } from './DotSpecialsSettings';
@@ -55,14 +55,14 @@ describe('shared specials setup and presets', () => {
     expect(screen.queryByLabelText('Category Sweep')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Sweep · Automatic')).not.toBeChecked();
     expect(onChange).not.toHaveBeenCalled();
-    view.rerender(<DotSpecialsSettings mode="linked" specials={specials} context="churcie" onChange={onChange} />);
+    view.rerender(<DotSpecialsSettings mode="linked" specials={specials} context="churchie" onChange={onChange} />);
     expect(screen.queryByText(/Category sweep: the same golfer/)).not.toBeInTheDocument();
     view.rerender(<DotSpecialsSettings mode="individual" specials={specials.slice(0, 1)} onChange={onChange} />);
     expect(screen.queryByText(/Category sweep: the same golfer/)).not.toBeInTheDocument();
   });
   it('aliases only canonical Dime as Sticky in Churchie and retains custom units while selecting all compatible specials', () => {
     const onChange = vi.fn<DotSpecialsSettingsProps['onChange']>();
-    render(<Editor mode="linked" context="churcie" supportedKinds={allKinds} onChange={onChange} />);
+    render(<Editor mode="linked" context="churchie" supportedKinds={allKinds} onChange={onChange} />);
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('Dime')).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Sticky'));
@@ -80,7 +80,7 @@ describe('shared specials setup and presets', () => {
 
   it('copies the explicitly applied preset without implicit changes or live bindings', () => {
     const onChange = vi.fn<DotSpecialsSettingsProps['onChange']>();
-    render(<Editor mode="linked" context="churcie" supportedKinds={allKinds} onChange={onChange} />);
+    render(<Editor mode="linked" context="churchie" supportedKinds={allKinds} onChange={onChange} />);
     fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:churcie-default' } });
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Sandy units')).toHaveValue(7);
@@ -92,13 +92,13 @@ describe('shared specials setup and presets', () => {
     expect(screen.getByLabelText('KP units')).toHaveValue(1);
     expect(screen.getByLabelText('Blue Plate units')).toHaveValue(1);
     const first = onChange.mock.lastCall?.[0];
-    expect(first).toEqual(defaultChurchySpecialSelections);
-    expect(first).not.toBe(defaultChurchySpecialSelections);
-    expect(first?.[0]).not.toBe(defaultChurchySpecialSelections[0]);
+    expect(first).toEqual(defaultChurchieSpecialSelections);
+    expect(first).not.toBe(defaultChurchieSpecialSelections);
+    expect(first?.[0]).not.toBe(defaultChurchieSpecialSelections[0]);
     fireEvent.change(screen.getByLabelText('Eagle units'), { target: { value: '9' } });
-    expect(defaultChurchySpecialSelections.find((entry) => entry.kind === 'eagle')?.units).toBe(4);
+    expect(defaultChurchieSpecialSelections.find((entry) => entry.kind === 'eagle')?.units).toBe(4);
     fireEvent.click(screen.getByRole('button', { name: 'Apply preset' }));
-    expect(onChange.mock.lastCall?.[0]).toEqual(defaultChurchySpecialSelections);
+    expect(onChange.mock.lastCall?.[0]).toEqual(defaultChurchieSpecialSelections);
     expect(onChange.mock.lastCall?.[0]).not.toBe(first);
     fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:dots-common' } });
     expect(screen.getByLabelText('Eagle units')).toHaveValue(4);

@@ -52,7 +52,7 @@ describe('round leaderboard', () => {
     const rows = [...board.children];
     expect(rows).toHaveLength(4);
     expect(rows[0]).toHaveTextContent('Fictional golfer 1');
-    expect(rows[0]).toHaveTextContent(/Due USD\s+2.00/);
+    expect(rows[0]).toHaveTextContent(/Due \$2.00/);
     expect(rows[0]).toHaveTextContent('Wolf 0 + Dots 2');
     expect(rows[0]).toHaveTextContent('Wolf 16/18');
     expect(screen.getAllByLabelText('Tied position 1')).toHaveLength(2);

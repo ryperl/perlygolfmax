@@ -35,11 +35,11 @@ function calculatedLabel(special: CatalogSpecial): string {
   return special.label;
 }
 
-// Rounds saved before String rules version 2 count exact gross par only, and BirdyString does not
+// Rounds saved before String rules version 2 count exact gross par only, and Birdie String does not
 // replace String. The saved totals follow those rules, so the help must too.
 const legacyStringDescriptions: Partial<Record<CatalogSpecial['kind'], string>> = {
   string: 'Third consecutive personal gross exact par, and every subsequent exact-par hole. '
-    + 'This saved round uses the original String rule: birdies break the run and BirdyString does not replace it.',
+    + 'This saved round uses the original String rule: birdies break the run and Birdie String does not replace it.',
   'birdy-string': 'Third consecutive personal gross birdie or better, and every subsequent qualifying hole. '
     + 'This saved round awards it alongside String rather than replacing String.',
 };
@@ -99,7 +99,7 @@ export function DotsGameDescription({
   readonly linkedToNines?: boolean;
   /** Sixes or 3s, when linked to that game: teammates are its current partners and it owns the money. */
   readonly linkedSixesName?: string;
-  /** The saved round predates String rules version 2: exact par only, no BirdyString replacement. */
+  /** The saved round predates String rules version 2: exact par only, no Birdie String replacement. */
   readonly legacyString?: boolean;
   /** False when the saved round predates automatic Category Sweep, so none is awarded. */
   readonly categorySweeps?: boolean;

@@ -38,10 +38,10 @@ describe('event skins purse source editor and winnings', () => {
     if (!pool) throw new Error('Missing fictional pool.');
     fireEvent.click(within(pool).getByText('Fictional Event Skins · calculated'));
     expect(within(pool).getByText(/fractional cents unallocated/)).toBeVisible();
-    expect(within(pool).getByText(/Unallocated: USD 0.02/)).toBeVisible();
-    expect(within(pool).getByText(/Current per-skin share: USD 33.33/)).toBeVisible();
+    expect(within(pool).getByText(/Unallocated: \$0.02/)).toBeVisible();
+    expect(within(pool).getByText(/Current per-skin share: \$33.33/)).toBeVisible();
     expect(within(pool).getByText(/Remaining potential awards: 0 pending holes/)).toBeVisible();
-    expect(screen.getByRole('table')).toHaveTextContent('USD 99.99');
+    expect(screen.getByRole('table')).toHaveTextContent('$99.99');
   });
   it('offers no event skins source on an unsupported/disabled API, and selecting it does not carry over an arbitrary existing amount', () => {
     const value = fixture();

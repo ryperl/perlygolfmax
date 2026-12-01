@@ -104,8 +104,8 @@ test('event skins explicit setup, per-round saved wins, exact pot and readonly a
     await expect(page.getByText(/Purse settings saved\./)).toBeVisible();
     const pool = page.getByText('Fictional Event Skins · calculated', { exact: true });
     await pool.click();
-    await expect(page.getByText(/Unallocated: USD\s+0.02/)).toBeVisible();
-    await expect(page.getByRole('table')).toContainText(/USD\s+99.99/);
+    await expect(page.getByText(/Unallocated: \$0.02/)).toBeVisible();
+    await expect(page.getByRole('table')).toContainText(/\$99.99/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await page.getByRole('button', { name: 'Public read-only', exact: true }).click();

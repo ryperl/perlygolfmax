@@ -37,9 +37,9 @@ describe('lazy public winnings breakdown', () => {
     const table = within(await screen.findByRole('table', { name: 'Allocated winnings by pool' }));
     expect(table.getByRole('columnheader', { name: 'Award / detail' })).toBeVisible();
     expect(table.getByRole('rowheader', { name: /Hole 1 · 1 ft 0 in/ })).toBeVisible();
-    expect(table.getByRole('row', { name: /Hole 1 · 1 ft 0 in/ })).toHaveTextContent(/USD\s+0\.40/);
-    expect(table.getByRole('row', { name: /Hole 7 · 2 ft 0 in/ })).toHaveTextContent(/USD\s+0\.60/);
-    expect(table.getByRole('row', { name: /Pool subtotal/ })).toHaveTextContent(/USD\s+1\.00/);
+    expect(table.getByRole('row', { name: /Hole 1 · 1 ft 0 in/ })).toHaveTextContent(/\$0\.40/);
+    expect(table.getByRole('row', { name: /Hole 7 · 2 ft 0 in/ })).toHaveTextContent(/\$0\.60/);
+    expect(table.getByRole('row', { name: /Pool subtotal/ })).toHaveTextContent(/\$1\.00/);
   });
   it('keeps known zero winnings explicit without an empty details table', async () => {
     const value = fictionalPurse();
@@ -69,7 +69,7 @@ describe('lazy public winnings breakdown', () => {
     expect(dialog.getByRole('heading', { level: 2 })).toHaveFocus();
     const table = within(await dialog.findByRole('table', { name: 'Allocated winnings by pool' }));
     expect(table.getByRole('columnheader', { name: 'Won' })).toBeVisible();
-    expect(table.getByRole('row', { name: /Place 1/ })).toHaveTextContent(/USD\s+1\.00/);
+    expect(table.getByRole('row', { name: /Place 1/ })).toHaveTextContent(/\$1\.00/);
     expect(table.queryByText('Pool subtotal')).not.toBeInTheDocument();
     expect(dialog.getByText(/Newer winnings are shown/)).toBeVisible();
     expect(load).toHaveBeenCalledWith(first.playerId, expect.any(AbortSignal));

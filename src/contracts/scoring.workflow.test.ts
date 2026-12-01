@@ -11,21 +11,21 @@ import { EventChangedError } from '../client/events';
 import { summarizeGross } from '../domain/scoring';
 import { stablefordPoints } from '../domain/stableford';
 import type { RoundGameDefinition } from '../domain/games';
-import type { ChurchyGameDefinitionV2 } from '../domain/churchy';
-import { emptyChurchySpecials } from '../domain/churchy';
+import type { ChurchieGameDefinitionV2 } from '../domain/churchie';
+import { emptyChurchieSpecials } from '../domain/churchie';
 
 describe('owner scoring client/handler/storage workflow', () => {
-  it('acknowledges raw-only v2 Churchy saves and their immutable retries when a peer save conflicts', async () => {
+  it('acknowledges raw-only v2 Churchie saves and their immutable retries when a peer save conflicts', async () => {
     const stored = await scoringFixture();
-    const game: ChurchyGameDefinitionV2 = { id: identifier(710), name: 'Churchy Game', kind: 'churchy',
+    const game: ChurchieGameDefinitionV2 = { id: identifier(710), name: 'Churchy Game', kind: 'churchy',
       version: 2, basis: 'net', groupNumber: 1, playerIds: stored.input.playerIds, currency: 'USD',
       amountPerDotMinor: 50, enabledSpecials: ['sticky'] };
     const configured = await stored.scores.saveGames(creator, event.id, stored.roundId, [game], null, identifier(810));
-    const empty = emptyChurchySpecials(game, configured.round.games?.configuration.etag ?? '');
+    const empty = emptyChurchieSpecials(game, configured.round.games?.configuration.etag ?? '');
     if (empty.version !== 2) throw new Error('Expected fictional v2 specials');
-    const churchy = { ...empty, sticky: true, otherDots: 2 };
+    const churchie = { ...empty, sticky: true, otherDots: 2 };
     const saved = await stored.scores.write(creator, event.id, stored.roundId, stored.playerId, 1,
-      { kind: 'strokes', strokes: 4, churchy }, null, identifier(811));
+      { kind: 'strokes', strokes: 4, churchy: churchie }, null, identifier(811));
     const api = { scores: stored.scores, verify: vi.fn().mockResolvedValue(creator),
       limiter: { check: vi.fn().mockResolvedValue(undefined) } };
     const context = new InvocationContext({ invocationId: 'fictional-churchy-v2-workflow', logHandler: () => undefined });
@@ -44,7 +44,7 @@ describe('owner scoring client/handler/storage workflow', () => {
     const etag = saved.round.cards.find((card) => card.playerId === stored.playerId)?.etag ?? null;
     const first = await client.save(event.id, stored.roundId, stored.playerId, 1,
       { kind: 'strokes', strokes: 5 }, etag, identifier(812), signal);
-    expect(first.change.after).toEqual({ kind: 'strokes', strokes: 5, churchy });
+    expect(first.change.after).toEqual({ kind: 'strokes', strokes: 5, churchy: churchie });
     const peerId = stored.input.playerIds[1];
     if (!peerId) throw new Error('Expected fictional peer');
     await expect(client.save(event.id, stored.roundId, peerId, 1,
@@ -55,7 +55,7 @@ describe('owner scoring client/handler/storage workflow', () => {
     expect(replay.round.cards.find((card) => card.playerId === peerId)?.etag).toBeNull();
     const peer = await client.save(event.id, stored.roundId, peerId, 1,
       { kind: 'strokes', strokes: 4 }, null, identifier(814), signal);
-    expect(peer.round.cards.find((card) => card.playerId === stored.playerId)?.holes[0]?.score.churchy).toEqual(churchy);
+    expect(peer.round.cards.find((card) => card.playerId === stored.playerId)?.holes[0]?.score.churchy).toEqual(churchie);
     expect((await stored.scores.history(creator, event.id, stored.roundId, stored.playerId)).changes).toHaveLength(2);
   });
   it.each([1, 2, 3, 4] as const)('persists audited dispositions and game results for %i golfers without granting nonowner access', async (count) => {

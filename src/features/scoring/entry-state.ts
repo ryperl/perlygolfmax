@@ -1,12 +1,12 @@
 import { parseScoreEntry, scoreEntryText } from '../../contracts/scoring';
 import type { HoleScore, RoundScores, ScoreChange, Scorecard } from '../../domain/scoring';
-import type { ChurchySpecials } from '../../domain/churchy';
+import type { ChurchieSpecials } from '../../domain/churchie';
 import type { KpEntry } from '../../domain/kp';
 import type { NassauHoleRecord } from '../../domain/nassau';
 import type { WolfHoleRecord } from '../../domain/wolf';
 import type { DotsHoleRecord } from '../../domain/dots';
 import type { SixesHoleRecord } from '../../domain/sixes';
-import type { ChurchyCountTexts } from '../churchy';
+import type { ChurchieCountTexts } from '../churchie';
 
 export interface HoleDraft {
   readonly nassau?: readonly NassauHoleRecord[];
@@ -16,8 +16,8 @@ export interface HoleDraft {
   readonly sixes?: readonly SixesHoleRecord[];
   readonly kp?: KpEntry | null;
   readonly rawEdited?: true;
-  readonly churchy?: ChurchySpecials;
-  readonly churchyCounts?: ChurchyCountTexts;
+  readonly churchie?: ChurchieSpecials;
+  readonly churchieCounts?: ChurchieCountTexts;
   readonly text: string;
   readonly baseEtag: string | null;
   readonly status: 'draft' | 'saving' | 'failed' | 'conflict';
@@ -44,8 +44,8 @@ export function cardFor(round: RoundScores, playerId: string): Scorecard {
 export function editedDraft(text: string, card: Scorecard, previous?: HoleDraft, rawEdited = true): HoleDraft {
   return {
     text, baseEtag: previous ? previous.baseEtag : card.etag,
-    ...(previous?.churchy ? { churchy: previous.churchy } : {}),
-    ...(previous?.churchyCounts ? { churchyCounts: previous.churchyCounts } : {}),
+    ...(previous?.churchie ? { churchie: previous.churchie } : {}),
+    ...(previous?.churchieCounts ? { churchieCounts: previous.churchieCounts } : {}),
     ...(previous?.kp !== undefined ? { kp: previous.kp } : {}),
     ...(previous?.nassau ? { nassau: previous.nassau } : {}),
     ...(previous?.wolf ? { wolf: previous.wolf } : {}),
@@ -62,8 +62,8 @@ export function editedDraft(text: string, card: Scorecard, previous?: HoleDraft,
 export function conflictedDraft(score: HoleScore, card: Scorecard, refreshVersion: number, previous?: HoleDraft, acknowledged?: ScoreChange): HoleDraft {
   return {
     text: previous?.text ?? scoreEntryText(score), baseEtag: previous ? previous.baseEtag : card.etag,
-    ...(previous?.churchy ?? score.churchy ? { churchy: previous?.churchy ?? score.churchy } : {}),
-    ...(previous?.churchyCounts ? { churchyCounts: previous.churchyCounts } : {}),
+    ...(previous?.churchie ?? score.churchy ? { churchie: previous?.churchie ?? score.churchy } : {}),
+    ...(previous?.churchieCounts ? { churchieCounts: previous.churchieCounts } : {}),
     ...(previous?.kp !== undefined ? { kp: previous.kp } : score.kp !== undefined ? { kp: score.kp } : {}),
     ...(previous?.nassau ? { nassau: previous.nassau } : {}),
     ...(previous?.wolf ? { wolf: previous.wolf } : {}),
@@ -85,11 +85,11 @@ export function scoreLabel(score: HoleScore): string {
   }
 }
 
-export function entryScore(text: string, churchy?: ChurchySpecials, kp?: KpEntry | null,
+export function entryScore(text: string, churchie?: ChurchieSpecials, kp?: KpEntry | null,
   nassau?: readonly NassauHoleRecord[], wolf?: readonly WolfHoleRecord[], dots?: readonly DotsHoleRecord[],
   sixes?: readonly SixesHoleRecord[]): HoleScore | null {
   const score = parseScoreEntry(text);
-  return score ? { ...score, ...(churchy ? { churchy } : {}), ...(kp !== undefined ? { kp } : {}),
+  return score ? { ...score, ...(churchie ? { churchy: churchie } : {}), ...(kp !== undefined ? { kp } : {}),
     ...(nassau ? { nassau } : {}), ...(wolf ? { wolf } : {}), ...(dots ? { dots } : {}),
     ...(sixes ? { sixes } : {}) } : null;
 }

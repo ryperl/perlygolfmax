@@ -22,9 +22,9 @@ import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole 
 import type { HoleDraft } from './entry-state';
 import { planGroup, saveGroupEntries } from './save-group';
 import './scoring.css';
-import type { ChurchySpecials } from '../../domain/churchy';
-import { churchySpecialsMatchGame } from '../../domain/churchy';
-import type { ChurchyCountTexts } from '../churchy';
+import type { ChurchieSpecials } from '../../domain/churchie';
+import { churchieSpecialsMatchGame } from '../../domain/churchie';
+import type { ChurchieCountTexts } from '../churchie';
 import { savedGrossProgress } from './saved-gross-progress';
 import type { KpEntry, KpSelection } from '../../domain/kp';
 import { calculateKp } from '../../domain/kp';
@@ -113,7 +113,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
   const localPlayerScores = round?.cards.map((card) => {
     const local = hole && drafts.get(entryKey(card.playerId, hole.number));
     return { playerId: card.playerId, score: !hole ? undefined : local
-      ? entryScore(local.text, local.churchy, local.kp, local.nassau, local.wolf, local.dots) ?? undefined
+      ? entryScore(local.text, local.churchie, local.kp, local.nassau, local.wolf, local.dots) ?? undefined
       : savedHole(card, hole.number) };
   });
   const resolvedGroup = group?.number;
@@ -154,23 +154,23 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     const previous = currentDrafts.current.get(key);
     const saved = savedHole(card, hole.number);
     update(key, editedDraft(text, card, previous ?? (saved.churchy
-      ? { text: scoreEntryText(saved), baseEtag: card.etag, status: 'draft', churchy: saved.churchy } : undefined)));
+      ? { text: scoreEntryText(saved), baseEtag: card.etag, status: 'draft', churchie: saved.churchy } : undefined)));
     setNotice(null);
   }
-  function editDots(playerId: string, churchy: ChurchySpecials, counts?: ChurchyCountTexts) {
+  function editDots(playerId: string, churchie: ChurchieSpecials, counts?: ChurchieCountTexts) {
     if (!round || !hole || round.churchyEnabled !== true || busy || saving.current || !canEditGroup) return;
-    const game = round.games?.configuration.games.find((entry) => entry.kind === 'churchy' && entry.id === churchy.gameId
+    const game = round.games?.configuration.games.find((entry) => entry.kind === 'churchy' && entry.id === churchie.gameId
       && entry.groupNumber === group.number && entry.playerIds.includes(playerId));
     if (game?.kind !== 'churchy' || game.version !== 1 && !round.churchyRulesVersions?.includes(game.version)
-      || (churchy.version === 3 ? game.version !== 3 || churchy.number !== hole.number
-        : !churchySpecialsMatchGame(churchy, game))) return;
+      || (churchie.version === 3 ? game.version !== 3 || churchie.number !== hole.number
+        : !churchieSpecialsMatchGame(churchie, game))) return;
     const card = cardFor(round, playerId);
     const key = entryKey(playerId, hole.number);
     const previous = currentDrafts.current.get(key);
-    if (churchy.version === 3 && !churchy.rotation && churchy.contests.length === 0
-      && !churchy.players.some((player) => player.calls.length > 0 || Object.values(player.counts).some((count) => count !== 0))
+    if (churchie.version === 3 && !churchie.rotation && churchie.contests.length === 0
+      && !churchie.players.some((player) => player.calls.length > 0 || Object.values(player.counts).some((count) => count !== 0))
       && savedHole(card, hole.number).churchy === undefined) {
-      const { churchy: discarded, churchyCounts: discardedCounts, ...rest } = editedDraft(
+      const { churchie: discarded, churchieCounts: discardedCounts, ...rest } = editedDraft(
         previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false);
       void discarded;
       void discardedCounts;
@@ -182,8 +182,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     }
     if (currentDrafts.current.size === 0) draftAccess.current = scoreAccessKey(round);
     pauseForEdit();
-    update(key, { ...editedDraft(previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false), churchy,
-      ...(counts ? { churchyCounts: counts } : {}) });
+    update(key, { ...editedDraft(previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false), churchie: churchie,
+      ...(counts ? { churchieCounts: counts } : {}) });
     setNotice(null);
   }
   function editKp(playerId: string, kp: KpEntry | null) {
@@ -250,9 +250,9 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       ? scoreEntryText(savedHole(currentCard, hole.number)) : local.text,
       baseEtag: currentCard.etag, status: 'draft', mustWrite: true,
       ...(local.rawEdited ? { rawEdited: true } : {}),
-      ...(local.churchy ? { churchy: local.churchy.version === 3 ? { ...local.churchy, gameEtag: gameEtag ?? local.churchy.gameEtag }
-        : local.churchy } : {}), ...(local.kp !== undefined ? { kp: local.kp } : {}),
-      ...(local.churchyCounts ? { churchyCounts: local.churchyCounts } : {}),
+      ...(local.churchie ? { churchie: local.churchie.version === 3 ? { ...local.churchie, gameEtag: gameEtag ?? local.churchie.gameEtag }
+        : local.churchie } : {}), ...(local.kp !== undefined ? { kp: local.kp } : {}),
+      ...(local.churchieCounts ? { churchieCounts: local.churchieCounts } : {}),
       ...(local.nassau ? { nassau: local.nassau.map((record) => ({ ...record, gameEtag: gameEtag ?? record.gameEtag })) } : {}),
       ...(local.dots ? { dots: local.dots.map((record) => ({ ...record, gameEtag: gameEtag ?? record.gameEtag })) } : {}),
       ...(local.sixes ? { sixes: local.sixes.map((record) => ({ ...record, gameEtag: gameEtag ?? record.gameEtag })) } : {}),
@@ -265,7 +265,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     if (!value) return null;
     for (const [key, local] of currentDrafts.current) {
       const playerId = key.slice(0, key.lastIndexOf(':'));
-      const score = entryScore(local.text, local.churchy, local.kp, local.nassau, local.wolf, local.dots);
+      const score = entryScore(local.text, local.churchie, local.kp, local.nassau, local.wolf, local.dots);
       const card = cardFor(value, playerId);
       if (score && local.status !== 'conflict' && !local.attempt?.sent && card.etag !== local.baseEtag) {
         update(key, conflictedDraft(score, card, refreshVersion, local));
@@ -297,7 +297,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       for (const playerId of plan.conflicts) {
         const key = entryKey(playerId, hole.number);
         const local = currentDrafts.current.get(key);
-        const score = local && entryScore(local.text, local.churchy, local.kp, local.nassau, local.wolf, local.dots);
+        const score = local && entryScore(local.text, local.churchie, local.kp, local.nassau, local.wolf, local.dots);
         if (local && score && local.status !== 'conflict') update(key, conflictedDraft(score, cardFor(round, playerId), refreshVersion, local));
       }
       setNotice({ kind: 'attention', message: 'Nothing sent. Refresh saved round and review each conflict before saving this group.' });
@@ -353,7 +353,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
   }
   function selectGroup(number: number) {
     if (busy || [...currentDrafts.current.values()].some((draft) =>
-      draft.churchy !== undefined || draft.kp !== undefined || draft.nassau !== undefined || draft.wolf !== undefined || draft.dots !== undefined)) {
+      draft.churchie !== undefined || draft.kp !== undefined || draft.nassau !== undefined || draft.wolf !== undefined || draft.dots !== undefined)) {
       setNotice({ kind: 'attention', message: 'Save or discard all unsaved scores and dots before changing groups.' });
       return;
     }
@@ -448,7 +448,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           disabled={busy || !canEditGroup || drafts.get(entryKey(group.playerIds[0], hole.number))?.status === 'conflict'}
           onNassauChange={(records) => { editMatch({ nassau: records }); }}
           onSpecialDotsChange={(records) => { editMatch({ dots: records }); }}
-          onChurchyChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
+          onChurchieChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
           onWolfChange={(records) => { editMatch({ wolf: records }); }} />}
         playerGameControls={(playerId) => group.playerIds[0] && <RoundGameHoleControls round={round} groupNumber={group.number}
           playerScores={localPlayerScores}
@@ -459,7 +459,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           disabled={busy || !canEditGroup || drafts.get(entryKey(group.playerIds[0], hole.number))?.status === 'conflict'}
           onNassauChange={(records) => { editMatch({ nassau: records }); }}
           onSpecialDotsChange={(records) => { editMatch({ dots: records }); }}
-          onChurchyChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
+          onChurchieChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
           onWolfChange={(records) => { editMatch({ wolf: records }); }} />}
         gameControls={group.playerIds[0] && <RoundGameHoleControls round={round} groupNumber={group.number} holeNumber={hole.number} placement="other"
           playerScores={localPlayerScores}
@@ -468,27 +468,27 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           disabled={busy || !canEditGroup || drafts.get(entryKey(group.playerIds[0], hole.number))?.status === 'conflict'}
           onNassauChange={(records) => { editMatch({ nassau: records }); }}
           onSpecialDotsChange={(records) => { editMatch({ dots: records }); }}
-          onChurchyChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
+          onChurchieChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
           onWolfChange={(records) => { editMatch({ wolf: records }); }} />}
         kpEligible={round.kpEnabled === true && calculateKp(round).status !== 'unavailable' && hole.par === 3}
         kpClosed={round.kp?.status === 'closed'}
         onKpEdit={editKp}
-        churchy={round.churchyEnabled === true ? round.games?.configuration.games.find((game) =>
+        churchie={round.churchyEnabled === true ? round.games?.configuration.games.find((game) =>
           game.kind === 'churchy' && game.groupNumber === group.number && group.playerIds.length === 4
           && game.playerIds.every((id) => group.playerIds.includes(id))) : undefined}
         gameEtag={round.games?.configuration.etag ?? null}
         onDotsEdit={editDots}
-        churchyV2Supported={round.churchyRulesVersions?.includes(2) === true}
+        churchieV2Supported={round.churchyRulesVersions?.includes(2) === true}
         rows={group.playerIds.map((playerId) => {
           const card = cardFor(round, playerId);
           const local = drafts.get(entryKey(playerId, hole.number));
           const personal = scorecardTee(round, playerId);
           const playerHole = scorecardHoles(round, playerId).find((item) => item.number === hole.number);
           const courseHandicap = round.courseHandicaps?.find((entry) => entry.playerId === playerId);
-          const churchyGame = round.churchyEnabled === true ? round.games?.configuration.games.find((game) =>
+          const churchieGame = round.churchyEnabled === true ? round.games?.configuration.games.find((game) =>
             game.kind === 'churchy' && game.groupNumber === group.number && game.playerIds.includes(playerId)) : undefined;
-          const churchyPlayer = churchyGame ? round.games?.results.find((result) =>
-            result.gameId === churchyGame.id)?.players.find((player) => player.playerId === playerId) : undefined;
+          const churchiePlayer = churchieGame ? round.games?.results.find((result) =>
+            result.gameId === churchieGame.id)?.players.find((player) => player.playerId === playerId) : undefined;
           const groupLowGame = round.games?.configuration.games.some((game) =>
             game.kind === 'dots' ? game.groupNumber === group.number && game.highLow?.handicapRule === 'group-low-v1'
             : game.basis === 'net' && game.handicapRule === 'group-low-v1'
@@ -506,8 +506,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
                   .find((player) => player.playerId === playerId)?.holes.find((entry) => entry.number === hole.number)?.strokesReceived ?? null })),
             grossProgress: savedGrossProgress(card, scorecardHoles(round, playerId)),
             ...(groupLowGame ? { strokesOff: typeof relative === 'number' ? relative : null }
-              : churchyPlayer && churchyGame?.kind === 'churchy' && churchyGame.handicapRule === undefined
-                ? { strokesOff: churchyPlayer.playingHandicap } : {}),
+              : churchiePlayer && churchieGame?.kind === 'churchy' && churchieGame.handicapRule === undefined
+                ? { strokesOff: churchiePlayer.playingHandicap } : {}),
             ...(courseHandicap ? { courseHandicap } : {}),
             ...(playerHole ? { hole: playerHole } : {}),
             ...((round.playerTees?.length ?? 0) > 0 ? {
@@ -521,7 +521,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
         onGroupChange={selectGroup}
         onHoleChange={(number) => {
           if ([...currentDrafts.current.values()].some((draft) =>
-            draft.churchy !== undefined || draft.kp !== undefined || draft.nassau !== undefined || draft.wolf !== undefined || draft.dots !== undefined)) {
+            draft.churchie !== undefined || draft.kp !== undefined || draft.nassau !== undefined || draft.wolf !== undefined || draft.dots !== undefined)) {
             setNotice({ kind: 'attention', message: 'Save or discard unsaved scores and game choices before changing holes.' });
           }
           else { setHoleNumber(number); setNotice(null); }

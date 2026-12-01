@@ -207,9 +207,9 @@ describe('separate Dots hole declarations', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: `Walk for ${first}` }));
     expect(screen.getByRole('note')).toHaveTextContent('This combination is allowed.');
     expect(onChange.mock.lastCall?.[0].players.find((player) => player.playerId === f.ids[0])?.counts).toMatchObject({ hogan: 1, walk: 1 });
-    fireEvent.click(screen.getByRole('checkbox', { name: `Pully for ${first}` }));
+    fireEvent.click(screen.getByRole('checkbox', { name: `Poley for ${first}` }));
     expect(screen.getByRole('checkbox', { name: `Dime for ${first}` })).toBeDisabled();
-    expect(screen.getByRole('checkbox', { name: `SuperDime for ${first}` })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: `Super Dime for ${first}` })).toBeDisabled();
   });
 
   it('requires an explicit clear before replacing an acknowledged Dime, staging both changes without a separate save', () => {
@@ -225,10 +225,10 @@ describe('separate Dots hole declarations', () => {
         onChange={(record) => { setDraft(record); onChange(record); }} />;
     }
     render(<Editor />);
-    expect(screen.getByRole('checkbox', { name: `SuperDime for ${name}` })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: `Super Dime for ${name}` })).toBeDisabled();
     fireEvent.click(screen.getByRole('checkbox', { name: `Dime for ${name}` }));
-    expect(screen.getByRole('checkbox', { name: `SuperDime for ${name}` })).toBeEnabled();
-    fireEvent.click(screen.getByRole('checkbox', { name: `SuperDime for ${name}` }));
+    expect(screen.getByRole('checkbox', { name: `Super Dime for ${name}` })).toBeEnabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: `Super Dime for ${name}` }));
     expect(onChange.mock.lastCall?.[0].players[0]?.counts).toEqual({ 'super-dime': 1 });
     expect(saved.players[0]?.counts.dime).toBe(1);
     expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument();
@@ -252,13 +252,13 @@ describe('separate Dots hole declarations', () => {
     expect(screen.queryByText(/Thief/)).not.toBeInTheDocument();
   });
 
-  it('replaces Dime with SuperDime, preserves other golfers and explicitly distinguishes pending contests from no qualifier', () => {
+  it('replaces Dime with Super Dime, preserves other golfers and explicitly distinguishes pending contests from no qualifier', () => {
     const { Editor, onChange, f, ids } = editor();
     render(<Editor />);
     for (const card of f.cards.slice(0, 2)) fireEvent.click(screen.getByText(`${card.displayName} · Specials and calls`));
     fireEvent.change(screen.getByLabelText(`Sandy count · ${f.cards[1]?.displayName ?? ''}`), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText(`Dime count · ${f.cards[0]?.displayName ?? ''}`), { target: { value: '1' } });
-    fireEvent.change(screen.getByLabelText(`SuperDime count · ${f.cards[0]?.displayName ?? ''}`), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(`Super Dime count · ${f.cards[0]?.displayName ?? ''}`), { target: { value: '1' } });
     expect(onChange.mock.lastCall?.[0].players.find((player) => player.playerId === ids[0])?.counts).toEqual({ 'super-dime': 1 });
     expect(onChange.mock.lastCall?.[0].players.find((player) => player.playerId === ids[1])?.counts.sandy).toBe(1);
     expect(screen.getByLabelText('KP result')).toHaveValue('');
@@ -316,9 +316,9 @@ describe('separate Dots hole declarations', () => {
       ] };
       const { name, Editor, lastRecord } = golferEditor(saved);
       render(<Editor />);
-      fireEvent.click(screen.getByRole('checkbox', { name: `SuperDime for ${name}` }));
+      fireEvent.click(screen.getByRole('checkbox', { name: `Super Dime for ${name}` }));
       expect(lastRecord()?.players[0]).toEqual({ playerId: first, counts: { sandy: 1, 'super-dime': 1 }, calls: [] });
-      fireEvent.click(screen.getByRole('checkbox', { name: `SuperDime for ${name}` }));
+      fireEvent.click(screen.getByRole('checkbox', { name: `Super Dime for ${name}` }));
       expect(lastRecord()?.players).toEqual(saved.players);
     });
 

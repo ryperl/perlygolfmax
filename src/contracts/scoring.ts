@@ -30,13 +30,13 @@ import { calculateInternalSettlements } from '../domain/internal-games.js';
 import { calculateStrokeGameResults } from '../domain/stroke-games.js';
 import { isNinesResult } from './nines.js';
 import { sameJsonValue } from './round-context.js';
-import { isChurchySpecials } from './churchy.js';
+import { isChurchieSpecials } from './churchie.js';
 import { isRoundDifferentials } from './round-differential.js';
-import { calculateChurchyResults, churchySpecialsMatchGame } from '../domain/churchy.js';
+import { calculateChurchieResults, churchieSpecialsMatchGame } from '../domain/churchie.js';
 import { isKpConfiguration, isKpEntry } from './kp.js';
 import { purseCurrencies } from '../domain/purse.js';
 import { restoreLeanRoundGames } from './lean-round-scores.js';
-import { hasCustomChurchyName } from './churchy-names.js';
+import { hasCustomChurchieName } from './churchie-names.js';
 
 export function isScoreActor(value: unknown): value is ScoreActor {
   return isPublicScoreIdentity(value) || isEventTesterIdentity(value) || isRecord(value) && !Object.hasOwn(value, 'kind')
@@ -64,7 +64,7 @@ function isReviewWarnings(value: unknown): boolean {
 
 export function isHoleScore(value: unknown): value is HoleScore {
   if (!isRecord(value)) return false;
-  if (value.churchy !== undefined && !isChurchySpecials(value.churchy)) return false;
+  if (value.churchy !== undefined && !isChurchieSpecials(value.churchy)) return false;
   if (value.kp !== undefined && !isKpEntry(value.kp)) return false;
   if (value.nassau !== undefined && (!Array.isArray(value.nassau) || !value.nassau.every(isNassauHoleRecord)
     || new Set(value.nassau.map((record) => record.gameId)).size !== value.nassau.length)) return false;
@@ -405,7 +405,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
       }
     }
     if (!sixesRecordsOnAnchorCards(cards, value.games.configuration.games, groups)) return false;
-    if (value.churchyCustomNames !== true && value.games.configuration.games.some(hasCustomChurchyName)) return false;
+    if (value.churchyCustomNames !== true && value.games.configuration.games.some(hasCustomChurchieName)) return false;
     if (value.games.configuration.games.some((game) => game.kind === 'dots' && game.sweepRule !== undefined
       || game.kind === 'wolf' && game.highLowSweep !== undefined) && value.sweepRulesVersion !== 2) return false;
     for (const card of cards) {
@@ -415,7 +415,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
         const game = value.games.configuration.games.find((entry) => entry.id === extras.gameId);
         if (extras.version !== 2 && extras.version !== 3
           && !(game?.kind === 'churchy' && game.version !== 1)) continue;
-        if (game?.kind !== 'churchy' || !churchySpecialsMatchGame(extras, game)
+        if (game?.kind !== 'churchy' || !churchieSpecialsMatchGame(extras, game)
           || !game.playerIds.includes(card.playerId)
           || extras.version === 3 && (game.version !== 3 || extras.number !== hole.number
             || groups.find((group) => group.number === game.groupNumber)?.playerIds[0] !== card.playerId)
@@ -439,7 +439,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
       }
       if (game.kind === 'churchy') {
         const group: unknown = value.groups.find((entry: unknown) => isRecord(entry) && entry.number === game.groupNumber);
-        const expected = calculateChurchyResults(game, cards.map((card) => {
+        const expected = calculateChurchieResults(game, cards.map((card) => {
           const published = courseHandicaps?.find((entry) => entry.playerId === card.playerId);
           return { playerId: card.playerId, displayName: card.displayName, layout: playerLayouts.get(card.playerId) ?? layout,
             handicap: !(playerAllocations.get(card.playerId) ?? value.teeStrokeAllocation)

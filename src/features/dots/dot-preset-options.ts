@@ -1,4 +1,4 @@
-import { defaultChurchySpecialSelections } from '../../domain/churchy';
+import { defaultChurchieSpecialSelections } from '../../domain/churchie';
 import { dotsSpecialCatalog } from '../../domain/dots';
 import type { DotsGameDefinition, DotsSpecialKind, DotsSpecialSelection } from '../../domain/dots';
 import type { DotPreset } from '../../client/dot-presets';
@@ -9,7 +9,7 @@ export const legacyDotsSpecialKinds: readonly DotsSpecialKind[] = dotsSpecialCat
 export const builtInDotPresets: readonly DotPreset[] = [
   { id: 'dots-common', name: 'Dots common', specials: dotsSpecialCatalog
     .map((special) => ({ kind: special.kind, units: special.defaultUnits })) },
-  { id: 'churcie-default', name: 'Churchie familiar', specials: defaultChurchySpecialSelections
+  { id: 'churcie-default', name: 'Churchie familiar', specials: defaultChurchieSpecialSelections
     .map((special) => ({ ...special })) },
 ];
 
@@ -18,9 +18,9 @@ export const dotSpecialModeCompatible = (kind: DotsSpecialKind, mode: DotsGameDe
 
 export function allDotSelections(
   specials: readonly DotsSpecialSelection[], mode: DotsGameDefinition['mode'], supportedKinds: readonly DotsSpecialKind[],
-  context: 'dots' | 'churcie', manualSweep = false,
+  context: 'dots' | 'churchie', manualSweep = false,
 ): readonly DotsSpecialSelection[] {
-  const defaults = context === 'churcie' ? new Map(defaultChurchySpecialSelections.map((special) => [special.kind, special.units])) : undefined;
+  const defaults = context === 'churchie' ? new Map(defaultChurchieSpecialSelections.map((special) => [special.kind, special.units])) : undefined;
   return [...specials.map((special) => ({ ...special })), ...dotsSpecialCatalog.filter((special) =>
     supportedKinds.includes(special.kind) && dotSpecialModeCompatible(special.kind, mode, manualSweep)
       && !specials.some((entry) => entry.kind === special.kind)).map((special) => ({
@@ -28,7 +28,7 @@ export function allDotSelections(
   }))];
 }
 
-export function dotSpecialLabel(kind: DotsSpecialKind, context: 'dots' | 'churcie'): string {
-  return context === 'churcie' && kind === 'dime' ? 'Sticky'
+export function dotSpecialLabel(kind: DotsSpecialKind, context: 'dots' | 'churchie'): string {
+  return context === 'churchie' && kind === 'dime' ? 'Sticky'
     : dotsSpecialCatalog.find((special) => special.kind === kind)?.label ?? kind;
 }

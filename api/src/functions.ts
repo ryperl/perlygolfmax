@@ -3,7 +3,7 @@ import { TableClient } from '@azure/data-tables';
 import { DefaultAzureCredential } from '@azure/identity';
 import { readSettings } from './config.js';
 import { withGameNegotiation } from './game-negotiation.js';
-import { churchyEnabled } from './churchy/config.js';
+import { churchieEnabled } from './churchie/config.js';
 import { createHandler } from './events/handlers.js';
 import type { EventApi } from './events/handlers.js';
 import { TableEventStore } from './events/store.js';
@@ -54,7 +54,7 @@ function resolveApi(): RuntimeApi {
   const courses = new TableCourseCatalog(table, manager);
   const players = new TablePlayerCatalog(table, manager);
   const workspace = new TableWorkspaceStore(table, courses, players, manager);
-  const scores = new TableScoreStore(table, workspace, () => churchyEnabled(process.env));
+  const scores = new TableScoreStore(table, workspace, () => churchieEnabled(process.env));
   api = {
     verify: createIdentityVerifier(settings),
     store: new TableEventStore(table),

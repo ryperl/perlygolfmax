@@ -66,14 +66,14 @@ describe('shared match game setup and presentation', () => {
     fireEvent.change(screen.getByLabelText('Game type'), { target: { value: 'match-play' } });
     expect(screen.getByRole('region', { name: 'Match Play setup' })).toBeVisible();
     expect(screen.getByText('One match and stake over the saved 9- or 18-hole playing circuit. Ties push; no carry.')).toBeVisible();
-    expect(screen.queryByLabelText('Front stake per side · USD $')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Back stake per side · USD $')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Front stake per side · $')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Back stake per side · $')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Playing group'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Golfer'), { target: { value: f.cards[0]?.playerId } });
     fireEvent.change(screen.getByLabelText('Opponent'), { target: { value: f.cards[1]?.playerId } });
     expect(screen.getByText('Fictional golfer 1 vs Fictional golfer 2', { exact: true })).toBeVisible();
     expect(screen.queryByLabelText(/Side .* name/)).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Match stake per side · USD $'), { target: { value: '1.01' } });
+    fireEvent.change(screen.getByLabelText('Match stake per side · $'), { target: { value: '1.01' } });
     fireEvent.click(screen.getByLabelText('Automatic two-down presses'));
     fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
     await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
@@ -94,7 +94,7 @@ describe('shared match game setup and presentation', () => {
       games: { configuration: { eventId: round.eventId, roundId: round.roundId, etag: 'match-v1', games: [game] }, results: [] } }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit Fictional Match Play' }));
     expect(screen.getByLabelText('Game type')).toBeDisabled();
-    expect(screen.getByLabelText('Match stake per side · USD $')).toHaveValue('0.00');
+    expect(screen.getByLabelText('Match stake per side · $')).toHaveValue('0.00');
     expect(buildGame({ ...draftFromGame(game), nassauStakes: ['1', '0', '1'] }, round.cards.map((card) => card.playerId))).toBeNull();
   });
 
@@ -113,7 +113,7 @@ describe('shared match game setup and presentation', () => {
     expect(within(screen.getByLabelText('Game')).getByRole('option', { name: /Match Play/ })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Fictional Match Play match positions' })).toBeVisible();
     expect(screen.queryByRole('row', { name: /Match Play points/ })).not.toBeInTheDocument();
-    expect(screen.queryByText('Planned net settlement · USD')).not.toBeInTheDocument();
+    expect(screen.queryByText('Planned net settlement')).not.toBeInTheDocument();
   });
 
   it('retains explicit Wolf order, capability checks, peer definitions and stable save identity on unconfirmed retries', async () => {

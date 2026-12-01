@@ -252,9 +252,9 @@ describe('separate internal game setup and capability boundaries', () => {
     expect(buildGame({ ...draft, stake: 'invalid' }, ids)).toBeNull();
   });
 
-  it('uses dollars for Churchy setup without changing saved minor-unit semantics', () => {
+  it('uses dollars for Churchie setup without changing saved minor-unit semantics', () => {
     const { ids } = dotsFixture();
-    const draft = { ...setGameKind(newGameDraft(), 'churchy', 4), churchyGroup: 1, churchyPlayers: ids, amountPerDotMinor: '.50' };
+    const draft = { ...setGameKind(newGameDraft(), 'churchy', 4), churchieGroup: 1, churchiePlayers: ids, amountPerDotMinor: '.50' };
     const game = buildGame(draft, ids);
     expect(game).toMatchObject({ amountPerDotMinor: 50 });
     if (!game) throw new Error('Missing fictional game');
@@ -273,7 +273,7 @@ describe('separate internal game setup and capability boundaries', () => {
         onSave={vi.fn()} onCancel={vi.fn()} supportedGameKinds={round.supportedGameKinds} wolfV2Supported />;
     }
     render(<Editor />);
-    expect(screen.getByLabelText('USD per dot difference')).toHaveValue('1.00');
+    expect(screen.getByLabelText('$ per dot difference')).toHaveValue('1.00');
     expect(screen.queryByLabelText('Game format')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Score basis')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Handicap allowance (%)')).not.toBeInTheDocument();
@@ -281,8 +281,8 @@ describe('separate internal game setup and capability boundaries', () => {
     expect(screen.getByLabelText('Eagle units')).toHaveValue(5);
     fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'linked' } });
     fireEvent.change(screen.getByLabelText('Linked game'), { target: { value: wolf.id } });
-    expect(screen.queryByLabelText('USD per dot difference')).not.toBeInTheDocument();
-    expect(screen.getByText(/Shared rate: USD\s+0.50 per dot difference/)).toBeVisible();
+    expect(screen.queryByLabelText('$ per dot difference')).not.toBeInTheDocument();
+    expect(screen.getByText(/Shared rate: \$0.50 per dot difference/)).toBeVisible();
     expect(screen.queryByLabelText(/Thief/)).not.toBeInTheDocument();
   });
 
@@ -302,7 +302,7 @@ describe('separate internal game setup and capability boundaries', () => {
     expect(screen.queryByRole('button', { name: `Edit ${f.skins.name}` })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: `Edit ${game.name}` }));
     expect(screen.getByLabelText('Game type')).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('USD per dot difference'), { target: { value: '.50' } });
+    fireEvent.change(screen.getByLabelText('$ per dot difference'), { target: { value: '.50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
     await screen.findByText(/Save is not confirmed/);
     expect(onSave.mock.calls[0]?.[0]).toEqual([f.skins, { ...game, stakeMinor: 50 }]);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dotsAutomaticWriteConflicts, dotsCallResult, dotsDeclarationWriteIssues } from './dots.js';
 import type { DotsCall } from './dots.js';
 import type { HoleScore } from './scoring.js';
-import { churchyV3Fixture } from './churchy-v3.test-support.js';
+import { churchieV3Fixture } from './churchie-v3.test-support.js';
 import { calculateGameResults } from './stableford.js';
 import { murphyRoundScores } from './murphy-transport.js';
 import { publishedCourseHandicaps } from './playing-handicaps.js';
@@ -25,12 +25,12 @@ describe('explicit score-derived Churchie Paree', () => {
     for (const result of ['pending', 'success', 'failure'] as const) {
       expect(dotsCallResult({ id: call.id, kind: 'paree', result }, strokes(5), 4)).toBe(result);
     }
-    const f = churchyV3Fixture(9);
+    const f = churchieV3Fixture(9);
     expect(f.round().games?.results[0]?.churchy?.awards?.filter((award) => award.kind === 'paree')).toEqual([]);
   });
 
   it('uses captured personal gross par, credits configured units per repeated call and current team, never the default tee or net', () => {
-    const f = churchyV3Fixture(9), anchor = f.ids[0], source = f.ids[1];
+    const f = churchieV3Fixture(9), anchor = f.ids[0], source = f.ids[1];
     if (!anchor || !source) throw new Error('Missing fictional golfers');
     const snapshot = { ...f.snapshot, playerTees: [{ playerId: source, profile: { ...f.snapshot.teeProfile,
       holes: f.snapshot.teeProfile.holes.map((hole) => hole.number === 1 ? { ...hole, par: 5 } : hole) } }] };
@@ -59,7 +59,7 @@ describe('explicit score-derived Churchie Paree', () => {
   });
 
   it('rejects newly failed same-source claims on a raw peer correction while leaving other sources independent', () => {
-    const f = churchyV3Fixture(9), source = f.ids[1], peer = f.ids[0];
+    const f = churchieV3Fixture(9), source = f.ids[1], peer = f.ids[0];
     if (!source || !peer) throw new Error('Missing fictional golfers');
     const player = { playerId: source, counts: { sandy: 1 }, calls: [call] };
     expect(dotsDeclarationWriteIssues(player, { score: strokes(5), par: 4 }).conflicts)

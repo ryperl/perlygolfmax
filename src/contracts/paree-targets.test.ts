@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { DotsCall } from '../domain/dots.js';
 import type { ScoreChange } from '../domain/scoring.js';
-import { churchyV3Fixture } from '../domain/churchy-v3.test-support.js';
+import { churchieV3Fixture } from '../domain/churchie-v3.test-support.js';
 import { murphyRoundScores, murphyScoreChange } from '../domain/murphy-transport.js';
-import { isChurchySpecials } from './churchy.js';
+import { isChurchieSpecials } from './churchie.js';
 import { isDotsHoleRecord } from './dots.js';
 import { decodeRoundScores, isRoundScores, isScoreChange } from './scoring.js';
 import { leanRoundScores, leanScoreWriteResult } from './lean-round-scores.js';
 
 function fixture() {
-  const f = churchyV3Fixture(9), anchor = f.ids[0];
+  const f = churchieV3Fixture(9), anchor = f.ids[0];
   if (!anchor) throw new Error('Missing fictional golfer');
   const paree: DotsCall = { id: '00000000-0000-4000-8000-000000000920', kind: 'paree', result: 'pending', pareeTarget: 'par' };
   const murphy: DotsCall = { id: '00000000-0000-4000-8000-000000000921', kind: 'murphy', result: 'pending', murphyTarget: 'birdie' };
@@ -26,15 +26,15 @@ function fixture() {
 describe('Paree strict contracts and independent compatibility', () => {
   it('accepts canonical pending par markers in Churchie v3 and ordinary Dots, never manual marked results', () => {
     const f = fixture();
-    expect(isChurchySpecials(f.extras)).toBe(true);
+    expect(isChurchieSpecials(f.extras)).toBe(true);
     for (const patch of [{ result: 'success' }, { result: 'failure' }, { pareeTarget: 'birdie' },
       { pareeTarget: null }, { kind: 'murphy' }, { kind: 'pully-murphy' }, { murphyTarget: 'par' }, { murphyPresses: 1 }]) {
-      expect(isChurchySpecials({ ...f.extras, players: [{ ...f.extras.players[0],
+      expect(isChurchieSpecials({ ...f.extras, players: [{ ...f.extras.players[0],
         calls: [{ ...f.paree, ...patch }] }] })).toBe(false);
     }
     expect(isDotsHoleRecord(Object.fromEntries(Object.entries(f.extras).filter(([key]) => key !== 'version')))).toBe(true);
-    expect(isChurchySpecials({ ...f.extras, version: 2 })).toBe(false);
-    expect(isChurchySpecials({ ...f.extras, version: 1 })).toBe(false);
+    expect(isChurchieSpecials({ ...f.extras, version: 2 })).toBe(false);
+    expect(isChurchieSpecials({ ...f.extras, version: 1 })).toBe(false);
     expect(isRoundScores({ ...f.round, churchyPareeTargets: false })).toBe(false);
     expect(isRoundScores({ ...f.round, churchyEnabled: false, churchyPareeTargets: true })).toBe(false);
   });

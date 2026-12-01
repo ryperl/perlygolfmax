@@ -93,7 +93,7 @@ test('public purse is compact, course-filtered and refreshed through one minimal
     const details = dialog.getByRole('table', { name: 'Allocated winnings by pool' });
     await expect(details.getByRole('columnheader')).toHaveText(['Award / detail', 'Won']);
     await expect(details.locator('.purse-award-pool')).toHaveCount(2);
-    await expect(details.getByRole('row', { name: /Designated award/ })).toContainText(/USD\s+1.01/);
+    await expect(details.getByRole('row', { name: /Designated award/ })).toContainText(/\$1.01/);
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });

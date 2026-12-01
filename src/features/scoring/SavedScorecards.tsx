@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { RoundScores } from '../../domain/scoring';
 import { writablePlayerIds } from './score-access';
 import { visibleGames } from '../../domain/games';
-import { ChurchyResults } from '../churchy';
+import { ChurchieResults } from '../churchie';
 import { DotsResults } from '../dots';
 import { RoundDifferentials } from '../differentials';
 import { gameDisplayName, gameScoringLabel } from '../games';
@@ -107,7 +107,7 @@ export function SavedScorecards({ round, groupNumber, busy, onGroupChange, onEnt
         game?.result?.players.some((player) => group.playerIds.includes(player.playerId) && player.status === 'in-progress' && player.totalPoints !== null)) &&
         <p className="scorecard-incomplete">{game ? '* Incomplete total.' : '* Incomplete recorded total.'}</p>}
     </>}
-    {game?.definition.kind === 'churchy' && <ChurchyResults game={game.definition} result={game.result} />}
+    {game?.definition.kind === 'churchy' && <ChurchieResults game={game.definition} result={game.result} />}
     {game?.definition.kind === 'dots' && <DotsResults game={game.definition} result={game.result?.dots}
       stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion} />}
   </section>;

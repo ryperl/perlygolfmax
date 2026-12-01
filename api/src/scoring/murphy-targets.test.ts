@@ -7,7 +7,7 @@ import { dotsHighLowRoundScores } from '../../../src/contracts/dots-high-low-rul
 import { dotsRulesV3RoundScores } from '../../../src/contracts/dots-rules-v3.js';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import type { ChurchyGameDefinitionV3, ChurchySpecialsV3 } from '../../../src/domain/churchy.js';
+import type { ChurchieGameDefinitionV3, ChurchieSpecialsV3 } from '../../../src/domain/churchie.js';
 import type { DotsPlayerDeclaration } from '../../../src/domain/dots.js';
 import type { HoleScore, RoundScores } from '../../../src/domain/scoring.js';
 import { murphyRoundScores } from '../../../src/domain/murphy-transport.js';
@@ -39,7 +39,7 @@ async function fixture() {
   }
   const workspace = await f.workspace.get(creator, event.id);
   await f.workspace.refreshIndices(creator, event.id, f.roundId, identifier(26014), workspace.etag);
-  const game: ChurchyGameDefinitionV3 = { id: identifier(26000), name: 'Churchie', kind: 'churchy', version: 3,
+  const game: ChurchieGameDefinitionV3 = { id: identifier(26000), name: 'Churchie', kind: 'churchy', version: 3,
     basis: 'net', groupNumber: 1, playerIds: f.input.playerIds.slice(0, 4), orderMode: 'approach',
     amountPerDotMinor: 50, currency: 'USD', specials: [{ kind: 'murphy', units: 1 }, { kind: 'sandy', units: 1 },
       { kind: 'pully', units: 1 }, { kind: 'birdie', units: 2 }, { kind: 'eagle', units: 4 }, { kind: 'string', units: 1 }] };
@@ -47,7 +47,7 @@ async function fixture() {
   const source = game.playerIds[1];
   if (!source) throw new Error('Missing fictional source');
   const extras = (playerId = source, murphyTarget: 'par' | 'birdie' = 'par',
-    counts: DotsPlayerDeclaration['counts'] = {}): ChurchySpecialsV3 => ({
+    counts: DotsPlayerDeclaration['counts'] = {}): ChurchieSpecialsV3 => ({
     version: 3, gameId: game.id, gameEtag: round.games?.configuration.etag ?? 'missing', number: 1,
     rotation: { playerIds: game.playerIds }, contests: [], players: [{ playerId, counts, calls: [{
       id: identifier(26002), kind: 'murphy', result: 'pending', murphyTarget, murphyPresses: 2,
@@ -329,7 +329,7 @@ describe('score-derived Murphy authoritative persistence and negotiation', () =>
 
   it('never exposes new call markers or capability through negotiated legacy tester paths', async () => {
     const f = await testerFixture();
-    const game: ChurchyGameDefinitionV3 = { id: identifier(26600), name: 'Churchie', kind: 'churchy', version: 3,
+    const game: ChurchieGameDefinitionV3 = { id: identifier(26600), name: 'Churchie', kind: 'churchy', version: 3,
       basis: 'net', groupNumber: 1, playerIds: f.input.playerIds.slice(0, 4), orderMode: 'tee',
       amountPerDotMinor: 0, currency: 'USD', specials: [{ kind: 'murphy', units: 1 }, { kind: 'paree', units: 1 }] };
     const configured = await f.scores.saveGames(creator, event.id, f.roundId, [game], null, identifier(26601));

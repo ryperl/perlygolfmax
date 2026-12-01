@@ -7,7 +7,7 @@ import { decodeRoundScores, isRoundScores } from './scoring.js';
 import { leanRoundScores } from './lean-round-scores.js';
 import { stringRoundScores, StringRulesClientUpdateRequired } from './string-rules.js';
 import { calculateInternalSettlements } from '../domain/internal-games.js';
-import { churchyV3Fixture } from '../domain/churchy-v3.test-support.js';
+import { churchieV3Fixture } from '../domain/churchie-v3.test-support.js';
 
 function fixture(affected = true) {
   const f = matchGamesFixture();
@@ -28,7 +28,7 @@ function fixture(affected = true) {
 
 describe('per-round String calculation protocol', () => {
   it('propagates the enclosing round version through Churchie full validation and lean evidence restoration', () => {
-    const f = churchyV3Fixture(9, 1, 'tee');
+    const f = churchieV3Fixture(9, 1, 'tee');
     const game = { ...f.game, specials: [{ kind: 'string' as const, units: 1 }] };
     const cards = f.cards.map((card, index) => ({ ...card, holes: card.holes.map((hole) => ({
       ...hole, score: { kind: 'strokes' as const, strokes: index === 0 && hole.number === 2 ? 3 : 4 },

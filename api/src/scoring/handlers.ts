@@ -15,9 +15,9 @@ import { isEventSkinsConfiguration } from '../../../src/contracts/event-skins.js
 import { calculateEventSkinsDetails } from '../../../src/domain/event-skins.js';
 import type { HoleScore } from '../../../src/domain/scoring.js';
 import { leanRoundScores, leanScoreWriteResult } from '../../../src/contracts/lean-round-scores.js';
-import { murphyTransport, supportsMurphyTargets, supportsPareeTargets, supportsStringRules, supportsDotsCalls, supportsCategorySweeps, supportsChurchyNames, supportsSweepRules, supportsGameHandicaps } from './murphy-transport.js';
+import { murphyTransport, supportsMurphyTargets, supportsPareeTargets, supportsStringRules, supportsDotsCalls, supportsCategorySweeps, supportsChurchieNames, supportsSweepRules, supportsGameHandicaps } from './murphy-transport.js';
 import { SweepRulesClientUpdateRequired } from '../../../src/contracts/sweep-rules.js';
-import { ChurchyNamesClientUpdateRequired } from '../../../src/contracts/churchy-names.js';
+import { ChurchieNamesClientUpdateRequired } from '../../../src/contracts/churchie-names.js';
 import { CategorySweepsClientUpdateRequired } from '../../../src/contracts/category-sweeps.js';
 import { StringRulesClientUpdateRequired } from '../../../src/contracts/string-rules.js';
 import { DotsCallsClientUpdateRequired } from '../../../src/domain/murphy-transport.js';
@@ -70,7 +70,7 @@ export function createScoringHandler(resolveApi: () => ScoringApi, action: Scori
       const stringRules = supportsStringRules(request);
       const dotsCalls = supportsDotsCalls(request);
       const categorySweeps = supportsCategorySweeps(request);
-      const churchyNames = supportsChurchyNames(request);
+      const churchieNames = supportsChurchieNames(request);
       const sweepRules = supportsSweepRules(request);
       const gameHandicaps = supportsGameHandicaps(request);
       const gameCalculations = supportsGameCalculations(request);
@@ -78,8 +78,8 @@ export function createScoringHandler(resolveApi: () => ScoringApi, action: Scori
       const wolfOrders = supportsWolfOrders(request);
       const dotsHighLow = supportsDotsHighLow(request);
       const dotsRulesV3 = supportsDotsRulesV3(request);
-      const send = (value: unknown) => response(200, murphyTransport(value, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3));
-      const read = (value: unknown) => privateReadResponse(request, murphyTransport(value, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3));
+      const send = (value: unknown) => response(200, murphyTransport(value, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3));
+      const read = (value: unknown) => privateReadResponse(request, murphyTransport(value, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3));
       const api = resolveApi();
       const identity = await api.verify(request.headers.get('authorization'));
       const write = action === 'score-hole' || action === 'score-game-hole' || action === 'round-games' || action === 'round-kp' || action === 'event-skins-config';
@@ -115,35 +115,35 @@ export function createScoringHandler(resolveApi: () => ScoringApi, action: Scori
         requireDotsRulesV3InValue(round, dotsRulesV3);
         requireWolfOrdersInValue(round, wolfOrders);
         requireDotsHighLowInValue(round, dotsHighLow);
-        return response(200, lean ? privateReadResponse(request, leanRoundScores(round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)) : read(round));
+        return response(200, lean ? privateReadResponse(request, leanRoundScores(round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)) : read(round));
       }
       if (action === 'round-kp') {
         const requestId = uuid(request.headers.get('Idempotency-Key'));
         const expectedEtag = precondition(request, 'KP_REVISION_REQUIRED');
         let body = await readJson(request, maximumGameConfigurationBytes);
         if (isRecord(body) && (Object.hasOwn(body, 'privateUpload') || Object.hasOwn(body, 'privateCommit'))) {
-          const received = await api.scores.receiveKp(identity, eventId, roundId, body, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+          const received = await api.scores.receiveKp(identity, eventId, roundId, body, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
           if (received.kind === 'part') return response(200, { privateStaged: { id: received.id, index: received.index } });
           body = received.value;
         }
         if (!isKpSelection(body)) throw new ApiError(400, 'INVALID_KP_SETUP');
-        const result = await api.scores.saveKp(identity, eventId, roundId, body, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
-        return lean ? response(200, { ...result, round: leanRoundScores(result.round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3) }) : send(result);
+        const result = await api.scores.saveKp(identity, eventId, roundId, body, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+        return lean ? response(200, { ...result, round: leanRoundScores(result.round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3) }) : send(result);
       }
       if (action === 'round-games') {
         const requestId = uuid(request.headers.get('Idempotency-Key'));
         const expectedEtag = precondition(request, 'GAME_REVISION_REQUIRED');
         let body = await readJson(request, maximumGameConfigurationBytes);
         if (isRecord(body) && (Object.hasOwn(body, 'privateUpload') || Object.hasOwn(body, 'privateCommit'))) {
-          const received = await api.scores.receiveGames(identity, eventId, roundId, body, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+          const received = await api.scores.receiveGames(identity, eventId, roundId, body, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
           if (received.kind === 'part') return response(200, { privateStaged: { id: received.id, index: received.index } });
           body = received.value;
         }
         if (!isRecord(body) || Object.keys(body).length !== 1 || !isRoundGameDefinitions(body.games) || body.games.length === 0) {
           throw new ApiError(400, 'INVALID_GAME_SETUP');
         }
-        const result = await api.scores.saveGames(identity, eventId, roundId, body.games, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
-        return lean ? response(200, { ...result, round: leanRoundScores(result.round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3) }) : send(result);
+        const result = await api.scores.saveGames(identity, eventId, roundId, body.games, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+        return lean ? response(200, { ...result, round: leanRoundScores(result.round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3) }) : send(result);
       }
       const playerId = uuid(request.params.playerId);
       if (action === 'score-history') return send(await api.scores.history(identity, eventId, roundId, playerId, readCursor(request)));
@@ -153,7 +153,7 @@ export function createScoringHandler(resolveApi: () => ScoringApi, action: Scori
       if (typeof rawHole !== 'string' || !/^(?:[1-9]|1[0-8])$/.test(rawHole)) throw new ApiError(400, 'INVALID_HOLE_NUMBER');
       let body = await readJson(request, action === 'score-game-hole' ? maximumGameConfigurationBytes : undefined);
       if (action === 'score-game-hole') {
-        const received = await api.scores.receiveGameScore(identity, eventId, roundId, playerId, Number(rawHole), body, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+        const received = await api.scores.receiveGameScore(identity, eventId, roundId, playerId, Number(rawHole), body, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
         if (received.kind === 'part') return response(200, { privateStaged: { id: received.id, index: received.index } });
         body = received.value;
       }
@@ -163,15 +163,15 @@ export function createScoringHandler(resolveApi: () => ScoringApi, action: Scori
         throw new ApiError(400, 'INVALID_GAME_SCORE');
       }
       const result = await api.scores.write(identity, eventId, roundId, playerId, Number(rawHole),
-        parsed.score, expectedEtag, requestId, parsed.inputRevision, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
-      return lean ? response(200, leanScoreWriteResult(result, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)) : send(result);
+        parsed.score, expectedEtag, requestId, parsed.inputRevision, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+      return lean ? response(200, leanScoreWriteResult(result, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)) : send(result);
     } catch (error) {
       if (error instanceof GameCalculationsClientUpdateRequired || error instanceof PullyMurphyClientUpdateRequired || error instanceof WolfOrdersClientUpdateRequired || error instanceof DotsHighLowClientUpdateRequired || error instanceof DotsRulesV3ClientUpdateRequired) {
         context.warn('Scoring API request rejected', { code: error.code, status: error.status, invocationId: context.invocationId });
         return response(error.status, { code: error.code });
       }
-      const status = error instanceof ApiError || error instanceof StringRulesClientUpdateRequired || error instanceof DotsCallsClientUpdateRequired || error instanceof CategorySweepsClientUpdateRequired || error instanceof ChurchyNamesClientUpdateRequired || error instanceof SweepRulesClientUpdateRequired || error instanceof DotsCoexistenceClientUpdateRequired || error instanceof GameHandicapClientUpdateRequired ? error.status : 503;
-      const code = error instanceof ApiError || error instanceof StringRulesClientUpdateRequired || error instanceof DotsCallsClientUpdateRequired || error instanceof CategorySweepsClientUpdateRequired || error instanceof ChurchyNamesClientUpdateRequired || error instanceof SweepRulesClientUpdateRequired || error instanceof DotsCoexistenceClientUpdateRequired || error instanceof GameHandicapClientUpdateRequired ? error.code : 'SERVICE_UNAVAILABLE';
+      const status = error instanceof ApiError || error instanceof StringRulesClientUpdateRequired || error instanceof DotsCallsClientUpdateRequired || error instanceof CategorySweepsClientUpdateRequired || error instanceof ChurchieNamesClientUpdateRequired || error instanceof SweepRulesClientUpdateRequired || error instanceof DotsCoexistenceClientUpdateRequired || error instanceof GameHandicapClientUpdateRequired ? error.status : 503;
+      const code = error instanceof ApiError || error instanceof StringRulesClientUpdateRequired || error instanceof DotsCallsClientUpdateRequired || error instanceof CategorySweepsClientUpdateRequired || error instanceof ChurchieNamesClientUpdateRequired || error instanceof SweepRulesClientUpdateRequired || error instanceof DotsCoexistenceClientUpdateRequired || error instanceof GameHandicapClientUpdateRequired ? error.code : 'SERVICE_UNAVAILABLE';
       if (status >= 500) context.error('Scoring API request failed', { code, action, status, invocationId: context.invocationId, ...failureDiagnostics(error) });
       else context.warn('Scoring API request rejected', { code, action, status, invocationId: context.invocationId });
       return response(status, { code });

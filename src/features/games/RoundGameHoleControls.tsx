@@ -12,8 +12,8 @@ import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts 
 import { dotsRotationContext } from '../../domain/dots';
 import { DotsEntryButton, DotsHoleControls, DotsRotationControls, DotsHighLowPreview } from '../dots';
 import { groupStartingHole } from '../../domain/round-navigation';
-import type { ChurchySpecials, ChurchySpecialsV3 } from '../../domain/churchy';
-import { ChurcieEntryControls } from '../churchy';
+import type { ChurchieSpecials, ChurchieSpecialsV3 } from '../../domain/churchie';
+import { ChurchieEntryControls } from '../churchie';
 import type { SixesGameDefinition, SixesHoleRecord } from '../../domain/sixes';
 import { sixesAnchorPlayerId, sixesGameName, sixesRecordsFor } from '../../domain/sixes';
 import { SixesHoleControls } from './SixesHoleControls';
@@ -28,12 +28,12 @@ export interface RoundGameHoleControlsProps {
   readonly placement?: 'before' | 'other';
   readonly saved: HoleScore;
   readonly draft?: { readonly nassau?: readonly NassauHoleRecord[]; readonly wolf?: readonly WolfHoleRecord[]; readonly dots?: readonly DotsHoleRecord[];
-    readonly sixes?: readonly SixesHoleRecord[]; readonly churchy?: ChurchySpecials } | undefined;
+    readonly sixes?: readonly SixesHoleRecord[]; readonly churchie?: ChurchieSpecials } | undefined;
   readonly disabled: boolean;
   readonly onNassauChange: (records: readonly NassauHoleRecord[]) => void;
   readonly onWolfChange: (records: readonly WolfHoleRecord[]) => void;
   readonly onSpecialDotsChange?: (records: readonly DotsHoleRecord[]) => void;
-  readonly onChurchyChange?: (record: ChurchySpecialsV3) => void;
+  readonly onChurchieChange?: (record: ChurchieSpecialsV3) => void;
   /** Stages a Sixes order; only the controls shown before the score fields offer it. */
   readonly onSixesChange?: (records: readonly SixesHoleRecord[]) => void;
 }
@@ -88,7 +88,7 @@ function linkedBaseLabel(round: RoundScores, game: DotsGameDefinition): string {
   return 'Wolf';
 }
 
-export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, draft, disabled, onNassauChange, onWolfChange, onSpecialDotsChange, onChurchyChange, onSixesChange, playerId, playerScore, playerScores, placement }: RoundGameHoleControlsProps) {
+export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, draft, disabled, onNassauChange, onWolfChange, onSpecialDotsChange, onChurchieChange, onSixesChange, playerId, playerScore, playerScores, placement }: RoundGameHoleControlsProps) {
   const games = round.games?.configuration.games.filter((game) =>
     (game.kind === 'nassau' || game.kind === 'match-play' || game.kind === 'wolf' || game.kind === 'dots'
       || game.kind === 'sixes' && placement === 'before'
@@ -102,12 +102,12 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
   return <div className="round-game-hole-controls">{games.map((game) => {
     const locked = disabled || round.eventStatus === 'archived' || !etag || !supportsRoundGame(round, game.kind ?? 'stableford');
     if (game.kind === 'churchy' && game.version === 3) {
-      return <ChurcieEntryControls key={game.id} round={round} game={game} holeNumber={holeNumber}
+      return <ChurchieEntryControls key={game.id} round={round} game={game} holeNumber={holeNumber}
         saved={saved.churchy?.version === 3 && saved.churchy.gameId === game.id ? saved.churchy : undefined}
-        draft={draft?.churchy?.version === 3 && draft.churchy.gameId === game.id ? draft.churchy : undefined}
-        playerId={playerId} playerScore={playerScore} orderOnly={placement === 'before'} disabled={locked || !onChurchyChange}
+        draft={draft?.churchie?.version === 3 && draft.churchie.gameId === game.id ? draft.churchie : undefined}
+        playerId={playerId} playerScore={playerScore} orderOnly={placement === 'before'} disabled={locked || !onChurchieChange}
         playerScores={playerScores}
-        onChange={(record) => { onChurchyChange?.(record); }} />;
+        onChange={(record) => { onChurchieChange?.(record); }} />;
     }
     if (game.kind === 'sixes') {
       return <div key={game.id}>

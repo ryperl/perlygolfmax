@@ -1,7 +1,7 @@
 import type { HoleScore, RoundScores, ScoreChange } from './scoring.js';
 import type { DotsCall } from './dots.js';
 import { dotsCallResult } from './dots.js';
-import { calculateChurchyResults } from './churchy.js';
+import { calculateChurchieResults } from './churchie.js';
 import { calculateInternalGameResults } from './internal-games.js';
 
 export class DotsCallsClientUpdateRequired extends Error {
@@ -94,7 +94,7 @@ export function murphyRoundScores(round: RoundScores, negotiated = false, pareeT
     }
     if (game?.kind !== 'churchy' || game.version !== 3) return result;
     const group = round.groups.find((entry) => entry.number === game.groupNumber);
-    return calculateChurchyResults(game, cards.map((card) => {
+    return calculateChurchieResults(game, cards.map((card) => {
       const personal = round.playerTees?.find((entry) => entry.playerId === card.playerId)?.profile;
       return { playerId: card.playerId, displayName: card.displayName, layout: personal?.holes ?? round.layout,
         handicap: !(personal?.strokeAllocation ?? round.teeStrokeAllocation) ? 'missing-stroke-index'

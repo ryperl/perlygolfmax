@@ -667,7 +667,7 @@ describe('independent Dots earning and declarations', () => {
     expect(result.awards[0]?.reason).not.toContain(callId);
   });
 
-  it('Gorilla needs personal par 5, not a par-or-better finish; SuperDime replaces Dime', () => {
+  it('Gorilla needs personal par 5, not a par-or-better finish; Super Dime replaces Dime', () => {
     const { game, round } = fixture([5], ['gorilla', 'dime', 'super-dime']);
     const worse = setScores(round, 'A', [{ kind: 'strokes', strokes: 8 }]);
     expect(totals(calculateDots(game, worse, [record(1, [declaration('A', { gorilla: 1, 'super-dime': 1 })])]))).toEqual([2, 0, 0, 0]);
@@ -706,7 +706,7 @@ describe('automatic gross awards and actual-order dependencies', () => {
     },
   );
 
-  it('Eagle excludes Birdie but continues BirdyString; albatross has no invented base award', () => {
+  it('Eagle excludes Birdie but continues Birdie String; albatross has no invented base award', () => {
     const { game, round } = fixture([5, 5, 5, 5], ['birdie', 'eagle', 'birdy-string']);
     const result = calculateDots(game, setScores(round, 'A', [4, 3, 4, 2].map((strokes) => ({ kind: 'strokes', strokes }))), []);
     expect(result.awards.map((award) => [award.number, award.kind, award.dots])).toEqual([

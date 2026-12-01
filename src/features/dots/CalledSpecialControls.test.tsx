@@ -18,18 +18,18 @@ function Editor({ score, initial = [], changed, kind = 'murphy' }: {
 }
 
 describe('score-aware called-special controls', () => {
-  it('uses a called Pully Murphy checkbox, exact personal gross par and no manual outcome dropdown', async () => {
+  it('uses a called Poley Murphy checkbox, exact personal gross par and no manual outcome dropdown', async () => {
     const user = userEvent.setup(), changed = vi.fn<(calls: readonly DotsCall[]) => void>();
     const view = render(<Editor kind="pully-murphy" score={{ kind: 'strokes', strokes: 4 }} changed={changed} />);
     expect(changed).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('checkbox', { name: 'Pully Murphy called · Fictional golfer' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Poley Murphy called · Fictional golfer' }));
     const call = changed.mock.lastCall?.[0]?.[0];
-    if (!call) throw new Error('Missing fictional Pully Murphy call');
+    if (!call) throw new Error('Missing fictional Poley Murphy call');
     expect(call).toMatchObject({ kind: 'pully-murphy', result: 'pending', pullyMurphyTarget: 'par' });
     expect(screen.getByText('Made · needs exact gross par 4')).toBeVisible();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/stakes/)).not.toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Pully Murphy called · Fictional golfer' })).toHaveFocus();
+    expect(screen.getByRole('checkbox', { name: 'Poley Murphy called · Fictional golfer' })).toHaveFocus();
     changed.mockClear();
     for (const score of [{ kind: 'strokes', strokes: 3 }, { kind: 'strokes', strokes: 5 },
       { kind: 'picked-up', reportedStrokes: 7 }, { kind: 'did-not-finish' }] satisfies readonly HoleScore[]) {
@@ -39,11 +39,11 @@ describe('score-aware called-special controls', () => {
     view.rerender(<Editor kind="pully-murphy" score={{ kind: 'unplayed' }} changed={changed} />);
     expect(screen.getByText('Pending · enter a gross score')).toBeVisible();
     expect(changed).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('checkbox', { name: 'Pully Murphy called · Fictional golfer' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Poley Murphy called · Fictional golfer' }));
     expect(changed).toHaveBeenLastCalledWith([]);
   });
 
-  it('retains a manual Pully Murphy until explicit score opt-in, preserving its call identity', async () => {
+  it('retains a manual Poley Murphy until explicit score opt-in, preserving its call identity', async () => {
     const user = userEvent.setup(), changed = vi.fn();
     const original: DotsCall = { id: 'fictional-pully', kind: 'pully-murphy', result: 'failure' };
     render(<Editor kind="pully-murphy" initial={[original]} score={{ kind: 'strokes', strokes: 4 }} changed={changed} />);

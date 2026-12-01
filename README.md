@@ -921,7 +921,7 @@ all**, preserving existing custom units. Unsupported choices such as individual
 Assassin are not newly selected. Defaults are 1, except Birdie 2 and Eagle 5.
 
 Coexistence checks apply to the **source golfer and whole hole**, not to the
-teammate receiving shared dots. Chippy and Pully cannot coexist for one source.
+teammate receiving shared dots. Chippy and Poley cannot coexist for one source.
 Seve cannot coexist with that golfer's KP or Long Drive qualification; Sandy
 cannot coexist with that golfer's KP on a captured default-tee par 3. Category
 winner and second-qualifier selections are checked, not historical carried
@@ -947,35 +947,35 @@ Score-qualified specials use gross qualifications:
   condition; par 4s/5s retain the fairway condition.
 - Count each qualifying fairway or greenside bunker separately. Three bunkers
   can earn three Sandys. A separately called Paree can additionally award for
-  the same fairway bunker. Called Paree/Murphy/Pully Murphy have pending,
+  the same fairway bunker. Called Paree/Murphy/Poley Murphy have pending,
   successful and failed outcomes; failed calls award the opposing side.
-- Pully requires a long putt for gross par or birdie. Called Pully Murphy still
+- Poley requires a long putt for gross par or birdie. Called Poley Murphy still
   requires its long gross par putt, needs its own call and may stack with
-  Pully/Murphy. A birdie may also earn a manually confirmed Hogan when the
-  fairway/GIR conditions are met; Birdie never invents Hogan. SuperDime replaces
+  Poley/Murphy. A birdie may also earn a manually confirmed Hogan when the
+  fairway/GIR conditions are met; Birdie never invents Hogan. Super Dime replaces
   Dime. Gorilla is a personal par-5 green in two regardless of final score.
-- New or changed declarations reject Hogan with Seve, Pully with Dime/SuperDime,
+- New or changed declarations reject Hogan with Seve, Poley with Dime/Super Dime,
   and Hogan with Murphy/Chippy for the **same qualifying golfer and hole**.
   Different teammates may earn different specials and share them normally.
   Hogan/Seve with Walk is a review warning, not a prohibition.
   Historical version-1 inputs remain readable; these new checks do not silently
   erase saved calls/awards or rewrite legacy results.
-- A failed Paree, Murphy or Pully Murphy cannot coexist with the same golfer's
+- A failed Paree, Murphy or Poley Murphy cannot coexist with the same golfer's
   par-or-better specials or made calls on that hole. This includes Hogan, Seve,
-  Sandy, Pully, Haz Par, Chippy and actually earned Birdie/Eagle/streak awards;
-  Dime/Sticky and SuperDime are also incompatible with a failed call.
+  Sandy, Poley, Haz Par, Chippy and actually earned Birdie/Eagle/streak awards;
+  Dime/Sticky and Super Dime are also incompatible with a failed call.
   Controls explain and block conflicting additions/outcomes without deleting
   saved choices. The API checks new/changed inputs too. Teammates' independent
   source awards remain separate, and old conflicting records stay readable for
   explicit correction rather than silently changing historical results.
   Score-derived **birdie-target Murphy** is target-aware: a missed
-  birdie call followed by gross par may still earn a qualifying Sandy and Pully.
+  birdie call followed by gross par may still earn a qualifying Sandy and Poley.
   Finishing over par or picking up does not make those claims valid.
 - Birdie, Eagle and streaks derive from saved scores. Eagle does not also earn
   Birdie. String starts on the third consecutive gross par-or-better and awards
-  again on every qualifying hole afterward. BirdyString uses three consecutive
+  again on every qualifying hole afterward. Birdie String uses three consecutive
   birdie-or-better scores, including eagles. When both configured streaks qualify,
-  award BirdyString only; the underlying par-or-better run stays alive so a later
+  award Birdie String only; the underlying par-or-better run stays alive so a later
   par resumes String immediately. Other Birdie/Eagle awards remain independent.
   Follow the actual playing circuit, including across the turn; missing scores,
   pickup and DNF never extend a streak. These corrected calculations apply to
@@ -985,7 +985,7 @@ Score-qualified specials use gross qualifications:
   **Murphy called** controls as Churchie: outcomes derive from the source
   golfer's personal gross par, with optional birdie target and total **1×/2×/3×**
   Murphy stakes. Presses multiply configured units, never the hole's stake.
-  Failed calls award actual opponents (none in solo play); Pully Murphy remains
+  Failed calls award actual opponents (none in solo play); Poley Murphy remains
   manual. Saved manual calls require explicit **Use score outcome**. Blank scores
   remain pending, raw corrections recalculate outcomes without rewriting calls,
   and older APIs retain manual controls.
@@ -1304,8 +1304,8 @@ award, entered once for the winning golfer, never split or credited twice.
 Missing input remains pending, not No qualifier. Existing saved definitions
 and Other entries are never changed by a new default.
 Sandy now allows gross
-par or better. Shared same-golfer exclusions apply, including Sticky/Pully and
-Hogan/Seve; SuperDime replaces Sticky. High/Low remain Churchie's own game.
+par or better. Shared same-golfer exclusions apply, including Sticky/Poley and
+Hogan/Seve; Super Dime replaces Sticky. High/Low remain Churchie's own game.
 The same failed-call/par-or-better compatibility rule applies to current shared
 Churchie specials; correcting an old conflict is explicit, never a read-time
 rewrite of saved cards or awards.
@@ -1377,7 +1377,7 @@ pair, otherwise the opponents win. Murphy stages are initial 1, opposing-team
 press 2, calling-team press-back 3, with no further presses or verified
 individual attribution. Sandy requires confirmed greenside up-and-down at
 exact gross par; multiple qualifying Sandys can be recorded for the same golfer
-on one hole. Pully requires a confirmed par or birdie putt longer than the
+on one hole. Poley requires a confirmed par or birdie putt longer than the
 flagstick. This applies to both Churchie versions without changing their
 separate points schedules or settlement formulas; Sandy still needs exact par.
 Enabled exact gross Birdie earns **2** automatically; Eagle earns **4** instead,
@@ -1386,7 +1386,7 @@ flagstick length, worth **1** without extra score qualification or measurement.
 **Other dots** accepts whole-number units per hole, with no required reason.
 Record each source award once: both current partners receive its full units.
 Other dots remain a catch-all rather than a round-level adjustment.
-The existing Paree/Sandy/Pully values and Murphy stages remain fixed.
+The existing Paree/Sandy/Poley values and Murphy stages remain fixed.
 Disabled named specials have neither entry controls nor automatic awards.
 
 Both winning partners always earn the full dots, **never netted or negative**.

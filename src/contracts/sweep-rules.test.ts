@@ -4,7 +4,7 @@ import type { RoundScores } from '../domain/scoring.js';
 import { matchGamesFixture } from '../domain/match-games.test-support.js';
 import { calculateGameResults } from '../domain/stableford.js';
 import { calculateInternalSettlements } from '../domain/internal-games.js';
-import { isDotsDefinition, isDotsHoleRecord, isChurchyV3HoleRecord, dotsRecordsMatchGame } from './dots.js';
+import { isDotsDefinition, isDotsHoleRecord, isChurchieV3HoleRecord, dotsRecordsMatchGame } from './dots.js';
 import { isWolfDefinition } from './wolf.js';
 import { isDotAwardAudit } from './dot-audit.js';
 import { decodeRoundScores, isRoundScores } from './scoring.js';
@@ -35,7 +35,7 @@ describe('explicit independent Sweep contracts', () => {
     const f = fixture();
     expect(isDotsDefinition(f.game)).toBe(true);
     expect(isDotsHoleRecord(f.record)).toBe(true);
-    expect(isChurchyV3HoleRecord(f.record)).toBe(false);
+    expect(isChurchieV3HoleRecord(f.record)).toBe(false);
     expect(dotsRecordsMatchGame([f.record], f.game, f.round)).toBe(true);
     const legacy = { ...f.game };
     delete legacy.sweepRule;

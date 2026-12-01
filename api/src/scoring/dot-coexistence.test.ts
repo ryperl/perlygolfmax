@@ -2,7 +2,7 @@ import { HttpRequest, InvocationContext } from '@azure/functions';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { DotsGameDefinition, DotsHoleRecord } from '../../../src/domain/dots.js';
-import type { ChurchyGameDefinitionV3 } from '../../../src/domain/churchy.js';
+import type { ChurchieGameDefinitionV3 } from '../../../src/domain/churchie.js';
 import { decodeRoundScores } from '../../../src/contracts/scoring.js';
 import { creator, event } from '../../test/fixtures.js';
 import { identifier } from '../../test/catalog-fixtures.js';
@@ -20,7 +20,7 @@ async function fixture(churchie = false) {
       { kind: 'seve' as const, units: 1 }, { kind: 'kp' as const, units: 1 },
       { kind: 'long-drive' as const, units: 1 },
     ] };
-  const game: DotsGameDefinition | ChurchyGameDefinitionV3 = churchie
+  const game: DotsGameDefinition | ChurchieGameDefinitionV3 = churchie
     ? { ...common, kind: 'churchy', version: 3, basis: 'net', orderMode: 'tee', amountPerDotMinor: 0, currency: 'USD' }
     : { ...common, kind: 'dots', version: 1, mode: 'individual', stakeMinor: null };
   const setup = await f.scores.saveGames(creator, event.id, f.roundId, [game], null, identifier(31001));

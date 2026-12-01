@@ -9,7 +9,7 @@ import { gameTeamsMatchRoster, isStablefordGame, isTeamGameDefinition } from './
 import { calculateStrokeGameResults } from './stroke-games.js';
 import { aggregateTeamGameResults } from './team-games.js';
 import { hasStrokeAllocation, playerTee } from './tees.js';
-import { calculateChurchyResults } from './churchy.js';
+import { calculateChurchieResults } from './churchie.js';
 import { calculateNassau } from './nassau.js';
 import { nassauRecordsFor } from './game-declarations.js';
 import { calculateInternalGameResults } from './internal-games.js';
@@ -202,7 +202,7 @@ export function calculateGameResults(
       nassau: calculateNassau(game, round, cards, nassauRecordsFor(game, round.groups, cards), { courseHandicaps }) };
     if (game.kind === 'churchy') {
       const group = round.groups.find((entry) => entry.number === game.groupNumber);
-      return calculateChurchyResults(game, round.players.map((player) => {
+      return calculateChurchieResults(game, round.players.map((player) => {
         const tee = playerTee(round, player.playerId);
         return { playerId: player.playerId, displayName: player.displayName, layout: tee.holes,
           handicap: !tee.strokeAllocation ? 'missing-stroke-index' : game.handicapRule

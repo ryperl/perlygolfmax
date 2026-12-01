@@ -33,7 +33,7 @@ export function NassauResults({ game, result, players = [] }: {
     {!result ? <p>Saved match results unavailable. Refresh to retry.</p> : <>
       <p>Saved matches · {result.status}</p>
       <section aria-label={`${game.kind === 'match-play' ? 'Match Play' : 'Nassau'} planned settlement`}>
-        <h4>Planned net settlement · USD</h4>
+        <h4>Planned net settlement</h4>
         <p>{result.settlement.status} · {result.settlement.resolvedBetCount} resolved bets · {result.settlement.pendingBetCount} pending bets</p>
         {result.settlement.status === 'partial' && <p>Partial amounts include resolved bets only, not a final settlement.</p>}
         <ul className="game-net-list">{result.settlement.players.map((player) => <li key={player.playerId}>

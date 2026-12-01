@@ -33,7 +33,7 @@ test('3s can be set up, scored, ranked and settled on a narrow phone screen', as
     await expect(setup.getByLabel('Saved foursome')).toHaveValue('1');
     await expect(setup.getByLabel('Saved foursome').getByRole('option')).toHaveText(['Choose a saved foursome', 'Group 1']);
     await setup.getByLabel('High/Low Sweep').check();
-    await setup.getByLabel('Stake per point (USD)').fill('.25');
+    await setup.getByLabel('Stake per point ($)').fill('.25');
     for (const control of await editor.getByRole('combobox').all()) {
       expect(await control.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     }
@@ -52,8 +52,8 @@ test('3s can be set up, scored, ranked and settled on a narrow phone screen', as
     // Money in points, not dots: (4 x 42 - 96) x $0.25 = $18.00 due.
     const settlement = page.getByRole('region', { name: /internal settlement/ });
     await expect(settlement).toContainText('42 points');
-    await expect(settlement).toContainText('Due USD 18.00');
-    await expect(settlement).toContainText('Owes USD 18.00');
+    await expect(settlement).toContainText('Due $18.00');
+    await expect(settlement).toContainText('Owes $18.00');
     await expect(settlement).not.toContainText('dots');
 
     // Leaderboard ranks by points, highest first, for the foursome only.

@@ -4,7 +4,7 @@ import { isRoundScores, isScoreChange } from '../../../src/contracts/scoring.js'
 import { DotsCallsClientUpdateRequired, murphyRoundScores, murphyScoreChange } from '../../../src/domain/murphy-transport.js';
 import { stringRoundScores, StringRulesClientUpdateRequired } from '../../../src/contracts/string-rules.js';
 import { categorySweepRoundScores, CategorySweepsClientUpdateRequired } from '../../../src/contracts/category-sweeps.js';
-import { ChurchyNamesClientUpdateRequired, churchyNamesRoundScores, requireChurchyNamesInValue } from '../../../src/contracts/churchy-names.js';
+import { ChurchieNamesClientUpdateRequired, churchieNamesRoundScores, requireChurchieNamesInValue } from '../../../src/contracts/churchie-names.js';
 import { SweepRulesClientUpdateRequired, sweepRulesRoundScores, requireSweepRulesInValue } from '../../../src/contracts/sweep-rules.js';
 import { coexistenceRoundScores, DotsCoexistenceClientUpdateRequired } from '../../../src/contracts/dot-coexistence.js';
 import { gameHandicapRoundScores, GameHandicapClientUpdateRequired, requireGameHandicapRulesInValue } from '../../../src/contracts/game-handicaps.js';
@@ -78,10 +78,10 @@ export function supportsCategorySweeps(request: HttpRequest): boolean {
   return true;
 }
 
-export function supportsChurchyNames(request: HttpRequest): boolean {
+export function supportsChurchieNames(request: HttpRequest): boolean {
   const versions = request.query.getAll('churchyNames');
   if (versions.length === 0) return false;
-  if (versions.length !== 1 || versions[0] !== '1') throw new ChurchyNamesClientUpdateRequired();
+  if (versions.length !== 1 || versions[0] !== '1') throw new ChurchieNamesClientUpdateRequired();
   return true;
 }
 
@@ -93,23 +93,23 @@ export function supportsSweepRules(request: HttpRequest): boolean {
 }
 
 /** Also covers nested leaderboard/source wrappers without assuming that every response is a bare round. */
-export function murphyTransport(value: unknown, negotiated: boolean, pareeTargets = false, stringRules = false, dotsCalls = false, categorySweeps = false, churchyNames = false, sweepRules = false, dotCoexistence = false, gameHandicaps = false, gameCalculations = false, wolfOrders = false, dotsHighLow = false, dotsRulesV3 = false): unknown {
+export function murphyTransport(value: unknown, negotiated: boolean, pareeTargets = false, stringRules = false, dotsCalls = false, categorySweeps = false, churchieNames = false, sweepRules = false, dotCoexistence = false, gameHandicaps = false, gameCalculations = false, wolfOrders = false, dotsHighLow = false, dotsRulesV3 = false): unknown {
   requireDotsRulesV3InValue(value, dotsRulesV3);
   requireWolfOrdersInValue(value, wolfOrders);
   requireDotsHighLowInValue(value, dotsHighLow);
   requirePullyMurphyTargets(value, gameCalculations);
   if (!gameHandicaps) requireGameHandicapRulesInValue(value);
   if (!sweepRules) requireSweepRulesInValue(value);
-  if (!churchyNames) requireChurchyNamesInValue(value);
-  return projectTransport(value, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+  if (!churchieNames) requireChurchieNamesInValue(value);
+  return projectTransport(value, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
 }
 
-function projectTransport(value: unknown, negotiated: boolean, pareeTargets: boolean, stringRules: boolean, dotsCalls: boolean, categorySweeps: boolean, churchyNames: boolean, sweepRules: boolean, dotCoexistence: boolean, gameHandicaps: boolean, gameCalculations: boolean, wolfOrders: boolean, dotsHighLow: boolean, dotsRulesV3: boolean): unknown {
-  if (Array.isArray(value)) return value.map((entry: unknown) => projectTransport(entry, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3));
+function projectTransport(value: unknown, negotiated: boolean, pareeTargets: boolean, stringRules: boolean, dotsCalls: boolean, categorySweeps: boolean, churchieNames: boolean, sweepRules: boolean, dotCoexistence: boolean, gameHandicaps: boolean, gameCalculations: boolean, wolfOrders: boolean, dotsHighLow: boolean, dotsRulesV3: boolean): unknown {
+  if (Array.isArray(value)) return value.map((entry: unknown) => projectTransport(entry, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3));
   if (!isRecord(value)) return value;
-  if (isRoundScores(value)) return gameHandicapRoundScores(coexistenceRoundScores(sweepRulesRoundScores(churchyNamesRoundScores(categorySweepRoundScores(stringRoundScores(murphyRoundScores(gameCalculationRoundScores(dotsHighLowRoundScores(wolfOrderRoundScores(dotsRulesV3RoundScores(value, dotsRulesV3), wolfOrders), dotsHighLow), gameCalculations), negotiated, pareeTargets, dotsCalls), stringRules), categorySweeps), churchyNames), sweepRules), dotCoexistence), gameHandicaps);
+  if (isRoundScores(value)) return gameHandicapRoundScores(coexistenceRoundScores(sweepRulesRoundScores(churchieNamesRoundScores(categorySweepRoundScores(stringRoundScores(murphyRoundScores(gameCalculationRoundScores(dotsHighLowRoundScores(wolfOrderRoundScores(dotsRulesV3RoundScores(value, dotsRulesV3), wolfOrders), dotsHighLow), gameCalculations), negotiated, pareeTargets, dotsCalls), stringRules), categorySweeps), churchieNames), sweepRules), dotCoexistence), gameHandicaps);
   if (isRecord(value.round) && isRoundScores(value.round)) return {
-    ...value, round: gameHandicapRoundScores(coexistenceRoundScores(sweepRulesRoundScores(churchyNamesRoundScores(categorySweepRoundScores(stringRoundScores(murphyRoundScores(gameCalculationRoundScores(dotsHighLowRoundScores(wolfOrderRoundScores(dotsRulesV3RoundScores(value.round, dotsRulesV3), wolfOrders), dotsHighLow), gameCalculations), negotiated, pareeTargets, dotsCalls), stringRules), categorySweeps), churchyNames), sweepRules), dotCoexistence), gameHandicaps),
+    ...value, round: gameHandicapRoundScores(coexistenceRoundScores(sweepRulesRoundScores(churchieNamesRoundScores(categorySweepRoundScores(stringRoundScores(murphyRoundScores(gameCalculationRoundScores(dotsHighLowRoundScores(wolfOrderRoundScores(dotsRulesV3RoundScores(value.round, dotsRulesV3), wolfOrders), dotsHighLow), gameCalculations), negotiated, pareeTargets, dotsCalls), stringRules), categorySweeps), churchieNames), sweepRules), dotCoexistence), gameHandicaps),
     ...(isScoreChange(value.change) ? { change: murphyScoreChange(value.change, negotiated, value.round, pareeTargets, dotsCalls) } : {}),
   };
   if (isScoreChange(value)) {
@@ -121,5 +121,5 @@ function projectTransport(value: unknown, negotiated: boolean, pareeTargets: boo
     }
     return murphyScoreChange(value, negotiated, undefined, pareeTargets, dotsCalls);
   }
-  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, projectTransport(entry, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)]));
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, projectTransport(entry, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)]));
 }

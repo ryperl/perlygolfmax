@@ -118,8 +118,8 @@ for (const count of [9, 18] as const) {
       await editor.getByRole('combobox', { name: 'Golfer', exact: true }).selectOption('00000000-0000-4000-8000-000000000001');
       await editor.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('00000000-0000-4000-8000-000000000002');
       await expect(editor.getByText('Fictional golfer 1 vs Fictional golfer 2', { exact: true })).toBeVisible();
-      await editor.getByRole('textbox', { name: 'Match stake per side · USD $', exact: true }).fill('1.01');
-      await expect(editor.getByRole('textbox', { name: 'Front stake per side · USD $' })).toHaveCount(0);
+      await editor.getByRole('textbox', { name: 'Match stake per side · $', exact: true }).fill('1.01');
+      await expect(editor.getByRole('textbox', { name: 'Front stake per side · $' })).toHaveCount(0);
       await editor.getByRole('button', { name: 'Save game', exact: true }).click();
       await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
@@ -226,7 +226,7 @@ for (const theme of ['light', 'dark']) {
         await editor.getByRole('combobox', { name: `Team ${index < 2 ? '1' : '2'} golfer ${String(index % 2 + 1)}`, exact: true }).selectOption(playerId);
       }
       await editor.getByRole('button', { name: 'No planned money', exact: true }).click();
-      await editor.getByLabel('Front stake per side · USD $', { exact: true }).fill('1.01');
+      await editor.getByLabel('Front stake per side · $', { exact: true }).fill('1.01');
       await narrowControls(page, editor);
       await editor.getByRole('button', { name: 'Save game', exact: true }).click();
       await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();

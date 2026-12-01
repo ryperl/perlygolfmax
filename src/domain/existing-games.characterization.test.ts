@@ -12,7 +12,7 @@ import { matchGamesFixture } from './match-games.test-support.js';
 import type { HoleScore, Scorecard } from './scoring.js';
 import { calculateGameResults, stablefordPoints } from './stableford.js';
 import { strokeGameId } from './stroke-games.test-support.js';
-import { churchyV3Fixture } from './churchy-v3.test-support.js';
+import { churchieV3Fixture } from './churchie-v3.test-support.js';
 import type { WolfGameDefinition, WolfHoleRecord } from './wolf.js';
 import { wolfForHole } from './wolf.js';
 
@@ -107,7 +107,7 @@ describe('existing game results stay exactly as they were before Nines', () => {
   });
 
   it('Churchie version 3 with approach order', () => {
-    const f = churchyV3Fixture(18);
+    const f = churchieV3Fixture(18);
     const round = f.round();
     expect(round.games?.results).toMatchSnapshot();
   });

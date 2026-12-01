@@ -1,5 +1,6 @@
 import type { DotAward } from './dot-context.js';
-import { dotsSpecialCatalog } from './dots.js';
+import { dotsSpecialCatalog, dotsSpecialSavedName } from './dots.js';
+import type { DotsSpecialKind } from './dots.js';
 
 /**
  * What golfers call an Assassin won on Long Drive. Display text only: the award keeps the `assassin` kind,
@@ -32,4 +33,14 @@ export function dotsAwardLabel(award: Pick<DotAward, 'kind' | 'id'>): string {
 export function assassinLabelForContest(contestKind: 'kp' | 'blue-plate' | 'long-drive'): string {
   if (contestKind === 'long-drive') return longDriveAssassinLabel;
   return dotsSpecialLabel('assassin');
+}
+
+// Saved Churchie hole specials keep their original spelling; these kinds are shown under their catalog name.
+const renamedChurchieSpecials: readonly DotsSpecialKind[] = ['pully', 'pully-murphy', 'birdy-string', 'super-dime'];
+
+/** The on-screen name of a saved Churchie hole special, for example Poley for a special saved as Pully. */
+export function churchieSpecialLabel(savedName: string): string {
+  const renamed = renamedChurchieSpecials.find((kind) => dotsSpecialSavedName(kind) === savedName);
+  if (renamed === undefined) return savedName;
+  return dotsSpecialLabel(renamed);
 }

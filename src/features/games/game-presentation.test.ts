@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ballDropResultHint, gameDisplayName, gameScoringLabel, gameUnavailableMessage } from './game-presentation';
 import { ballDropFormat, strokeGameFixture } from '../../domain/stroke-games.test-support';
-import { churchyFixture } from '../../domain/churchy.test-support';
+import { churchieFixture } from '../../domain/churchie.test-support';
 import type { RoundGameDefinition } from '../../domain/games';
 import type { DotsGameDefinition } from '../../domain/dots';
 import { stablefordPoints } from '../../domain/stableford';
 
 describe('shared game availability copy', () => {
   it('shows custom Churchie names while normalizing only historical default spellings', () => {
-    const game = churchyFixture().game;
+    const game = churchieFixture().game;
     for (const name of ['Churchie', 'Churchy Game']) {
       expect(gameDisplayName({ ...game, name })).toBe('Churchie');
     }

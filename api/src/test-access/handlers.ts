@@ -11,8 +11,8 @@ import type { TableWorkspaceStore } from '../setup/store.js';
 import type { TableScoreStore } from '../scoring/store.js';
 import type { TableTesterAccessStore } from './store.js';
 import { parseScoreWriteBody } from '../scoring/handlers.js';
-import { murphyTransport, supportsMurphyTargets, supportsPareeTargets, supportsStringRules, supportsDotsCalls, supportsCategorySweeps, supportsChurchyNames } from '../scoring/murphy-transport.js';
-import { ChurchyNamesClientUpdateRequired } from '../../../src/contracts/churchy-names.js';
+import { murphyTransport, supportsMurphyTargets, supportsPareeTargets, supportsStringRules, supportsDotsCalls, supportsCategorySweeps, supportsChurchieNames } from '../scoring/murphy-transport.js';
+import { ChurchieNamesClientUpdateRequired } from '../../../src/contracts/churchie-names.js';
 import { CategorySweepsClientUpdateRequired } from '../../../src/contracts/category-sweeps.js';
 import { StringRulesClientUpdateRequired } from '../../../src/contracts/string-rules.js';
 import { DotsCallsClientUpdateRequired } from '../../../src/domain/murphy-transport.js';
@@ -50,7 +50,7 @@ export function createTesterHandler(resolveApi: () => TesterApi, action: TesterA
       const stringRules = supportsStringRules(request);
       const dotsCalls = supportsDotsCalls(request);
       const categorySweeps = supportsCategorySweeps(request);
-      const churchyNames = supportsChurchyNames(request);
+      const churchieNames = supportsChurchieNames(request);
       const gameHandicaps = supportsGameHandicaps(request);
       const api = resolveApi();
       const guest = action === 'workspace' || action === 'scores' || action === 'score-hole';
@@ -63,7 +63,7 @@ export function createTesterHandler(resolveApi: () => TesterApi, action: TesterA
         if (request.method !== (action === 'score-hole' ? 'PUT' : 'GET')) return response(405, { code: 'METHOD_NOT_ALLOWED' });
         if (action === 'workspace') return response(200, privateReadResponse(request, await api.workspace.get(identity, eventId)));
         const roundId = uuid(request.params.roundId);
-        if (action === 'scores') return response(200, privateReadResponse(request, murphyTransport(await api.scores.get(identity, eventId, roundId), negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, false, false, gameHandicaps)));
+        if (action === 'scores') return response(200, privateReadResponse(request, murphyTransport(await api.scores.get(identity, eventId, roundId), negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, false, false, gameHandicaps)));
         const playerId = uuid(request.params.playerId);
         const requestId = uuid(request.headers.get('Idempotency-Key'));
         const etag = scoreRevision(request);
@@ -71,7 +71,7 @@ export function createTesterHandler(resolveApi: () => TesterApi, action: TesterA
         if (typeof hole !== 'string' || !/^(?:[1-9]|1[0-8])$/.test(hole)) throw new ApiError(400, 'INVALID_HOLE_NUMBER');
         const parsed = parseScoreWriteBody(await readJson(request));
         return response(200, murphyTransport(await api.scores.write(identity, eventId, roundId, playerId, Number(hole),
-          parsed.score, etag, requestId, parsed.inputRevision, stringRules, dotsCalls, categorySweeps, churchyNames, true, false, gameHandicaps), negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchyNames, false, false, gameHandicaps));
+          parsed.score, etag, requestId, parsed.inputRevision, stringRules, dotsCalls, categorySweeps, churchieNames, true, false, gameHandicaps), negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, false, false, gameHandicaps));
       }
       const identity = await api.verify(request.headers.get('authorization'));
       await api.limiter.check(identity, action === 'list' ? 'events-read' : 'events-manage');
@@ -94,8 +94,8 @@ export function createTesterHandler(resolveApi: () => TesterApi, action: TesterA
       if (!isRevokeTesterLink(body)) throw new ApiError(400, 'INVALID_TESTER_REVOCATION');
       return response(200, await api.testers.revoke(identity, eventId, body, etag, requestId));
     } catch (error) {
-      const status = error instanceof ApiError || error instanceof StringRulesClientUpdateRequired || error instanceof DotsCallsClientUpdateRequired || error instanceof CategorySweepsClientUpdateRequired || error instanceof ChurchyNamesClientUpdateRequired || error instanceof DotsCoexistenceClientUpdateRequired || error instanceof GameHandicapClientUpdateRequired ? error.status : 503;
-      const code = error instanceof ApiError || error instanceof StringRulesClientUpdateRequired || error instanceof DotsCallsClientUpdateRequired || error instanceof CategorySweepsClientUpdateRequired || error instanceof ChurchyNamesClientUpdateRequired || error instanceof DotsCoexistenceClientUpdateRequired || error instanceof GameHandicapClientUpdateRequired ? error.code : 'SERVICE_UNAVAILABLE';
+      const status = error instanceof ApiError || error instanceof StringRulesClientUpdateRequired || error instanceof DotsCallsClientUpdateRequired || error instanceof CategorySweepsClientUpdateRequired || error instanceof ChurchieNamesClientUpdateRequired || error instanceof DotsCoexistenceClientUpdateRequired || error instanceof GameHandicapClientUpdateRequired ? error.status : 503;
+      const code = error instanceof ApiError || error instanceof StringRulesClientUpdateRequired || error instanceof DotsCallsClientUpdateRequired || error instanceof CategorySweepsClientUpdateRequired || error instanceof ChurchieNamesClientUpdateRequired || error instanceof DotsCoexistenceClientUpdateRequired || error instanceof GameHandicapClientUpdateRequired ? error.code : 'SERVICE_UNAVAILABLE';
       // Only fixed classifications are logged, never headers, bodies, secrets, or raw provider errors.
       if (status >= 500) context.error('Tester API failed', { code, action, status, invocationId: context.invocationId, ...failureDiagnostics(error) });
       else context.warn('Tester API rejected', { code, action, status, invocationId: context.invocationId });

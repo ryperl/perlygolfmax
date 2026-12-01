@@ -26,7 +26,7 @@ function Harness({ kind = 'stableford', game, supported = true, locked = false, 
     : defaultGameGroup(setGameKind(newGameDraft(supported), kind, f.cards.length), f.groups));
   return <GameSettings draft={draft} roster={f.cards} groups={f.groups}
     holeNumbers={f.snapshot.teeProfile.holes.map((hole) => hole.number)} supportedGameKinds={roundGameKinds}
-    gameHandicapsSupported={supported} churchyEnabled churchyV3Supported churchyCustomNamesSupported
+    gameHandicapsSupported={supported} churchieEnabled churchieV3Supported churchieCustomNamesSupported
     wolfV2Supported dotsV2Supported dotsIndividualPlayerCounts={[1, 2, 3, 4]}
     setupLocked={locked} disabled={false} saveDisabled={false} cancelDisabled={false} retry={false}
     existing={game !== undefined} onChange={change} onSave={() => { save(buildGame(draft, f.cards.map((card) => card.playerId))); }}

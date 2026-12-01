@@ -7,12 +7,12 @@ import { scoreEntryText } from '../../contracts/scoring';
 import type { HoleDraft } from './entry-state';
 import { planGroup, saveGroupEntries } from './save-group';
 import { deferred, memoryScores } from './scoring.test-support';
-import { churchyFixture } from '../../domain/churchy.test-support';
+import { churchieFixture } from '../../domain/churchie.test-support';
 import { fictionalKpRound } from '../kp/kp.test-support';
 import { matchGamesFixture } from '../../domain/match-games.test-support';
 import { dotsFixture } from '../dots/dots.test-support';
 import type { DotsGameDefinition, DotsHoleRecord } from '../../domain/dots';
-import { churchyV3Fixture } from '../../domain/churchy-v3.test-support';
+import { churchieV3Fixture } from '../../domain/churchie-v3.test-support';
 
 const playerIds = fictionalRoundScores.cards.map((card) => card.playerId);
 function entries() {
@@ -116,16 +116,16 @@ describe('serialized group save protocol', () => {
     expect(drafts.get(entryKey(playerId, 1))?.dots).toEqual([record]);
   });
 
-  it('permits a raw-only birdie correction of a target-aware Murphy on another card but blocks losing par qualification for Sandy/Pully', () => {
-    const f = churchyV3Fixture(9);
+  it('permits a raw-only birdie correction of a target-aware Murphy on another card but blocks losing par qualification for Sandy/Poley', () => {
+    const f = churchieV3Fixture(9);
     const [anchor, peer] = f.ids;
     if (!anchor || !peer) throw new Error('Missing fictional group');
-    const churchy = { ...f.declaration(1, f.ids), players: [{ playerId: peer, counts: { sandy: 1, pully: 1 },
+    const churchie = { ...f.declaration(1, f.ids), players: [{ playerId: peer, counts: { sandy: 1, pully: 1 },
       calls: [{ id: fictionalId(997), kind: 'murphy' as const, result: 'pending' as const,
         murphyTarget: 'birdie' as const, murphyPresses: 2 as const }] }] };
     const round = { ...f.round(f.cards.map((card) => card.playerId === anchor ? { ...card,
       holes: card.holes.map((hole) => hole.number === 1 ? { ...hole,
-        score: { kind: 'strokes' as const, strokes: 4, churchy } } : hole) } : card)), churchyMurphyTargets: true as const };
+        score: { kind: 'strokes' as const, strokes: 4, churchy: churchie } } : hole) } : card)), churchyMurphyTargets: true as const };
     const drafts = (text: string) => new Map([[entryKey(peer, 1), editedDraft(text, cardFor(round, peer))]]);
     const valid = planGroup(round, f.ids, 1, drafts('3'));
     expect(valid.invalid).toEqual([]);
@@ -136,12 +136,12 @@ describe('serialized group save protocol', () => {
   });
 
   it.each(['dots', 'churchy'] as const)('checks a %s peer raw draft against declarations on its anchor, not shared teammate awards', async (kind) => {
-    const dots = dotsFixture(), churchy = churchyV3Fixture(9);
-    const base = kind === 'dots' ? dots.round : churchy.round();
+    const dots = dotsFixture(), churchie = churchieV3Fixture(9);
+    const base = kind === 'dots' ? dots.round : churchie.round();
     const anchor = base.cards[0]?.playerId, peer = base.cards[1]?.playerId;
     if (!anchor || !peer || !base.games) throw new Error('Missing fictional group');
     const record = { ...(kind === 'dots' ? { gameId: dots.game.id, gameEtag: 'fictional-game-revision', number: 1, contests: [] }
-      : churchy.declaration(1, churchy.ids)), players: [{ playerId: peer, counts: {}, calls: [{
+      : churchie.declaration(1, churchie.ids)), players: [{ playerId: peer, counts: {}, calls: [{
       id: fictionalId(988), kind: 'paree' as const, result: 'failure' as const,
     }] }] };
     const round: RoundScores = { ...base, cards: base.cards.map((card) => ({ ...card, holes: card.holes.map((hole) => hole.number === 1
@@ -159,25 +159,25 @@ describe('serialized group save protocol', () => {
   });
 
   it.each(['dots', 'churchy'] as const)('blocks a %s rotation-only draft that would newly activate automatic conflicts and allows explicit repair', (kind) => {
-    const dots = dotsFixture(), churchy = churchyV3Fixture(9);
+    const dots = dotsFixture(), churchie = churchieV3Fixture(9);
     const rotating: DotsGameDefinition = { id: dots.game.id, name: dots.game.name, kind: 'dots', version: 2,
       mode: 'rotating', rotationHoles: 3, groupNumber: 1, playerIds: dots.ids, specials: dots.game.specials, stakeMinor: null };
     const initial: RoundScores = kind === 'dots' ? { ...dots.round, dotsRulesVersions: [1, 2],
       games: { configuration: { eventId: dots.round.eventId, roundId: dots.round.roundId,
-        etag: 'fictional-game-revision', games: [rotating] }, results: [] } } : churchy.round();
+        etag: 'fictional-game-revision', games: [rotating] }, results: [] } } : churchie.round();
     const anchor = initial.cards[0]?.playerId;
     if (!anchor) throw new Error('Missing fictional anchor');
     const record = { ...(kind === 'dots' ? { gameId: dots.game.id, gameEtag: 'fictional-game-revision', number: 1, contests: [] }
-      : churchy.declaration(1)), players: [{ playerId: anchor, counts: {}, calls: [{
+      : churchie.declaration(1)), players: [{ playerId: anchor, counts: {}, calls: [{
       id: fictionalId(989), kind: 'paree' as const, result: 'failure' as const,
     }] }] };
     const round: RoundScores = { ...initial, cards: initial.cards.map((card) => card.playerId === anchor ? { ...card,
       holes: card.holes.map((hole) => hole.number === 1 ? { ...hole, score: { kind: 'strokes', strokes: 3,
         ...(kind === 'dots' ? { dots: [record] } : { churchy: { ...record, version: 3 } }) } } : hole) } : card) };
-    const ordered = { ...record, rotation: { playerIds: kind === 'dots' ? dots.ids : churchy.ids } };
+    const ordered = { ...record, rotation: { playerIds: kind === 'dots' ? dots.ids : churchie.ids } };
     const drafts = (players = ordered.players) => new Map<string, HoleDraft>([[entryKey(anchor, 1), {
       ...editedDraft('3', cardFor(round, anchor)),
-      ...(kind === 'dots' ? { dots: [{ ...ordered, players }] } : { churchy: { ...ordered, players, version: 3 } }),
+      ...(kind === 'dots' ? { dots: [{ ...ordered, players }] } : { churchie: { ...ordered, players, version: 3 } }),
     }]]);
     expect(planGroup(round, [anchor], 1, drafts()).invalid).toEqual([anchor]);
     expect(planGroup(round, [anchor], 1, new Map([[entryKey(anchor, 1), editedDraft('3', cardFor(round, anchor))]])).invalid).toEqual([]);
@@ -187,12 +187,12 @@ describe('serialized group save protocol', () => {
   it.each((['dots', 'churchy'] as const).flatMap((kind) =>
     (['birdie', 'eagle', 'string', 'birdy-string'] as const).map((automatic) => ({ kind, automatic }))))(
     'blocks newly earned $automatic in raw-only $kind saves, even though its historical failed call is unchanged', async ({ kind, automatic }) => {
-      const dots = dotsFixture(), churchy = churchyV3Fixture(9);
-      const base = kind === 'dots' ? dots.round : churchy.round();
+      const dots = dotsFixture(), churchie = churchieV3Fixture(9);
+      const base = kind === 'dots' ? dots.round : churchie.round();
       const anchor = base.cards[0]?.playerId;
       if (!anchor || !base.games) throw new Error('Missing fictional cards');
       const number = automatic === 'birdie' || automatic === 'eagle' ? 1 : 3;
-      const record = { number, gameId: kind === 'dots' ? dots.game.id : churchy.game.id,
+      const record = { number, gameId: kind === 'dots' ? dots.game.id : churchie.game.id,
         gameEtag: base.games.configuration.etag ?? 'fictional-game-revision', contests: [],
         players: [{ playerId: anchor, counts: {}, calls: [{ id: fictionalId(987), kind: 'paree' as const, result: 'failure' as const }] }] };
       const round: RoundScores = { ...base,
@@ -203,8 +203,8 @@ describe('serialized group save protocol', () => {
           ...hole, score: { kind: 'strokes', strokes: automatic === 'string' && hole.number === 1 ? 5 : hole.number === number ? 4
             : automatic === 'birdy-string' ? 3 : 4,
           ...(hole.number === number ? kind === 'dots' ? { dots: [record] }
-            : { churchy: { ...record, version: 3, ...(number === 1 ? { rotation: { playerIds: churchy.ids } } : {}) } }
-            : kind === 'churchy' && hole.number === 1 ? { churchy: churchy.declaration(1, churchy.ids) } : {}) },
+            : { churchy: { ...record, version: 3, ...(number === 1 ? { rotation: { playerIds: churchie.ids } } : {}) } }
+            : kind === 'churchy' && hole.number === 1 ? { churchy: churchie.declaration(1, churchie.ids) } : {}) },
         })) } : card) };
       const strokes = automatic === 'eagle' ? '2' : automatic === 'string' ? '4' : '3';
       const editNumber = automatic === 'string' ? 1 : number;
@@ -221,18 +221,20 @@ describe('serialized group save protocol', () => {
   );
 
   it.each(['dots', 'churchy'] as const)('blocks new/changed failed-call %s extras before sending, preserving historical/raw/peer edits and repairs', async (kind) => {
-    const dots = dotsFixture(), churchy = churchyV3Fixture(9);
-    const round = kind === 'dots' ? dots.round : churchy.round();
+    const dots = dotsFixture(), churchie = churchieV3Fixture(9);
+    const round = kind === 'dots' ? dots.round : churchie.round();
     const ids = round.cards.map((card) => card.playerId), anchor = ids[0], peer = ids[1];
     if (!anchor || !peer) throw new Error('Missing fictional group');
     const base = kind === 'dots'
       ? { number: 1, gameId: dots.game.id, gameEtag: 'fictional-game-revision', players: [], contests: [] }
-      : churchy.declaration(1, ids);
+      : churchie.declaration(1, ids);
     const legacy = { playerId: anchor, counts: { sandy: 1 },
       calls: [{ id: fictionalId(985), kind: 'paree' as const, result: 'failure' as const }] };
     const record = { ...base, players: [legacy] };
-    const extras = kind === 'dots' ? { dots: [record] } : { churchy: { ...record, version: 3 as const } };
-    const draft = (input: RoundScores, changes: Pick<HoleDraft, 'dots' | 'churchy'> = extras) => new Map<string, HoleDraft>([
+    const extras = kind === 'dots' ? { dots: [record] } : { churchie: { ...record, version: 3 as const } };
+    // Drafts hold Churchie extras under `churchie`; saved scores keep the original `churchie` key.
+    const savedExtras = kind === 'dots' ? { dots: [record] } : { churchy: { ...record, version: 3 as const } };
+    const draft = (input: RoundScores, changes: Pick<HoleDraft, 'dots' | 'churchie'> = extras) => new Map<string, HoleDraft>([
       [entryKey(anchor, 1), { ...editedDraft('4', cardFor(input, anchor)), ...changes }],
       [entryKey(peer, 1), editedDraft('4', cardFor(input, peer))],
     ]);
@@ -244,20 +246,20 @@ describe('serialized group save protocol', () => {
       .rejects.toThrow('incompatible specials for the same golfer and hole');
     expect(store.client.save).not.toHaveBeenCalled();
     const historical: RoundScores = { ...round, cards: round.cards.map((card) => card.playerId === anchor ? { ...card,
-      holes: card.holes.map((hole) => hole.number === 1 ? { ...hole, score: { kind: 'strokes', strokes: 4, ...extras } } : hole) } : card) };
+      holes: card.holes.map((hole) => hole.number === 1 ? { ...hole, score: { kind: 'strokes', strokes: 4, ...savedExtras } } : hole) } : card) };
     expect(planGroup(historical, ids, 1, draft(historical)).invalid).toEqual([]);
     const raw = new Map([[entryKey(anchor, 1), editedDraft('3', cardFor(historical, anchor))]]);
     expect(planGroup(historical, ids, 1, raw).writes[0]?.score).toMatchObject({ kind: 'strokes', strokes: 3 });
     const peerRecord = { ...record, players: [{ calls: legacy.calls, counts: { sandy: 1 }, playerId: anchor },
       { playerId: peer, counts: { sandy: 1 }, calls: [] }] };
-    const peerExtras = kind === 'dots' ? { dots: [peerRecord] } : { churchy: { ...peerRecord, version: 3 as const } };
+    const peerExtras = kind === 'dots' ? { dots: [peerRecord] } : { churchie: { ...peerRecord, version: 3 as const } };
     expect(planGroup(historical, ids, 1, draft(historical, peerExtras)).invalid).toEqual([]);
     const changed = { ...record, players: [{ ...legacy, counts: { sandy: 2 } }] };
     expect(planGroup(historical, ids, 1, draft(historical,
-      kind === 'dots' ? { dots: [changed] } : { churchy: { ...changed, version: 3 as const } })).invalid).toEqual([anchor]);
+      kind === 'dots' ? { dots: [changed] } : { churchie: { ...changed, version: 3 as const } })).invalid).toEqual([anchor]);
     const repaired = { ...record, players: [{ ...legacy, counts: {} }] };
     expect(planGroup(historical, ids, 1, draft(historical,
-      kind === 'dots' ? { dots: [repaired] } : { churchy: { ...repaired, version: 3 as const } })).invalid).toEqual([]);
+      kind === 'dots' ? { dots: [repaired] } : { churchie: { ...repaired, version: 3 as const } })).invalid).toEqual([]);
     for (const players of [
       [{ ...legacy, counts: {} }], [{ ...legacy, calls: [] }],
     ]) {
@@ -396,12 +398,12 @@ describe('serialized group save protocol', () => {
     expect(drafts.size).toBe(0);
   });
   it('retries only unacknowledged specials-only writes with the same metadata, request IDs and original card proofs', async () => {
-    const f = churchyFixture();
+    const f = churchieFixture();
     const initial = f.round();
     const store = memoryScores(initial);
     const ids = f.game.playerIds;
     const drafts = new Map(ids.map((id) => [entryKey(id, 1), {
-      ...editedDraft('4', cardFor(initial, id)), churchy: { ...f.extras, murphy: true, murphyPresses: 2 as const },
+      ...editedDraft('4', cardFor(initial, id)), churchie: { ...f.extras, murphy: true, murphyPresses: 2 as const },
     }]));
     const mutable: Map<string, HoleDraft> = drafts;
     let round = initial;

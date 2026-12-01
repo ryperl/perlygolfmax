@@ -150,7 +150,7 @@ Dots linked to Nines is described as every golfer playing alone, with one
 combined settlement at the Nines stake. Dots linked to Sixes or 3s is described
 with current-partner sharing and one combined settlement at that game's stake.
 Saved results follow the round's rule markers: a round without them is described
-with the original exact-par String (no BirdyString replacement) and no Category Sweep.
+with the original exact-par String (no Birdie String replacement) and no Category Sweep.
 
 When both Long Drive and Blue Plate are enabled, the same golfer winning both
 on the same par-5 hole earns one automatic **Category Sweep** dot for themselves
@@ -158,7 +158,7 @@ and each current teammate. Different winners, carried ownership and second
 qualifiers do not create or multiply the bonus. Players must not repeat it as
 Other or Manual Sweep.
 
-Birdie, Eagle, String, BirdyString, Assassin and King of the Hill are calculated
+Birdie, Eagle, String, Birdie String, Assassin and King of the Hill are calculated
 when selected, using saved gross scores and declared facts. Net High/Low and its
 versioned automatic Sweep are explained separately; saved legacy High/Low
 without an automatic Sweep is not described as having one. Manual Sweep remains
@@ -183,8 +183,8 @@ the affected group-low input unavailable, never zero. Full mode does not require
 another golfer's CH. Corrected input revisions recompute derived results while
 preserving original captures, raw cards, score locks and audit receipts.
 
-All Dots and Churchie specials remain **personal gross**: String, BirdyString,
-Birdie, Eagle, Sandy, Hogan, Seve, Pully and called Paree/Murphy/Pully Murphy.
+All Dots and Churchie specials remain **personal gross**: String, Birdie String,
+Birdie, Eagle, Sandy, Hogan, Seve, Poley and called Paree/Murphy/Poley Murphy.
 A raw 5 on personal par 4 is not a String qualifier even if SO supplies a stroke
 and the base High/Low comparison uses net 4. Distance and category qualifications
 also remain unchanged. Score entry shows CH and applicable whole-group SO,
@@ -196,9 +196,9 @@ retain CH dots. The full saved group supplies the minimum even in an individual
 card. Personal tee allocation, gross score marks and counting-ball roles remain
 unchanged; unavailable SO never becomes scratch.
 
-Pully Murphy's explicit called checkbox opts into a score-derived **exact
+Poley Murphy's explicit called checkbox opts into a score-derived **exact
 personal gross par** target. It does not infer a call or a long putt from strokes.
-Birdie is not a made Pully Murphy; ordinary Pully still permits par or birdie.
+Birdie is not a made Poley Murphy; ordinary Poley still permits par or birdie.
 Unplayed remains pending, pickup/DNF misses. Legacy manual calls remain manual
 until explicit opt-in, preserving their identities and existing multipliers.
 
@@ -302,7 +302,7 @@ whole-number Other counts per hole, shared by the team.
 - Earned dots credit both partners in full, never netted.
 - Called Paree and Murphy need gross par or better. Murphy presses are explicit
   stages: initial 1, opposing 2, calling 3.
-- Sandy needs a confirmed exact par. Pully allows a confirmed par or birdie, in
+- Sandy needs a confirmed exact par. Poley allows a confirmed par or birdie, in
   either version.
 - The automatic Birdie is exactly one under par. Version 1 has no Eagle dots.
 - A pickup or DNF loses High to an all-numeric pair; the partner's numeric Low
@@ -316,15 +316,15 @@ All qualifications use personal gross score and par.
   better. On a par 3, Hogan and Seve drop the fairway condition.
 - Sandy counts every time, from fairway or greenside bunkers, including when a
   separately called Paree is on the same hole.
-- Pully allows a long par or birdie putt. A called Pully Murphy keeps its long
+- Poley allows a long par or birdie putt. A called Poley Murphy keeps its long
   par requirement.
 - A Birdie does not imply Hogan, but a qualifying manual Hogan may stack with
   it.
-- SuperDime replaces Dime. Eagle never also earns Birdie.
+- Super Dime replaces Dime. Eagle never also earns Birdie.
 - **String** pays on the third consecutive hole of gross par or better, then on
-  every further qualifying hole in the run. **BirdyString** is the same with
+  every further qualifying hole in the run. **Birdie String** is the same with
   birdie or better. Rounds without `stringRules=2` keep exact-par String. When
-  both qualify, only the configured BirdyString is awarded, and the underlying
+  both qualify, only the configured Birdie String is awarded, and the underlying
   String run continues for a later par.
 - **King** needs every eligible category-hole award, owned directly or through a
   carry. It is an individual 1x bonus.
@@ -343,7 +343,7 @@ values and transmitted results without substituting different totals.
 Updated clients additionally negotiate `gameCalculations=2`; the API advertises
 `gameCalculationsVersion: 2` and narrow `pullyMurphyTargets` support. This covers
 signed full-plus Wolf allocation, circuit Nassau presses, isolated special
-review and score-derived Pully Murphy. Compatible unaffected old reads remain
+review and score-derived Poley Murphy. Compatible unaffected old reads remain
 available; affected old reads and business writes require an update before
 mutation. New full-net Wolf writes require version-2 support even before
 captured inputs could become plus. Full/lean numerical authority is preserved.

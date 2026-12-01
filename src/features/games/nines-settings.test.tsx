@@ -52,7 +52,7 @@ describe('Nines game setup', () => {
     expect(within(setup).getByLabelText('Playing group of three')).toHaveValue('2');
     await user.selectOptions(screen.getByLabelText('Score basis'), 'net');
     await user.selectOptions(screen.getByLabelText('Net handicap rule'), 'group-low-v1');
-    await user.type(within(setup).getByLabelText('Stake per point (USD)'), '.25');
+    await user.type(within(setup).getByLabelText('Stake per point ($)'), '.25');
     await user.click(screen.getByRole('button', { name: 'Save game' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ kind: 'nines', version: 1, name: 'Nines', basis: 'net',
       handicapRule: 'group-low-v1', groupNumber: 2, playerIds: f.groups[1]?.playerIds, stakeMinor: 25 }));

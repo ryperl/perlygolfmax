@@ -296,8 +296,8 @@ private award audit. No second write, new host ceiling, storage resource,
 permission or identity is needed. Old raw clients preserve hidden metadata;
 legacy tester projections still omit Dots and its controls.
 
-New/changed source-golfer declarations reject Hogan/Seve, Pully with
-Dime/SuperDime, and Hogan with Murphy/Chippy. These are not config exclusions
+New/changed source-golfer declarations reject Hogan/Seve, Poley with
+Dime/Super Dime, and Hogan with Murphy/Chippy. These are not config exclusions
 or restrictions on teammates receiving shared awards. Hogan/Seve with Walk is
 an allowed warning. Historical version-1 declarations remain readable and
 unchanged raw-only extras are preserved; never make old rounds unreadable to
@@ -310,10 +310,10 @@ Bulk Par is explicit, draft-only and preserves saved values, intentional
 clears and other staged game edits. The same acknowledged Save & Next publishes
 the intended score/special changes; no new browser score persistence is added.
 
-Dots and Churchie Pully accepts a confirmed long putt for gross par or birdie.
-Do not invalidate a birdie Pully or erase its saved declaration. A manually
+Dots and Churchie Poley accepts a confirmed long putt for gross par or birdie.
+Do not invalidate a birdie Poley or erase its saved declaration. A manually
 qualified Hogan may stack with Birdie in Dots; gross score alone cannot prove
-fairway/GIR. Called Dots Pully Murphy retains its separate long-par requirement.
+fairway/GIR. Called Dots Poley Murphy retains its separate long-par requirement.
 Churchie Sandy, version-specific points and settlement math are unchanged.
 
 Optional second KP/Blue Plate/Long Drive qualifiers are Assassin evidence
@@ -413,9 +413,9 @@ before the frontend; this does not change scoring locks, permissions or setup
 rules.
 
 String calculations use `stringRules=2` and a received `stringRulesVersion: 2`
-marker. Gross par-or-better sustains String; birdie-or-better sustains BirdyString.
+marker. Gross par-or-better sustains String; birdie-or-better sustains Birdie String.
 Both start on the third qualifying hole and award on each later qualifier.
-Only the configured, qualifying BirdyString wins when both streaks qualify;
+Only the configured, qualifying Birdie String wins when both streaks qualify;
 the underlying ordinary streak survives a birdie so a later par resumes String.
 Other automatic awards remain independent. Apply corrected derived results to
 existing and future rounds without rewriting cards, captures or original receipts.
@@ -438,7 +438,7 @@ mutation or staged publication. Preserve actual individual/partner/opponent
 attribution and all conditional, retry, audit and budget safeguards.
 
 Special-award recipient lists represent a set of golfers, not the ordered
-partnership receipt. Opponent awards (Walk, Pickup and failed Paree/Murphy/Pully
+partnership receipt. Opponent awards (Walk, Pickup and failed Paree/Murphy/Poley
 Murphy) may use roster order while the same pair appears reversed in the saved
 approach rotation. Validate the same unique pair independently of recipient
 order; keep the actual rotation, pair membership, raw cards and recomputed
@@ -446,9 +446,9 @@ points/settlement checks strict. This applies to full and lean reads, including
 refresh after another scorer saves; it never rewrites an award or saved score.
 
 Failed-call compatibility is a separate **write policy**. A source golfer's
-acknowledged failed Paree/Murphy/Pully Murphy cannot coexist on that hole with
+acknowledged failed Paree/Murphy/Poley Murphy cannot coexist on that hole with
 their par-or-better manual claims, made calls or actually earned automatic
-Birdie/Eagle/String/BirdyString awards; the explicit Dime/Sticky/SuperDime family
+Birdie/Eagle/String/Birdie String awards; the explicit Dime/Sticky/Super Dime family
 is also excluded. Other teammates' source achievements remain independent.
 Apply it to new/changed declarations and newly introduced score-derived conflicts,
 not unchanged historical violations. UI controls must permit explicit clearing
@@ -459,7 +459,7 @@ never makes the whole round unreadable or loses historical award evidence.
 Target-aware Churchie v3 Murphy calls persist the explicit par/birdie target and
 derive outcomes from captured personal gross par and current saved strokes.
 Canonical outcome stays pending; it is not rewritten on subsequent raw saves.
-Numeric par after a missed birdie target can still qualify for Sandy/Pully;
+Numeric par after a missed birdie target can still qualify for Sandy/Poley;
 bogey/pickup cannot use that exception. Unplayed remains pending, not missed.
 UI uses a called checkbox, optional For birdie and total-stakes 1×/2×/3× stepper.
 Manual legacy calls require explicit opt-in and retain identities/stages.

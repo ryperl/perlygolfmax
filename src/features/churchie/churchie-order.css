@@ -1,0 +1,14 @@
+.churchie-order { margin-block: .75rem; padding: .8rem; border: 1px solid var(--cp-border); border-radius: .75rem; }
+.churchie-current-teams { margin-block: .5rem; overflow-wrap: anywhere; }
+.churchie-current-teams p { margin: 0; font-size: .9rem; font-weight: 600; }
+.churchie-current-teams small { display: block; color: var(--cp-text-muted); }
+.churchie-order h3 { margin-top: 0; font-size: 1rem; }
+.churchie-order summary { min-height: 44px; padding-block: .65rem; cursor: pointer; font-weight: 650; }
+.churchie-order-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
+.churchie-order-fields label { display: grid; align-content: start; gap: .3rem; min-width: 0; }
+.churchie-order-fields select { width: 100%; min-height: 44px; }
+.churchie-order button { min-height: 44px; }
+.churchie-pair-preview { margin: .4rem 0; padding-left: 1.25rem; }
+.churchie-pair-preview li { margin-block: .5rem; }
+.churchie-pair-preview span { display: block; overflow-wrap: anywhere; }
+.churchie-pair-preview span:first-child { font-size: .85rem; font-weight: 650; color: var(--cp-text-muted); }
