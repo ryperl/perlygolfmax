@@ -151,7 +151,12 @@ for (const count of [9, 18] as const) {
       await expect(board.getByText('Match · manual press', { exact: true })).toBeVisible();
       await expect(board.getByText('Front', { exact: true })).toHaveCount(0);
       await expect(board.getByText('Back', { exact: true })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Edit Match Play', exact: true })).toBeDisabled();
+      // After scoring, the sides lock but the stake stays editable.
+      await page.getByRole('button', { name: 'Edit Match Play', exact: true }).click();
+      await expect(page.getByLabel('Game name', { exact: true })).toBeDisabled();
+      await expect(page.getByLabel('Match stake per side ($)', { exact: true })).toBeEnabled();
+      await page.getByRole('button', { name: 'Cancel editing', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Edit Match Play', exact: true })).toBeEnabled();
       expect(fixture.counters().configWrites).toBe(1);
       expect(fixture.counters().targets.filter((path) => path.endsWith('/games'))).toHaveLength(3);
       const savedReads = fixture.counters().reads;
