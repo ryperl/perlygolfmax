@@ -536,7 +536,7 @@ export function dotsDraftProblem(draft: GameDraft, playerIds: readonly string[],
   if (draft.dotsHighLow && mode === 'rotating' && draft.dotsVersion !== 3 && (draft.dotsRotationHoles ?? 3) !== 3) {
     return 'Under these saved rules, Net High/Low is available only for 3s (three-hole partners).';
   }
-  if (mode === 'linked') return draft.linkedGameId ? null : 'Choose the Wolf or Nines game to link.';
+  if (mode === 'linked') return draft.linkedGameId ? null : 'Choose the Wolf, Nines, Sixes or 3s game to link.';
   const stake = draft.stake?.trim() ?? '';
   const rate = stake ? parseMoney(stake) : null;
   if (stake && rate === null) return 'Enter the USD rate as dollars and cents, like 1 or .50, or leave it blank for points only.';

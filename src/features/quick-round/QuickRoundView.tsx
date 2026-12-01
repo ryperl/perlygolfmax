@@ -70,6 +70,8 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   const [message, setMessage] = useState('');
   const [working, setWorking] = useState(false);
   const [attempt, setAttempt] = useState<SaveAttempt>();
+  // The attempt is recorded before its request goes out, so "Retry" waits until that request has ended.
+  const [saving, setSaving] = useState(false);
   const [review, setReview] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [setupRefreshError, setSetupRefreshError] = useState('');
@@ -197,6 +199,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
     setMessage('');
     inFlight.current = true;
     setWorking(true);
+    setSaving(true);
     const controller = operation();
     try {
       const value = requireQuick(pending.etag
@@ -235,8 +238,17 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
     } finally {
       operations.current.delete(controller);
       inFlight.current = false;
-      if (!controller.signal.aborted) setWorking(false);
+      if (!controller.signal.aborted) {
+        setWorking(false);
+        setSaving(false);
+      }
     }
+  }
+  /** Offers a retry only after an unconfirmed save has ended, not while its request is still in flight. */
+  function nextLabel(next: 'games' | 'scores', label: string): string {
+    const unconfirmed = attempt?.next === next && !saving;
+    if (unconfirmed) return `Retry ${label}`;
+    return label;
   }
   function proceed(next: 'games' | 'scores') {
     if (inFlight.current || nextAction || gameDirty) return;
@@ -400,10 +412,10 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
         <div className="quick-next-actions">
           <button type="button" disabled={gamesOpen ? working || gameDirty : Boolean(nextAction) || !canSave && !canStart || Boolean(attempt && attempt.next !== 'games')}
             onClick={() => { if (gamesOpen) setGamesOpen(false); else proceed('games'); }}>
-            {gamesOpen ? 'Back to round setup' : attempt?.next === 'games' ? 'Retry Add games' : 'Add games'}
+            {gamesOpen ? 'Back to round setup' : nextLabel('games', 'Add games')}
           </button>
           <button type="button" disabled={Boolean(nextAction) || gamesOpen && !canStart || !canSave && !canStart || Boolean(attempt && attempt.next !== 'scores')}
-            onClick={() => { proceed('scores'); }}>{attempt?.next === 'scores' ? 'Retry Start scoring' : 'Start scoring'}</button>
+            onClick={() => { proceed('scores'); }}>{nextLabel('scores', 'Start scoring')}</button>
         </div>
         {!gamesOpen && changed && <small>Both actions save the round before continuing.</small>}
       </section>

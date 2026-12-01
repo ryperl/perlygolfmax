@@ -185,6 +185,21 @@ describe('public Quick round controller', () => {
     expect(corrected?.[0]).not.toBe(refused?.[0]);
   });
 
+  it('offers Retry Add games only after an in-flight save ends unconfirmed', async () => {
+    const source = quickSource();
+    let fail: ((reason: Error) => void) | undefined;
+    vi.mocked(source.client.create).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    render(<QuickRoundView {...source} />);
+    await choose();
+    fireEvent.click(screen.getByRole('button', { name: 'Add games' }));
+    await waitFor(() => { expect(fail).toBeDefined(); });
+    // Still waiting for the first response: nothing has failed yet, so no retry is offered.
+    expect(screen.getByRole('button', { name: 'Add games' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Retry Add games' })).not.toBeInTheDocument();
+    act(() => { fail?.(new Error('Fictional interrupted setup')); });
+    expect(await screen.findByRole('button', { name: 'Retry Add games' })).toBeEnabled();
+  });
+
   it('retries Add games with the same setup identity and waits for scoring context before opening the editor', async () => {
     const source = quickSource();
     vi.mocked(source.client.create).mockRejectedValueOnce(new Error('Fictional interrupted setup'));
