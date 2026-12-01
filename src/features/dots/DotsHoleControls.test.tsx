@@ -97,6 +97,21 @@ describe('separate Dots hole declarations', () => {
     },
   );
 
+  it.each([['long-drive', 'Long Drive', 5, 'Big Dick'], ['kp', 'KP', 3, 'Assassin'],
+    ['blue-plate', 'Blue Plate', 5, 'Assassin']] as const)(
+    'names the optional second %s qualifier choice by its Assassin name', (kind, label, par, assassinName) => {
+      const f = dotsFixture();
+      const game: DotsGameDefinition = { ...f.game, mode: 'fixed', partnerIds: f.ids,
+        specials: [{ kind, units: 1 }, { kind: 'assassin', units: 1 }] };
+      const saved: DotsHoleRecord = { number: 1, gameId: game.id, gameEtag: 'fictional',
+        players: [], contests: [{ kind, status: 'awarded', winnerId: f.ids[0] ?? '' }] };
+      render(<DotsHoleControls game={game} players={f.round.cards} holeNumber={1} par={par} etag="fictional"
+        saved={saved} draft={undefined} groupOnly disabled={false} onChange={vi.fn()} />);
+      expect(screen.getByLabelText(new RegExp(`${label} second-.* qualifier · ${assassinName}`))).toBeInTheDocument();
+      expect(screen.getByText(`Optional. ${assassinName} requires teammates`, { exact: false })).toBeInTheDocument();
+    },
+  );
+
   it.each(['individual', 'fixed'] as const)('omits empty %s group chrome on ordinary holes, including zero-only drafts', (mode) => {
     const f = dotsFixture();
     const game: DotsGameDefinition = mode === 'fixed' ? { ...f.game, mode, partnerIds: f.ids } : { ...f.game, mode };

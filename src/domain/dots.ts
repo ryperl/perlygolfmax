@@ -35,7 +35,8 @@ export const dotsSpecialCatalog: readonly {
   { kind: 'birdy-string', label: 'BirdyString', description: 'Third consecutive personal gross birdie or better, and every subsequent qualifying hole. Replaces String on that hole only.', defaultUnits: 1, automatic: true },
   { kind: 'blue-plate', label: 'Blue Plate', description: 'Closest qualifying GIR on each par 5; category carry.', defaultUnits: 1, automatic: false },
   { kind: 'king-of-the-hill', label: 'King of the Hill', description: 'Individual round-end ownership of every award in a category; never shared or multiplied.', defaultUnits: 1, automatic: true },
-  { kind: 'assassin', label: 'Assassin', description: 'A partnered pair holds both closest qualifying approaches or both longest qualifying par-5 drives.', defaultUnits: 1, automatic: true },
+  { kind: 'assassin', label: 'Assassin', description: 'A partnered pair holds both closest qualifying approaches or both longest qualifying par-5 drives. '
+    + 'One won on Long Drive is called Big Dick.', defaultUnits: 1, automatic: true },
   { kind: 'walk', label: 'Walk', description: 'Manually declared three-putt awards the opposing side.', defaultUnits: 1, automatic: false },
   { kind: 'sweep', label: 'Sweep', description: 'The same partnered pair wins linked High and Low.', defaultUnits: 1, automatic: true },
   { kind: 'chippy', label: 'Chippy', description: 'Chip in, gross par or better.', defaultUnits: 1, automatic: false },

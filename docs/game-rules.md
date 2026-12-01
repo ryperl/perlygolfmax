@@ -329,7 +329,8 @@ All qualifications use personal gross score and par.
 - **King** needs every eligible category-hole award, owned directly or through a
   carry. It is an individual 1x bonus.
 - **Assassin** needs both approach qualifiers, or both longest drives, on one
-  side of a 2-v-2 match.
+  side of a 2-v-2 match. An Assassin won on Long Drive shows as **Big Dick**;
+  it is the same award with the same dots, and saved rounds show the new name.
 
 ## Protocol and legacy compatibility
 

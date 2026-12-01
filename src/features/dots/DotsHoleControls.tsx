@@ -1,4 +1,5 @@
 import { dotsCoexistenceWriteIssues, dotsSpecialCatalog, isEmptyDotsDeclaration, sameDotsPlayerDeclaration } from '../../domain/dots';
+import { assassinLabelForContest } from '../../domain/dot-award-labels';
 import type { DotsContest, DotsGameDefinition, DotsHoleRecord, DotsPlayerDeclaration, DotsRotationContext, DotsSpecialKind } from '../../domain/dots';
 import type { DotHoleContext } from '../../domain/dot-context';
 import type { HoleScore } from '../../domain/scoring';
@@ -164,6 +165,7 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
     {!selectedPlayerId && eligibleContests.map((kind) => {
       const contest = record.contests.find((entry) => entry.kind === kind);
       const label = dotsSpecialCatalog.find((special) => special.kind === kind)?.label;
+      const assassinName = assassinLabelForContest(kind);
       return <div key={kind}><label>{label} result<select value={contest?.status === 'no-qualifier' ? 'none' : contest?.winnerId ?? ''}
         onChange={(event) => {
           if (event.target.value === 'none') changeContest({ kind, status: 'no-qualifier' });
@@ -174,14 +176,14 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
             && contestIssues(id, { kind, status: 'awarded', winnerId: id }).length > 0}>{name(id)}</option>)}</select></label>
         <small>{kind === 'long-drive' ? 'Par-5 fairway qualifier.' : `Par-${kind === 'kp' ? '3' : '5'} GIR qualifier.`} Missing input is pending, never no qualifier.</small>
         {enabled('assassin') && partnered && contest?.status === 'awarded' && <label>
-          {label} {kind === 'long-drive' ? 'second-longest' : 'second-closest'} qualifier · Assassin<select value={contest.secondId ?? ''} onChange={(event) => {
+          {label} {kind === 'long-drive' ? 'second-longest' : 'second-closest'} qualifier · {assassinName}<select value={contest.secondId ?? ''} onChange={(event) => {
             const secondId = event.target.value;
             const { secondId: previous, ...rest } = contest;
             void previous;
             changeContest(secondId ? { ...rest, secondId } : rest);
           }}><option value="">Not relevant</option>{game.playerIds.filter((id) => id !== contest.winnerId).map((id) =>
             <option key={id} value={id} disabled={contest.secondId !== id && contestIssues(id, { ...contest, secondId: id }).length > 0}>{name(id)}</option>)}</select>
-          <small>Optional. Assassin requires teammates ahead of both opponents; only the first golfer wins the category.</small>
+          <small>Optional. {assassinName} requires teammates ahead of both opponents; only the first golfer wins the category.</small>
         </label>}
         {coexistenceRules && contest?.status === 'awarded' && [...new Set([contest.winnerId, contest.secondId])]
           .filter((id): id is string => id !== undefined).flatMap((id) => contestIssues(id, contest).map((issue) =>

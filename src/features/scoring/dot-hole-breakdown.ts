@@ -6,6 +6,7 @@ import type { DotsGameDefinition } from '../../domain/dots';
 import type { ChurchyAward } from '../../domain/churchy';
 import type { ScorecardGame } from './scorecard-presentation';
 import { dotsSpecialCatalog } from '../../domain/dots';
+import { isLongDriveAssassin, longDriveAssassinLabel } from '../../domain/dot-award-labels';
 import { sixesGameName } from '../../domain/sixes';
 
 type BreakdownStatus = 'complete' | 'pending' | 'unavailable';
@@ -76,6 +77,7 @@ function awardLabel(kind: string, mode?: WolfMode): string {
 
 /** Manual and automatic Sweep share a kind; name the source so they read apart from Category Sweep. */
 function dotsAwardLabel(award: DotAward, mode?: WolfMode): string {
+  if (isLongDriveAssassin(award)) return longDriveAssassinLabel;
   if (award.kind !== 'sweep') return awardLabel(award.kind, mode);
   if (award.source === 'manual') return 'Manual Sweep';
   return 'High/Low Sweep';
@@ -211,6 +213,28 @@ function isMissedChurchyCall(award: ChurchyAward): boolean {
   return !award.winners.includes(award.playerId);
 }
 
+const assassinLabel = awardLabel('assassin');
+
+/**
+ * Churchie v3 hole specials carry only the catalog name, so each Assassin special is paired with the saved Assassin
+ * award its golfer earned on that hole, in the same order, to tell a Long Drive Assassin apart. Without the saved
+ * awards (Churchie v1 and v2 have none) every special keeps its saved name.
+ */
+function churchySpecialLabels(specials: readonly ChurchyAward[], holeNumber: number,
+  awards: readonly DotAward[]): readonly string[] {
+  const assassinsSeen = new Map<string, number>();
+  return specials.map((special) => {
+    if (special.special !== assassinLabel || special.playerId === null) return special.special;
+    const index = assassinsSeen.get(special.playerId) ?? 0;
+    assassinsSeen.set(special.playerId, index + 1);
+    const earned = awards.filter((award) => award.kind === 'assassin' && award.number === holeNumber
+      && award.earnedBy === special.playerId);
+    const match = earned[index];
+    if (match && isLongDriveAssassin(match)) return longDriveAssassinLabel;
+    return special.special;
+  });
+}
+
 function addChurchy(draft: Draft, target: HoleTarget, result?: RoundGameResult) {
   const hole = result?.churchy?.holes.find((entry) => entry.number === target.number);
   // Churchie reports a partly decided hole as partial; until every input is saved it is still pending.
@@ -222,11 +246,13 @@ function addChurchy(draft: Draft, target: HoleTarget, result?: RoundGameResult) 
     if (contest.dots === null || !contest.winners.includes(target.playerId)) continue;
     draft.entries.push({ label: lane === 'high' ? 'High' : 'Low', dots: contest.dots, lane: 'base', source: null });
   }
-  for (const award of hole.specials) {
+  const labels = churchySpecialLabels(hole.specials, hole.number, result?.churchy?.awards ?? []);
+  for (const [index, award] of hole.specials.entries()) {
     if (!award.winners.includes(target.playerId) || award.dots === 0) continue;
     const missedCall = isMissedChurchyCall(award) ? ' · missed call' : '';
     const source = award.playerId ? golferName(target.players, award.playerId) : null;
-    draft.entries.push({ label: `${award.special}${missedCall}`, dots: award.dots, lane: 'specials', source });
+    const label = labels[index] ?? award.special;
+    draft.entries.push({ label: `${label}${missedCall}`, dots: award.dots, lane: 'specials', source });
   }
 }
 
