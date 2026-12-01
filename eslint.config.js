@@ -6,7 +6,8 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['dist/**', 'api/dist/**', 'coverage/**', 'playwright-report/**', 'test-results/**']),
+  // `.claude/` holds local agent worktrees (whole repo copies); linting them runs out of memory.
+  globalIgnores(['dist/**', 'api/dist/**', 'coverage/**', 'playwright-report/**', 'test-results/**', '.claude/**']),
   {
     files: ['**/*.{js,mjs}'],
     extends: [js.configs.recommended],
