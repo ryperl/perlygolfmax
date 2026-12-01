@@ -3,6 +3,8 @@ import type { GameDraft } from './game-draft';
 export interface StakeField {
   readonly label: string;
   readonly value: string;
+  /** Nassau and Match Play need an explicit amount (0 for no money); the other games accept blank. */
+  readonly blankMeansPointsOnly: boolean;
   readonly update: (value: string) => GameDraft;
 }
 
@@ -11,6 +13,7 @@ function nassauStakeField(draft: GameDraft, label: string, position: number): St
   return {
     label,
     value: draft.nassauStakes?.[position] ?? '',
+    blankMeansPointsOnly: false,
     update: (value) => ({
       ...draft,
       nassauStakes: [0, 1, 2].map((index) => index === position ? value : draft.nassauStakes?.[index] ?? ''),
@@ -19,7 +22,12 @@ function nassauStakeField(draft: GameDraft, label: string, position: number): St
 }
 
 function singleStakeField(draft: GameDraft, label: string): StakeField {
-  return { label, value: draft.stake ?? '', update: (value) => ({ ...draft, stake: value }) };
+  return {
+    label,
+    value: draft.stake ?? '',
+    blankMeansPointsOnly: true,
+    update: (value) => ({ ...draft, stake: value }),
+  };
 }
 
 /** The stake inputs that stay editable for this game once scoring has started. */

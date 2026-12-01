@@ -76,6 +76,18 @@ describe('money edits after scoring starts', () => {
     expect(changesOnlyMoney(legacyWolf, otherPlayers)).toBe(false);
   });
 
+  it('refuses a stake change that also changes a rule the game comparison skips', () => {
+    const earnedWolf: WolfGameDefinition = { ...legacyWolf, version: 2, stakeMinor: 100 };
+    expect(changesOnlyMoney(earnedWolf, { ...earnedWolf, stakeMinor: 50 })).toBe(true);
+    expect(changesOnlyMoney(earnedWolf, { ...earnedWolf, stakeMinor: 50, highLowSweep: true as const })).toBe(false);
+    expect(changesOnlyMoney(dots, { ...dots, stakeMinor: 50, sweepRule: 'manual-v1' as const })).toBe(false);
+  });
+
+  it('accepts a stake change regardless of the order of the definition keys', () => {
+    const reordered = Object.fromEntries(Object.entries({ ...dots, stakeMinor: 50 }).reverse()) as unknown as DotsGameDefinition;
+    expect(changesOnlyMoney(dots, reordered)).toBe(true);
+  });
+
   it('has no money of its own for linked Dots or legacy Wolf', () => {
     expect(hasEditableMoney(linkedDots)).toBe(false);
     expect(hasEditableMoney(legacyWolf)).toBe(false);

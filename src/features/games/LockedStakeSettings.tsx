@@ -14,6 +14,7 @@ interface LockedStakeSettingsProps {
 export function LockedStakeSettings({ draft, disabled, onChange }: LockedStakeSettingsProps) {
   const fields = lockedStakeFields(draft);
   if (fields.length === 0) return null;
+  const blankAllowed = fields.every((field) => field.blankMeansPointsOnly);
   return (
     <fieldset disabled={disabled} className="locked-stake-settings">
       <legend>Money</legend>
@@ -23,12 +24,15 @@ export function LockedStakeSettings({ draft, disabled, onChange }: LockedStakeSe
           <input
             inputMode="decimal"
             value={field.value}
-            placeholder="Points only"
+            {...(field.blankMeansPointsOnly ? { placeholder: 'Points only' } : {})}
             onChange={(event) => { onChange(field.update(event.target.value)); }}
           />
         </label>
       ))}
-      <small>Changing the stake recalculates payouts for holes already played. Blank or 0 means points only.</small>
+      <small>
+        Changing the stake recalculates payouts for holes already played.
+        {blankAllowed ? ' Blank or 0 means points only.' : ' Enter dollars and cents, including 0 for no money.'}
+      </small>
     </fieldset>
   );
 }

@@ -209,6 +209,9 @@ describe('shared match game setup and presentation', () => {
     }
     const front = screen.getByLabelText('Front stake per side ($)');
     expect(front).toBeEnabled();
+    // Nassau needs an explicit amount, so the form never suggests that blank means points only.
+    expect(front).not.toHaveAttribute('placeholder');
+    expect(screen.getByText(/including 0 for no money/)).toBeVisible();
     fireEvent.change(front, { target: { value: '0.50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
     await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });

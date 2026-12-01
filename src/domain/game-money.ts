@@ -53,7 +53,29 @@ export function withMoneyFrom(game: RoundGameDefinition, source: RoundGameDefini
   return game;
 }
 
-/** True when `next` is the same game as `previous` apart from its money settings (or identical). */
+/** JSON with object keys sorted, so two definitions compare by content regardless of key order. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, entry]) => entry !== undefined)
+      .sort(([left], [right]) => left.localeCompare(right));
+    return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${canonicalJson(entry)}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/**
+ * True when `next` is the same game as `previous` apart from its money settings (or identical).
+ *
+ * When the stake is unchanged this is exactly `sameGameDefinitions`, so resaving an unchanged peer
+ * game behaves as before. When the stake does change, every other field must match exactly:
+ * `sameGameDefinitions` skips some rule fields (such as Wolf High/Low Sweep and the Dots Sweep rule),
+ * and a stake edit must never carry a scoring change along with it.
+ */
 export function changesOnlyMoney(previous: RoundGameDefinition, next: RoundGameDefinition): boolean {
-  return sameGameDefinitions([withMoneyFrom(next, previous)], [previous]);
+  const withPreviousMoney = withMoneyFrom(next, previous);
+  if (!sameGameDefinitions([withPreviousMoney], [previous])) return false;
+  const stakeChanged = !sameGameDefinitions([next], [previous]);
+  return !stakeChanged || canonicalJson(withPreviousMoney) === canonicalJson(previous);
 }
