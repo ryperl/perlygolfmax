@@ -34,6 +34,8 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
       ? dotsCoexistenceWriteIssues(counted, { score, par, contests, categoryPar }) : dotsDeclarationWriteIssues(counted, context);
   };
   const issues = validate(declaration);
+  // A switched-off Hogan stays saved but is not counted, so it never blocks a Murphy call.
+  const countedHogan = (countedDotsDeclaration(declaration, game).counts.hogan ?? 0) > 0;
   const failedCallConflict = issues.conflicts.some((issue) => issue.code === 'FAILED_CALL_SPECIAL');
   const hasFailedCall = countedDotsDeclaration(declaration, game).calls.some((call) => dotsCallResult(call, score, par) === 'failure'
     && (call.murphyTarget !== 'birdie' || score?.kind !== 'strokes' || score.strokes > par));
@@ -101,7 +103,7 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
           </div>{coexistenceRules && reason && <small>{coexistenceMessage(reason, label)}</small>}</div>;
     })}
     {scoreDerivedMurphy && enabled('murphy') && <CalledSpecialControls kind="murphy" calls={declaration.calls} name={name}
-      score={score} par={par} blocked={(declaration.counts.hogan ?? 0) > 0} hasOpponents={hasOpponents}
+      score={score} par={par} blocked={countedHogan} hasOpponents={hasOpponents}
       validateCalls={coexistenceRules ? (calls) => validate({ ...declaration, calls }).conflicts.length === 0 : undefined}
       onChange={(value) => { onChange({ ...declaration, calls: value }); }} />}
     {scoreDerivedParee && enabled('paree') && <CalledSpecialControls kind="paree" calls={declaration.calls} name={name}
@@ -114,7 +116,7 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
       onChange={(value) => { onChange({ ...declaration, calls: value }); }} />}
     {calls.filter((kind) => enabled(kind) && !(scoreDerivedMurphy && kind === 'murphy')
       && !(scoreDerivedParee && kind === 'paree') && !(scoreDerivedPullyMurphy && kind === 'pully-murphy')).map((kind) => {
-      const callBlocked = kind === 'murphy' && (declaration.counts.hogan ?? 0) > 0;
+      const callBlocked = kind === 'murphy' && countedHogan;
       return <div className="dots-call-controls" key={kind}>
         <button type="button" aria-label={`Call ${label(kind)} · ${name}`} disabled={callBlocked} onClick={() => {
           onChange({ ...declaration, calls: [...declaration.calls, { id: crypto.randomUUID(), kind, result: 'pending',

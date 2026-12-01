@@ -238,6 +238,16 @@ describe('a special switched off after scoring', () => {
   });
 });
 
+describe('a switched-off Hogan', () => {
+  it('never blocks a Murphy call', () => {
+    const murphyOnly: DotsGameDefinition = { ...game, specials: [{ kind: 'murphy', units: 1 }] };
+    const saved: DotsPlayerDeclaration = { playerId: 'a', counts: { hogan: 1 }, calls: [] };
+    render(<DotsPlayerControls game={murphyOnly} declaration={saved} saved={saved} name="Fictional golfer" par={4}
+      onChange={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Call Murphy · Fictional golfer' })).toBeEnabled();
+  });
+});
+
 describe('a switched-off Dime', () => {
   it('never locks a replacement Super Dime', () => {
     const superDimeOnly: DotsGameDefinition = { ...game, specials: [{ kind: 'super-dime', units: 1 }] };
