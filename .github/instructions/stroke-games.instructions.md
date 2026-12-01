@@ -54,3 +54,5 @@ How these games score is in `docs/game-rules.md` ("How each game scores").
   unallocated. Each bet's money is independent, not a place-purse metric.
 - Manual presses use acknowledged two-down positions. Automatic presses fire
   once per bet and may themselves be pressed. Keep immutable and stale receipts.
+- Stakes stay editable after the first score. Press proofs are compared without
+  their stake values, so a stake edit never makes a press stale.

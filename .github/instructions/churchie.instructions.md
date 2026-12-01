@@ -110,8 +110,9 @@ How each version is played is in `docs/game-rules.md` ("How each game scores").
   no numeric ball. Keep carry uncertainty.
 - Stage specials in the same score write, with game revision and selected-group
   checks. No offline dots, second write or optimistic results.
-- Setup and order lock after scoring. Stake edits need owner authority, except
-  in explicitly collaborative Quick-round game management.
+- Setup and order lock after scoring; the rate per dot stays editable in every
+  version. Stake edits need owner authority, except in explicitly collaborative
+  Quick-round game management.
 
 ## Money
 
