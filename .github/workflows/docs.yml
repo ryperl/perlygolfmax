@@ -1,11 +1,12 @@
 name: Docs
 
-# Lints Markdown on any pull request that changes it. Docs-only pull requests
-# skip the full CI workflow, so this is the check they get.
+# Lints Markdown on any pull request that changes it or its lint settings.
+# Docs-only pull requests skip the full CI workflow, so this is the check they get.
 on:
   pull_request:
     paths:
       - '**/*.md'
+      - '.markdownlint.json'
   workflow_dispatch:
 
 permissions:
