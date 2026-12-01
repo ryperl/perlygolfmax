@@ -168,9 +168,10 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     const lockedMoneyGame = editor.draft.kind === 'nassau' || editor.draft.kind === 'match-play'
       || editor.draft.kind === 'wolf' || editor.draft.kind === 'dots' || editor.draft.kind === 'nines'
       || editor.draft.kind === 'sixes';
-    // After the first saved score, a money game may only change its stake.
+    // After the first saved score, a money game may only change its stake. A draft that does not build
+    // (an invalid dollar amount, say) skips this check so the validation message below can explain it.
     const onlyMoneyChanged = game !== null && previousGame !== undefined && changesOnlyMoney(previousGame, game);
-    if ((round.setupLocked || editingRound.setupLocked) && lockedMoneyGame && !onlyMoneyChanged) {
+    if (game !== null && (round.setupLocked || editingRound.setupLocked) && lockedMoneyGame && !onlyMoneyChanged) {
       setMessage('Saved scoring locks the golfers, sides and rules of Dots, Nassau, Match Play, Wolf, Nines, Sixes and 3s. '
         + 'Only the money can change. Your draft is retained.');
       return;

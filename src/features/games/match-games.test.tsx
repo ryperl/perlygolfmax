@@ -221,6 +221,19 @@ describe('shared match game setup and presentation', () => {
     ]);
   });
 
+  it('explains an invalid stake on a scored Nassau instead of reporting the setup lock', () => {
+    const { round } = fixture();
+    const onSave = vi.fn().mockResolvedValue(null);
+    render(<RoundGamesPanel round={{ ...round, setupLocked: true }} busy={false} onDirtyChange={vi.fn()}
+      onSave={onSave} onRefresh={vi.fn().mockResolvedValue(round)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Fictional Nassau' }));
+    fireEvent.change(screen.getByLabelText('Front stake per side ($)'), { target: { value: '0.001' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/Enter dollars and cents/);
+    expect(screen.getByRole('status')).not.toHaveTextContent(/Saved scoring locks/);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('renders the Nassau matchboard with no invented rank and excludes Nassau from individual scorecard metrics', () => {
     const { round } = fixture();
     const view = render(<RoundLeaderboard round={round} busy={false} onManageGames={vi.fn()} />);
