@@ -15,6 +15,7 @@ import { isGameWriteResult, isRoundScores } from '../../../src/contracts/scoring
 import { isQuickCourse, isQuickCourseVersion, isQuickPage, isQuickPlayerPage } from '../../../src/contracts/quick-round.js';
 import { stablefordPoints } from '../../../src/domain/stableford.js';
 import { TableQuickRoundStore } from './store.js';
+import { runWithGameRemovalSupport } from '../game-negotiation.js';
 import { createQuickRoundHandler } from './handlers.js';
 import type { QuickRoundAction } from './handlers.js';
 import { createPublicHandler } from '../public-access/handlers.js';
@@ -282,8 +283,8 @@ describe('public Quick round authority and persistence', () => {
     const saved = await f.scores.saveGames(f.actor, f.id, f.roundId, [points, skins], null, identifier(8092));
     await f.scores.write(f.actor, f.id, f.roundId, f.input.playerIds[0] ?? '', 1, { kind: 'strokes', strokes: 4 },
       null, identifier(8093));
-    const deleted = await f.scores.saveGames(f.actor, f.id, f.roundId, [points],
-      saved.round.games?.configuration.etag ?? null, identifier(8094));
+    const deleted = await runWithGameRemovalSupport(true, () => f.scores.saveGames(f.actor, f.id, f.roundId, [points],
+      saved.round.games?.configuration.etag ?? null, identifier(8094)));
     expect(deleted.round.games?.configuration.games).toEqual([points]);
     expect(deleted.round.setupLocked).toBe(true);
     expect(deleted.change.recordedBy).toEqual(f.actor);
