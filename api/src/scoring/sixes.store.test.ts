@@ -101,12 +101,15 @@ describe('Sixes through the API, without disturbing older browsers', () => {
       .rejects.toMatchObject({ status: 400 });
   });
 
-  it('locks Sixes once scoring starts, so the stake and rules cannot change mid-round', async () => {
+  it('locks Sixes rules once scoring starts, but lets the stake change and reprice the round', async () => {
     const f = await fixture();
     const saved = await f.saveGames([f.game], null, 33007);
     await f.save(f.anchor, 1, { kind: 'strokes', strokes: 4 }, 33008);
-    await expect(f.saveGames([{ ...f.game, stakeMinor: 500 }], saved.round.games?.configuration.etag ?? null, 33009))
-      .rejects.toMatchObject({ code: 'MATCH_SETUP_LOCKED' });
+    const etag = saved.round.games?.configuration.etag ?? null;
+    const otherRotation = { ...f.game, rotationHoles: f.game.rotationHoles === 6 ? 3 as const : 6 as const };
+    await expect(f.saveGames([otherRotation], etag, 33009)).rejects.toMatchObject({ code: 'MATCH_SETUP_LOCKED' });
+    const repriced = await f.saveGames([{ ...f.game, stakeMinor: 500 }], etag, 33010);
+    expect(repriced.round.games?.configuration.games).toEqual([{ ...f.game, stakeMinor: 500 }]);
   });
 });
 

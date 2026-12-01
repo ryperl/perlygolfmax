@@ -17,6 +17,8 @@ import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event } from '../../test/fixtures.js';
 import { stablefordPoints } from '../../../src/domain/stableford.js';
 import { createHash } from 'node:crypto';
+import { runWithNassauStakesSupport } from '../game-negotiation.js';
+import { TablePurseStore } from '../purse/store.js';
 import { privateWritePartBytes } from '../../../src/contracts/private-values.js';
 import { isRecord } from '../../../src/contracts/events.js';
 import { parseScoreWriteBody } from './handlers.js';
@@ -124,6 +126,50 @@ describe('persisted Nassau and Wolf declarations', () => {
               players: model.players.map((player) => ({ playerId: player.playerId, handicapIndexValue: '0' })),
               playerTeeSelections: model.playerTeeSelections },
           })).rejects.toMatchObject({ code: 'MATCH_SETUP_CHANGED' });
+        }
+        // The stake stays editable after scoring, and the earlier press survives, repriced at the new stake.
+        const writer = quick ? actor : creator;
+        const latest = await f.scores.get(writer, eventId, f.roundId);
+        const pressed = latest.games?.results[0]?.nassau?.matches[0]?.bets.find((bet) => bet.manualPress?.id === identifier(28020));
+        expect(pressed).toMatchObject({ stakeMinor: 101 });
+        expect(pressed?.status).not.toBe('stale');
+        const newStakes = [{ ...game, stakes: { ...game.stakes, overallMinor: 50 } }];
+        const gamesEtag = latest.games?.configuration.etag ?? null;
+        // A browser that predates repriced presses cannot make the first stake change either.
+        const beforeOldStakeEdit = new Map(f.rows);
+        await expect(runWithNassauStakesSupport(false, () => f.scores.saveGames(writer, eventId, f.roundId,
+          newStakes, gamesEtag, identifier(28026)))).rejects.toMatchObject({ status: 426, code: 'NASSAU_STAKES_CLIENT_UPDATE_REQUIRED' });
+        expect(new Map(f.rows)).toEqual(beforeOldStakeEdit);
+        const repriced = await runWithNassauStakesSupport(true, () => f.scores.saveGames(writer, eventId, f.roundId,
+          newStakes, gamesEtag, identifier(28026)));
+        const nassau = repriced.round.games?.results[0]?.nassau;
+        expect(nassau?.stalePresses).toEqual(latest.games?.results[0]?.nassau?.stalePresses);
+        expect(nassau?.matches[0]?.bets.find((bet) => bet.manualPress?.id === identifier(28020)))
+          .toMatchObject({ status: pressed?.status, stakeMinor: 50 });
+        // A browser that predates repriced presses is refused before anything is saved.
+        const beforeOldBrowser = new Map(f.rows);
+        const peer = input.playerIds[1] ?? '';
+        const peerCard = etag(repriced.round, peer);
+        const lastHole = repriced.round.layout.at(-1)?.number ?? 1;
+        await expect(runWithNassauStakesSupport(false, () => f.scores.write(writer, eventId, f.roundId, peer, lastHole,
+          { kind: 'strokes', strokes: 4 }, peerCard, identifier(28027))))
+          .rejects.toMatchObject({ status: 426, code: 'NASSAU_STAKES_CLIENT_UPDATE_REQUIRED' });
+        expect(new Map(f.rows)).toEqual(beforeOldBrowser);
+        const saved = await runWithNassauStakesSupport(true, () => f.scores.write(writer, eventId, f.roundId, peer, lastHole,
+          { kind: 'strokes', strokes: 4 }, peerCard, identifier(28027)));
+        expect(saved.change.after).toMatchObject({ kind: 'strokes', strokes: 4 });
+        if (!quick) {
+          // The organizer's purse save checks the saved presses before anything is stored, too.
+          const purse = new TablePurseStore(f.table, f.workspace, f.scores);
+          const plan = { eventId, currency: 'USD' as const, funding: { kind: 'fixed' as const, budgetMinor: 1000 }, pools: [{
+            id: identifier(28030), name: 'Fictional prize', source: { kind: 'overall' as const },
+            awardUnit: 'per-golfer' as const, tiePolicy: 'pooled' as const, prizes: [{ place: 1, amountMinor: 1000 }],
+          }] };
+          const beforePurse = new Map(f.rows);
+          const charge = () => Promise.resolve();
+          await expect(runWithNassauStakesSupport(false, () => purse.save(creator, eventId, plan, [], null, identifier(28031), charge)))
+            .rejects.toMatchObject({ status: 426, code: 'NASSAU_STAKES_CLIENT_UPDATE_REQUIRED' });
+          expect(new Map(f.rows)).toEqual(beforePurse);
         }
       },
     );

@@ -41,6 +41,21 @@ async function fixture(startingHole = 1, specials = defaultChurchieSpecialSelect
 }
 
 describe('Churchie v3 authoritative public conditional transactions', () => {
+  it('lets the organizer change the rate per dot after scoring, while the order and public stake stay locked', async () => {
+    const f = await fixture();
+    const started = await f.scores.write(f.actor, event.id, f.roundId, f.playerId, 1,
+      { kind: 'strokes', strokes: 4, churchy: f.declaration(1, f.game.playerIds) }, null, identifier(24590));
+    const etag = started.round.games?.configuration.etag ?? null;
+    await expect(f.scores.saveGames(creator, event.id, f.roundId, [{ ...f.game, orderMode: 'tee' as const }],
+      etag, identifier(24591))).rejects.toMatchObject({ code: 'CHURCHY_SETUP_LOCKED' });
+    // Public visitors still need the organizer to change money in an organizer-run event.
+    await expect(f.scores.saveGames(f.actor, event.id, f.roundId, [{ ...f.game, amountPerDotMinor: 25 }],
+      etag, identifier(24592))).rejects.toMatchObject({ status: 409 });
+    const repriced = await f.scores.saveGames(creator, event.id, f.roundId, [{ ...f.game, amountPerDotMinor: 25 }],
+      etag, identifier(24593));
+    expect(repriced.round.games?.configuration.games).toEqual([{ ...f.game, amountPerDotMinor: 25 }]);
+  });
+
   it('checks a peer raw save against its failed-call declaration on the canonical anchor card', async () => {
     const f = await fixture();
     const peer = f.game.playerIds[1];

@@ -1,6 +1,7 @@
 import type { RoundScores } from '../../domain/scoring';
 import { scorePermissions, supportsDotsSpecials, supportsIndividualDotsPlayerCount, supportsDotsGameRules } from '../../domain/scoring';
 import type { RoundGameDefinition } from '../../domain/games';
+import { hasEditableMoney } from '../../domain/game-money';
 
 export function canManageAllRoundGames(round: RoundScores): boolean {
   const permissions = scorePermissions(round);
@@ -24,10 +25,11 @@ export function canManageGame(round: RoundScores, game: RoundGameDefinition): bo
   if (game.kind === 'dots' && game.sweepRule === 'manual-v1' && round.dotsManualSweep !== true) return false;
   if (game.kind === 'ball-drop' && game.format === 'ball-drop-three-net' && round.ballDropThreeNet !== true) return false;
   if (game.kind === 'churchy' && (round.churchyEnabled !== true || game.version !== 1 && !round.churchyRulesVersions?.includes(game.version))) return false;
-  // Money games lock once scoring starts, matching the API's setup lock.
+  // Money games lock once scoring starts, matching the API's setup lock. Only their stake stays
+  // editable, so a game without its own stake cannot be edited at all.
   if (game.kind === 'dots' || game.kind === 'wolf' || game.kind === 'nassau' || game.kind === 'match-play'
     || game.kind === 'nines' || game.kind === 'sixes') {
-    if (round.setupLocked) return false;
+    if (round.setupLocked && !hasEditableMoney(game)) return false;
   }
   if (canManageAllRoundGames(round)) return true;
   return canManageRoundGames(round) && (game.kind === 'dots' || game.kind === 'wolf' && game.version === 2

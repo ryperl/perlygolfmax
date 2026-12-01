@@ -188,11 +188,50 @@ describe('shared match game setup and presentation', () => {
     view.rerender(<RoundGamesPanel {...props} round={{ ...round, setupLocked: true,
       games: { configuration: { ...round.games.configuration, games: [...round.games.configuration.games, f.skins] }, results: [] },
       supportedGameKinds: ['wolf', 'nassau', 'skins'] }} />);
+    // Legacy Wolf has no stake, so nothing about it can change once scoring starts.
     expect(screen.getByRole('button', { name: 'Edit Fictional Wolf' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Edit Fictional Nassau' })).toBeDisabled();
+    // Nassau's sides lock, but its stakes stay editable.
+    expect(screen.getByRole('button', { name: 'Edit Fictional Nassau' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Edit Fictional Skins' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Fictional Skins' }));
     expect(screen.getByLabelText('Game name')).toBeEnabled();
+  });
+
+  it('lets a scored Nassau change only its stakes, saving the same sides at the new stake', async () => {
+    const { round, nassau, wolf } = fixture();
+    const onSave = vi.fn().mockResolvedValue(null);
+    render(<RoundGamesPanel round={{ ...round, setupLocked: true }} busy={false} onDirtyChange={vi.fn()}
+      onSave={onSave} onRefresh={vi.fn().mockResolvedValue(round)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Fictional Nassau' }));
+    expect(screen.getByLabelText('Game name')).toBeDisabled();
+    for (const select of within(screen.getByRole('group', { name: 'Edit game' })).getAllByRole('combobox')) {
+      expect(select).toBeDisabled();
+    }
+    const front = screen.getByLabelText('Front stake per side ($)');
+    expect(front).toBeEnabled();
+    // Nassau needs an explicit amount, so the form never suggests that blank means points only.
+    expect(front).not.toHaveAttribute('placeholder');
+    expect(screen.getByText(/including 0 for no money/)).toBeVisible();
+    fireEvent.change(front, { target: { value: '0.50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
+    await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
+    expect(onSave.mock.calls[0]?.[0]).toEqual([
+      { ...nassau, stakes: { ...nassau.stakes, frontMinor: 50 } },
+      wolf,
+    ]);
+  });
+
+  it('explains an invalid stake on a scored Nassau instead of reporting the setup lock', () => {
+    const { round } = fixture();
+    const onSave = vi.fn().mockResolvedValue(null);
+    render(<RoundGamesPanel round={{ ...round, setupLocked: true }} busy={false} onDirtyChange={vi.fn()}
+      onSave={onSave} onRefresh={vi.fn().mockResolvedValue(round)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Fictional Nassau' }));
+    fireEvent.change(screen.getByLabelText('Front stake per side ($)'), { target: { value: '0.001' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/Enter dollars and cents/);
+    expect(screen.getByRole('status')).not.toHaveTextContent(/Saved scoring locks/);
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('renders the Nassau matchboard with no invented rank and excludes Nassau from individual scorecard metrics', () => {

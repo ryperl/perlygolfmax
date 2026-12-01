@@ -1,5 +1,6 @@
 import type { RoundGameDefinition } from '../../../src/domain/games.js';
 import { sameGameDefinitions } from '../../../src/domain/games.js';
+import { changesOnlyMoney } from '../../../src/domain/game-money.js';
 import type { RoundSnapshot } from '../../../src/domain/setup.js';
 import type { Scorecard } from '../../../src/domain/scoring.js';
 import type { DotRoundInput } from '../../../src/domain/dot-context.js';
@@ -91,7 +92,15 @@ export function validateInternalGameChanges(
       }
       if (round.scoringStarted) throw new ApiError(409, 'MATCH_SETUP_LOCKED');
     }
-    if (previous && sameGameDefinitions([previous], [game])) continue;
+    const lockedOnceScored = game.kind === 'dots' || game.kind === 'wolf' && game.version === 2
+      || previous?.kind === 'dots' || previous?.kind === 'wolf' && previous.version === 2;
+    if (previous && sameGameDefinitions([previous], [game])) {
+      // sameGameDefinitions skips the Sweep rules, which still lock once scoring starts.
+      if (round.scoringStarted && lockedOnceScored && !changesOnlyMoney(previous, game)) {
+        throw new ApiError(409, 'MATCH_SETUP_LOCKED');
+      }
+      continue;
+    }
     if (previous && !savedGameKindChangeAllowed(previous.kind ?? 'stableford', game.kind ?? 'stableford')) {
       throw new ApiError(400, 'INTERNAL_GAME_REQUIRES_NEW_GAME');
     }
@@ -102,8 +111,8 @@ export function validateInternalGameChanges(
         affected.add(previous.groupNumber);
       }
     }
-    if (round.scoringStarted && (game.kind === 'dots' || game.kind === 'wolf' && game.version === 2
-      || previous?.kind === 'dots' || previous?.kind === 'wolf' && previous.version === 2)) {
+    const moneyOnly = previous !== undefined && changesOnlyMoney(previous, game);
+    if (round.scoringStarted && lockedOnceScored && !moneyOnly) {
       throw new ApiError(409, 'MATCH_SETUP_LOCKED');
     }
     if (game.kind === 'dots' && !dotsDefinitionMatchesRound(game, dotRound(round, definitionCards(round)))) {

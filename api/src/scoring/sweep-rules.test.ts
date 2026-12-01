@@ -59,6 +59,25 @@ describe('independent Sweep HTTP guards and immutable retries', () => {
     expect(owner.cards.find((card) => card.playerId === f.playerId)?.holes[0]?.score.dots).toEqual([declaration]);
   });
 
+  it('locks the High/Low Sweep of a scored earned Wolf game, even when the stake is unchanged', async () => {
+    const f = await fixture();
+    const wolf: WolfGameDefinition = { id: identifier(29090), name: 'Fictional Sweep Wolf', kind: 'wolf', version: 2,
+      basis: 'gross', groupNumber: 1, playerIds: f.game.playerIds, allowPig: true, stakeMinor: 50 };
+    const configured = await f.scores.saveGames(creator, event.id, f.roundId, [f.game, wolf],
+      f.initial.round.games?.configuration.etag ?? null, identifier(29091));
+    await f.scores.write(creator, event.id, f.roundId, f.playerId, 1, { kind: 'strokes', strokes: 4 }, null, identifier(29092));
+    const etag = configured.round.games?.configuration.etag ?? null;
+    const rows = new Map(f.rows);
+    // A Dots Sweep rule cannot change without its Sweep special, which already locks, so Wolf is the case to prove.
+    await expect(f.scores.saveGames(creator, event.id, f.roundId, [f.game, { ...wolf, highLowSweep: true as const }], etag,
+      identifier(29094))).rejects.toMatchObject({ code: 'MATCH_SETUP_LOCKED' });
+    expect(f.rows).toEqual(rows);
+    // The stake alone can still change.
+    const repriced = await f.scores.saveGames(creator, event.id, f.roundId, [f.game, { ...wolf, stakeMinor: 25 }], etag,
+      identifier(29095));
+    expect(repriced.round.games?.configuration.games).toEqual([f.game, { ...wolf, stakeMinor: 25 }]);
+  });
+
   it('rejects duplicate automatic configuration before writes, permits linked manual Sweep and audits exact Wolf bonus money', async () => {
     const f = await fixture();
     const wolf: WolfGameDefinition = { id: identifier(29050), name: 'Fictional High/Low', kind: 'wolf', version: 2,

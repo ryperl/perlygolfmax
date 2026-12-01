@@ -49,7 +49,8 @@ Gross needs no handicap; net uses full captured CH or SO off the group's lowest
 captured CH, with personal tees. Missing net inputs are unavailable, never
 scratch. An optional stake per point settles once for the group with
 `(3 x points - total points) x stake`; blank plays for points only. Nines locks
-with the other money games after the first saved score, and stays unavailable
+with the other money games after the first saved score, except its stake, which
+can still change and reprices played holes. It stays unavailable
 if the saved group no longer holds the same three golfers.
 
 A Dots game may link to the group's Nines game, the same way Dots links to Wolf
@@ -84,7 +85,7 @@ neither pair can play is unavailable for that hole, never a penalty. A hole
 waits for all four saved dispositions. Missing net inputs are unavailable,
 never scratch. The stake settles once for the group with
 `(4 x points - total points) x stake`; blank plays for points only. Setup locks
-with the other money games after the first saved score. Version 1 has nothing
+with the other money games after the first saved score, except the stake. Version 1 has nothing
 else: specials come from Dots, either a separate Dots game or a Dots game linked
 to Sixes. Existing rotating Dots games keep scoring exactly as before, and Dots
 still offers rotating Sixes and 3s as an all-in-one setup.

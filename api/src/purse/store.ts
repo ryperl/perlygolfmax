@@ -114,7 +114,8 @@ export class TablePurseStore {
       const state = await this.source(identity, eventId, chargeRead);
       for (const round of state.roundScores) {
         requireDotsRulesV3(round.games?.configuration.games ?? [], dotsRulesV3);
-        requireGameSupport(round.games?.configuration.games ?? []);
+        // The saved scorecards come too, so a press repriced by a stake change is caught before anything is staged.
+        requireGameSupport({ games: round.games?.configuration.games ?? [], cards: round.cards });
         stringRoundScores(round, stringRules);
         categorySweepRoundScores(round, categorySweeps);
         requireChurchieNames(round.games?.configuration.games ?? [], churchieNames);
@@ -157,7 +158,7 @@ export class TablePurseStore {
     const state = await this.source(identity, eventId, chargeRead);
     for (const round of state.roundScores) {
       requireDotsRulesV3(round.games?.configuration.games ?? [], dotsRulesV3);
-      requireGameSupport(round.games?.configuration.games ?? []);
+      requireGameSupport({ games: round.games?.configuration.games ?? [], cards: round.cards });
     }
     if (!dotsCalls) for (const round of state.roundScores) murphyRoundScores(round, true, true, false);
     for (const round of state.roundScores) stringRoundScores(round, stringRules);

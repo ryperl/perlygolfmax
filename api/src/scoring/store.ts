@@ -1,7 +1,8 @@
 import type { TableClient, TransactionAction } from '@azure/data-tables';
 import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts } from '../../../src/domain/linked-dots.js';
 import type { DotHoleContext } from '../../../src/domain/dot-context.js';
-import { clientSupportsAllNegotiatedGames, clientSupportsNines, clientSupportsSixes, requireGameSupport } from '../game-negotiation.js';
+import { clientSupportsAllNegotiatedGames, clientSupportsNassauStakes, clientSupportsNines, clientSupportsSixes, requireGameSupport }
+  from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
 import type { ScoreActor } from '../../../src/domain/test-access.js';
@@ -12,6 +13,7 @@ import { retainMurphyTargets } from './murphy-write.js';
 import type { GameChange, GameConfiguration, RoundGameDefinition, RoundGameResult } from '../../../src/domain/games.js';
 import type { DotsGameDefinition } from '../../../src/domain/dots.js';
 import { gameTeamsMatchRoster, isStablefordGame, sameGameDefinitions, roundGameKinds } from '../../../src/domain/games.js';
+import { changesOnlyMoney } from '../../../src/domain/game-money.js';
 import { maximumPrivateWriteBytes } from '../../../src/contracts/private-values.js';
 import { calculateGameResults } from '../../../src/domain/stableford.js';
 import { isGameChange, isRoundGameDefinitions } from '../../../src/contracts/games.js';
@@ -157,6 +159,7 @@ async receiveKp(identity: AccountIdentity, eventId: string, roundId: string, bod
   requireDotsRulesV3InValue(body, dotsRulesV3);
   requireDotsHighLowInValue(body, dotsHighLow);
   if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
+  await this.requireRepricedPressSupport(eventId, state);
   requireStringRules(state.games?.games ?? [], stringRules);
   requireCategorySweeps(state.games?.games ?? [], categorySweeps);
   requireChurchieNames(state.games?.games ?? [], churchieNames);
@@ -176,6 +179,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   requireDotsRulesV3(state.games?.games ?? [], dotsRulesV3);
   requireGameSupport(state.games?.games ?? []);
   requireDotsHighLow(state.games?.games ?? [], dotsHighLow);
+  await this.requireRepricedPressSupport(eventId, state);
   requireStringRules(state.games?.games ?? [], stringRules);
   requireCategorySweeps(state.games?.games ?? [], categorySweeps);
   requireChurchieNames(state.games?.games ?? [], churchieNames);
@@ -268,6 +272,21 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
 
   private async unchanged(identity: ScoreActor, eventId: string, before: EventAccess): Promise<void> {
     await assertEventAccessUnchanged(this.table, identity, eventId, before);
+  }
+
+  /**
+   * Older browsers reject a round holding a Nassau or Match Play press that a later stake change
+   * repriced, so they are refused before anything is saved, not only on the reply. Clients sending
+   * `nassauStakes=1` and legacy testers (who never see match ledgers) skip the extra scorecard read.
+   */
+  private async requireRepricedPressSupport(eventId: string,
+    state: Awaited<ReturnType<TableScoreStore['snapshot']>>, cards?: readonly Scorecard[],
+    proposed: readonly RoundGameDefinition[] = []): Promise<void> {
+    if (clientSupportsNassauStakes() || state.testerLink) return;
+    // Proposed games count too: the first stake change on a round with a press must be refused as well.
+    const games = [...state.games?.games ?? [], ...proposed];
+    if (!games.some((game) => game.kind === 'nassau' || game.kind === 'match-play')) return;
+    requireGameSupport({ games, cards: cards ?? await this.cards(eventId, state.round, state.lock) });
   }
 
   private async requireCalculationWriter(identity: ScoreActor, eventId: string, roundId: string,
@@ -502,6 +521,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     requireWolfOrders([...state.games?.games ?? [], ...games], wolfOrders);
     requireDotsRulesV3([...state.games?.games ?? [], ...games], dotsRulesV3);
     requireGameSupport([...state.games?.games ?? [], ...games]);
+    await this.requireRepricedPressSupport(eventId, state, undefined, games);
     requireDotsHighLow([...state.games?.games ?? [], ...games], dotsHighLow);
     requireCategorySweeps([...state.games?.games ?? [], ...games], categorySweeps);
     requireChurchieNames([...state.games?.games ?? [], ...games], churchieNames);
@@ -530,14 +550,18 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     validateInternalGameChanges(state.games?.games ?? [], games, state.round,
       state.publicAccess === true && state.event.quickRound !== true);
     const grant = this.writer(state, undefined, true, true);
-    // Money games lock once scoring starts, so stakes and opponents cannot change mid-round.
+    // Money games lock once scoring starts, so golfers, sides and order cannot change mid-round.
+    // Their stakes stay editable: payouts are recalculated from the saved setup on every read.
     const lockedKinds: readonly string[] = ['nassau', 'match-play', 'wolf', 'dots', 'nines', 'sixes'];
     const previousMatches = state.games?.games.filter((game) => lockedKinds.includes(game.kind ?? 'stableford')) ?? [];
-    if (state.round.scoringStarted && (
-      previousMatches.some((previous) => !games.some((game) => sameGameDefinitions([game], [previous])))
-      || games.some((game) => lockedKinds.includes(game.kind ?? 'stableford')
-        && !previousMatches.some((previous) => sameGameDefinitions([game], [previous]))))) {
-      throw new ApiError(409, 'MATCH_SETUP_LOCKED');
+    if (state.round.scoringStarted) {
+      const previousMatchKept = (previous: RoundGameDefinition) =>
+        games.some((game) => changesOnlyMoney(previous, game));
+      const nextMatchAllowed = (game: RoundGameDefinition) => !lockedKinds.includes(game.kind ?? 'stableford')
+        || previousMatches.some((previous) => changesOnlyMoney(previous, game));
+      if (!previousMatches.every(previousMatchKept) || !games.every(nextMatchAllowed)) {
+        throw new ApiError(409, 'MATCH_SETUP_LOCKED');
+      }
     }
     for (const game of games) {
       const previous = state.games?.games.find((entry) => entry.id === game.id);
@@ -559,7 +583,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     for (const game of nextChurchie) {
       const previous = savedChurchie.find((entry) => entry.id === game.id);
       if (state.round.scoringStarted && (game.version === 3 || previous?.version === 3)
-        && (!previous || !sameGameDefinitions([game], [previous]))) throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
+        && (!previous || !changesOnlyMoney(previous, game))) throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       if (!previous && state.games?.games.some((saved) => saved.id === game.id)) {
         throw new ApiError(400, 'CHURCHY_REQUIRES_NEW_GAME');
       }
@@ -661,6 +685,10 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       requireGameSupport(current?.games ?? []);
       requireDotsHighLow(current?.games ?? [], dotsHighLow);
     }
+    if (!clientSupportsNassauStakes() && head) {
+      const proposed = isRecord(body) && isRoundGameDefinitions(body.games) ? body.games : [];
+      await this.requireRepricedPressSupport(eventId, await this.snapshot(identity, eventId, roundId), undefined, proposed);
+    }
     if (isRecord(body) && isRoundGameDefinitions(body.games)) requireChurchieNames(body.games, churchieNames);
     if (!sweepRules) requireSweepRulesInValue(body);
     if (!gameHandicaps) requireGameHandicapRulesInValue(body);
@@ -756,6 +784,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     const requestHash = createHash('sha256').update(canonical(score)).digest('hex');
     const originalScore = score;
     const cards = await this.cards(eventId, state.round, state.lock);
+    await this.requireRepricedPressSupport(eventId, state, cards);
     const card = cards.find((entry) => entry.playerId === playerId);
     if (!card) throw new ApiError(503, 'INVALID_STORED_SCORECARD');
     if (card.etag !== expectedEtag) throw new ApiError(409, 'SCORECARD_CHANGED');
@@ -1105,6 +1134,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     requireDotsRulesV3InValue(body, dotsRulesV3);
     requireDotsHighLowInValue(body, dotsHighLow);
     if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
+    await this.requireRepricedPressSupport(eventId, state);
     requireStringRules(state.games?.games ?? [], stringRules);
     requireCategorySweeps(state.games?.games ?? [], categorySweeps);
     requireChurchieNames(state.games?.games ?? [], churchieNames);

@@ -1,6 +1,8 @@
 import type { FormEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { maximumPointsRows, teamSize } from '../../domain/games';
+import { LockedStakeSettings } from './LockedStakeSettings';
+import { lockedStakeFields } from './locked-stake-fields';
 import type { RoundGameKind } from '../../domain/games';
 import { roundGameKinds } from '../../domain/games';
 import type { GameDraft } from './game-draft';
@@ -124,6 +126,7 @@ export function GameSettings({
   const matchGame = draft.kind === 'nassau' || draft.kind === 'match-play' || draft.kind === 'wolf';
   const matchLocked = (matchGame || draft.kind === 'dots' || draft.kind === 'nines' || draft.kind === 'sixes') && setupLocked;
   const churchieLocked = setupLocked;
+  const stakeEditable = matchLocked && lockedStakeFields(draft).length > 0;
   const [teamQuery, setTeamQuery] = useState('');
   const [golferQuery, setGolferQuery] = useState('');
   const [teamPage, setTeamPage] = useState(0);
@@ -567,7 +570,10 @@ export function GameSettings({
         </div>
         <p className="game-hint">Pickup and DNF receive the lowest configured points. Enter strokes on the scorecard.</p></>}
       </fieldset>
-      {matchLocked && <p>Saved scoring locks Dots, Nassau and Wolf setup. Other games can still be edited.</p>}
+      {matchLocked && <LockedStakeSettings draft={draft} disabled={disabled} onChange={onChange} />}
+      {matchLocked && <p>{stakeEditable
+        ? 'Saved scoring locks the golfers, sides and rules of this game. Only the money can change.'
+        : 'Saved scoring locks Dots, Nassau and Wolf setup. Other games can still be edited.'}</p>}
       {draft.kind === 'churchy' && draft.churchieVersion === 2 && !churchieV2Supported
         && <p>Churchie edits are temporarily unavailable in this app version. Saved games are unchanged.</p>}
       {draft.kind === 'churchy' && draft.churchieVersion === 3 && !churchieV3Supported
@@ -575,7 +581,7 @@ export function GameSettings({
       {draft.kind !== 'churchy' && supportedGameKinds === undefined && <p>Stroke Play, Wolf and Nassau setup are temporarily unavailable in this app version.</p>}
       {notice && <p ref={noticeRef} role="status" className="game-notice">{notice}</p>}
       <div className="game-actions">
-        <button type="submit" disabled={disabled || matchLocked || saveDisabled
+        <button type="submit" disabled={disabled || matchLocked && !stakeEditable || saveDisabled
           || draft.kind === 'dots' && draft.dotsMode === 'rotating' && !dotsV2Supported
           || draft.kind === 'dots' && (draft.dotsMode ?? 'individual') === 'individual'
             && dotsPlayerCount > 0 && !dotsIndividualPlayerCounts.includes(dotsPlayerCount)
