@@ -96,11 +96,13 @@ describe('Stableford configuration runtime contracts', () => {
     const config = view().configuration;
     expect(isGameConfiguration(config)).toBe(true);
     expect(isGameConfiguration({ ...config, etag: null, games: [] })).toBe(true);
+    // Every saved game was deleted: the empty list keeps its revision.
+    expect(isGameConfiguration({ ...config, etag: 'persisted', games: [] })).toBe(true);
     for (const value of [
       null, {}, { ...config, eventId: 'event' }, { ...config, roundId: '' },
       { ...config, etag: null }, { ...config, etag: '*' }, { ...config, etag: '' },
       { ...config, etag: 'a'.repeat(513) }, { ...config, etag: 'bad\netag' },
-      { ...config, etag: 'persisted', games: [] }, { ...config, games: [game(), game()] }, { ...config, extra: true },
+      { ...config, games: [game(), game()] }, { ...config, extra: true },
     ]) expect(isGameConfiguration(value)).toBe(false);
   });
 
@@ -112,11 +114,14 @@ describe('Stableford configuration runtime contracts', () => {
     expect(isGameChange({ ...change, recordedBy: { kind: 'public-score', eventId: change.eventId, objectId: id(50) } })).toBe(false);
     expect(change).toEqual(before);
     expect(isGameChange({ ...change, before: [game()], expectedEtag: 'fictional-v1' })).toBe(true);
+    // Deleting every game, then adding one back on the emptied revision.
+    expect(isGameChange({ ...change, before: [game()], after: [], expectedEtag: 'fictional-v1' })).toBe(true);
+    expect(isGameChange({ ...change, before: [], expectedEtag: 'fictional-v2' })).toBe(true);
     expect(isGameChange({ ...change, recordedAt: '2026-01-01T10:00:00.123+01:00' })).toBe(true);
     for (const value of [
       null, {}, { ...change, id: 'request' }, { ...change, eventId: 1 }, { ...change, roundId: null },
       { ...change, after: [] }, { ...change, after: [game(), game()] }, { ...change, before: [null] },
-      { ...change, expectedEtag: '*' }, { ...change, expectedEtag: 'v1' },
+      { ...change, expectedEtag: '*' },
       { ...change, before: [game()], expectedEtag: null },
       { ...change, recordedAt: '2026-01-01' }, { ...change, recordedAt: 'tomorrow' },
       { ...change, recordedAt: '2026-02-31T00:00:00Z' }, { ...change, recordedAt: 123 },

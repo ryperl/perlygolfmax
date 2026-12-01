@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { containsOrphanedGameRecords } from './game-removal-negotiation';
+import { containsEmptiedGameConfiguration, containsGameRemovalState, containsOrphanedGameRecords }
+  from './game-removal-negotiation';
 
 const sixesId = '00000000-0000-4000-8000-000000000701';
 const deletedId = '00000000-0000-4000-8000-000000000799';
@@ -32,5 +33,20 @@ describe('scorecard records left by a deleted game', () => {
     expect(containsOrphanedGameRecords(input)).toBe(true);
     expect(containsOrphanedGameRecords({ version: 1, round: round({ dots: [{ gameId: deletedId }] }) })).toBe(true);
     expect(containsOrphanedGameRecords({ cards: cards({ dots: [{ gameId: deletedId }] }) })).toBe(false);
+  });
+});
+
+describe('a round whose every game was deleted', () => {
+  it('finds a saved empty configuration and changes that empty or rebuild a round', () => {
+    expect(containsEmptiedGameConfiguration({ configuration: { games: [], etag: 'revision-2' } })).toBe(true);
+    expect(containsEmptiedGameConfiguration({ change: { before: [{ id: sixesId }], after: [], expectedEtag: 'r' } }))
+      .toBe(true);
+    expect(containsEmptiedGameConfiguration({ before: [], after: [{ id: sixesId }], expectedEtag: 'r' })).toBe(true);
+  });
+
+  it('ignores a round that never had games and an ordinary first save', () => {
+    expect(containsEmptiedGameConfiguration({ configuration: { games: [], etag: null } })).toBe(false);
+    expect(containsEmptiedGameConfiguration({ before: [], after: [{ id: sixesId }], expectedEtag: null })).toBe(false);
+    expect(containsGameRemovalState(round({}))).toBe(false);
   });
 });

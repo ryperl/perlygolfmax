@@ -90,6 +90,15 @@ describe('owner scoring transport', () => {
     expect(headers.get('If-Match')).toBe(etag);
     expect(headers.get('If-None-Match')).toBe(etag === null ? '*' : null);
   });
+  it('sends an empty list only to delete every saved game', async () => {
+    const base = withGameResults(fictionalRoundScores, [game], 'games-v1');
+    const result = gameResult([], 'games-v1', id, base, 'games-v2');
+    const { client, send, signal } = fixture(result);
+    await expect(client.saveGames(eventId, roundId, [], null, id, signal)).rejects.toThrow('Nothing was sent');
+    expect(send).not.toHaveBeenCalled();
+    expect(await client.saveGames(eventId, roundId, [], 'games-v1', id, signal)).toEqual(result);
+    expect(send.mock.calls[0]?.[1]).toMatchObject({ body: JSON.stringify({ games: [] }) });
+  });
   it('accepts a definitive game acknowledgement separately from a later configuration projection', async () => {
     const first = gameResult([game], null, id);
     const changed = { ...game, name: 'Fictional later game name' };

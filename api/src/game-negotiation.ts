@@ -18,7 +18,7 @@ import { ballDropClientUpdateCode, containsNegotiatedBallDrop } from '../../src/
 import { containsNinesGame, containsNinesLinkedDots, ninesClientUpdateCode } from '../../src/contracts/nines-negotiation.js';
 import { containsSixesGame, containsSixesLinkedDots, sixesClientUpdateCode } from '../../src/contracts/sixes-negotiation.js';
 import { containsRepricedNassauPress, nassauStakesClientUpdateCode } from '../../src/contracts/nassau-stakes-negotiation.js';
-import { containsOrphanedGameRecords, gameRemovalClientUpdateCode } from '../../src/contracts/game-removal-negotiation.js';
+import { containsGameRemovalState, gameRemovalClientUpdateCode } from '../../src/contracts/game-removal-negotiation.js';
 import { ApiError } from './errors.js';
 import { response } from './http.js';
 
@@ -102,7 +102,7 @@ function unreadableCode(value: unknown): string | null {
   if (!clientSupportsSixes() && containsSixesGame(value)) return sixesClientUpdateCode;
   if (sixesLevel() < 2 && containsSixesLinkedDots(value)) return sixesClientUpdateCode;
   if (!supportsNassauStakes() && containsRepricedNassauPress(value)) return nassauStakesClientUpdateCode;
-  if (!supportsGameRemoval() && containsOrphanedGameRecords(value)) return gameRemovalClientUpdateCode;
+  if (!supportsGameRemoval() && containsGameRemovalState(value)) return gameRemovalClientUpdateCode;
   return null;
 }
 

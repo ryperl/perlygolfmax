@@ -720,10 +720,15 @@ before/after game audit.
 - A purse prize funded by the deleted game stays saved and shows as
   unavailable (missing game) until the organizer chooses another source or
   removes it. No money is moved.
-- Older browsers ask without `gameRemoval=1`. For a round whose cards keep a
-  deleted game's records they get 426 `GAME_REMOVAL_CLIENT_UPDATE_REQUIRED`
-  before any score, game, KP or purse write, and on reads. Rounds without such
-  records read as before. The UI offers Delete only when the API advertises
+- Deleting the last game (or a base game and its linked Dots) saves an empty
+  list that keeps its revision, so a later game builds on it and is audited.
+- While a delete is unconfirmed it stays pending with **Retry delete** and
+  **Discard delete**; round switching and other game changes wait for it.
+- Older browsers ask without `gameRemoval=1`. They get 426
+  `GAME_REMOVAL_CLIENT_UPDATE_REQUIRED` before any score, game, KP or purse
+  write, and on reads, for a round whose cards keep a deleted game's records or
+  whose games were all deleted. They cannot delete a game themselves. Other
+  rounds read as before. The UI offers Delete only when the API advertises
   `gameRemoval`.
 
 ### Nines

@@ -97,4 +97,45 @@ describe('deleting a saved game', () => {
     fireEvent.click(deleteButton(wolf.name));
     await waitFor(() => { expect(screen.getByRole('status')).toHaveTextContent(/Game settings changed\. Refresh/); });
   });
+
+  it('deletes the last game, and a Wolf whose linked Dots is the only other game, as an empty list', async () => {
+    const view = setup(roundWith([points]));
+    fireEvent.click(deleteButton(points.name));
+    await screen.findByText(`${points.name} deleted.`);
+    expect(view.onSave).toHaveBeenCalledExactlyOnceWith([], 'fictional-games', expect.any(String));
+    view.unmount();
+    const pair = setup(roundWith([wolf, linkedDots]));
+    fireEvent.click(deleteButton(wolf.name));
+    await screen.findByText(`${wolf.name} deleted.`);
+    expect(pair.onSave).toHaveBeenCalledExactlyOnceWith([], 'fictional-games', expect.any(String));
+  });
+
+  it('keeps an unconfirmed delete pending: navigation and other game changes stay blocked until it settles', async () => {
+    const round = roundWith([points, wolf]);
+    const view = setup(round);
+    view.onSave.mockResolvedValueOnce(null);
+    fireEvent.click(deleteButton(points.name));
+    await screen.findByText(/is not confirmed/);
+    expect(view.onDirtyChange).toHaveBeenLastCalledWith(true);
+    expect(screen.getByRole('button', { name: 'Add game' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: `Edit ${wolf.name}` })).toBeDisabled();
+    expect(deleteButton(wolf.name)).toBeDisabled();
+    expect(screen.getByRole('button', { name: `Retry delete ${points.name}` })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard delete' }));
+    expect(view.onDirtyChange).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole('button', { name: 'Add game' })).toBeEnabled();
+    expect(deleteButton(points.name)).toBeEnabled();
+  });
+
+  it('settles a pending delete when a refresh shows the game is no longer saved', async () => {
+    const view = setup(roundWith([points, wolf]));
+    view.onSave.mockResolvedValueOnce(null);
+    fireEvent.click(deleteButton(points.name));
+    await screen.findByText(/is not confirmed/);
+    view.rerender(<RoundGamesPanel round={roundWith([wolf])} busy={false} onSave={view.onSave}
+      onRefresh={vi.fn<RoundGamesPanelProps['onRefresh']>()} onDirtyChange={view.onDirtyChange} />);
+    await screen.findByText('The game is no longer in the saved games.');
+    expect(view.onDirtyChange).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole('button', { name: 'Add game' })).toBeEnabled();
+  });
 });

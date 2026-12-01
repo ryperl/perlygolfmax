@@ -131,6 +131,16 @@ function linkedDotsWriteContexts(game: DotsGameDefinition, games: readonly Round
   return results.find((result) => result.gameId === game.linkedGameId)?.wolf?.contexts ?? [];
 }
 
+/**
+ * The revision published with a round's games. Legacy testers whose filtered view is empty keep seeing
+ * none, as before. Everyone else sees the saved revision, even after every game was deleted, because
+ * the next save must build on it.
+ */
+function projectedGamesEtag(etag: string | null, visible: readonly RoundGameDefinition[], testerView: boolean): string | null {
+  if (testerView && visible.length === 0) return null;
+  return etag;
+}
+
 /** The game a round contributes to the overall Stableford competition, if one is selected. */
 function overallStablefordBinding(competition: OverallCompetition | undefined, roundId: string) {
   if (competition?.kind !== 'stableford') return undefined;
@@ -296,7 +306,9 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     const pressesMatter = !clientSupportsNassauStakes()
       && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play');
     if (!pressesMatter && clientSupportsGameRemoval()) return;
-    requireGameSupport({ games, cards: cards ?? await this.cards(eventId, state.round, state.lock) });
+    // The saved configuration goes in whole, so an emptied one (no games, a revision) is caught too.
+    const saved = { etag: state.games?.etag ?? null, games: state.games?.games ?? [] };
+    requireGameSupport({ saved, games, cards: cards ?? await this.cards(eventId, state.round, state.lock) });
   }
 
   private async requireCalculationWriter(identity: ScoreActor, eventId: string, roundId: string,
@@ -425,7 +437,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         ? { overallHandicaps: publishedPlayingHandicaps(round, competition.handicapAllowancePercent) } : {}),
       lastUpdatedAt: timestamps.at(-1) ?? null,
       ...(games && visibleGames ? { games: { configuration: { ...games, games: visibleGames,
-        etag: visibleGames.length ? games.etag : null }, results: calculateGameResults(visibleGames, round, cards) } } : {}),
+        etag: projectedGamesEtag(games.etag, visibleGames, access.testerLink !== undefined) },
+        results: calculateGameResults(visibleGames, round, cards) } } : {}),
     };
     return visibleGames && projection.games && !access.testerLink
       ? { ...projection, internalSettlements: calculateInternalSettlements(visibleGames, projection.games.results, projection) }
@@ -520,7 +533,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
 
   async saveGames(identity: AccountIdentity | PublicScoreIdentity, eventId: string, roundId: string, games: readonly RoundGameDefinition[],
     expectedEtag: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchieNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true): Promise<GameWriteResult> {
-    if (!isUuid(requestId) || !isRoundGameDefinitions(games) || games.length === 0
+    // An empty list is only a deletion of every saved game, so it needs a saved revision.
+    if (!isUuid(requestId) || !isRoundGameDefinitions(games) || games.length === 0 && expectedEtag === null
       || expectedEtag !== null && !isEventRevision(expectedEtag)) throw new ApiError(400, 'INVALID_GAME_SETUP');
     if (Buffer.byteLength(JSON.stringify({ games }), 'utf8') > maximumPrivateWriteBytes) {
       throw new ApiError(413, 'REQUEST_TOO_LARGE');

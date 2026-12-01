@@ -8,7 +8,7 @@ import type { SixesGameDefinition } from '../../../src/domain/sixes.js';
 import { stablefordPoints } from '../../../src/domain/stableford.js';
 import { isRecord } from '../../../src/contracts/events.js';
 import { gameRemovalClientUpdateCode } from '../../../src/contracts/game-removal-negotiation.js';
-import { isRoundScores } from '../../../src/contracts/scoring.js';
+import { isGameWriteResult, isRoundScores } from '../../../src/contracts/scoring.js';
 import { scoringFixture } from '../../test/scoring-fixtures.js';
 import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event } from '../../test/fixtures.js';
@@ -124,6 +124,52 @@ describe('deleting a saved game from a round', () => {
     await f.scoredWithOrder();
     const changed = { ...f.sixes, rotationHoles: 6 as const };
     await expect(f.saveGames([changed], await f.gamesEtag(), 34050)).rejects.toMatchObject({ code: 'MATCH_SETUP_LOCKED' });
+  });
+});
+
+describe('deleting every game', () => {
+  it('saves an empty list with a revision and audit, then builds a new game on that revision', async () => {
+    const f = await fixture();
+    await f.saveGames([f.points], null, 34200);
+    await f.save(f.anchor, 1, { kind: 'strokes', strokes: 4 }, 34201);
+    const emptied = await f.saveGames([], await f.gamesEtag(), 34202);
+    expect(emptied.round.games?.configuration.games).toEqual([]);
+    expect(emptied.round.games?.configuration.etag).toEqual(expect.any(String));
+    expect(emptied.change.before).toEqual([f.points]);
+    expect(emptied.change.after).toEqual([]);
+    expect(isGameWriteResult(emptied)).toBe(true);
+    const read = await f.current();
+    expect(isRoundScores(read)).toBe(true);
+    const rebuilt = await f.saveGames([stableford(34203)], read.games?.configuration.etag ?? null, 34204);
+    expect(rebuilt.change.before).toEqual([]);
+    expect(isGameWriteResult(rebuilt)).toBe(true);
+  });
+
+  it('deletes a base game whose linked Dots is the only other game', async () => {
+    const f = await fixture();
+    await f.saveGames([f.sixes, f.linkedDots], null, 34210);
+    const emptied = await f.saveGames([], await f.gamesEtag(), 34211);
+    expect(emptied.round.games?.configuration.games).toEqual([]);
+  });
+
+  it('refuses an empty list when nothing was saved, and older browsers on an emptied round before writing', async () => {
+    const f = await fixture();
+    await expect(f.saveGames([], null, 34220)).rejects.toMatchObject({ status: 400, code: 'INVALID_GAME_SETUP' });
+    await f.saveGames([f.points], null, 34221);
+    await f.saveGames([], await f.gamesEtag(), 34222);
+    const older = await f.read(false);
+    expect(older.status).toBe(426);
+    expect((await f.read(true)).status).toBe(200);
+    const round = await f.current();
+    const before = new Map(f.rows);
+    await expect(f.asOlderBrowser(() => f.scores.write(creator, event.id, f.roundId, f.second, 1,
+      { kind: 'strokes', strokes: 6 }, null, identifier(34223)))).rejects.toMatchObject({ status: 426 });
+    await expect(f.asOlderBrowser(() => f.scores.saveGames(creator, event.id, f.roundId, [f.points],
+      round.games?.configuration.etag ?? null, identifier(34224)))).rejects.toMatchObject({ status: 426 });
+    const purse = new TablePurseStore(f.table, f.workspace, f.scores);
+    await expect(f.asOlderBrowser(() => purse.receive(creator, event.id, null, identifier(34225), {})))
+      .rejects.toMatchObject({ status: 426, code: gameRemovalClientUpdateCode });
+    expect(new Map(f.rows)).toEqual(before);
   });
 });
 

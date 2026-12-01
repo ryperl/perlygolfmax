@@ -10,6 +10,10 @@
  * such left-over records get a clear "refresh to update" (426) instead of a broken page. Records of
  * every kind count, not only the three that break, so no left-over record is ever checked by
  * rules written before games could be deleted.
+ *
+ * Deleting every game leaves a saved, empty configuration with a revision, and its change receipt
+ * has an empty after list (or, for a game added later, an empty before list with a revision). Older
+ * browsers reject all three shapes, so they count too.
  */
 import { isRecord } from './events.js';
 
@@ -65,4 +69,27 @@ export function containsOrphanedGameRecords(value: unknown): boolean {
   const games = configuredGames(value.games);
   if (games && Array.isArray(value.cards) && roundHasOrphanedRecords(games, value.cards)) return true;
   return Object.values(value).some(containsOrphanedGameRecords);
+}
+
+function isEmptySavedConfiguration(value: Record<string, unknown>): boolean {
+  return Array.isArray(value.games) && value.games.length === 0 && typeof value.etag === 'string';
+}
+
+function isChangeAfterEmptying(value: Record<string, unknown>): boolean {
+  if (!Array.isArray(value.before) || !Array.isArray(value.after) || !('expectedEtag' in value)) return false;
+  if (value.after.length === 0) return true;
+  return value.before.length === 0 && value.expectedEtag !== null;
+}
+
+/** True when a value holds a saved empty game configuration, or a change deleting or rebuilding from one. */
+export function containsEmptiedGameConfiguration(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsEmptiedGameConfiguration);
+  if (!isRecord(value)) return false;
+  if (isEmptySavedConfiguration(value) || isChangeAfterEmptying(value)) return true;
+  return Object.values(value).some(containsEmptiedGameConfiguration);
+}
+
+/** True when a value holds anything only clients that understand deleted games can read. */
+export function containsGameRemovalState(value: unknown): boolean {
+  return containsOrphanedGameRecords(value) || containsEmptiedGameConfiguration(value);
 }

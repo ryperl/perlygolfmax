@@ -94,7 +94,8 @@ export function createScoresClient(apiUrl: string, getToken: () => Promise<strin
     },
     async saveGames(eventId, roundId, games, etag, requestId, signal) {
       const base = path(eventId, roundId);
-      if (!isRoundGameDefinitions(games) || games.length === 0 || !isUuid(requestId)
+      // An empty list deletes every saved game, so it needs the saved revision.
+      if (!isRoundGameDefinitions(games) || games.length === 0 && etag === null || !isUuid(requestId)
         || etag !== null && !isEventRevision(etag)) throw new Error('Check the game settings. Nothing was sent.');
       const value = decodeRoundResult(await writePrivateValue(gameRequest, `${base}/games?format=lean&${scoringRulesQuery}`, signal, {
         method: 'PUT', body: { games }, requestId, ...(etag === null ? { createOnly: true } : { etag }),
