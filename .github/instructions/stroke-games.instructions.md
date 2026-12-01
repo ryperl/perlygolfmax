@@ -16,39 +16,41 @@ paths:
 
 # Ball Drop, Skins, Stroke Play and Nassau
 
-These rules load only for matching files. The repository-wide rules in
-`.github/copilot-instructions.md` always apply as well.
+How these games score is in `docs/game-rules.md` ("How each game scores").
 
-- Ball Drop and Skins are versioned stroke games, never Stableford presets.
-  Net uses full captured CH or explicit saved-group-low SO and personal tees;
-  keep their points/allowance controls absent. Ball Drop uses explicit foursomes:
-  minimum two-ball combination from different golfers, 1 Net + 1 Gross/2 Net/
-  2 Gross, or a three-ball 3 Net combination, summed relative to personal par,
-  lowest first. Wait for all four saved dispositions; fewer numeric balls than
-  the format counts is unavailable. 3 Net requires `ballDrop=2` and advertised
-  `ballDropThreeNet`; older clients get 426 before mutation. Skins compares
-  individual numeric gross/net strokes round-wide, unique lowest wins, highest
-  awarded count ranks first. New/changed carries require the entire round to
-  be one saved foursome and use its shared starting-hole circuit. Unmarked
-  saved carries retain printed order without migration.
-  Earlier pending holes block later carry awards; final unclaimed skins remain
-  unawarded. Pickup/X7/DNF are ineligible, not penalties. Keep exact overflow,
-  pending/unavailable/known-zero, stale teams and saved/draft separation explicit.
-  New metrics may fund existing place-based purse prizes with team-member
-  attribution, never per-skin transfers. Overall Stableford accepts Stableford
-  only; reject converting a bound game until its selection is removed.
-- Ball Drop scorecards show one authoritative team row after golfer rows, never
-  repeat the team score under every player. N/G cell markers use saved ordered
-  counting IDs, not a new client calculation; retain gross score marks, pending/
-  unavailable states and actual team identity when playing groups differ.
-- Round Stroke Play is gross/net with 100% captured CH, actual strokes and
-  personal-to-par ranking; pickup/X7/DNF never acquire invented stroke totals.
-  Nassau is separate 18-hole match play: singles, three pairwise individuals,
-  1v2 best ball or 2v2 best ball/aggregate, net off the match's lowest captured CH.
-  Explicit per-side USD stakes split equally, leaving indivisible cents
-  unallocated. Ties push. Manual presses use acknowledged two-down positions;
-  automatic presses fire once per bet and may themselves be pressed. Keep
-  immutable/stale receipts and independent bet money, not a place-purse metric.
-- Skins leaderboards omit known zero awards from standings/search/pages only.
-  Preserve awarded ranks/ties, pending/unavailable displays and underlying
-  game/purse results; hidden search controls must not hide refreshed winners.
+## Ball Drop and Skins
+
+- Versioned stroke games, never Stableford presets, with no points or allowance
+  controls. Net uses full captured CH or an explicit saved-group-low SO, with
+  personal tees.
+- Pickup, X7 and DNF are ineligible, not penalties. Keep exact overflow, stale
+  teams and saved versus draft values explicit.
+- New metrics may fund existing place-based purse prizes, attributed to team
+  members, never per-skin transfers.
+- Overall Stableford accepts Stableford only. Refuse to convert a bound game
+  until its selection is removed.
+- Ball Drop uses explicit foursomes. A hole waits for all four saved
+  dispositions; fewer numeric balls than the format counts is unavailable. 3 Net
+  requires `ballDrop=2` and the advertised `ballDropThreeNet`.
+- Ball Drop scorecards show one authoritative team row after the golfer rows,
+  never the team score under every player. `N` and `G` markers come from the
+  saved ordered counting IDs, not a client recount. Keep gross marks, pending
+  and unavailable states, and the actual team when playing groups differ.
+- New or changed Skins carries require the whole round to be one saved
+  foursome, using its shared starting-hole circuit. Unmarked saved carries keep
+  printed order, without migration. Earlier pending holes block later carry
+  awards; unclaimed skins at the end stay unawarded.
+- Skins leaderboards omit known zero awards from standings, search and pages
+  only. Keep awarded ranks and ties, pending and unavailable displays, and the
+  underlying game and purse results. Hidden search controls never hide
+  refreshed winners.
+
+## Stroke Play and Nassau
+
+- Round Stroke Play ranks actual strokes against personal par, gross or net with
+  100% captured CH. Pickup, X7 and DNF never get invented stroke totals.
+- Nassau is separate 18-hole match play. Ties push.
+- Explicit per-side USD stakes split equally; indivisible cents stay
+  unallocated. Each bet's money is independent, not a place-purse metric.
+- Manual presses use acknowledged two-down positions. Automatic presses fire
+  once per bet and may themselves be pressed. Keep immutable and stale receipts.

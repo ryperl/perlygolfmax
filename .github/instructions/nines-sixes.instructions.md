@@ -16,29 +16,35 @@ paths:
 
 # Nines and Sixes
 
-These rules load only for matching files. The repository-wide rules in
-`.github/copilot-instructions.md` always apply as well.
+How both games score, alone and with linked Dots, is in `docs/game-rules.md`.
 
-- Nines is version 1 for one saved playing group of exactly three: 5/3/1 per
-  hole, tied places share points, pickup/X7/DNF ranks worst, a hole scores only
-  when all three have saved it. Gross, or net with full CH or group SO. Optional
-  stake per point settles once with N = 3. Negotiate `nines=1`; older clients
-  get 426 for rounds with Nines and never see it advertised. One Dots game may
-  link to Nines like Wolf v2: Nines points are the base, Dots keeps its own
-  specials/units, one combined settlement at the Nines stake, no Dots stake.
-  Every golfer plays alone: individual special rules, no Assassin/automatic
-  Sweep, Walk/Pickup award both opponents. Linked Dots requires `nines=2` and
-  `ninesLinkedDots`; `nines=1` clients get 426 for those rounds.
-- Sixes is version 1 (`kind: 'sixes'`) for one saved foursome, listed as Sixes
-  (`rotationHoles: 6`) and 3s (`3`). Tee-flip or approach first teams; P1–P4 is
-  one immutable canonical group-first card receipt on the first played hole,
-  like Dots v3 (pending if missing, late recovery server-marked). High/Low give
-  1 per winning teammate, ties push/no carry, optional setup Sweep; gross or net
-  full CH/group SO. Optional stake settles once with N = 4; setup locks after the
-  first score; no specials. Negotiate `sixes=1`; older clients get 426 for rounds
-  with Sixes and never see it advertised. Rotating Dots v2/v3 stay unchanged.
-  One Dots game may link to Sixes/3s like Wolf v2: sides are the current
-  partners from the Sixes receipt (`sixesDotsContexts`), partnered special rules
-  and Assassin allowed, no automatic Sweep (Sixes owns it; manual/Category Sweep
-  work), one combined settlement at the Sixes stake, no Dots stake. Linked Dots
-  requires `sixes=2` and `sixesLinkedDots`; `sixes=1` clients get 426 for those.
+## Nines
+
+- Version 1, for one saved playing group of exactly three. A hole scores only
+  when all three have saved it. An optional stake per point settles once, N = 3.
+- Negotiate `nines=1`. Older clients get 426 for rounds with Nines and never see
+  it advertised.
+- One Dots game may link to Nines, like Wolf version 2. Nines points are the
+  base; Dots keeps its own specials and units. One combined settlement at the
+  Nines stake; linked Dots has no stake.
+- In linked Dots every golfer plays alone: individual special rules, no Assassin
+  or automatic Sweep, and Walk or Pickup awards both opponents.
+- Linked Dots requires `nines=2` and `ninesLinkedDots`; `nines=1` clients get
+  426 for those rounds.
+
+## Sixes and 3s
+
+- Version 1 (`kind: 'sixes'`) for one saved foursome, listed as Sixes
+  (`rotationHoles: 6`) and 3s (`3`). No specials.
+- First teams use tee flip or approach ranking. P1–P4 is a partner order
+  receipt, as in Dots version 3.
+- An optional stake settles once, N = 4.
+- Negotiate `sixes=1`. Older clients get 426 for rounds with Sixes and never see
+  it advertised. Rotating Dots versions 2 and 3 stay unchanged.
+- One Dots game may link to Sixes or 3s, like Wolf version 2. Sides are the
+  current partners from the Sixes receipt (`sixesDotsContexts`). Partnered
+  special rules and Assassin apply. No automatic Sweep (Sixes owns it); manual
+  and Category Sweep still work. One combined settlement at the Sixes stake;
+  linked Dots has no stake.
+- Linked Dots requires `sixes=2` and `sixesLinkedDots`; `sixes=1` clients get
+  426 for those rounds.

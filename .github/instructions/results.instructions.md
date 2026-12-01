@@ -20,58 +20,71 @@ paths:
 
 # Stableford, handicap rules, standings, teams and differentials
 
-These rules load only for matching files. The repository-wide rules in
-`.github/copilot-instructions.md` always apply as well.
+## Stableford and game handicaps
 
-- Stableford results are server-derived from raw strokes and captured round
-  inputs. Games have versioned/audited editable points and net allowance
-  (individual default 95%, new team default 100%); never rewrite strokes or
-  silently use current global indices.
-  Pickup/DNF award minimum configured points; unplayed remains pending.
-  Missing net inputs are unavailable, never a zero handicap.
-- Explicit game handicap rules preserve unmarked legacy results. New UI net
-  games default full CH (Stableford retains configured allowance); selected SO
-  subtracts the lowest full CH in the entire saved playing group, not a match
-  pair or competition team. Specials/calls remain personal gross. Starts are
-  shared round setup, not per-game writes; new Nassau retains printed Front/Back
-  membership in actual circuit order. Require negotiated markers and
-  fail-before-mutation compatibility. See `docs/game-rules.md`.
-- Estimated round differentials are server-derived for completed numeric
-  18-hole cards only, using captured personal/default tee ratings, full CH and
-  allocation. Net-double-bogey caps affect derived adjusted gross only; never
-  raw strokes, captures, standings or index history. Label PCC 0 and estimate,
-  not official GHIN or posting. Keep missing, pickup/DNF, NH, missing ratings/
-  allocation and unsafe arithmetic explicit; never guess nine-hole WHS
-  expected-score components or claim incomplete scores are official results.
-  Public summaries allowlist derived values without observation metadata.
-  Keep missing-state reasons in contracts, but show only — in differential
-  cells, without per-row explanations. Use Adj. Gross / Est. Diff. headings
-  and A.G / E.D in narrow containers, retaining full accessible column names.
-  Keep round and individual differential sections collapsed by default so
-  optional summaries do not push the primary scorecards down the page.
-- Leaderboards order saved server game points, not local drafts or projected
-  totals. Mixed progress is provisional with holes shown. Equal points share
-  positions without a tie-break; unplayed/unavailable golfers are not ranked
-  as zero-point scores. Team games rank teams, never individual fallback.
-  Do not imply round finalization.
-- Competition teams are explicit per round/game, separate from playing groups.
-  Require every round golfer exactly once in full teams; count best one of two,
-  both of two, or best two of four net point contributions per hole. Wait for
-  every teammate's saved entry. Never infer partners or copy conceded scores.
-  Stale assignments after an unscored roster change remain visible but produce
-  no team results until repaired; unchanged stale peer games may be retained
-  while another game is repaired. Keep legacy individual definitions valid.
-  Remove artificial golfer/team/group-count ceilings, not safeguards. Keep
-  team sizes 2/4, playing groups max4, min1 event golfer and separate round/game
-  budgets. Bounded staged writes publish immutable fragments atomically;
-  legacy inline data stays readable. Digest-bound read pages must never be
-  mixed or exposed partially. Retain progress across quota waits; abort safely.
-- Overall standings are an optional setup competition covering every configured
-  round dynamically. Stableford sums one selected game's actual points per round;
-  team-member credit is explicit. Stroke play ranks cumulative relative-to-par
-  on numeric holes, gross/net with captured inputs; pickup/DNF invalidates a
-  valid stroke total, never invent a penalty. Keep pending/unavailable distinct.
-  Undefined competition in a legacy setup request preserves saved settings;
-  explicit null disables. Overall reads allow admitted active-event viewers,
-  remain bounded, quota-charged per round and check consistent event/access
-  revisions. Archives remain owner-only. No finalization.
+- The server derives Stableford from raw strokes and captured round inputs.
+  Never rewrite strokes or silently use current global indexes.
+- Games have versioned, audited, editable points and net allowance. The
+  allowance defaults to 95% for individual games and 100% for new team games.
+- Pickup and DNF earn the minimum configured points; unplayed stays pending.
+  Missing net inputs are never a zero handicap.
+- Explicit game handicap rules leave unmarked legacy results unchanged. New UI
+  net games default to full CH. A selected SO subtracts the lowest full CH in
+  the entire saved playing group, never a match pair or competition team.
+- Starting holes are shared round setup, not per-game writes. New Nassau keeps
+  printed Front and Back membership, in actual circuit order. Details are in
+  `docs/game-rules.md`.
+
+## Leaderboards
+
+- Order by saved server game points, never drafts or projected totals. Mixed
+  progress is provisional and shows holes played.
+- Equal points share a position, with no tie-break. Unplayed or unavailable
+  golfers are never ranked as zero points.
+- Team games rank teams, never an individual fallback. Never imply finalization.
+
+## Competition teams
+
+- Explicit per round and game, separate from playing groups. Full teams include
+  every round golfer exactly once.
+- Each hole counts the best one of two, both of two, or best two of four net
+  point contributions. Wait for every teammate's saved entry. Never infer
+  partners or copy conceded scores.
+- After an unscored roster change, stale assignments stay visible but give no
+  team results until repaired. An unchanged stale peer game may be kept while
+  another is repaired. Legacy individual definitions stay valid.
+- Remove artificial golfer, team and group-count ceilings, not safeguards: team
+  sizes 2 or 4, playing groups of at most four, at least one event golfer, and
+  separate round and game budgets.
+
+## Overall standings
+
+- An optional setup competition covering every configured round dynamically.
+- Stableford sums one selected game's actual points per round, with explicit
+  team-member credit.
+- Stroke play ranks cumulative relative-to-par on numeric holes, gross or net
+  with captured inputs. Pickup or DNF invalidates a stroke total; never invent a
+  penalty.
+- In a legacy setup request, an undefined competition keeps saved settings and
+  explicit `null` disables it.
+- Admitted active-event viewers may read it. Reads stay bounded, quota-charged
+  per round and check consistent event and access revisions. Archives stay
+  owner-only.
+
+## Estimated round differentials
+
+- Server-derived for completed numeric 18-hole cards only, with captured
+  personal or default tee ratings, full CH and allocation.
+- Net-double-bogey caps change only the derived adjusted gross, never raw
+  strokes, captures, standings or index history.
+- Label them estimates with PCC 0, not official GHIN results or postings. Never
+  guess nine-hole WHS expected-score parts or call incomplete scores official.
+- Keep missing scores, pickup, DNF, NH, missing ratings or allocation and unsafe
+  arithmetic explicit. Public summaries allowlist derived values, without
+  observation metadata.
+- Contracts keep missing-state reasons, but cells show only `—`, with no per-row
+  explanation.
+- Headings are "Adj. Gross" and "Est. Diff." ("A.G" and "E.D" when narrow), with
+  full accessible column names.
+- Round and individual differential sections start collapsed, so they do not
+  push the main scorecards down.

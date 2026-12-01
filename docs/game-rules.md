@@ -244,6 +244,93 @@ and results. Team matches show their members and custom team names. Saved
 strokes calculate the normal outcome automatically; optional concede/halve
 actions do not replace raw strokes and save through the existing hole write.
 
+## How each game scores
+
+These descriptions moved here from the agent rule files in
+`.github/instructions/`, which keep the guardrails.
+
+### Ball Drop, Skins and Nassau
+
+**Ball Drop** uses an explicit foursome. Each hole takes the minimum valid
+combination of balls from different golfers: two balls for 1 Net + 1 Gross,
+2 Net and 2 Gross, or three for 3 Net (described above). Balls are summed
+relative to each golfer's personal par. Teams rank lowest total first.
+
+**Skins** compares individual numeric gross or net strokes across the whole
+round. A unique lowest score wins the skin. The golfer with the most skins ranks
+first.
+
+**Nassau** formats are singles, three pairwise individual matches, 1v2 best
+ball, and 2v2 best ball or aggregate. Without a `handicapRule`, net is off the
+match's lowest captured CH; with one, it uses full CH or whole-group SO.
+
+### Wolf
+
+**Legacy Wolf (version 1)** uses an explicit foursome order and the group's
+starting hole and best ball. Without a `handicapRule`, net is off the lowest
+captured CH; with one, it uses full CH or whole-group SO.
+
+- A partnered win or loss transfers 2 points each way (+2 / -2 per player).
+- Blind Wolf, declared after the drives, transfers 6 to or from the Wolf against
+  2 from or to each opponent.
+- PIG, declared before the drives, transfers 9 against 3 each.
+
+**New Wolf (version 2)** earns points without deductions.
+
+- Partnered High and Low each earn 1 point per winning teammate.
+- Solo Blind Wolf earns 2 per player on the winning side; PIG earns 3.
+
+### Churchie
+
+**Version 3** ranks the golfers 1 (closest approach) to 4 (farthest), or uses
+tee order. Partners rotate in blocks of three played holes: 1+4 against 2+3,
+then 1+3 against 2+4, then 1+2 against 3+4, repeating after nine holes.
+
+**Version 2** named specials have fixed values: Birdie 2, Eagle 4 (without also
+earning Birdie), manual Sticky 1, Sandy on exact gross par (repeatable), and
+whole-number Other counts per hole, shared by the team.
+
+**Versions 1 and 2** gameplay:
+
+- An explicit P1–P4 order rotates partners in three-hole blocks. Stakes of 1, 2
+  and 3 repeat.
+- Net compares each pair's highest and lowest numeric strokes on each golfer's
+  personal tee. Without a `handicapRule`, net is captured CH minus the
+  foursome's lowest CH; with one, it uses full CH or whole-group SO.
+- High and Low carry independently across the turn. Sweep is worth the current
+  stake only.
+- Earned dots credit both partners in full, never netted.
+- Called Paree and Murphy need gross par or better. Murphy presses are explicit
+  stages: initial 1, opposing 2, calling 3.
+- Sandy needs a confirmed exact par. Pully allows a confirmed par or birdie, in
+  either version.
+- The automatic Birdie is exactly one under par. Version 1 has no Eagle dots.
+- A pickup or DNF loses High to an all-numeric pair; the partner's numeric Low
+  still competes.
+
+### Dots specials
+
+All qualifications use personal gross score and par.
+
+- Hogan, Seve, Sandy, Paree, Murphy, Haz Par and Chippy allow gross par or
+  better. On a par 3, Hogan and Seve drop the fairway condition.
+- Sandy counts every time, from fairway or greenside bunkers, including when a
+  separately called Paree is on the same hole.
+- Pully allows a long par or birdie putt. A called Pully Murphy keeps its long
+  par requirement.
+- A Birdie does not imply Hogan, but a qualifying manual Hogan may stack with
+  it.
+- SuperDime replaces Dime. Eagle never also earns Birdie.
+- **String** pays on the third consecutive hole of gross par or better, then on
+  every further qualifying hole in the run. **BirdyString** is the same with
+  birdie or better. Rounds without `stringRules=2` keep exact-par String. When
+  both qualify, only the configured BirdyString is awarded, and the underlying
+  String run continues for a later par.
+- **King** needs every eligible category-hole award, owned directly or through a
+  carry. It is an individual 1x bonus.
+- **Assassin** needs both approach qualifiers, or both longest drives, on one
+  side of a 2-v-2 match.
+
 ## Protocol and legacy compatibility
 
 The API advertises `gameHandicapRules: 1` in round scores. Current score, game,

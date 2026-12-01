@@ -21,82 +21,114 @@ paths:
 
 # Access, archives and public scoring
 
-These rules load only for matching files. The repository-wide rules in
-`.github/copilot-instructions.md` always apply as well.
+- Signing in is not event admission. Every operation verifies the access token,
+  stored object permissions, and whether the grant is the owner's or the global
+  creator's.
 
-- Identity sign-in is not event admission. Verify access tokens, authoritative
-  object permissions and owner-versus-global-creator grants on every operation.
-- Keep ordinary archived events owner-only. Ordinary archive/restore must
-  conditionally check both event and owner-grant revisions. The bootstrapped
-  organizer may separately list ready Quick-round archive summaries and restore
-  them under their authoritative stored policy, never through public routes or
-  fabricated ownership. Only that organizer may permanently delete an archived
-  event; ordinary events also require current owner authority. Require exact-name
-  confirmation and a conditional claim before resumable fenced cleanup of all
-  event-owned data/locators. Never delete shared catalogs or unrelated events,
-  acknowledge partial cleanup as success, or allow old/delayed writes to recreate
-  data. Retain only the minimal technical tombstone needed for safe recovery.
-  Pending/completed tombstones must not poison unrelated public discovery;
-  preserve its unavailable-event contract, paging and direct-access denial.
-  No automatic retention or provider backup/log erasure is implied.
-- Public app access is an explicit product decision: any visitor may read all
-  active events/rosters/cards/standings/purse amounts and score any saved group,
-  without accounts or links. Public roster/group displays may publish only the
-  scalar current/captured HI or explicit NH, never observation/history metadata,
-  audits, archives, catalogs or management writes. Legacy private projections
-  retain their narrower index restrictions. Keep organizer sign-in separate. Public
-  audits use a distinct unverified public-event actor, never a fake account or
-  owner row. Preserve event/card concurrency, locks, idempotency and shared
-  durable site/event request budgets.
-- New Quick rounds explicitly allow anonymous creation and collaborative
-  setup/game editing, including multiple playing groups. Gate these writes on
-  the authoritative stored Quick-round policy, never a client flag, fake owner
-  or member row. General ordinary-event setup stays protected; narrow public
-  pre-scoring internal-game configuration is separately allowed below.
-  Publish only allowlisted
-  course selections and player name/scalar HI/NH; full catalogs/history remain
-  private. Keep one round, shared game validation/capabilities, conditional
-  event checks, immutable retry/audit receipts, staged transports and durable
-  site/event budgets. Hide incomplete creations from discovery. Preserve
-  first-score whole-round captures and locks, drafts/confirmed saves on failures,
-  and explicit conflict review. Except create-only players above, no public
-  catalog writes, corrections, purse/KP
-  administration, archived-data reads, restore/delete or general organizer
-  privileges are granted. Any visitor may archive a ready active Quick round
-  after confirmation: exact event revision, immutable public-event receipt,
-  stable retry identity and durable site/event budgets. Keep all saved scores,
-  captures and history; ordinary event archive/restore stays owner-protected.
-- Legacy approved account players may view all active events and score only
-  their bound
-  golfer's saved playing group per round, never competition teams or other
-  events. Admission requires private expiring link, explicit claim and owner
-  verification/approval. Revalidate member/binding/published-admission proofs;
-  discovery indices alone are not authority. Preserve player roles in score
-  transactions; never promote them to owner. Keep global catalogs, raw Handicap
-  Index observations, audit identities and management endpoints protected.
-  Publish derived playing handicaps where readonly net results need them.
-  Clear raw invitation secrets after claim/logout/expiry; never log them.
-- Legacy tester links are separate seven-day event-scoped capabilities.
-  Holders may view round scorecards and score any group in that event only;
-  never global events/catalogs, purse, history, raw indices or management.
-  Owner creation/revocation stays JWT-protected. Validate digest/expiry/revocation
-  and conditional grant revisions; never fabricate a tenant/object identity.
-  Record a distinct shared tester-link score actor and explicit tester
-  permissions, not owner role or individual attribution. Keep secrets in the
-  URL fragment/authorization header only; no logs or application persistence.
-  Clear private views/drafts on access end/change. Archives deny tester access.
-  Preserve legacy one-day expiries. Explicit owner renewal retains the same
-  URL/digest/creation time and expires seven days from server renewedAt; retries
-  must not extend twice. Never renew on reads or reactivate revoked/archived
-  grants. Keep conditional event/owner/link checks and expiry audit receipts.
-  Retain old API/audit compatibility, but old UI links open the public event and
-  discard secrets. Revoking a legacy link cannot disable separate public access.
-- Public pre-scoring internal-game setup in ordinary active events is explicitly
-  allowed for Dots, new Wolf and enabled Churchie only. Check both old/new game
-  scope, unchanged protected peers, actual saved groups, version and setup locks.
-  No legacy Wolf conversion, protected game-ID conversion, owner promotion,
+## Public access
+
+An explicit product decision:
+
+- Any visitor, with no account or link, may read every active event's rosters,
+  cards, standings and purse amounts, and score any saved group.
+- Public roster and group views show only a scalar current or captured HI, or
+  explicit NH. No observation or history metadata, audits, archives, catalogs or
+  management writes. Legacy private projections keep their narrower index rules.
+- Keep organizer sign-in separate.
+- Public audits use a distinct unverified public-event actor, never a fake
+  account or owner row.
+- Public scoring keeps event and card concurrency checks, locks, idempotency
+  and the shared request budgets.
+
+## Quick rounds
+
+- New Quick rounds allow anonymous creation and collaborative setup and game
+  editing, including several playing groups. Gate these writes on the stored
+  Quick-round policy, never a client flag, fake owner or member row.
+- General setup of ordinary events stays protected (the public game setup
+  below is a separate, narrow exception).
+- Publish only allowlisted course selections and player names with scalar HI or
+  NH. Full catalogs and history stay private.
+- Keep one round with shared game validation and capabilities. Hide incomplete
+  creations from discovery.
+- Keep the whole-round capture and lock at the first score, drafts and
+  confirmed saves after failures, and explicit conflict review.
+- Nothing else is granted publicly: no catalog writes (except create-only
+  players, see the catalogs rules), corrections, purse or KP administration,
+  archived-data reads, restore, delete or general organizer privileges.
+- Any visitor may archive a ready active Quick round after confirmation, with
+  the exact event revision, an immutable public-event receipt, a stable retry
+  identity and the request budgets. Every saved score, capture and history entry
+  is kept.
+
+## Archives
+
+- Ordinary archived events are owner-only. Ordinary archive and restore check
+  both the event and owner-grant revisions.
+- The bootstrapped organizer may also list ready Quick-round archive summaries
+  and restore them under their stored policy, never through public routes.
+- Permanent delete:
+  - Only the bootstrapped organizer may delete an archived event; ordinary
+    events also need current owner authority.
+  - Require exact-name confirmation and a conditional claim, then run a
+    resumable, fenced cleanup of all event-owned data and locators.
+  - Never delete shared catalogs or unrelated events, report partial cleanup as
+    success, or let old or delayed writes recreate data.
+  - Keep only the minimal technical tombstone needed for safe recovery. Pending
+    or completed tombstones must not break public discovery of other events:
+    keep its unavailable-event contract, paging and direct-access denial.
+  - No automatic retention or provider backup or log erasure is implied.
+
+## Public game setup before scoring
+
+- In ordinary active events, the public may set up Dots, new Wolf and enabled
+  Churchie games before scoring, and nothing else.
+- Check old and new game scope, unchanged protected peers, actual saved groups,
+  version and setup locks.
+- No legacy Wolf conversion, protected game-ID conversion, owner promotion,
   general setup, catalog, Ball Drop administration, purse or archive authority.
-  Keep old tester projections unchanged and omit internal ledgers/declarations.
-- Main trip tabs use the explicitly selected saved event, never demo fallback.
-  Keep fictional views under Preview, clear private selection on sign-out and
-  preserve server access checks independently of navigation or catalog rights.
+- Old tester projections stay unchanged, without internal ledgers or
+  declarations.
+
+## Legacy account players
+
+- Approved account players may view all active events. They score only their
+  bound golfer's saved playing group per round, never competition teams or
+  other events.
+- Admission needs a private expiring link, an explicit claim, and owner
+  verification and approval.
+- Revalidate member, binding and published-admission proofs; discovery indexes
+  alone are not authority.
+- Keep player roles in score transactions; never promote a player to owner.
+- Keep global catalogs, raw HI observations, audit identities and management
+  endpoints protected. Publish derived playing handicaps where read-only net
+  results need them.
+- Clear raw invitation secrets after claim, logout or expiry. Never log them.
+
+## Legacy tester links
+
+- A separate seven-day capability for one event. Holders may view its round
+  scorecards and score any of its groups, nothing else: no global events or
+  catalogs, purse, history, raw indexes or management.
+- Owner creation and revocation stay JWT-protected. Validate digest, expiry,
+  revocation and the conditional grant revision.
+- Record a distinct shared tester-link score actor with explicit tester
+  permissions, never the owner role or individual attribution.
+- The secret lives only in the URL fragment or authorization header: no logs,
+  no application persistence.
+- Clear private views and drafts when access ends or changes. Archives deny
+  tester access. Keep legacy one-day expiries.
+- Explicit owner renewal keeps the URL, digest and creation time, and expires
+  seven days after the server's `renewedAt`. A retry never extends twice. Never
+  renew on reads or reactivate revoked or archived grants. Keep conditional
+  event, owner and link checks and expiry audit receipts.
+- Keep old API and audit compatibility, but old UI links open the public event
+  and discard the secret. Revoking a legacy link cannot disable the separate
+  public access.
+
+## Trip tabs
+
+- Main trip tabs use the explicitly selected saved event, never a demo
+  fallback. Fictional views stay under Preview.
+- Clear the private selection on sign-out. Server access checks stay
+  independent of navigation and catalog rights.
