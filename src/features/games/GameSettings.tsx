@@ -2,6 +2,7 @@ import type { FormEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { maximumPointsRows, teamSize } from '../../domain/games';
 import { LockedStakeSettings } from './LockedStakeSettings';
+import { ScoredRuleSettings, hasScoredRuleSettings } from './ScoredRuleSettings';
 import { lockedStakeFields } from './locked-stake-fields';
 import type { RoundGameKind } from '../../domain/games';
 import { roundGameKinds } from '../../domain/games';
@@ -60,6 +61,8 @@ interface GameSettingsProps {
   readonly groups?: readonly RoundGroup[];
   readonly defaultGroupNumber?: number | undefined;
   readonly setupLocked?: boolean;
+  /** The API lets specials, Sweep rules and handicap rules of a money game change after scoring starts. */
+  readonly scoredSettingsSupported?: boolean;
   readonly allowChurchieCreation?: boolean;
   readonly supportedGameKinds?: readonly RoundGameKind[] | undefined;
   readonly games?: readonly RoundGameDefinition[];
@@ -101,9 +104,17 @@ function scoreLabel(value: number): string {
   return value < 0 ? `${String(Math.abs(value))} under par` : `${String(value)} over par`;
 }
 
+/** Says what saved scoring still allows for a locked money game. */
+function lockedGameNote(stakeEditable: boolean, settingsEditable: boolean): string {
+  if (settingsEditable) return 'Saved scoring locks the golfers, sides and order of this game. Stakes, specials and rules can still change.';
+  if (stakeEditable) return 'Saved scoring locks the golfers, sides and rules of this game. Only the money can change.';
+  return 'Saved scoring locks Dots, Nassau and Wolf setup. Other games can still be edited.';
+}
+
 export function GameSettings({
   draft, disabled, saveDisabled, cancelDisabled, retry, onChange, onSave, onCancel, roster = [],
-  churchieEnabled = false, groups = [], setupLocked = false, allowChurchieCreation = false, supportedGameKinds,
+  churchieEnabled = false, groups = [], setupLocked = false, scoredSettingsSupported = false, allowChurchieCreation = false,
+  supportedGameKinds,
   games = [], internalOnly = false, wolfV2Supported = false, churchieV2Supported = false, dotsV2Supported = false,
   dotsIndividualPlayerCounts = [4], dotsSpecialKinds, presetStore, existing = false, churchieV3Supported = false,
   churchieCustomNamesSupported = false, holeNumbers = [], defaultGroupNumber,
@@ -126,7 +137,13 @@ export function GameSettings({
   const matchGame = draft.kind === 'nassau' || draft.kind === 'match-play' || draft.kind === 'wolf';
   const matchLocked = (matchGame || draft.kind === 'dots' || draft.kind === 'nines' || draft.kind === 'sixes') && setupLocked;
   const churchieLocked = setupLocked;
+  // Once scoring starts, Churchie specials and handicap rule stay editable where the API supports it.
+  const churchieSettingsLocked = churchieLocked && !scoredSettingsSupported;
+  // Scored Dots show their own settings outside the locked form, with golfers, mode and order locked.
+  const scoredDots = matchLocked && scoredSettingsSupported && draft.kind === 'dots';
+  const scoredRules = matchLocked && scoredSettingsSupported && hasScoredRuleSettings(draft);
   const stakeEditable = matchLocked && lockedStakeFields(draft).length > 0;
+  const scoredEditable = stakeEditable || scoredDots || scoredRules;
   const [teamQuery, setTeamQuery] = useState('');
   const [golferQuery, setGolferQuery] = useState('');
   const [teamPage, setTeamPage] = useState(0);
@@ -298,7 +315,8 @@ export function GameSettings({
           </select>
         </label>}
         {draft.kind !== 'dots' && draft.basis === 'net' && <div><label>Net handicap rule
-          <select value={draft.handicapRule ?? 'legacy'} aria-describedby={netHint} disabled={setupLocked || !gameHandicapsSupported}
+          <select value={draft.handicapRule ?? 'legacy'} aria-describedby={netHint}
+            disabled={setupLocked && !(draft.kind === 'churchy' && scoredSettingsSupported) || !gameHandicapsSupported}
             onChange={(event) => {
               const rule = event.target.value;
               if (rule === 'full-course-v1' || rule === 'group-low-v1') onChange({ ...draft, handicapRule: rule });
@@ -386,7 +404,7 @@ export function GameSettings({
             <p>Manual presses are available from saved results. Each bet may automatically press once; nested presses may do the same, starting next hole.</p>
           </>}
         </section>}
-        {draft.kind === 'dots' && <DotsSettings draft={draft} groups={groups} players={roster} hidePlayingGroup
+        {draft.kind === 'dots' && !scoredDots && <DotsSettings draft={draft} groups={groups} players={roster} hidePlayingGroup
           v2Supported={dotsV2Supported}
           highLowSupported={dotsHighLowSupported}
           v3Supported={dotsV3Supported} locked={setupLocked} handicaps={courseHandicaps} defaultStartingHole={numbers[0]} existing={existing}
@@ -413,7 +431,7 @@ export function GameSettings({
               })} circuit={circuit} disabled={churchieLocked}
               onChange={(ids) => { onChange({ ...draft, churchiePlayers: ids }); }} />
               : <p>Choose closest, farthest and next farthest in score entry after approaches on the group&apos;s first played hole.</p>}
-            <fieldset disabled={churchieLocked} className="churchie-specials-container"><details className="game-specials-disclosure">
+            <fieldset disabled={churchieSettingsLocked} className="churchie-specials-container"><details className="game-specials-disclosure">
               <summary>Specials and presets · {(draft.churchieSpecialSelections ?? []).length} selected</summary>
               <DotSpecialsSettings mode="linked" context="churchie"
               specials={draft.churchieSpecialSelections ?? []}
@@ -429,7 +447,7 @@ export function GameSettings({
           }}>{groups.find((group) => group.number === draft.churchieGroup)?.playerIds.map((playerId) => <option key={playerId} value={playerId}>
             {roster.find((player) => player.playerId === playerId)?.displayName ?? 'Golfer unavailable'}
           </option>)}</select></label>)}
-          {draft.churchieVersion === 2 && <fieldset disabled={churchieLocked}><legend>Enabled specials · fixed dots</legend>
+          {draft.churchieVersion === 2 && <fieldset disabled={churchieSettingsLocked}><legend>Enabled specials · fixed dots</legend>
             {defaultChurchieSpecials.map((key) => <label key={key}><input type="checkbox"
               checked={draft.churchieSpecials?.includes(key) ?? true} onChange={(event) => {
                 const current = draft.churchieSpecials ?? defaultChurchieSpecials;
@@ -458,7 +476,10 @@ export function GameSettings({
           <small>{draft.churchieVersion === 3 ? 'Per-opponent planned settlement; blank or 0 is points-only. Nothing paid.'
             : draft.churchieVersion === 2 ? 'Per-opponent planned settlement; 0 is points-only. Nothing paid.'
             : 'Dollars and cents: 1.00 = $1 per dot; 0 = no planned money. Planned shared pot only, no payments.'}</small>
-          {churchieLocked && <p>Saved scoring locks foursome and order; the organizer can still edit the planned amount per dot.</p>}
+          {churchieLocked && <p>{churchieSettingsLocked
+            ? 'Saved scoring locks foursome and order; the organizer can still edit the planned amount per dot.'
+            : 'Saved scoring locks foursome and order. Specials, the handicap rule and the amount per dot can still change; '
+              + 'results for holes already played are recalculated.'}</p>}
         </section>}
         {draft.kind === 'skins' && <label>Carry tied skins forward
           <input type="checkbox" checked={draft.carryovers ?? false} onChange={(event) => {
@@ -570,10 +591,23 @@ export function GameSettings({
         </div>
         <p className="game-hint">Pickup and DNF receive the lowest configured points. Enter strokes on the scorecard.</p></>}
       </fieldset>
-      {matchLocked && <LockedStakeSettings draft={draft} disabled={disabled} onChange={onChange} />}
-      {matchLocked && <p>{stakeEditable
-        ? 'Saved scoring locks the golfers, sides and rules of this game. Only the money can change.'
-        : 'Saved scoring locks Dots, Nassau and Wolf setup. Other games can still be edited.'}</p>}
+      {scoredDots && <fieldset disabled={disabled} className="scored-dots-settings">
+        <legend>Dots settings</legend>
+        <DotsSettings draft={draft} groups={groups} players={roster} hidePlayingGroup
+          v2Supported={dotsV2Supported} highLowSupported={dotsHighLowSupported} v3Supported={dotsV3Supported}
+          locked handicaps={courseHandicaps} defaultStartingHole={numbers[0]} existing={existing}
+          manualSweepSupported={dotsManualSweepSupported} individualPlayerCounts={dotsIndividualPlayerCounts}
+          {...(dotsSpecialKinds ? { supportedKinds: dotsSpecialKinds } : {})}
+          {...(presetStore ? { presetStore } : {})}
+          wolves={games.filter((game) => game.kind === 'wolf')}
+          nines={games.filter((game) => game.kind === 'nines')} ninesLinkSupported={ninesLinkedDotsSupported}
+          sixes={games.filter((game) => game.kind === 'sixes')} sixesLinkSupported={sixesLinkedDotsSupported}
+          onChange={(patch) => { onChange({ ...draft, ...patch }); }} />
+      </fieldset>}
+      {matchLocked && !scoredDots && <LockedStakeSettings draft={draft} disabled={disabled} onChange={onChange} />}
+      {scoredRules && <ScoredRuleSettings draft={draft} disabled={disabled} gameHandicapsSupported={gameHandicapsSupported}
+        wolfHighLowSweepSupported={wolfHighLowSweepSupported} legacyWolfSweep={legacyWolfSweep} onChange={onChange} />}
+      {matchLocked && <p>{lockedGameNote(stakeEditable, scoredEditable && scoredSettingsSupported)}</p>}
       {draft.kind === 'churchy' && draft.churchieVersion === 2 && !churchieV2Supported
         && <p>Churchie edits are temporarily unavailable in this app version. Saved games are unchanged.</p>}
       {draft.kind === 'churchy' && draft.churchieVersion === 3 && !churchieV3Supported
@@ -581,7 +615,7 @@ export function GameSettings({
       {draft.kind !== 'churchy' && supportedGameKinds === undefined && <p>Stroke Play, Wolf and Nassau setup are temporarily unavailable in this app version.</p>}
       {notice && <p ref={noticeRef} role="status" className="game-notice">{notice}</p>}
       <div className="game-actions">
-        <button type="submit" disabled={disabled || matchLocked && !stakeEditable || saveDisabled
+        <button type="submit" disabled={disabled || matchLocked && !scoredEditable || saveDisabled
           || draft.kind === 'dots' && draft.dotsMode === 'rotating' && !dotsV2Supported
           || draft.kind === 'dots' && (draft.dotsMode ?? 'individual') === 'individual'
             && dotsPlayerCount > 0 && !dotsIndividualPlayerCounts.includes(dotsPlayerCount)

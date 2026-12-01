@@ -287,8 +287,11 @@ export function dotsCoexistenceWriteIssues(declaration: DotsPlayerDeclaration, c
 /** Compare source-hole issues, permitting unchanged historical conflicts and unrelated peer saves. */
 export function dotsCoexistenceWriteConflicts(
   game: DotsGameDefinition | ChurchieGameDefinitionV3, before: DotRoundInput, after: DotRoundInput,
-  previous: readonly DotsHoleRecord[], records: readonly DotsHoleRecord[],
+  savedRecords: readonly DotsHoleRecord[], nextRecords: readonly DotsHoleRecord[],
 ): readonly string[] {
+  // Claims for a switched-off special are not counted, so they cannot conflict either.
+  const previous = savedRecords.map((record) => countedDotsRecord(record, game));
+  const records = nextRecords.map((record) => countedDotsRecord(record, game));
   const sourceCategories = (contests: readonly DotsContest[], playerId: string) =>
     ['kp', 'long-drive'].flatMap((kind) => contests.flatMap((contest) => contest.kind === kind && contest.status === 'awarded'
       ? contest.winnerId === playerId ? [`${kind}:winner`] : contest.secondId === playerId ? [`${kind}:second`] : [] : [])).join(':');
@@ -346,8 +349,11 @@ function dotsAutomaticWriteAwards(game: DotsGameDefinition | ChurchieGameDefinit
 export function dotsAutomaticWriteConflicts(
   game: DotsGameDefinition | ChurchieGameDefinitionV3,
   before: DotRoundInput, after: DotRoundInput,
-  previous: readonly DotsHoleRecord[], records: readonly DotsHoleRecord[],
+  savedRecords: readonly DotsHoleRecord[], nextRecords: readonly DotsHoleRecord[],
 ): readonly string[] {
+  // Claims for a switched-off special are not counted, so they cannot conflict either.
+  const previous = savedRecords.map((record) => countedDotsRecord(record, game));
+  const records = nextRecords.map((record) => countedDotsRecord(record, game));
   if (!records.some((record) => record.players.some((player) => player.calls.some((call) =>
     call.result === 'failure' || call.murphyTarget !== undefined || call.pareeTarget !== undefined)))) return [];
   const oldAwards = dotsAutomaticWriteAwards(game, before, previous), awards = dotsAutomaticWriteAwards(game, after, records);
@@ -383,6 +389,92 @@ export const dotsManualKinds: readonly DotsSpecialKind[] = [
 ];
 export function dotsManualKindsFor(game: Pick<DotsGameDefinition, 'sweepRule'>): readonly DotsSpecialKind[] {
   return game.sweepRule === 'manual-v1' ? [...dotsManualKinds, 'sweep'] : dotsManualKinds;
+}
+
+type DotsSpecialRules = Pick<DotsGameDefinition, 'specials' | 'sweepRule'>;
+
+/** Assassin needs the KP and Blue Plate winners, so those contests still count while it is on. */
+function contestCounted(kind: DotsContest['kind'], enabled: ReadonlySet<string>): boolean {
+  return enabled.has(kind) || enabled.has('assassin') && kind !== 'long-drive';
+}
+
+/** The parts of one golfer's declaration that the game's current specials still count. */
+function countedDeclaration(player: DotsPlayerDeclaration, game: DotsSpecialRules): DotsPlayerDeclaration {
+  const enabled = new Set<string>(game.specials.map((special) => special.kind));
+  const manual = dotsManualKindsFor(game);
+  const counts = Object.entries(player.counts)
+    .filter(([kind]) => enabled.has(kind) && manual.some((entry) => entry === kind));
+  const calls = player.calls.filter((call) => enabled.has(call.kind));
+  return { ...player, counts: Object.fromEntries(counts), calls };
+}
+
+/**
+ * The hole record as the game's current specials count it. A special can be switched off after scoring
+ * starts; its saved claims stay on the card, untouched, but are simply not counted. Switching it back on
+ * counts them again. Returns the same record when nothing is switched off.
+ */
+export function countedDotsRecord<T extends DotsHoleRecord>(record: T, game: DotsSpecialRules): T {
+  if (!hasUncountedDotsClaims(record, game)) return record;
+  const enabled = new Set<string>(game.specials.map((special) => special.kind));
+  return {
+    ...record,
+    players: record.players.map((player) => countedDeclaration(player, game)),
+    contests: record.contests.filter((contest) => contestCounted(contest.kind, enabled)),
+  };
+}
+
+/** True when the record names a special, call or contest that the game currently has switched off. */
+export function hasUncountedDotsClaims(record: DotsHoleRecord, game: DotsSpecialRules): boolean {
+  const enabled = new Set<string>(game.specials.map((special) => special.kind));
+  const manual = dotsManualKindsFor(game);
+  const countedKind = (kind: string) => enabled.has(kind) && manual.some((entry) => entry === kind);
+  // Even a zero count for a switched-off kind is left out, since a record may only name enabled kinds.
+  const uncountedPlayer = (player: DotsPlayerDeclaration) =>
+    Object.keys(player.counts).some((kind) => !countedKind(kind))
+    || player.calls.some((call) => !enabled.has(call.kind));
+  return record.players.some(uncountedPlayer)
+    || record.contests.some((contest) => !contestCounted(contest.kind, enabled));
+}
+
+function sameContest(left: DotsContest, right: DotsContest): boolean {
+  return left.kind === right.kind && left.status === right.status
+    && left.winnerId === right.winnerId && left.secondId === right.secondId;
+}
+
+/** One golfer's switched-off claims, keyed for comparison; empty when there are none. */
+function uncountedDeclarationKey(player: DotsPlayerDeclaration | undefined, game: DotsSpecialRules): string {
+  if (!player) return '';
+  const enabled = new Set<string>(game.specials.map((special) => special.kind));
+  const manual = dotsManualKindsFor(game);
+  const countedKind = (kind: string) => enabled.has(kind) && manual.some((entry) => entry === kind);
+  const counts = Object.entries(player.counts).filter(([kind, count]) => count !== 0 && !countedKind(kind))
+    .sort(([left], [right]) => left.localeCompare(right));
+  const calls = player.calls.filter((call) => !enabled.has(call.kind)).map((call) => [call.id, call.kind, call.result,
+    call.murphyPresses ?? null, call.murphyTarget ?? null, call.pareeTarget ?? null, call.pullyMurphyTarget ?? null]);
+  if (counts.length === 0 && calls.length === 0) return '';
+  return JSON.stringify({ counts, calls });
+}
+
+/**
+ * True when `next` keeps each golfer's and each contest's switched-off claims exactly as `saved` has them,
+ * or clears them. Those claims were checked against the score when they were saved and count again if the
+ * special is switched back on, so a write may never add or change them while they are not counted.
+ */
+export function keepsUncountedDotsClaims(next: DotsHoleRecord | undefined, saved: DotsHoleRecord | undefined,
+  game: DotsSpecialRules): boolean {
+  if (!next) return true;
+  const enabled = new Set<string>(game.specials.map((special) => special.kind));
+  const playersKept = next.players.every((player) => {
+    const key = uncountedDeclarationKey(player, game);
+    const savedPlayer = saved?.players.find((entry) => entry.playerId === player.playerId);
+    return key === '' || key === uncountedDeclarationKey(savedPlayer, game);
+  });
+  const contestsKept = next.contests.every((contest) => {
+    if (contestCounted(contest.kind, enabled)) return true;
+    const savedContest = saved?.contests.find((entry) => entry.kind === contest.kind);
+    return savedContest !== undefined && sameContest(contest, savedContest);
+  });
+  return playersKept && contestsKept;
 }
 const categories: readonly DotsContest['kind'][] = ['kp', 'blue-plate', 'long-drive'];
 const parQualified: readonly DotsSpecialKind[] = ['hogan', 'seve', 'sandy', 'haz-par', 'chippy'];
@@ -526,6 +618,14 @@ export function dotsRecordsMatchGame(
 export function calculateDots(
   game: DotsGameDefinition, round: DotRoundInput, records: readonly DotsHoleRecord[],
   contexts: readonly DotHoleContext[] = [], profile: DotsRulesProfile = 'dots',
+): DotsResults {
+  return calculateCountedDots(game, round, records.map((record) => countedDotsRecord(record, game)), contexts, profile);
+}
+
+/** Dots results from records that hold only the claims the game currently counts. */
+function calculateCountedDots(
+  game: DotsGameDefinition, round: DotRoundInput, records: readonly DotsHoleRecord[],
+  contexts: readonly DotHoleContext[], profile: DotsRulesProfile,
 ): DotsResults {
   const issues: string[] = [];
   const rotation = game.mode === 'rotating' ? dotsRotationContext(game, round, records) : undefined;
