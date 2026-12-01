@@ -280,9 +280,11 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
    * `nassauStakes=1` and legacy testers (who never see match ledgers) skip the extra scorecard read.
    */
   private async requireRepricedPressSupport(eventId: string,
-    state: Awaited<ReturnType<TableScoreStore['snapshot']>>, cards?: readonly Scorecard[]): Promise<void> {
+    state: Awaited<ReturnType<TableScoreStore['snapshot']>>, cards?: readonly Scorecard[],
+    proposed: readonly RoundGameDefinition[] = []): Promise<void> {
     if (clientSupportsNassauStakes() || state.testerLink) return;
-    const games = state.games?.games ?? [];
+    // Proposed games count too: the first stake change on a round with a press must be refused as well.
+    const games = [...state.games?.games ?? [], ...proposed];
     if (!games.some((game) => game.kind === 'nassau' || game.kind === 'match-play')) return;
     requireGameSupport({ games, cards: cards ?? await this.cards(eventId, state.round, state.lock) });
   }
@@ -519,7 +521,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     requireWolfOrders([...state.games?.games ?? [], ...games], wolfOrders);
     requireDotsRulesV3([...state.games?.games ?? [], ...games], dotsRulesV3);
     requireGameSupport([...state.games?.games ?? [], ...games]);
-    await this.requireRepricedPressSupport(eventId, state);
+    await this.requireRepricedPressSupport(eventId, state, undefined, games);
     requireDotsHighLow([...state.games?.games ?? [], ...games], dotsHighLow);
     requireCategorySweeps([...state.games?.games ?? [], ...games], categorySweeps);
     requireChurchieNames([...state.games?.games ?? [], ...games], churchieNames);
@@ -684,7 +686,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       requireDotsHighLow(current?.games ?? [], dotsHighLow);
     }
     if (!clientSupportsNassauStakes() && head) {
-      await this.requireRepricedPressSupport(eventId, await this.snapshot(identity, eventId, roundId));
+      const proposed = isRecord(body) && isRoundGameDefinitions(body.games) ? body.games : [];
+      await this.requireRepricedPressSupport(eventId, await this.snapshot(identity, eventId, roundId), undefined, proposed);
     }
     if (isRecord(body) && isRoundGameDefinitions(body.games)) requireChurchieNames(body.games, churchieNames);
     if (!sweepRules) requireSweepRulesInValue(body);
