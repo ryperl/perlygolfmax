@@ -4,7 +4,8 @@ All nine round game kinds use saved round inputs. Starting holes belong to
 playing groups, not independent games. The Games editor shows these saved starts;
 changes go through the existing authorized full or public Quick-round setup.
 Ordinary public internal-game editing does not grant general setup permission.
-Saved scoring locks starts and explicit handicap/circuit rules.
+Saved scoring locks starts and explicit handicap/circuit rules. Money games are
+the exception for handicap rules: see "Settings after scoring" below.
 
 ## Supported games
 
@@ -49,8 +50,9 @@ Gross needs no handicap; net uses full captured CH or SO off the group's lowest
 captured CH, with personal tees. Missing net inputs are unavailable, never
 scratch. An optional stake per point settles once for the group with
 `(3 x points - total points) x stake`; blank plays for points only. Nines locks
-with the other money games after the first saved score, except its stake, which
-can still change and reprices played holes. It stays unavailable
+with the other money games after the first saved score, except its stake, score
+basis and handicap rule, which can still change and recalculate played holes. It
+stays unavailable
 if the saved group no longer holds the same three golfers.
 
 A Dots game may link to the group's Nines game, the same way Dots links to Wolf
@@ -85,7 +87,8 @@ neither pair can play is unavailable for that hole, never a penalty. A hole
 waits for all four saved dispositions. Missing net inputs are unavailable,
 never scratch. The stake settles once for the group with
 `(4 x points - total points) x stake`; blank plays for points only. Setup locks
-with the other money games after the first saved score, except the stake. Version 1 has nothing
+with the other money games after the first saved score, except the stake, High/Low
+Sweep, score basis and handicap rule. Version 1 has nothing
 else: specials come from Dots, either a separate Dots game or a Dots game linked
 to Sixes. Existing rotating Dots games keep scoring exactly as before, and Dots
 still offers rotating Sixes and 3s as an all-in-one setup.
@@ -332,6 +335,15 @@ All qualifications use personal gross score and par.
 - **Assassin** needs both approach qualifiers, or both longest drives, on one
   side of a 2-v-2 match. An Assassin won on Long Drive shows as **Big Dick**;
   it is the same award with the same dots, and saved rounds show the new name.
+
+## Settings after scoring
+
+After the first saved score, golfers, sides, partner order, rotation and playing
+group stay locked. Money games keep their stake, specials and unit counts, Sweep
+rules and handicap rule editable; results recalculate for every played hole.
+A special switched off mid-round is removed from every played hole. Its saved
+claims stay on the cards, so switching it back on restores them. A Nassau or
+Match Play game with a manual press keeps its score basis and handicap rule.
 
 ## Protocol and legacy compatibility
 

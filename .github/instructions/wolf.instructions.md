@@ -25,7 +25,9 @@ How Wolf scores is in `docs/game-rules.md` ("How each game scores").
 - Legacy testers cannot see or author Wolf or Nassau match ledgers or
   declarations.
 - Wolf and Nassau setup lock after the first score; unchanged peer games survive
-  edits to other games. Only the stake stays editable (`changesOnlyMoney`).
+  edits to other games. Earned Wolf keeps its stake, High/Low Sweep, score basis
+  and handicap rule editable (`changeAllowedAfterScoring`); legacy Wolf stays
+  fully locked.
 - Keep saved choices, server-marked late recovery and honest honor-system
   timing.
 

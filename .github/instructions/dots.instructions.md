@@ -110,6 +110,20 @@ labels changed.
 - Show hole stroke and net values, and individual round-only bonuses, without
   audit identities.
 
+## Settings after scoring
+
+- Specials, their units, the Sweep rule and the High/Low handicap rule stay
+  editable after the first score; golfers, mode, link, partners, rotation and
+  whether High/Low is played stay locked.
+- A switched-off special keeps its saved claims, calls and contests on the card.
+  Calculation, validation and coexistence count only enabled parts
+  (`countedDotsRecord`), so a switched-off claim never blocks a round. Switching
+  it back on counts it again. Writes may keep or clear such claims, never add or
+  change them (`keepsUncountedDotsClaims`).
+- Older browsers would still count those claims, so a round holding one needs
+  `gameSettings=1`; others get 426 `GAME_SETTINGS_CLIENT_UPDATE_REQUIRED` before
+  any score, game, KP, purse or staged write.
+
 ## Specials that cannot combine
 
 Same-source-golfer and whole-hole exclusions, for new or changed declarations:
