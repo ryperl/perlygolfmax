@@ -227,11 +227,15 @@ describe('Dots network contracts', () => {
     { counts: { sandy: 1.5 }, calls: [] },
     { counts: { sandy: -1 }, calls: [] },
     { counts: { sandy: Number.MAX_SAFE_INTEGER + 1 }, calls: [] },
-    { counts: { dime: 1, 'super-dime': 1 }, calls: [] },
     { counts: {}, calls: [{ id: callId, kind: 'paree', result: 'success' }, { id: callId, kind: 'paree', result: 'failure' }] },
     { counts: {}, calls: [{ id: callId, kind: 'sandy', result: 'success' }] },
   ])('rejects invalid counts/calls %j', (declaration) => {
     expect(isDotsHoleRecord({ ...record, players: [{ playerId: A, ...declaration }] })).toBe(false);
+  });
+
+  // Either may be switched off after scoring, so the pair is refused against the counted claims instead.
+  it('leaves Dime with Super Dime to the game-aware check', () => {
+    expect(isDotsHoleRecord({ ...record, players: [{ playerId: A, counts: { dime: 1, 'super-dime': 1 }, calls: [] }] })).toBe(true);
   });
 
   it.each([

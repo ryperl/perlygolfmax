@@ -1,5 +1,5 @@
 import {
-  dotsCallResult, dotsDeclarationWriteIssues, dotsCoexistenceWriteIssues, dotsManualKindsFor, dotsSpecialCatalog, withoutZeroCounts,
+  countedDotsDeclaration, dotsCallResult, dotsDeclarationWriteIssues, dotsCoexistenceWriteIssues, dotsManualKindsFor, dotsSpecialCatalog, withoutZeroCounts,
 } from '../../domain/dots';
 import type { DotsCall, DotsContest, DotsGameDefinition, DotsPlayerDeclaration, DotsSpecialKind } from '../../domain/dots';
 import type { HoleScore } from '../../domain/scoring';
@@ -27,11 +27,15 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
   const enabled = (kind: DotsSpecialKind) => game.specials.some((special) => special.kind === kind);
   const hasOpponents = game.mode !== 'individual' || game.playerIds.length > 1;
   const context = scoreDerivedMurphy || scoreDerivedParee || scoreDerivedPullyMurphy ? { score, par } : undefined;
-  const validate = (value: DotsPlayerDeclaration) => coexistenceRules
-    ? dotsCoexistenceWriteIssues(value, { score, par, contests, categoryPar }) : dotsDeclarationWriteIssues(value, context);
+  // A switched-off special keeps its saved claim, but only counted claims decide what else may be chosen.
+  const validate = (value: DotsPlayerDeclaration) => {
+    const counted = countedDotsDeclaration(value, game);
+    return coexistenceRules
+      ? dotsCoexistenceWriteIssues(counted, { score, par, contests, categoryPar }) : dotsDeclarationWriteIssues(counted, context);
+  };
   const issues = validate(declaration);
   const failedCallConflict = issues.conflicts.some((issue) => issue.code === 'FAILED_CALL_SPECIAL');
-  const hasFailedCall = declaration.calls.some((call) => dotsCallResult(call, score, par) === 'failure'
+  const hasFailedCall = countedDotsDeclaration(declaration, game).calls.some((call) => dotsCallResult(call, score, par) === 'failure'
     && (call.murphyTarget !== 'birdie' || score?.kind !== 'strokes' || score.strokes > par));
   const label = (kind: DotsSpecialKind) => specialLabels?.[kind] ?? (kind === 'sweep' && game.sweepRule === 'manual-v1'
     ? 'Manual Sweep' : dotsSpecialCatalog.find((special) => special.kind === kind)?.label ?? kind);

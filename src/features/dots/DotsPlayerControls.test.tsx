@@ -222,3 +222,18 @@ describe('quick per-golfer Dots choices', () => {
     expect(onChange).toHaveBeenLastCalledWith({ playerId: 'a', counts: {}, calls: [] });
   });
 });
+
+describe('a special switched off after scoring', () => {
+  it('keeps its saved claim but never blocks the specials still in play', () => {
+    // Hogan was claimed, then switched off; Seve and the claim's Hogan are otherwise exclusive.
+    const seveOnly: DotsGameDefinition = { ...game, specials: [{ kind: 'seve', units: 1 }, { kind: 'sandy', units: 1 }] };
+    const saved: DotsPlayerDeclaration = { playerId: 'a', counts: { hogan: 1 }, calls: [] };
+    const changed = vi.fn<(declaration: DotsPlayerDeclaration) => void>();
+    render(<DotsPlayerControls game={seveOnly} declaration={saved} saved={saved} name="Fictional golfer" par={4}
+      score={{ kind: 'strokes', strokes: 4 }} coexistenceRules onChange={changed} />);
+    const seve = screen.getByRole('checkbox', { name: 'Seve for Fictional golfer' });
+    expect(seve).toBeEnabled();
+    fireEvent.click(seve);
+    expect(changed).toHaveBeenLastCalledWith({ playerId: 'a', counts: { hogan: 1, seve: 1 }, calls: [] });
+  });
+});

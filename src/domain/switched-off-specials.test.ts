@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { calculateDots, countedDotsRecord, dotsSpecialCatalog, hasUncountedDotsClaims, keepsUncountedDotsClaims } from './dots.js';
+import { calculateDots, countedDotsRecord, dotsRecordsMatchGame, dotsSpecialCatalog, hasUncountedDotsClaims, keepsUncountedDotsClaims }
+  from './dots.js';
+import { isDotsHoleRecord } from '../contracts/dots.js';
 import type { DotsGameDefinition, DotsHoleRecord, DotsSpecialKind } from './dots.js';
 import type { DotRoundInput } from './dot-context.js';
 import { countedChurchieSpecials, hasUncountedChurchieClaims, keepsUncountedChurchieClaims } from './churchie.js';
@@ -71,6 +73,24 @@ describe('a Dots special switched off after scoring', () => {
     expect(keepsUncountedDotsClaims(added, claims, otherOnly)).toBe(false);
     expect(keepsUncountedDotsClaims(changed, claims, otherOnly)).toBe(false);
     expect(keepsUncountedDotsClaims(claims, undefined, otherOnly)).toBe(false);
+  });
+
+  it('lets each switched-off claim be cleared on its own', () => {
+    const otherOnly = dotsGame(['other']);
+    const call = { id: 'fictional-call', kind: 'paree' as const, result: 'success' as const };
+    const saved: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: { hogan: 1, dime: 1 }, calls: [call] }] };
+    const hoganCleared: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: { dime: 1 }, calls: [call] }] };
+    const callCleared: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: { hogan: 1, dime: 1 }, calls: [] }] };
+    expect(keepsUncountedDotsClaims(hoganCleared, saved, otherOnly)).toBe(true);
+    expect(keepsUncountedDotsClaims(callCleared, saved, otherOnly)).toBe(true);
+  });
+
+  it('refuses Dime with Super Dime only when both are counted', () => {
+    const both: DotsHoleRecord = { ...claims, players: [{ playerId: 'A', counts: { dime: 1, 'super-dime': 1 }, calls: [] }] };
+    const fictionalUuid = '00000000-0000-4000-8000-000000039900';
+    expect(isDotsHoleRecord({ ...both, gameId: fictionalUuid, players: [{ ...both.players[0], playerId: fictionalUuid }] })).toBe(true);
+    expect(dotsRecordsMatchGame([both], dotsGame(['dime', 'super-dime']), parRound())).toBe(false);
+    expect(dotsRecordsMatchGame([countedDotsRecord(both, dotsGame(['super-dime']))], dotsGame(['super-dime']), parRound())).toBe(true);
   });
 });
 

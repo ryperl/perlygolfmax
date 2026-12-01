@@ -4,6 +4,7 @@ import type { NassauGameDefinition } from '../../../src/domain/nassau.js';
 import type { RoundScores } from '../../../src/domain/scoring.js';
 import { scoringFixture } from '../../test/scoring-fixtures.js';
 import { publicFixture } from '../public-access/test-support.js';
+import { testerFixture } from '../test-access/test-support.js';
 import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event } from '../../test/fixtures.js';
 import { runWithGameSettingsSupport } from '../game-negotiation.js';
@@ -109,6 +110,21 @@ describe('Dots specials switched off after scoring', () => {
     const saved = await runWithGameSettingsSupport(true, () => f.scores.write(creator, event.id, f.roundId, peer, 1,
       { kind: 'strokes', strokes: 4 }, cardEtag(switchedOff.round, peer), identifier(38022)));
     expect(saved.change.after).toMatchObject({ kind: 'strokes', strokes: 4 });
+  });
+
+  it('leaves legacy testers alone, since their projections never include Dots claims', async () => {
+    const f = await testerFixture();
+    const anchor = f.input.playerIds[0] ?? '';
+    const game = dots(f.input.playerIds);
+    const configured = await f.scores.saveGames(creator, event.id, f.roundId, [game], null, identifier(38050));
+    const scored = await f.scores.write(creator, event.id, f.roundId, anchor, 1,
+      { kind: 'strokes', strokes: 4, dots: [claims(configured.round, anchor, { dime: 1 })] }, null, identifier(38051));
+    const switchedOff = await runWithGameSettingsSupport(true, () => f.scores.saveGames(creator, event.id, f.roundId,
+      [dots(f.input.playerIds, ['other'])], scored.round.games?.configuration.etag ?? null, identifier(38052)));
+    const tester = await runWithGameSettingsSupport(false, () => f.scores.write(f.actor, event.id, f.roundId, f.playerId, 2,
+      { kind: 'strokes', strokes: 4 }, cardEtag(switchedOff.round, f.playerId), identifier(38053)));
+    expect(tester.change.after).toEqual({ kind: 'strokes', strokes: 4 });
+    expect(switchedOff.round.games?.configuration.games).toHaveLength(1);
   });
 
   it('keeps golfers and mode locked after scoring', async () => {

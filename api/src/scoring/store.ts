@@ -281,8 +281,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
    * Older browsers reject a round that a setting changed after scoring has made them read differently: a
    * Nassau or Match Play press repriced by a stake change, or a saved claim for a special switched off.
    * They are refused before anything is saved, not only on the reply. Clients sending `nassauStakes=1`
-   * and `gameSettings=1` skip the extra scorecard read, as do legacy testers for presses (they never see
-   * match ledgers). The scorecards are read at most once.
+   * and `gameSettings=1` skip the extra scorecard read, as do legacy testers (their projections omit match
+   * ledgers and Dots and Churchie declarations). The scorecards are read at most once.
    */
   private async requireScoredEditSupport(eventId: string,
     state: Awaited<ReturnType<TableScoreStore['snapshot']>>, cards?: readonly Scorecard[],
@@ -291,7 +291,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     const games = [...state.games?.games ?? [], ...proposed];
     const pressScan = !clientSupportsNassauStakes() && !state.testerLink
       && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play');
-    const claimScan = !clientSupportsGameSettings()
+    // Legacy tester projections omit Dots and Churchie declarations, so their claims never reach a tester.
+    const claimScan = !clientSupportsGameSettings() && !state.testerLink
       && games.some((game) => game.kind === 'dots' || game.kind === 'churchy' && game.version !== 1);
     if (!pressScan && !claimScan) return;
     const value = { games, cards: cards ?? await this.cards(eventId, state.round, state.lock) };

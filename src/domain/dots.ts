@@ -399,7 +399,7 @@ function contestCounted(kind: DotsContest['kind'], enabled: ReadonlySet<string>)
 }
 
 /** The parts of one golfer's declaration that the game's current specials still count. */
-function countedDeclaration(player: DotsPlayerDeclaration, game: DotsSpecialRules): DotsPlayerDeclaration {
+export function countedDotsDeclaration(player: DotsPlayerDeclaration, game: DotsSpecialRules): DotsPlayerDeclaration {
   const enabled = new Set<string>(game.specials.map((special) => special.kind));
   const manual = dotsManualKindsFor(game);
   const counts = Object.entries(player.counts)
@@ -418,7 +418,7 @@ export function countedDotsRecord<T extends DotsHoleRecord>(record: T, game: Dot
   const enabled = new Set<string>(game.specials.map((special) => special.kind));
   return {
     ...record,
-    players: record.players.map((player) => countedDeclaration(player, game)),
+    players: record.players.map((player) => countedDotsDeclaration(player, game)),
     contests: record.contests.filter((contest) => contestCounted(contest.kind, enabled)),
   };
 }
@@ -441,34 +441,35 @@ function sameContest(left: DotsContest, right: DotsContest): boolean {
     && left.winnerId === right.winnerId && left.secondId === right.secondId;
 }
 
-/** One golfer's switched-off claims, keyed for comparison; empty when there are none. */
-function uncountedDeclarationKey(player: DotsPlayerDeclaration | undefined, game: DotsSpecialRules): string {
-  if (!player) return '';
+function callKey(call: DotsCall): string {
+  return JSON.stringify([call.id, call.kind, call.result, call.murphyPresses ?? null, call.murphyTarget ?? null,
+    call.pareeTarget ?? null, call.pullyMurphyTarget ?? null]);
+}
+
+/** True when each switched-off count and call of `player` matches `saved` exactly; each may be cleared on its own. */
+function keepsUncountedDeclaration(player: DotsPlayerDeclaration, saved: DotsPlayerDeclaration | undefined,
+  game: DotsSpecialRules): boolean {
   const enabled = new Set<string>(game.specials.map((special) => special.kind));
   const manual = dotsManualKindsFor(game);
   const countedKind = (kind: string) => enabled.has(kind) && manual.some((entry) => entry === kind);
-  const counts = Object.entries(player.counts).filter(([kind, count]) => count !== 0 && !countedKind(kind))
-    .sort(([left], [right]) => left.localeCompare(right));
-  const calls = player.calls.filter((call) => !enabled.has(call.kind)).map((call) => [call.id, call.kind, call.result,
-    call.murphyPresses ?? null, call.murphyTarget ?? null, call.pareeTarget ?? null, call.pullyMurphyTarget ?? null]);
-  if (counts.length === 0 && calls.length === 0) return '';
-  return JSON.stringify({ counts, calls });
+  const countsKept = Object.entries(player.counts).every(([kind, count]) => count === 0 || countedKind(kind)
+    || Object.entries(saved?.counts ?? {}).some(([savedKind, savedCount]) => savedKind === kind && savedCount === count));
+  const savedCalls = new Set((saved?.calls ?? []).map(callKey));
+  const callsKept = player.calls.every((call) => enabled.has(call.kind) || savedCalls.has(callKey(call)));
+  return countsKept && callsKept;
 }
 
 /**
- * True when `next` keeps each golfer's and each contest's switched-off claims exactly as `saved` has them,
- * or clears them. Those claims were checked against the score when they were saved and count again if the
- * special is switched back on, so a write may never add or change them while they are not counted.
+ * True when every switched-off count, call and contest in `next` is exactly as `saved` has it; any of them may
+ * be cleared on its own. Those claims were checked against the score when they were saved and count again if
+ * the special is switched back on, so a write may never add or change them while they are not counted.
  */
 export function keepsUncountedDotsClaims(next: DotsHoleRecord | undefined, saved: DotsHoleRecord | undefined,
   game: DotsSpecialRules): boolean {
   if (!next) return true;
   const enabled = new Set<string>(game.specials.map((special) => special.kind));
-  const playersKept = next.players.every((player) => {
-    const key = uncountedDeclarationKey(player, game);
-    const savedPlayer = saved?.players.find((entry) => entry.playerId === player.playerId);
-    return key === '' || key === uncountedDeclarationKey(savedPlayer, game);
-  });
+  const playersKept = next.players.every((player) => keepsUncountedDeclaration(player,
+    saved?.players.find((entry) => entry.playerId === player.playerId), game));
   const contestsKept = next.contests.every((contest) => {
     if (contestCounted(contest.kind, enabled)) return true;
     const savedContest = saved?.contests.find((entry) => entry.kind === contest.kind);
