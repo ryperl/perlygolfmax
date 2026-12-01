@@ -375,6 +375,9 @@ describe('Nassau presses and historical proofs', () => {
     expect(containsRepricedNassauPress({ games: [f.game], records })).toBe(false);
     expect(containsRepricedNassauPress({ games: [repriced], records })).toBe(true);
     expect(containsRepricedNassauPress({ records })).toBe(false);
+    // A game-save replay carries the original setup in its change receipt beside the repriced round.
+    const replay = { round: { games: [repriced], records }, change: { before: [], after: [f.game] } };
+    expect(containsRepricedNassauPress(replay)).toBe(true);
   });
 
   it('creates automatic children from manual presses and binds manual declarations to the parent segment', () => {

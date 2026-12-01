@@ -69,6 +69,11 @@ export function clientSupportsNines(): boolean {
   return ninesLevel() >= 1;
 }
 
+/** The client keeps manual presses valid when Nassau or Match Play stakes change after scoring. */
+export function clientSupportsNassauStakes(): boolean {
+  return supportsNassauStakes();
+}
+
 /** The client understands every negotiated game, so compatibility scans can be skipped. */
 export function clientSupportsAllNegotiatedGames(): boolean {
   return ninesLevel() >= 2 && supportsBallDropThreeNet() && sixesLevel() >= 2 && supportsNassauStakes();
@@ -166,4 +171,12 @@ export function runWithSixesSupport<T>(support: boolean | SixesLevel, run: () =>
   if (support === true) level = 2;
   else if (support !== false) level = support;
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: level, nassauStakes: true, updateCode: null }, run);
+}
+
+/**
+ * Lets tests call stores directly as a client that does or does not understand Nassau and Match
+ * Play presses repriced by a stake change; every other negotiated game is understood.
+ */
+export function runWithNassauStakesSupport<T>(supported: boolean, run: () => T): T {
+  return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: supported, updateCode: null }, run);
 }

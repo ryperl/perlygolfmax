@@ -17,6 +17,7 @@ import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event } from '../../test/fixtures.js';
 import { stablefordPoints } from '../../../src/domain/stableford.js';
 import { createHash } from 'node:crypto';
+import { runWithNassauStakesSupport } from '../game-negotiation.js';
 import { privateWritePartBytes } from '../../../src/contracts/private-values.js';
 import { isRecord } from '../../../src/contracts/events.js';
 import { parseScoreWriteBody } from './handlers.js';
@@ -137,6 +138,18 @@ describe('persisted Nassau and Wolf declarations', () => {
         expect(nassau?.stalePresses).toEqual(latest.games?.results[0]?.nassau?.stalePresses);
         expect(nassau?.matches[0]?.bets.find((bet) => bet.manualPress?.id === identifier(28020)))
           .toMatchObject({ status: pressed?.status, stakeMinor: 50 });
+        // A browser that predates repriced presses is refused before anything is saved.
+        const beforeOldBrowser = new Map(f.rows);
+        const peer = input.playerIds[1] ?? '';
+        const peerCard = etag(repriced.round, peer);
+        const lastHole = repriced.round.layout.at(-1)?.number ?? 1;
+        await expect(runWithNassauStakesSupport(false, () => f.scores.write(writer, eventId, f.roundId, peer, lastHole,
+          { kind: 'strokes', strokes: 4 }, peerCard, identifier(28027))))
+          .rejects.toMatchObject({ status: 426, code: 'NASSAU_STAKES_CLIENT_UPDATE_REQUIRED' });
+        expect(new Map(f.rows)).toEqual(beforeOldBrowser);
+        const saved = await runWithNassauStakesSupport(true, () => f.scores.write(writer, eventId, f.roundId, peer, lastHole,
+          { kind: 'strokes', strokes: 4 }, peerCard, identifier(28027)));
+        expect(saved.change.after).toMatchObject({ kind: 'strokes', strokes: 4 });
       },
     );
   }

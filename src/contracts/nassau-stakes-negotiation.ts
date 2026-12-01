@@ -37,8 +37,12 @@ function proofStakes(proof: string): ProofStakes | null {
 }
 
 interface PressScan {
-  /** Current front, back and overall stakes of each Nassau or Match Play game, by game ID. */
-  readonly games: Map<unknown, readonly unknown[]>;
+  /**
+   * Every front, back and overall stake set seen for each Nassau or Match Play game, by game ID. A
+   * response can hold more than one: a game-save replay carries its historical change receipt next to
+   * the latest round, so no single set may hide another.
+   */
+  readonly games: Map<unknown, (readonly unknown[])[]>;
   readonly proofs: ProofStakes[];
 }
 
@@ -49,7 +53,8 @@ function scan(value: unknown, found: PressScan): void {
   }
   if (!isRecord(value)) return;
   if ((value.kind === 'nassau' || value.kind === 'match-play') && isRecord(value.stakes)) {
-    found.games.set(value.id, [value.stakes.frontMinor, value.stakes.backMinor, value.stakes.overallMinor]);
+    const stakes = [value.stakes.frontMinor, value.stakes.backMinor, value.stakes.overallMinor];
+    found.games.set(value.id, [...found.games.get(value.id) ?? [], stakes]);
   }
   if (typeof value.proof === 'string') {
     const stakes = proofStakes(value.proof);
@@ -66,7 +71,7 @@ export function containsRepricedNassauPress(value: unknown): boolean {
   const found: PressScan = { games: new Map(), proofs: [] };
   scan(value, found);
   return found.proofs.some(({ gameId, stakes }) => {
-    const current = found.games.get(gameId);
-    return current !== undefined && current.some((stake, index) => stake !== stakes[index]);
+    const seen = found.games.get(gameId) ?? [];
+    return seen.some((current) => current.some((stake, index) => stake !== stakes[index]));
   });
 }
