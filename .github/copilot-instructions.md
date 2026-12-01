@@ -64,7 +64,8 @@ Much existing code is very dense; improve the code you touch, gradually.
 - **Pickup**, **X7**, **DNF**: unfinished holes. `X7` keeps a pickup's reported
   seven in recorded totals but is never a completed numeric score. Blank
   shorthand stays unplayed.
-- **Canonical group-first card**: the card that holds group-wide receipts.
+- **Canonical group-first card**: the group's first golfer's card, which holds
+  group-wide receipts.
 - **Raw-only save**: strokes without declarations or specials, for example from
   an older client. It keeps the saved extras.
 
@@ -100,26 +101,29 @@ Every area relies on these; area files do not repeat them.
 - Authority comes from verified grants and stored policy, never a client flag.
   Never fabricate an owner, account, member row, tenant or object identity.
   CORS and Functions keys are not user authentication.
-- Every event write is conditional on the revisions it depends on (event, card,
-  game or grant). Conflicts go to explicit review, never a silent overwrite.
-- Retries are idempotent, with a stable retry identity bound to the payload.
-- Each accepted change records an immutable audit receipt. Keep operation IDs,
-  actor GUIDs, revisions and raw timestamps off player screens.
+- Score, setup, game, declaration, correction, purse, KP, archive and grant
+  writes are conditional on the revisions they depend on (event, card, game or
+  grant). Conflicts go to explicit review, never a silent overwrite.
+- Their retries are idempotent, with a stable retry identity bound to the
+  payload, and each accepted write records an immutable audit receipt.
+- Keep operation IDs, actor GUIDs, revisions and raw timestamps off player
+  screens.
 - Never rewrite raw cards, captured inputs or original receipts. Corrections
   add input revisions and recompute derived results.
-- Charge reads and writes to the durable site and event request budgets. Limits
+- Keep the durable site and event request budgets that reads and writes are
+  charged to. Limits
   hold across instances and fail closed on missing configuration or a
   limit-store failure.
-- Score writes stay within 4 KiB. Setup, game, purse and declaration writes use
+- Ordinary score writes stay within 4 KiB. Setup, game, purse and declaration writes use
   12 KiB staged parts that publish immutable fragments atomically. Legacy inline
   data stays readable.
-- Paged reads are bound to one digest: never mix pages or show a partial set.
-  Keep progress across quota waits and abort safely.
+- Never mix digest-bound read pages or expose them partially. Keep progress
+  across quota waits and abort safely.
 
 ### Versions and older clients
 
-- A change to results or stored shape is a new opt-in rule version: a request
-  marker (such as `nines=2`) plus an advertised API capability.
+- Versioned rules are negotiated: a request marker (such as `nines=2`) plus an
+  advertised API capability.
 - An older client gets HTTP 426 before any mutation for anything it cannot
   represent, never alternate totals or lost drafts. Unaffected rounds read as
   before.
@@ -135,20 +139,23 @@ Every area relies on these; area files do not repeat them.
   rules or permission to unlock scored rounds.
 - The first saved score captures the round inputs and locks setup. Score, audit
   and grant checks stay atomic.
-- Results come from acknowledged saved scores, never drafts or projections.
+- Results come from acknowledged saved scores, never drafts or optimistic local
+  totals.
 - Keep pending, unavailable and zero distinct. Keep unplayed, pickup, DNF and
   incomplete totals explicit.
 - Missing net inputs are unavailable, never scratch, zero or NH.
-- Net games use full captured CH or SO, on personal tees; Stableford keeps its
-  allowance. Specials and calls are personal gross. See `docs/game-rules.md`.
+- New net games default to full captured CH, or SO when selected, on personal
+  tees; Stableford keeps its configured allowance. Specials and calls are
+  personal gross. See `docs/game-rules.md`.
 - Nothing finalizes a round or event.
 - Money is exact integer cents; users type dollars (`1`, `.50`). Amounts are
   planned pays and collects; the app never moves money.
 
 ### Partner order receipts
 
-Churchie v3, rotating Dots v3, Sixes and first-tee Wolf choose the P1–P4 order
-in score entry on the group's first played hole.
+Approach-order Churchie v3, rotating Dots v3, Sixes and first-tee Wolf choose
+the P1–P4 order in score entry on the group's first played hole. (Tee-order
+Churchie v3 uses the saved player order and has no receipt.)
 
 - Save it once as a conditional, immutable receipt on the canonical group-first
   card, not as a setup edit.

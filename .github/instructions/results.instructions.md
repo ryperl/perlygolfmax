@@ -24,8 +24,8 @@ paths:
 
 - The server derives Stableford from raw strokes and captured round inputs.
   Never rewrite strokes or silently use current global indexes.
-- Games have versioned, audited, editable points and net allowance: 95% for
-  individual games, 100% for new team games.
+- Games have versioned, audited, editable points and net allowance. The
+  allowance defaults to 95% for individual games and 100% for new team games.
 - Pickup and DNF earn the minimum configured points; unplayed stays pending.
   Missing net inputs are never a zero handicap.
 - Explicit game handicap rules leave unmarked legacy results unchanged. New UI

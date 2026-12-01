@@ -45,9 +45,9 @@ What each special means, and how String, King and Assassin work, is in
   Pickup and failed called Paree, Murphy or Pully Murphy award the actual
   opponents (none in solo play).
 - Derive streaks from acknowledged scores in actual play order, never drafts.
-- Rule changes recalculate existing and future derived results, never raw cards,
-  captures or original receipts. String changes negotiate `stringRules=2` and an
-  explicit response version; decode a missing marker strictly as legacy.
+- String rules version 2 recalculates existing and future derived results,
+  never raw cards, captures or original receipts. It negotiates `stringRules=2`
+  and an explicit response version; decode a missing marker strictly as legacy.
 - Ordinary Dots shares called Paree (par) and Murphy (par or birdie) outcomes.
   Murphy pays an explicit 1x, 2x or 3x stake times configured units, never the
   hole stake.
@@ -76,7 +76,7 @@ What each special means, and how String, King and Assassin work, is in
 - Wolf version 2 `highLowSweep: true` is a separate opt-in: one extra dot per
   partnered winning teammate who wins both High and Low, with no solo, carry or
   multiplier. Never enable both automatic sources for one match.
-- Sweeps require `sweepRules=2` and its capabilities. Keep legacy definitions,
+- These Sweep rules require `sweepRules=2` and its capabilities. Keep legacy definitions,
   audits and immutable final-hole Wolf choices.
 
 ## Rotating Dots (3s and Sixes)
@@ -104,7 +104,7 @@ What each special means, and how String, King and Assassin work, is in
 
 ## Specials that cannot combine
 
-For new or changed declarations, by the same source golfer on the same hole:
+Same-source-golfer and whole-hole exclusions, for new or changed declarations:
 
 - Blocked: Hogan with Seve; Pully with Dime or SuperDime; Hogan with Murphy or
   Chippy; Chippy with Pully; Seve with a KP or Long Drive qualification; Sandy

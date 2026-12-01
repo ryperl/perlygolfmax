@@ -37,8 +37,10 @@ How each version is played is in `docs/game-rules.md` ("How each game scores").
 
 ## Version 3
 
-- First teams come from tee order or approach ranking on the group's first
-  played hole, as a partner order receipt. Other groups starting cannot block it.
+- First teams come from tee order or approach ranking.
+- Approach order is entered on the group's first played hole as a partner order
+  receipt, not a setup edit. Other groups starting cannot block it. Tee-order
+  games use the saved player order, with no receipt.
 - Stakes and carries follow the actual circuit, not printed hole numbers.
 - Score entry shows the selected hole's current teams straight from the saved
   order, never a collapsed future schedule or a roster-order recount. Keep the
@@ -99,8 +101,9 @@ How each version is played is in `docs/game-rules.md` ("How each game scores").
 - Both current teammates receive each source award in full, entered once.
 - Keep legacy and new extras through raw-only saves. Validate game version,
   enabled fields, group, revision and counters on the server.
-- Unapproved comparisons with no numeric ball on either pair are unavailable,
-  never penalties or automatic ties. Keep carry uncertainty.
+- Comparisons with no approved rule are unavailable, never penalties or
+  automatic ties: High when both pairs are incomplete, and Low when a pair has no
+  numeric ball. Keep carry uncertainty.
 - Stage specials in the same score write, with game revision and selected-group
   checks. No offline dots, second write or optimistic results.
 - Setup and order lock after scoring. Stake edits need owner authority, except

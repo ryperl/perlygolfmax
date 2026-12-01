@@ -25,15 +25,15 @@ paths:
 ## Dates and times
 
 In every optional field below, omitting it keeps the saved value and an explicit
-blank clears it. Scoring locks never block these edits.
+blank clears it.
 
 - Round tee time is optional course-local `HH:mm` schedule metadata. It is not a
   scoring input or a generated group departure schedule. Legacy requests that
-  omit it keep it.
+  omit it keep it. Scored setup locks stay independent of schedule edits.
 - Event end date is optional date-only metadata. Validate it against the
   effective saved start date.
 - Event and round start dates are optional, real `YYYY-MM-DD` local calendar
-  dates.
+  dates. Scoring locks never prevent date edits.
 - An end date never triggers automatic archival.
 
 ## Sorting

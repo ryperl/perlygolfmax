@@ -19,7 +19,6 @@ How Wolf scores is in `docs/game-rules.md` ("How each game scores").
 
 ## Both versions
 
-- Use the actual playing circuit and captured personal inputs.
 - Store declarations on the canonical group-first card through conditional
   saves, keeping extras through raw-only saves. Require the authoritative
   supported declaration kinds.
@@ -37,6 +36,7 @@ How Wolf scores is in `docs/game-rules.md` ("How each game scores").
 
 - Never an automatic conversion of a saved version 1 game.
 - No deductions, no carry and no opponent-count multiplier.
+- Use the actual playing circuit and captured personal inputs.
 - Comeback: after hole 16 of 18 (7 of 9), the golfer with the lowest combined
   Wolf points plus explicitly linked prefix specials is Wolf on both final
   played holes. Persist the candidate receipt before the write; ties go to the

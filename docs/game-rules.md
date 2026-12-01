@@ -317,10 +317,11 @@ All qualifications use personal gross score and par.
   par requirement.
 - A Birdie does not imply Hogan, but a qualifying manual Hogan may stack with it.
 - SuperDime replaces Dime. Eagle never also earns Birdie.
-- **String** starts after three consecutive holes of gross par or better, then
-  pays on every further qualifying hole. **BirdyString** is the same with birdie
-  or better. When both qualify, only the configured BirdyString is awarded, and
-  the underlying String run continues for a later par.
+- **String** pays on the third consecutive hole of gross par or better, then on
+  every further qualifying hole in the run. **BirdyString** is the same with
+  birdie or better. Rounds without `stringRules=2` keep exact-par String. When
+  both qualify, only the configured BirdyString is awarded, and the underlying
+  String run continues for a later par.
 - **King** needs every eligible category-hole award, owned directly or through a
   carry. It is an individual 1x bonus.
 - **Assassin** needs both approach qualifiers, or both longest drives, on one side
