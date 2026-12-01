@@ -559,6 +559,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
     const replay = await this.replayGames(identity, eventId, roundId, games, expectedEtag, requestId);
     if (replay) return replay;
+    // An empty list deletes the saved games; with none saved there is nothing to delete or audit.
+    if (games.length === 0 && (state.games?.games.length ?? 0) === 0) throw new ApiError(400, 'INVALID_GAME_SETUP');
     for (const game of games) {
       const previous = state.games?.games.find((entry) => entry.id === game.id);
       const rule = 'handicapRule' in game ? game.handicapRule : undefined;

@@ -140,6 +140,12 @@ describe('deleting every game', () => {
     expect(isGameWriteResult(emptied)).toBe(true);
     const read = await f.current();
     expect(isRoundScores(read)).toBe(true);
+    // Saving an empty list again has nothing to delete, so it is refused before writing; a retry still replays.
+    const rows = new Map(f.rows);
+    await expect(f.saveGames([], read.games?.configuration.etag ?? null, 34205))
+      .rejects.toMatchObject({ status: 400, code: 'INVALID_GAME_SETUP' });
+    expect(new Map(f.rows)).toEqual(rows);
+    expect((await f.saveGames([], emptied.change.expectedEtag, 34202)).change).toEqual(emptied.change);
     const rebuilt = await f.saveGames([stableford(34203)], read.games?.configuration.etag ?? null, 34204);
     expect(rebuilt.change.before).toEqual([]);
     expect(isGameWriteResult(rebuilt)).toBe(true);
