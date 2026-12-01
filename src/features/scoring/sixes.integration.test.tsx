@@ -82,6 +82,20 @@ describe('Sixes in the scoring workflow', () => {
     expect(screen.getByText(/Saving the recovered order is marked late by the server/)).toBeVisible();
   });
 
+  it('saves the strokes of a draft whose staged order belongs to a game deleted since, without the order', () => {
+    const { ids, game, round } = fixture();
+    const anchor = ids[0] ?? '';
+    const deleted: RoundScores = { ...round, games: { configuration: { eventId: round.eventId, roundId: round.roundId,
+      etag: 'fictional-game-revision-2', games: [] }, results: [] } };
+    const cardEtag = round.cards.find((card) => card.playerId === anchor)?.etag ?? null;
+    const staged: HoleDraft = { text: '4', baseEtag: cardEtag, status: 'draft', rawEdited: true,
+      sixes: [{ number: 4, gameId: game.id, gameEtag: 'fictional-game-revision', order: { playerIds: ids } }] };
+    const plan = planGroup(deleted, [anchor], 4, new Map([[entryKey(anchor, 4), staged]]));
+    expect(plan.invalid).toEqual([]);
+    expect(plan.writes.map((write) => write.score)).toEqual([{ kind: 'strokes', strokes: 4 }]);
+    expect(plan.writes[0]?.draft.sixes).toBeUndefined();
+  });
+
   it('treats a staged order as a conflict when another scorer already saved a different one', () => {
     const { ids, game, round } = fixture();
     const anchor = ids[0] ?? '';
