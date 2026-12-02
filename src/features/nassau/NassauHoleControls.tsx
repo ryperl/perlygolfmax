@@ -1,6 +1,7 @@
 import type { PressMatchGameDefinition, NassauHoleRecord, NassauOutcome, NassauResults } from '../../domain/nassau';
 import type { Scorecard } from '../../domain/scoring';
 import { matchSideName } from './match-side-name';
+import { blockingStalePressCount } from './earlier-sides-review';
 
 export function NassauHoleControls({ game, result, players = [], holeNumber, etag, saved, draft, disabled, onChange }: {
   readonly game: PressMatchGameDefinition;
@@ -60,7 +61,8 @@ export function NassauHoleControls({ game, result, players = [], holeNumber, eta
       </div>;
     })}
     {(saved?.presses.length ?? 0) > 0 && <p>{saved?.presses.length} saved press declaration(s) on this hole · Read-only</p>}
-    {(result?.stalePresses.length ?? 0) > 0 && <p role="status">Saved stale presses require review in Games; they cannot be edited here.</p>}
+    {result && blockingStalePressCount(result) > 0
+      && <p role="status">Saved stale presses require review in Games; they cannot be edited here.</p>}
     {record.presses.filter((press) => !options.some((option) => option.parentBetId === press.parentBetId && option.proof === press.proof)).map((press, index) =>
       <div key={press.id}><p role="status">Staged press {index + 1} is no longer eligible. Discard or refresh and review before retrying.</p>
         <button type="button" onClick={() => { onChange({ ...record, presses: record.presses.filter((entry) => entry.id !== press.id) }); }}>

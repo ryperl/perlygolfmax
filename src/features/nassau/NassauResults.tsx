@@ -1,5 +1,6 @@
 import type { NassauBetResult, PressMatchGameDefinition, NassauResults as Results } from '../../domain/nassau';
 import { matchSideName } from './match-side-name';
+import { blockingStalePressCount, earlierSidesReview } from './earlier-sides-review';
 
 function money(value: number | null, pending = false): string {
   if (value === null) return pending ? 'Pending' : 'Unavailable';
@@ -65,7 +66,8 @@ export function NassauResults({ game, result, players = [] }: {
           </details></li>;
         })}</ul>
       </section>; })}
-      {result.stalePresses.length > 0 && <p role="status">{result.stalePresses.length} stale press declaration(s). Saved declarations remain read-only; refresh and review match inputs.</p>}
+      {blockingStalePressCount(result) > 0 && <p role="status">{blockingStalePressCount(result)} stale press declaration(s). Saved declarations remain read-only; refresh and review match inputs.</p>}
+      {earlierSidesReview(result) !== null && <p role="status">{earlierSidesReview(result)}</p>}
     </>}
   </section>;
 }

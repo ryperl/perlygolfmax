@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DotsGameDefinition } from '../../domain/dots';
-import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported }
-  from './scored-game-settings';
+import type { NassauGameDefinition } from '../../domain/nassau';
+import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredGamesHint,
+  scoredSettingsSupported, scoredSidesSupported, withSavedSidesVersion } from './scored-game-settings';
 
 const dots: DotsGameDefinition = { id: '00000000-0000-4000-8000-000000039000', name: 'Fictional Dots', kind: 'dots', version: 1,
   groupNumber: 1, playerIds: ['00000000-0000-4000-8000-000000039001'], mode: 'individual', stakeMinor: null,
@@ -46,5 +47,51 @@ describe('what a scored game may still change', () => {
   it('says what can still change', () => {
     expect(lockedAfterScoringMessage(true)).toMatch(/specials and handicap rules can still change/);
     expect(lockedAfterScoringMessage(false)).toMatch(/Only the money can change/);
+  });
+});
+
+const ids = ['00000000-0000-4000-8000-000000039101', '00000000-0000-4000-8000-000000039102'];
+const nassau: NassauGameDefinition = { id: '00000000-0000-4000-8000-000000039100', name: 'Fictional Nassau', kind: 'nassau',
+  version: 1, basis: 'gross', groupNumber: 1, variant: 'singles', automaticPresses: false,
+  sides: ids.map((id, index) => ({ id: `00000000-0000-4000-8000-00000003911${String(index)}`, name: 'Side', playerIds: [id] })),
+  stakes: { currency: 'USD', frontMinor: 100, backMinor: 100, overallMinor: 200 } };
+const swapped = { ...nassau, sides: nassau.sides.map((side, index) => ({ ...side, playerIds: nassau.sides[1 - index]?.playerIds ?? [] })) };
+
+describe('Nassau sides after scoring', () => {
+  it('needs every round to advertise changed sides', () => {
+    expect(scoredSidesSupported({ scoredGameSides: true }, { scoredGameSides: true })).toBe(true);
+    expect(scoredSidesSupported({ scoredGameSides: true }, {})).toBe(false);
+  });
+
+  it('allows new sides only when the API supports them', () => {
+    expect(allowedAfterScoring(nassau, swapped, true, true)).toBe(true);
+    expect(allowedAfterScoring(nassau, swapped, true, false)).toBe(false);
+    expect(allowedAfterScoring(nassau, { ...nassau, stakes: { ...nassau.stakes, frontMinor: 50 } }, true, false)).toBe(true);
+  });
+
+  it('stamps the sides version the API expects, and leaves other games alone', () => {
+    expect(withSavedSidesVersion(nassau, swapped, true)).toEqual({ ...swapped, sidesVersion: 1 });
+    expect(withSavedSidesVersion(nassau, swapped, false)).toEqual(swapped);
+    expect(withSavedSidesVersion({ ...nassau, sidesVersion: 3 }, nassau, true)).toEqual({ ...nassau, sidesVersion: 3 });
+    expect(withSavedSidesVersion(undefined, nassau, true)).toEqual(nassau);
+    expect(withSavedSidesVersion(dots, dots, true)).toBe(dots);
+  });
+
+  it('lets the handicap rule change once the only press belongs to the earlier sides', () => {
+    const press = { id: '00000000-0000-4000-8000-000000039120', parentBetId: `${nassau.id}:match:0:1:front`,
+      matchId: `${nassau.id}:match:0:1`, startHole: 3, declaredAfterHole: 2, pressingSide: 'b' as const, proof: 'nassau-v1:[]' };
+    const record = { number: 3, gameId: nassau.id, gameEtag: 'fictional-revision', outcomes: [], presses: [press] };
+    const round = { layout: [], groups: [{ number: 1, playerIds: ids }], cards: [{ playerId: ids[0] ?? '', displayName: 'Fictional golfer',
+      etag: 'fictional-card', updatedAt: null, holes: [{ number: 3, score: { kind: 'strokes' as const, strokes: 4, nassau: [record] } }] }] };
+    const net = { basis: 'net' as const, handicapRule: 'full-course-v1' as const };
+    expect(scoredChangeProblem(nassau, { ...nassau, ...net }, round)).toMatch(/manual press/);
+    expect(scoredChangeProblem(nassau, { ...swapped, ...net, sidesVersion: 1 }, round)).toBeNull();
+  });
+
+  it('says what can still change', () => {
+    expect(lockedAfterScoringMessage(true, true)).toMatch(/Sides, stakes, specials and handicap rules can still change/);
+    expect(scoredGamesHint({ scoredGameSettings: true, scoredGameSides: true })).toMatch(/Nassau and Match Play sides/);
+    expect(scoredGamesHint({ scoredGameSettings: true })).toMatch(/Golfers, sides and order are locked/);
+    expect(scoredGamesHint({})).toMatch(/stakes can still change/);
   });
 });

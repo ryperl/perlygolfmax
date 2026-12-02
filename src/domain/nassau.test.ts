@@ -1,8 +1,9 @@
 import { containsRepricedNassauPress } from '../contracts/nassau-stakes-negotiation.js';
 import { describe, expect, it } from 'vitest';
 import type { NassauGameDefinition, NassauHandicapInputs, NassauHoleRecord, NassauManualPress, NassauRoundContext, NassauVariant } from './nassau.js';
-import { calculateNassau, calculateNassauFromHandicaps, nassauConfigurationIssues, nassauManualBetId, nassauMatchId,
-  revalidateNassauManualPress, validateNassauManualPress } from './nassau.js';
+import { calculateNassau, calculateNassauFromHandicaps, expectedNassauSidesVersion, hasCurrentNassauPress,
+  isSupersededNassauMatch, nassauConfigurationIssues, nassauManualBetId, nassauMatchId, nassauMatchIds,
+  revalidateNassauManualPress, validateNassauManualPress, withNassauSidesVersion } from './nassau.js';
 import type { HoleScore, Scorecard } from './scoring.js';
 import { publishedCourseHandicaps } from './playing-handicaps.js';
 import { strokeGameCards, strokeGameFixture, strokeGameId } from './stroke-games.test-support.js';
@@ -414,5 +415,85 @@ describe('Nassau presses and historical proofs', () => {
     const invalid = calculateNassau(f.game, f.snapshot, cards, [record(f.game.id, 'unknown-match', 1, 'halved')]);
     expect(invalid.issues).toContainEqual({ code: 'unknown-match', number: 1 });
     expect(invalid.pressOptions).toEqual([]);
+  });
+
+  it('keeps match IDs unchanged until the sides change, then gives each sides version its own IDs', () => {
+    const f = fixture('three-way');
+    expect(nassauMatchIds(f.game)).toEqual([0, 1, 2].map((index) =>
+      nassauMatchId(f.game.id, [0, 0, 1][index] ?? 0, [1, 2, 2][index] ?? 0)));
+    expect(nassauMatchId(f.game.id, 0, 1)).toBe(`${f.game.id}:match:0:1`);
+    expect(nassauMatchId(f.game.id, 0, 1, 2)).toBe(`${f.game.id}:match:0:1:sides:2`);
+    const changed = { ...f.game, sidesVersion: 2 };
+    expect(isSupersededNassauMatch(changed, nassauMatchId(f.game.id, 0, 1))).toBe(true);
+    expect(isSupersededNassauMatch(changed, nassauMatchId(f.game.id, 0, 1, 1))).toBe(true);
+    expect(isSupersededNassauMatch(changed, nassauMatchId(f.game.id, 0, 1, 2))).toBe(false);
+    expect(isSupersededNassauMatch(changed, nassauMatchId(f.game.id, 0, 1, 3))).toBe(false);
+    expect(isSupersededNassauMatch(changed, nassauMatchId(strokeGameId(951), 0, 1))).toBe(false);
+    expect(isSupersededNassauMatch(f.game, nassauMatchId(f.game.id, 0, 1))).toBe(false);
+  });
+
+  it('raises the sides version only when golfers move after scoring starts', () => {
+    const f = fixture('two-v-two-best-ball');
+    const [red, blue] = [required(f.game.sides[0]), required(f.game.sides[1])];
+    const newPartners = { ...f.game, sides: [
+      { ...red, playerIds: [required(red.playerIds[0]), required(blue.playerIds[0])] },
+      { ...blue, playerIds: [required(red.playerIds[1]), required(blue.playerIds[1])] },
+    ] };
+    const renamed = { ...f.game, sides: [{ ...red, name: 'Fictional renamed side' }, blue] };
+    expect(expectedNassauSidesVersion(f.game, newPartners, false)).toBeUndefined();
+    expect(expectedNassauSidesVersion(f.game, renamed, true)).toBeUndefined();
+    expect(expectedNassauSidesVersion(f.game, newPartners, true)).toBe(1);
+    expect(expectedNassauSidesVersion({ ...f.game, sidesVersion: 1 }, newPartners, true)).toBe(2);
+    expect(withNassauSidesVersion({ ...f.game, sidesVersion: 1 }, renamed, true)).toEqual({ ...renamed, sidesVersion: 1 });
+    expect(withNassauSidesVersion(f.game, { ...renamed, sidesVersion: 4 }, true)).toEqual(renamed);
+  });
+
+  it('flags a concession saved for earlier sides for review and scores that hole from strokes instead', () => {
+    const f = fixture();
+    const cards = played(f.cards, 2, (player) => player === 0 ? 4 : 3);
+    const records = [record(f.game.id, f.matchId, 1, 'side-a')];
+    const swapped = { ...f.game, sides: [...f.game.sides].reverse(), sidesVersion: 1 };
+    const result = calculateNassau(swapped, f.snapshot, cards, records);
+    // The second golfer is side A now and won both holes on strokes; the old concession is not reused.
+    expect(result.matches[0]?.id).toBe(nassauMatchId(f.game.id, 0, 1, 1));
+    expect(result.matches[0]?.holes.slice(0, 2).map((hole) => [hole.source, hole.outcome]))
+      .toEqual([['scores', 'side-a'], ['scores', 'side-a']]);
+    expect(result.issues).toEqual([{ code: 'superseded-outcome', number: 1 }]);
+    expect(result.status).toBe('in-progress');
+    expect(result.pressOptions.length).toBeGreaterThan(0);
+    // The same record under the original sides is still counted as the concession it was.
+    expect(calculateNassau(f.game, f.snapshot, cards, records).matches[0]?.holes[0]?.source).toBe('override');
+  });
+
+  it('keeps a press saved for earlier sides for review without making the game unavailable', () => {
+    const f = fixture();
+    const cards = played(f.cards, 2, (player) => player === 0 ? 3 : 4);
+    const press = declaration(f, cards);
+    const records = [pressRecord(f.game.id, press)];
+    const swapped = { ...f.game, sides: [...f.game.sides].reverse(), sidesVersion: 1 };
+    const result = calculateNassau(swapped, f.snapshot, played(f.cards, 18, (player) => player === 0 ? 3 : 4), records);
+    expect(result.stalePresses).toEqual([press]);
+    expect(result.issues).toEqual([{ code: 'superseded-press', pressId: press.id }]);
+    expect(result.matches[0]?.bets.some((bet) => bet.manualPress !== null)).toBe(false);
+    expect(result.status).toBe('complete');
+    expect(result.settlement.status).toBe('complete');
+    expect(hasCurrentNassauPress(f.game, records)).toBe(true);
+    expect(hasCurrentNassauPress(swapped, records)).toBe(false);
+    // A new press on the new sides is allowed and counted alongside the one kept for review.
+    const fresh = { id: strokeGameId(990), ...required(calculateNassau(swapped, f.snapshot, played(f.cards, 2,
+      (player) => player === 1 ? 3 : 4), records).pressOptions[0]) };
+    expect(fresh.matchId).toBe(nassauMatchId(f.game.id, 0, 1, 1));
+    expect(validateNassauManualPress(swapped, f.snapshot, played(f.cards, 2, (player) => player === 1 ? 3 : 4), records, fresh))
+      .toEqual({ valid: true });
+  });
+
+  it('still fails closed for an unknown match ID alongside records kept for earlier sides', () => {
+    const f = fixture();
+    const changed = { ...f.game, sidesVersion: 1 };
+    const records: NassauHoleRecord[] = [{ number: 1, gameId: f.game.id, gameEtag: 'fictional-game-revision',
+      outcomes: [{ matchId: f.matchId, outcome: 'halved' }, { matchId: 'unknown-match', outcome: 'halved' }], presses: [] }];
+    const result = calculateNassau(changed, f.snapshot, f.cards, records);
+    expect(result.issues).toContainEqual({ code: 'unknown-match', number: 1 });
+    expect(result.status).toBe('unavailable');
   });
 });

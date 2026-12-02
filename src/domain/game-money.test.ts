@@ -6,7 +6,7 @@ import type { WolfGameDefinition } from './wolf.js';
 import type { GameHandicapRule } from './game-handicaps.js';
 import type { ChurchieGameDefinitionV3 } from './churchie.js';
 import { defaultChurchieSpecialSelections } from './churchie.js';
-import { changeAllowedAfterScoring, changesHandicap, hasEditableHandicapAfterScoring, hasEditableMoney, hasEditableSettingsAfterScoring,
+import { changeAllowedAfterScoring, changesHandicap, changesMatchSides, hasEditableHandicapAfterScoring, hasEditableMoney, hasEditableSettingsAfterScoring,
   identicalGameDefinitions, withMoneyFrom } from './game-money.js';
 
 const golfers = [
@@ -105,17 +105,35 @@ describe('settings allowed after scoring starts', () => {
     expect(changeAllowedAfterScoring(legacyWolf, { ...legacyWolf, basis: 'gross' })).toBe(false);
   });
 
-  it('refuses golfer, side, order or mode changes, even alongside allowed changes', () => {
-    const swappedSides = { ...nassau, sides: [...nassau.sides].reverse(), stakes: { ...nassau.stakes, frontMinor: 50 } };
+  it('refuses golfer, order or mode changes, even alongside allowed changes', () => {
+    const otherFormat = { ...nassau, variant: 'two-v-two-aggregate' as const, stakes: { ...nassau.stakes, frontMinor: 50 } };
+    const otherNassauGroup = { ...nassau, groupNumber: 2 };
     const otherMode = { ...dots, mode: 'fixed' as const, partnerIds: golfers, specials: [] };
     const otherOrder = { ...churchie, orderMode: 'approach' as const, specials: [] };
     const otherPlayers = { ...legacyWolf, playerIds: [...golfers].reverse() };
     const otherGroup = { ...earnedWolf, groupNumber: 2, highLowSweep: true as const };
-    expect(changeAllowedAfterScoring(nassau, swappedSides)).toBe(false);
+    expect(changeAllowedAfterScoring(nassau, otherFormat)).toBe(false);
+    expect(changeAllowedAfterScoring(nassau, otherNassauGroup)).toBe(false);
     expect(changeAllowedAfterScoring(dots, otherMode)).toBe(false);
     expect(changeAllowedAfterScoring(churchie, otherOrder)).toBe(false);
     expect(changeAllowedAfterScoring(legacyWolf, otherPlayers)).toBe(false);
     expect(changeAllowedAfterScoring(earnedWolf, otherGroup)).toBe(false);
+  });
+
+  it('lets Nassau and Match Play sides change after scoring, with their stakes, instead of locking them', () => {
+    const swappedSides = { ...nassau, sides: [...nassau.sides].reverse(), stakes: { ...nassau.stakes, frontMinor: 50 },
+      sidesVersion: 1 };
+    // The first and third golfers now play the second and fourth.
+    const partners = [[golfers[0] ?? '', golfers[2] ?? ''], [golfers[1] ?? '', golfers[3] ?? '']];
+    const newPartners = { ...nassau, sides: nassau.sides.map((side, index) => ({ ...side, playerIds: partners[index] ?? [] })) };
+    const matchPlay = { ...nassau, kind: 'match-play' as const, stakes: { ...nassau.stakes, frontMinor: 0, backMinor: 0 } };
+    expect(changeAllowedAfterScoring(nassau, swappedSides)).toBe(true);
+    expect(changeAllowedAfterScoring(nassau, newPartners)).toBe(true);
+    expect(changeAllowedAfterScoring(matchPlay, { ...matchPlay, sides: newPartners.sides })).toBe(true);
+    expect(changesMatchSides(nassau, newPartners)).toBe(true);
+    expect(changesMatchSides(nassau, { ...nassau, sides: nassau.sides.map((side) => ({ ...side, name: 'Renamed' })) }))
+      .toBe(false);
+    expect(changesMatchSides(dots, dots)).toBe(false);
   });
 
   it('compares Sweep rules when checking for an identical game', () => {

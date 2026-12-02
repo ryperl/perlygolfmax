@@ -151,9 +151,11 @@ for (const count of [9, 18] as const) {
       await expect(board.getByText('Match · manual press', { exact: true })).toBeVisible();
       await expect(board.getByText('Front', { exact: true })).toHaveCount(0);
       await expect(board.getByText('Back', { exact: true })).toHaveCount(0);
-      // After scoring, the sides lock but the stake and handicap rules stay editable.
+      // After scoring, the format locks but the sides, stake and handicap rules stay editable.
       await page.getByRole('button', { name: 'Edit Match Play', exact: true }).click();
       await expect(page.getByLabel('Game name', { exact: true })).toBeDisabled();
+      const sides = page.getByRole('group', { name: 'Sides', exact: true });
+      await expect(sides.getByRole('combobox', { name: 'Golfer', exact: true })).toBeEnabled();
       await expect(page.getByLabel('Match stake per side ($)', { exact: true })).toBeEnabled();
       const rules = page.getByRole('group', { name: 'Rules', exact: true });
       await expect(rules.getByRole('combobox', { name: 'Score basis', exact: true })).toBeEnabled();
@@ -186,6 +188,20 @@ for (const count of [9, 18] as const) {
       await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('');
       await expect(positions).toHaveCount(0);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      // Swapping golfer and opponent recalculates the match; the earlier concessions and press need review.
+      await page.getByRole('button', { name: 'Games', exact: true }).click();
+      await page.getByRole('button', { name: 'Edit Match Play', exact: true }).click();
+      await sides.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('');
+      await sides.getByRole('combobox', { name: 'Golfer', exact: true }).selectOption('00000000-0000-4000-8000-000000000002');
+      await sides.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('00000000-0000-4000-8000-000000000001');
+      await page.getByRole('button', { name: 'Save game', exact: true }).click();
+      await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
+      await expect(board.getByText('Needs review: 2 holes with concessions or halves and 1 manual press saved for earlier sides. '
+        + 'Kept on the cards, not counted.', { exact: true })).toBeVisible();
+      await expect(board.getByText('Fictional golfer 2 vs Fictional golfer 1', { exact: true })).toBeVisible();
+      await expect(board.getByText('Match · manual press', { exact: true })).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath('match-play-changed-sides.png'), fullPage: true });
     } finally { await fixture.close(); }
   });
 }

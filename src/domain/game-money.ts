@@ -1,6 +1,8 @@
 import type { RoundGameDefinition } from './games.js';
 import type { DotsGameDefinition } from './dots.js';
 import type { GameHandicapRule } from './game-handicaps.js';
+import type { PressMatchGameDefinition } from './nassau.js';
+import { sameNassauSides } from './nassau.js';
 import { sameGameDefinitions } from './games.js';
 
 /**
@@ -8,8 +10,10 @@ import { sameGameDefinitions } from './games.js';
  *
  * Results are always recalculated from the saved game setup, so a new stake, rate per dot, handicap
  * rule or set of specials simply applies to every hole already played. A special switched off keeps its
- * saved claims on the cards; they are not counted until it is switched back on. Golfers, sides, partner
- * order, rotation and playing group stay locked once scoring starts.
+ * saved claims on the cards; they are not counted until it is switched back on. Nassau and Match Play
+ * sides may be rearranged within their playing group: hole decisions and presses saved for the earlier
+ * sides are kept for review and no longer counted. Every other game keeps its golfers, partner order,
+ * rotation and playing group locked once scoring starts.
  */
 
 /** True when the game has its own money setting that can still be changed after scoring starts. */
@@ -116,9 +120,19 @@ function withNeutralSpecials(game: RoundGameDefinition): RoundGameDefinition {
   return game;
 }
 
+/**
+ * Returns a Nassau or Match Play game with no sides and a neutral sides version. The golfers on each side may
+ * change after scoring; the API still checks that they come from the game's playing group and that the sides
+ * version went up.
+ */
+function withNeutralSides(game: RoundGameDefinition): RoundGameDefinition {
+  if (game.kind === 'nassau' || game.kind === 'match-play') return { ...game, sides: [], sidesVersion: 1 };
+  return game;
+}
+
 /** The game with every setting that may change after scoring made neutral, leaving only what stays locked. */
 function lockedOnceScored(game: RoundGameDefinition): RoundGameDefinition {
-  return withNeutralSpecials(withNeutralHandicap(game));
+  return withNeutralSides(withNeutralSpecials(withNeutralHandicap(game)));
 }
 
 /**
@@ -140,8 +154,8 @@ export function identicalGameDefinitions(previous: RoundGameDefinition, next: Ro
 
 /**
  * True when `next` may replace `previous` after scoring starts: it is the same game, and only settings
- * allowed after scoring differ (money, specials and Sweep rules, score basis and handicap rule).
- * Golfers, sides, partner order, rotation and playing group must all match.
+ * allowed after scoring differ (money, specials and Sweep rules, score basis and handicap rule, and
+ * Nassau and Match Play sides). Other golfers, partner order, rotation and playing group must all match.
  */
 export function changeAllowedAfterScoring(previous: RoundGameDefinition, next: RoundGameDefinition): boolean {
   return identicalGameDefinitions(lockedOnceScored(previous), lockedOnceScored(withMoneyFrom(next, previous)));
@@ -152,4 +166,14 @@ export function changesHandicap(previous: RoundGameDefinition, next: RoundGameDe
   const previousRule = 'handicapRule' in previous ? previous.handicapRule : undefined;
   const nextRule = 'handicapRule' in next ? next.handicapRule : undefined;
   return previous.basis !== next.basis || previousRule !== nextRule;
+}
+
+/** True when a Nassau or Match Play game puts different golfers on its sides, or orders them differently. */
+export function changesMatchSides(previous: RoundGameDefinition, next: RoundGameDefinition): boolean {
+  if (!isPressMatch(previous) || !isPressMatch(next)) return false;
+  return !sameNassauSides(previous, next);
+}
+
+function isPressMatch(game: RoundGameDefinition): game is PressMatchGameDefinition {
+  return game.kind === 'nassau' || game.kind === 'match-play';
 }

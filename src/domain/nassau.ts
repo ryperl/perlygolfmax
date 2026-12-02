@@ -20,6 +20,11 @@ export interface NassauSide {
 
 interface MatchGameDefinition extends GameHandicapSettings {
   readonly playOrder?: 'shared-group-v1';
+  /**
+   * Counts how often the sides changed after scoring started; absent until the first change. Each version
+   * has its own match IDs, so hole decisions and presses saved for earlier sides are never reused.
+   */
+  readonly sidesVersion?: number;
   readonly id: string;
   readonly name: string;
   readonly kind: 'nassau' | 'match-play';
@@ -148,8 +153,12 @@ export interface NassauMatchResult {
 }
 
 export interface NassauIssue {
+  /**
+   * `superseded-outcome` and `superseded-press` mark a hole decision or press saved for sides that have since
+   * changed. They need review but are not counted, so unlike the other codes they leave the game available.
+   */
   readonly code: 'invalid-definition' | 'invalid-layout' | 'invalid-group' | 'invalid-record'
-    | 'unknown-match' | 'stale-press' | 'arithmetic-range';
+    | 'unknown-match' | 'stale-press' | 'arithmetic-range' | 'superseded-outcome' | 'superseded-press';
   readonly number?: number;
   readonly pressId?: string;
 }
@@ -183,8 +192,86 @@ const segments: readonly { readonly segment: NassauSegment; readonly start: numb
   { segment: 'overall', start: 1, end: 18 },
 ];
 
-export function nassauMatchId(gameId: string, sideAIndex: number, sideBIndex: number): string {
-  return `${gameId}:match:${String(sideAIndex)}:${String(sideBIndex)}`;
+/**
+ * The ID of the match between two sides. Sides changed after scoring (`sidesVersion`) get new match IDs, so
+ * a decision or press saved for the earlier sides no longer names a current match.
+ */
+export function nassauMatchId(gameId: string, sideAIndex: number, sideBIndex: number, sidesVersion?: number): string {
+  const match = `${gameId}:match:${String(sideAIndex)}:${String(sideBIndex)}`;
+  if (sidesVersion === undefined) return match;
+  return `${match}:sides:${String(sidesVersion)}`;
+}
+
+/** The side index pairs that play a match: three pairwise matches for three-way, otherwise one. */
+function matchPairs(game: Pick<PressMatchGameDefinition, 'variant'>): readonly (readonly [number, number])[] {
+  if (game.variant === 'three-way') return [[0, 1], [0, 2], [1, 2]];
+  return [[0, 1]];
+}
+
+/** The IDs of the game's current matches. */
+export function nassauMatchIds(game: Pick<PressMatchGameDefinition, 'id' | 'variant' | 'sidesVersion'>): readonly string[] {
+  return matchPairs(game).map(([a, b]) => nassauMatchId(game.id, a, b, game.sidesVersion));
+}
+
+/** The sides version a match ID was made for: 0 for the original sides, or null when it is not this game's. */
+function matchSidesVersion(gameId: string, matchId: string): number | null {
+  const pattern = /^match:\d+:\d+(?::sides:([1-9]\d*))?$/;
+  const prefix = `${gameId}:`;
+  if (!matchId.startsWith(prefix)) return null;
+  const found = pattern.exec(matchId.slice(prefix.length));
+  if (!found) return null;
+  return found[1] === undefined ? 0 : Number(found[1]);
+}
+
+/** True when a match ID belongs to this game's sides before they last changed. */
+export function isSupersededNassauMatch(game: Pick<PressMatchGameDefinition, 'id' | 'sidesVersion'>, matchId: string): boolean {
+  const version = matchSidesVersion(game.id, matchId);
+  return version !== null && version < (game.sidesVersion ?? 0);
+}
+
+/** True when two versions of a game put the same golfers, in the same order, on the same sides. */
+export function sameNassauSides(previous: Pick<PressMatchGameDefinition, 'sides'>, next: Pick<PressMatchGameDefinition, 'sides'>): boolean {
+  if (previous.sides.length !== next.sides.length) return false;
+  return previous.sides.every((side, index) => {
+    const other = next.sides[index];
+    if (other === undefined || other.id !== side.id || other.playerIds.length !== side.playerIds.length) return false;
+    return side.playerIds.every((playerId, position) => other.playerIds[position] === playerId);
+  });
+}
+
+/**
+ * The `sidesVersion` a saved game must have after a change from `previous`: unchanged, or one higher when the
+ * sides changed after scoring started. Before scoring no hole records exist, so nothing needs a new version.
+ */
+export function expectedNassauSidesVersion(previous: PressMatchGameDefinition, next: PressMatchGameDefinition,
+  scoringStarted: boolean): number | undefined {
+  if (!scoringStarted || sameNassauSides(previous, next)) return previous.sidesVersion;
+  return (previous.sidesVersion ?? 0) + 1;
+}
+
+/** Returns the game with the given sides version, or with none for its original sides. */
+function withSidesVersion(game: PressMatchGameDefinition, version: number | undefined): PressMatchGameDefinition {
+  if (version !== undefined) return { ...game, sidesVersion: version };
+  const { sidesVersion: _replaced, ...original } = game;
+  void _replaced;
+  return original;
+}
+
+/** Returns `next` with the sides version it must be saved with after `previous`. */
+export function withNassauSidesVersion(previous: PressMatchGameDefinition, next: PressMatchGameDefinition,
+  scoringStarted: boolean): PressMatchGameDefinition {
+  return withSidesVersion(next, expectedNassauSidesVersion(previous, next, scoringStarted));
+}
+
+/** True when a saved hole record holds a manual press on one of the game's current matches. */
+export function hasCurrentNassauPress(game: PressMatchGameDefinition, records: readonly NassauHoleRecord[]): boolean {
+  const current = nassauMatchIds(game);
+  return records.some((record) => record.gameId === game.id && record.presses.some((press) => current.includes(press.matchId)));
+}
+
+/** True for issues that need review but leave the rest of the game counted. */
+function reviewOnly(issue: NassauIssue): boolean {
+  return issue.code === 'superseded-outcome' || issue.code === 'superseded-press';
 }
 
 export function nassauManualBetId(gameId: string, pressId: string): string {
@@ -461,12 +548,11 @@ export function calculateNassauFromHandicaps(
   const issues: NassauIssue[] = [...nassauConfigurationIssues(game, round)];
   const invalidConfiguration = issues.length > 0;
   const ownRecords = records.filter((record) => record.gameId === game.id);
-  const pairs = game.variant === 'three-way' ? [[0, 1], [0, 2], [1, 2]] : [[0, 1]];
-  const matches: NassauMatchResult[] = pairs.flatMap(([ai, bi]) => {
-    const a = ai === undefined ? undefined : game.sides[ai];
-    const b = bi === undefined ? undefined : game.sides[bi];
-    if (!a || !b || ai === undefined || bi === undefined) return [];
-    const id = nassauMatchId(game.id, ai, bi);
+  const matches: NassauMatchResult[] = matchPairs(game).flatMap(([ai, bi]) => {
+    const a = game.sides[ai];
+    const b = game.sides[bi];
+    if (!a || !b) return [];
+    const id = nassauMatchId(game.id, ai, bi, game.sidesVersion);
     return [{ id, sideA: a, sideB: b, holes: holeResults(game, round, cards, ownRecords, id, a, b, invalidConfiguration, published), bets: [] }];
   });
   const matchIds = new Set(matches.map((match) => match.id));
@@ -477,7 +563,12 @@ export function calculateNassauFromHandicaps(
       || record.outcomes.some((entry) => !['scores', 'side-a', 'side-b', 'halved'].includes(entry.outcome))) {
       issues.push({ code: 'invalid-record', number: record.number });
     }
-    if (record.outcomes.some((entry) => !matchIds.has(entry.matchId))) issues.push({ code: 'unknown-match', number: record.number });
+    const unmatched = record.outcomes.filter((entry) => !matchIds.has(entry.matchId));
+    if (unmatched.some((entry) => !isSupersededNassauMatch(game, entry.matchId))) {
+      issues.push({ code: 'unknown-match', number: record.number });
+    } else if (unmatched.length > 0) {
+      issues.push({ code: 'superseded-outcome', number: record.number });
+    }
   }
   const manual = ownRecords.flatMap((record) => record.presses.map((press) => ({ press, number: record.number })));
   const stalePresses: NassauManualPress[] = [];
@@ -552,7 +643,9 @@ export function calculateNassauFromHandicaps(
     matches[matches.indexOf(match)] = { ...match, bets };
   }
   for (const { press } of manual.filter((entry) => !matchIds.has(entry.press.matchId))) {
-    stalePresses.push(press); issues.push({ code: 'stale-press', pressId: press.id });
+    stalePresses.push(press);
+    const code = isSupersededNassauMatch(game, press.matchId) ? 'superseded-press' : 'stale-press';
+    issues.push({ code, pressId: press.id });
   }
   const resolved = allBets.filter((bet) => bet.settlement.status === 'complete');
   const pending = allBets.filter((bet) => bet.status === 'pending').length;
@@ -561,11 +654,13 @@ export function calculateNassauFromHandicaps(
     sum + BigInt(bet.settlement.players.find((player) => player.playerId === id)?.netMinor ?? 0), 0n));
   const remainder = resolved.reduce((sum, bet) => sum + BigInt(bet.settlement.unallocatedMinor ?? 0), 0n);
   if (rawBalances.some((balance) => exact(balance) === null) || exact(remainder) === null) issues.push({ code: 'arithmetic-range' });
-  const unavailable = issues.length > 0 || allBets.some((bet) => bet.status === 'unavailable' || bet.status === 'stale');
+  // Records saved for earlier sides are listed for review but leave the current matches counted.
+  const blockingIssues = issues.filter((issue) => !reviewOnly(issue));
+  const unavailable = blockingIssues.length > 0 || allBets.some((bet) => bet.status === 'unavailable' || bet.status === 'stale');
   const status = unavailable ? 'unavailable' : pending > 0 ? 'in-progress' : 'complete';
   const settlementStatus = unavailable ? 'unavailable' : pending > 0 ? resolved.length ? 'partial' : 'pending' : 'complete';
   return { gameId: game.id, kind: game.kind, version: 1, status, matches, stalePresses, issues,
-    pressOptions: issues.length ? [] : pressOptions,
+    pressOptions: blockingIssues.length ? [] : pressOptions,
     settlement: { currency: 'USD', status: settlementStatus, resolvedBetCount: resolved.length, pendingBetCount: pending,
       players: ids.map((id, index) => playerSettlement(id, unavailable || !resolved.length ? null : exact(rawBalances[index] ?? 0n))),
       unallocatedMinor: unavailable || !resolved.length ? null : exact(remainder) } };

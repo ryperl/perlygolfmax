@@ -1,8 +1,9 @@
 import type { TableClient, TransactionAction } from '@azure/data-tables';
 import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts } from '../../../src/domain/linked-dots.js';
 import type { DotHoleContext } from '../../../src/domain/dot-context.js';
-import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupportsGameSettings, clientSupportsNassauStakes,
-  clientSupportsNines, clientSupportsSixes, requireGameRemovalClient, requireGameSettingsSupport, requireGameSupport }
+import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupportsGameSettings, clientSupportsGameSides,
+  clientSupportsNassauStakes, clientSupportsNines, clientSupportsSixes, requireGameRemovalClient, requireGameSettingsSupport,
+  requireGameSidesSupport, requireGameSupport }
   from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
@@ -14,8 +15,8 @@ import { retainMurphyTargets } from './murphy-write.js';
 import type { GameChange, GameConfiguration, RoundGameDefinition, RoundGameResult } from '../../../src/domain/games.js';
 import type { DotsGameDefinition } from '../../../src/domain/dots.js';
 import { gameTeamsMatchRoster, isStablefordGame, sameGameDefinitions, roundGameKinds } from '../../../src/domain/games.js';
-import { changeAllowedAfterScoring, changesHandicap, hasEditableHandicapAfterScoring, identicalGameDefinitions }
-  from '../../../src/domain/game-money.js';
+import { changeAllowedAfterScoring, changesHandicap, changesMatchSides, hasEditableHandicapAfterScoring,
+  identicalGameDefinitions } from '../../../src/domain/game-money.js';
 import { maximumPrivateWriteBytes } from '../../../src/contracts/private-values.js';
 import { calculateGameResults } from '../../../src/domain/stableford.js';
 import { isGameChange, isRoundGameDefinitions } from '../../../src/contracts/games.js';
@@ -45,7 +46,8 @@ import { calculateKp, calculateKpPayout, kpContext, sameKpEntry } from '../../..
 import { isKpSelection } from '../../../src/contracts/kp.js';
 import { configuredKpRounds, readKpPot } from './kp.js';
 import { GameDeclarationConflictError, dotsRecordsFor, gameAnchorPlayerId, nassauRecordsFor, sameDotsRecords, sameNassauRecords, sameWolfRecords, scoreMatchesIntent } from '../../../src/domain/game-declarations.js';
-import { nassauConfigurationIssues, validateNassauManualPress } from '../../../src/domain/nassau.js';
+import { expectedNassauSidesVersion, hasCurrentNassauPress, nassauConfigurationIssues, validateNassauManualPress }
+  from '../../../src/domain/nassau.js';
 import type { PressMatchGameDefinition } from '../../../src/domain/nassau.js';
 import { nassauRecordsMatchGame } from '../../../src/contracts/nassau.js';
 import { wolfForHole, wolfGroupMatchesRound, wolfOrder } from '../../../src/domain/wolf.js';
@@ -150,6 +152,18 @@ function projectedGamesEtag(etag: string | null, visible: readonly RoundGameDefi
 function overallStablefordBinding(competition: OverallCompetition | undefined, roundId: string) {
   if (competition?.kind !== 'stableford') return undefined;
   return competition.roundGames.find((binding) => binding.roundId === roundId);
+}
+
+/**
+ * Refuses a Nassau or Match Play game saved with the wrong `sidesVersion`. It must stay as saved, and go up by
+ * one exactly when the sides change after scoring, so decisions and presses for earlier sides are never reused.
+ */
+function requireExpectedSidesVersion(previous: RoundGameDefinition | undefined, game: RoundGameDefinition,
+  scoringStarted: boolean): void {
+  if (game.kind !== 'nassau' && game.kind !== 'match-play') return;
+  const samePressMatch = previous?.kind === 'nassau' || previous?.kind === 'match-play';
+  const expected = previous && samePressMatch ? expectedNassauSidesVersion(previous, game, scoringStarted) : undefined;
+  if (game.sidesVersion !== expected) throw new ApiError(400, 'INVALID_MATCH_SIDES_VERSION');
 }
 
 export class TableScoreStore {
@@ -309,6 +323,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     proposed: readonly RoundGameDefinition[] = []): Promise<void> {
     // Proposed games count too: the first change on a round with a press or a saved claim must be refused as well.
     const games = [...state.games?.games ?? [], ...proposed];
+    // Changed sides live in the game definitions, so no scorecards are needed. Tester projections omit Nassau.
+    if (!state.testerLink) requireGameSidesSupport(games);
     const pressScan = !clientSupportsNassauStakes() && !state.testerLink
       && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play');
     // Legacy tester projections omit Dots and Churchie declarations, so their claims never reach a tester.
@@ -326,18 +342,19 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
 
   /**
    * A manual press is proved by the match position under the handicap rule it was declared with, so a
-   * Nassau or Match Play game with a manual press keeps its score basis and handicap rule. Changing them
-   * would leave the press stale and the whole game unavailable. Reads scorecards only for such a change.
+   * Nassau or Match Play game with a manual press on its current sides keeps its score basis and handicap
+   * rule. Changing them would leave the press stale and the whole game unavailable. Reads scorecards only
+   * for such a change.
    */
   private async requireHandicapChangeWithoutPresses(eventId: string,
     state: Awaited<ReturnType<TableScoreStore['snapshot']>>, games: readonly RoundGameDefinition[]): Promise<void> {
-    const changed = (state.games?.games ?? []).filter((previous): previous is PressMatchGameDefinition =>
-      (previous.kind === 'nassau' || previous.kind === 'match-play')
-      && games.some((game) => game.id === previous.id && changesHandicap(previous, game)));
+    const changed = games.filter((game): game is PressMatchGameDefinition =>
+      (game.kind === 'nassau' || game.kind === 'match-play')
+      && (state.games?.games ?? []).some((previous) => previous.id === game.id && changesHandicap(previous, game)));
     if (changed.length === 0) return;
     const cards = await this.cards(eventId, state.round, state.lock);
-    const pressed = changed.some((game) => nassauRecordsFor(game, state.round.groups, cards)
-      .some((record) => record.presses.length > 0));
+    // Presses saved for earlier sides are already left uncounted, so only the new sides' presses lock the rule.
+    const pressed = changed.some((game) => hasCurrentNassauPress(game, nassauRecordsFor(game, state.round.groups, cards)));
     if (pressed) throw new ApiError(409, 'NASSAU_PRESS_HANDICAP_LOCKED');
   }
 
@@ -457,6 +474,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         ballDropThreeNet: true as const,
         gameRemoval: true as const,
         scoredGameSettings: true as const,
+        scoredGameSides: true as const,
         dotsSpecialKinds: dotsSpecialCatalog.map((entry) => entry.kind),
         internalGamesSupported: true, pullyMurphyTargets: true as const } : {}),
       supportedGameKinds: roundGameKinds.filter((kind) => (kind !== 'churchy' || this.churchieEnabled())
@@ -646,6 +664,9 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       if (!previousMatches.every(previousMatchKept) || !games.every(nextMatchAllowed)) {
         throw new ApiError(409, 'MATCH_SETUP_LOCKED');
       }
+      // A client that predates changed sides keeps the old lock rather than learning a new refusal.
+      if (!clientSupportsGameSides() && games.some((game) => previousMatches.some((previous) =>
+        previous.id === game.id && changesMatchSides(previous, game)))) throw new ApiError(409, 'MATCH_SETUP_LOCKED');
       await this.requireHandicapChangeWithoutPresses(eventId, state, games);
       await this.requireReenabledClaimsCompatible(eventId, state, games);
     }
@@ -653,6 +674,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       const previous = state.games?.games.find((entry) => entry.id === game.id);
       if (previous && previous.kind !== game.kind && (previous.kind === 'match-play'
         || game.kind === 'match-play')) throw new ApiError(400, 'MATCH_KIND_FIXED');
+      requireExpectedSidesVersion(previous, game, state.round.scoringStarted === true);
       if (previous && sameGameDefinitions([game], [previous])) continue;
       if ((game.kind === 'nassau' || game.kind === 'match-play') && nassauConfigurationIssues(game, state.round).length) throw new ApiError(400, 'INVALID_NASSAU_GROUP');
       if (game.kind === 'wolf' && !wolfGroupMatchesRound(game, { layout: state.round.teeProfile.holes, groups: state.round.groups })) {

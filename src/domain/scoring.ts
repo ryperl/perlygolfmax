@@ -76,6 +76,8 @@ export interface RoundScores {
   readonly dotsManualSweep?: true;
   /** The API lets specials, Sweep rules and handicap rules of money games change after scoring starts. */
   readonly scoredGameSettings?: true;
+  /** The API lets Nassau and Match Play sides change after scoring starts. */
+  readonly scoredGameSides?: true;
   /** The API can save and score Dots linked to Nines. */
   readonly ninesLinkedDots?: true;
   /** The API can save and score Dots linked to a Sixes game (Sixes or 3s). */

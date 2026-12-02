@@ -59,5 +59,18 @@ How these games score is in `docs/game-rules.md` ("How each game scores").
   compare proofs in full, so a round with a repriced press needs
   `nassauStakes=1`; others get 426 `NASSAU_STAKES_CLIENT_UPDATE_REQUIRED`.
 - Score basis and handicap rule stay editable after the first score, unless the
-  game has a manual press: its proof records the match position under the saved
-  rule, so the API refuses with 409 `NASSAU_PRESS_HANDICAP_LOCKED`.
+  game has a manual press on its current sides: its proof records the match
+  position under the saved rule, so the API refuses with 409
+  `NASSAU_PRESS_HANDICAP_LOCKED`.
+- Sides (Nassau and Match Play) stay editable after the first score, with
+  golfers from the game's playing group; format and group stay locked. Option A:
+  every hole is recalculated with the new sides. A changed side set raises
+  `sidesVersion` by exactly one (names alone do not; otherwise 400
+  `INVALID_MATCH_SIDES_VERSION`), which gives the matches new IDs. Outcomes and
+  presses on earlier IDs are never rewritten, reused or counted: they report as
+  `superseded-outcome` and `superseded-press` for review and leave the game
+  available. Unknown match IDs still fail closed.
+- Older browsers decode definitions with fixed keys, so a round with
+  `sidesVersion` needs `gameSides=1` and the advertised `scoredGameSides`;
+  others get 426 `GAME_SIDES_CLIENT_UPDATE_REQUIRED` before any write, and keep
+  409 `MATCH_SETUP_LOCKED` for a sides change.
