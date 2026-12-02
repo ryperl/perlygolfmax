@@ -17,3 +17,9 @@ export const sixesPositionLabels: Readonly<Record<SixesGameDefinition['orderMode
   'tee-flip': ['First in tee flip', 'Second in tee flip', 'Third in tee flip', 'Fourth in tee flip'],
   approach: ['Closest approach', 'Next closest approach', 'Next farthest approach', 'Farthest approach'],
 };
+
+/** The P1-P4 position names for how a Churchie version 3 game chooses its order. */
+export const churchiePositionLabels: Readonly<Record<'tee' | 'approach', readonly string[]>> = {
+  tee: ['Churchie P1', 'Churchie P2', 'Churchie P3', 'Churchie P4'],
+  approach: ['Closest approach', 'Second closest approach', 'Third closest approach', 'Farthest approach'],
+};

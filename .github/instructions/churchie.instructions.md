@@ -112,8 +112,14 @@ How each version is played is in `docs/game-rules.md` ("How each game scores").
   checks. No offline dots, second write or optimistic results.
 - Foursome and order lock after scoring. The rate per dot, enabled specials
   (version 2), specials and units (version 3) and the handicap rule stay
-  editable. These edits need owner authority, except in explicitly
-  collaborative Quick-round game management.
+  editable. Version 3 may also change its P1–P4 order: `earlierOrders` keeps the
+  order in use (shared `order-history.ts`), P1–P4 is then `playerIds`, and an
+  approach receipt is never rewritten. No approach order yet is 409
+  `CHURCHY_ORDER_PENDING`; a wrong history 400 `INVALID_CHURCHY_ORDER_HISTORY`.
+  Older browsers need `rotationOrderChanges=1` and `scoredRotationOrder`,
+  otherwise 426, and keep 409 `CHURCHY_SETUP_LOCKED` for an order change.
+  These edits need owner authority, except in explicitly collaborative
+  Quick-round game management.
 - A special switched off after scoring keeps its saved claims, which are simply
   not counted (`countedChurchieSpecials`); switching it back on counts them
   again. Writes may keep or clear such claims, never add or change them.

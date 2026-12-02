@@ -25,6 +25,11 @@ export function churchieV3Records(game: ChurchieGameDefinitionV3, groups: readon
   }) ?? [];
 }
 
+/** The P1-P4 order a Churchie version 3 game uses now, or null while its approach order is still to be chosen. */
+export function currentChurchieOrder(game: ChurchieGameDefinitionV3, round: DotRoundInput): readonly string[] | null {
+  return churchieV3Context(game, round).rotation?.playerIds ?? null;
+}
+
 export function churchieV3Context(game: ChurchieGameDefinitionV3, round: DotRoundInput,
   records: readonly ChurchieSpecialsV3[] = churchieV3Records(game, round.groups, round.cards)): DotsRotationContext {
   const group = round.groups.find((entry) => entry.number === game.groupNumber);
@@ -34,7 +39,9 @@ export function churchieV3Context(game: ChurchieGameDefinitionV3, round: DotRoun
   const circuit = start < 0 ? numbers : [...numbers.slice(start), ...numbers.slice(0, start)];
   const receipts = records.filter((record) => record.rotation !== undefined);
   const receipt = receipts[0];
-  const rotation = game.orderMode === 'tee' ? { playerIds: game.playerIds } : receipt?.rotation;
+  // Tee order, and any order changed after scoring, is the saved player order; otherwise the approach receipt's.
+  const fromPlayers = game.orderMode === 'tee' || (game.earlierOrders?.length ?? 0) > 0;
+  const rotation = fromPlayers ? { playerIds: game.playerIds } : receipt?.rotation;
   const valid = start >= 0 && dotsDefinitionMatchesRound(churchieDotsDefinition(game), round)
     && (game.orderMode === 'tee' ? receipts.length === 0 : receipts.length <= 1)
     && (game.orderMode === 'tee' || !rotation || receipt?.number === firstHole

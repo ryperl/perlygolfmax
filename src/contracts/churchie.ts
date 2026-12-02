@@ -8,6 +8,7 @@ import { dotsSpecialCatalog } from '../domain/dots.js';
 import { isChurchieV3HoleRecord } from './dots.js';
 import { isChurchieV3Result } from './churchie-v3.js';
 import { isGameHandicapSettings, isGameHandicapValue } from './game-handicaps.js';
+import { isOrderHistory } from './order-history.js';
 
 function exact(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -32,7 +33,9 @@ export function isChurchieDefinition(value: unknown): value is ChurchieGameDefin
   if (isRecord(value) && value.version === 3) {
     const { basis, currency, amountPerDotMinor, orderMode } = value;
     return keys(value, ['id', 'name', 'kind', 'version', 'basis', 'currency', 'groupNumber',
-      'amountPerDotMinor', 'playerIds', 'orderMode', 'specials', ...(Object.hasOwn(value, 'handicapRule') ? ['handicapRule'] : [])])
+      'amountPerDotMinor', 'playerIds', 'orderMode', 'specials', ...(Object.hasOwn(value, 'handicapRule') ? ['handicapRule'] : []),
+      ...(Object.hasOwn(value, 'earlierOrders') ? ['earlierOrders'] : [])])
+      && (!Object.hasOwn(value, 'earlierOrders') || isOrderHistory(value.earlierOrders, value.playerIds))
       && boundedText(value.name) && basis === 'net' && currency === 'USD' && exact(amountPerDotMinor)
       && (orderMode === 'tee' || orderMode === 'approach')
       && isUuid(value.id) && value.kind === 'churchy' && exact(value.groupNumber) && value.groupNumber > 0

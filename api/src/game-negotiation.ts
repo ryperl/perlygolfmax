@@ -10,6 +10,7 @@
  * - Game sides: `gameSides=1` (Nassau or Match Play sides changed after scoring).
  * - Wolf order changes: `wolfOrderChanges=1` (earned Wolf order changed after scoring).
  * - Sixes order changes: `sixesOrderChanges=1` (Sixes or 3s P1-P4 order changed after scoring).
+ * - Rotation order changes: `rotationOrderChanges=1` (rotating Dots or Churchie order changed after scoring).
  * Code deep inside stores and transports can then call `requireGameSupport()` without threading
  * another flag through every function signature.
  *
@@ -28,6 +29,8 @@ import { containsChangedMatchSides, gameSidesClientUpdateCode } from '../../src/
 import { containsChangedWolfOrder, wolfOrderChangesClientUpdateCode } from '../../src/contracts/wolf-order-changes-negotiation.js';
 import { containsChangedSixesOrder, sixesOrderChangesClientUpdateCode }
   from '../../src/contracts/sixes-order-changes-negotiation.js';
+import { containsChangedRotationOrder, rotationOrderChangesClientUpdateCode }
+  from '../../src/contracts/rotation-order-changes-negotiation.js';
 import { ApiError } from './errors.js';
 import { response } from './http.js';
 
@@ -54,6 +57,8 @@ interface GameRequestState {
   readonly wolfOrderChanges: boolean;
   /** The client understands a Sixes or 3s P1-P4 order changed after scoring. */
   readonly sixesOrderChanges: boolean;
+  /** The client understands a rotating Dots or Churchie version 3 order changed after scoring. */
+  readonly rotationOrderChanges: boolean;
   /** Set when a check refused this request, so the wrapper always answers 426 with this code. */
   updateCode: string | null;
 }
@@ -103,6 +108,11 @@ export function clientSupportsSixesOrderChanges(): boolean {
   return requestState.getStore()?.sixesOrderChanges ?? false;
 }
 
+/** The client understands a rotating Dots or Churchie version 3 order changed after scoring. */
+export function clientSupportsRotationOrderChanges(): boolean {
+  return requestState.getStore()?.rotationOrderChanges ?? false;
+}
+
 /** The client understands the Sixes game (Sixes and 3s); it may still predate Dots linked to Sixes. */
 export function clientSupportsSixes(): boolean {
   return sixesLevel() >= 1;
@@ -132,7 +142,7 @@ export function clientSupportsGameRemoval(): boolean {
 export function clientSupportsAllNegotiatedGames(): boolean {
   return ninesLevel() >= 2 && supportsBallDropThreeNet() && sixesLevel() >= 2 && supportsNassauStakes()
     && supportsGameSettings() && supportsGameRemoval() && clientSupportsGameSides()
-    && clientSupportsWolfOrderChanges() && clientSupportsSixesOrderChanges();
+    && clientSupportsWolfOrderChanges() && clientSupportsSixesOrderChanges() && clientSupportsRotationOrderChanges();
 }
 
 /** The 426 code for something in the value this client cannot read, or null when it can read it all. */
@@ -149,6 +159,7 @@ function unreadableCode(value: unknown): string | null {
   if (!clientSupportsGameSides() && containsChangedMatchSides(value)) return gameSidesClientUpdateCode;
   if (!clientSupportsWolfOrderChanges() && containsChangedWolfOrder(value)) return wolfOrderChangesClientUpdateCode;
   if (!clientSupportsSixesOrderChanges() && containsChangedSixesOrder(value)) return sixesOrderChangesClientUpdateCode;
+  if (!clientSupportsRotationOrderChanges() && containsChangedRotationOrder(value)) return rotationOrderChangesClientUpdateCode;
   return null;
 }
 
@@ -194,6 +205,14 @@ export function requireWolfOrderChangesSupport(value: unknown): void {
  */
 export function requireSixesOrderChangesSupport(value: unknown): void {
   if (!clientSupportsSixesOrderChanges() && containsChangedSixesOrder(value)) refuse(sixesOrderChangesClientUpdateCode);
+}
+
+/**
+ * Refuses the request before any change is made when it holds a rotating Dots or Churchie order changed after
+ * scoring and the client predates it. Only this check runs; it reads game definitions alone.
+ */
+export function requireRotationOrderChangesSupport(value: unknown): void {
+  if (!clientSupportsRotationOrderChanges() && containsChangedRotationOrder(value)) refuse(rotationOrderChangesClientUpdateCode);
 }
 
 /** Refuses, before any change, a game save from a client that predates deleting games when it deletes one. */
@@ -253,6 +272,11 @@ function requestedSixesOrderChanges(request: HttpRequest): boolean {
   return values.length === 1 && values[0] === '1';
 }
 
+function requestedRotationOrderChanges(request: HttpRequest): boolean {
+  const values = request.query.getAll('rotationOrderChanges');
+  return values.length === 1 && values[0] === '1';
+}
+
 /** Runs one request with its game support recorded, and guards the response it produces. */
 export function withGameNegotiation(handler: HttpHandler): HttpHandler {
   return async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit | HttpResponse> => {
@@ -266,6 +290,7 @@ export function withGameNegotiation(handler: HttpHandler): HttpHandler {
       gameSides: requestedGameSides(request),
       wolfOrderChanges: requestedWolfOrderChanges(request),
       sixesOrderChanges: requestedSixesOrderChanges(request),
+      rotationOrderChanges: requestedRotationOrderChanges(request),
       updateCode: null,
     };
     const result = await requestState.run(state, () => handler(request, context));
@@ -281,7 +306,7 @@ export function withGameNegotiation(handler: HttpHandler): HttpHandler {
 /**
  * Lets tests call stores directly as a client at a given Nines level (true means the newest).
  * Any supporting level also understands Ball Drop 3 Net, Sixes, repriced Nassau presses, switched-off
- * specials, deleted games, changed match sides and changed Wolf and Sixes orders; false understands none.
+ * specials, deleted games, changed match sides and changed partner orders; false understands none.
  */
 export function runWithNinesSupport<T>(support: boolean | NinesLevel, run: () => T): T {
   let level: NinesLevel = 0;
@@ -289,13 +314,13 @@ export function runWithNinesSupport<T>(support: boolean | NinesLevel, run: () =>
   else if (support !== false) level = support;
   const newer = support !== false;
   return requestState.run({ ninesLevel: level, ballDropThreeNet: newer, sixesLevel: newer ? 2 : 0, nassauStakes: newer,
-    gameSettings: newer, gameRemoval: newer, gameSides: newer, wolfOrderChanges: newer, sixesOrderChanges: newer, updateCode: null }, run);
+    gameSettings: newer, gameRemoval: newer, gameSides: newer, wolfOrderChanges: newer, sixesOrderChanges: newer, rotationOrderChanges: newer, updateCode: null }, run);
 }
 
 /** Lets tests call stores directly as a client that does or does not understand Ball Drop 3 Net. */
 export function runWithBallDropSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: supported, sixesLevel: 2, nassauStakes: true, gameSettings: true,
-    gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, updateCode: null }, run);
+    gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, rotationOrderChanges: true, updateCode: null }, run);
 }
 
 /**
@@ -307,7 +332,7 @@ export function runWithSixesSupport<T>(support: boolean | SixesLevel, run: () =>
   if (support === true) level = 2;
   else if (support !== false) level = support;
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: level, nassauStakes: true,
-    gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, updateCode: null }, run);
+    gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, rotationOrderChanges: true, updateCode: null }, run);
 }
 
 /**
@@ -316,7 +341,7 @@ export function runWithSixesSupport<T>(support: boolean | SixesLevel, run: () =>
  */
 export function runWithNassauStakesSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: supported,
-    gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, updateCode: null }, run);
+    gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, rotationOrderChanges: true, updateCode: null }, run);
 }
 
 /**
@@ -325,7 +350,7 @@ export function runWithNassauStakesSupport<T>(supported: boolean, run: () => T):
  */
 export function runWithGameSettingsSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
-    gameSettings: supported, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, updateCode: null }, run);
+    gameSettings: supported, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, rotationOrderChanges: true, updateCode: null }, run);
 }
 
 /**
@@ -334,7 +359,7 @@ export function runWithGameSettingsSupport<T>(supported: boolean, run: () => T):
  */
 export function runWithGameRemovalSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
-    gameSettings: true, gameRemoval: supported, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, updateCode: null }, run);
+    gameSettings: true, gameRemoval: supported, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, rotationOrderChanges: true, updateCode: null }, run);
 }
 
 /**
@@ -343,7 +368,7 @@ export function runWithGameRemovalSupport<T>(supported: boolean, run: () => T): 
  */
 export function runWithGameSidesSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
-    gameSettings: true, gameRemoval: true, gameSides: supported, wolfOrderChanges: true, sixesOrderChanges: true, updateCode: null }, run);
+    gameSettings: true, gameRemoval: true, gameSides: supported, wolfOrderChanges: true, sixesOrderChanges: true, rotationOrderChanges: true, updateCode: null }, run);
 }
 
 /**
@@ -352,7 +377,7 @@ export function runWithGameSidesSupport<T>(supported: boolean, run: () => T): T 
  */
 export function runWithWolfOrderChangesSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
-    gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: supported, sixesOrderChanges: true, updateCode: null }, run);
+    gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: supported, sixesOrderChanges: true, rotationOrderChanges: true, updateCode: null }, run);
 }
 
 /**
@@ -362,5 +387,15 @@ export function runWithWolfOrderChangesSupport<T>(supported: boolean, run: () =>
 export function runWithSixesOrderChangesSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
     gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: supported,
-    updateCode: null }, run);
+    rotationOrderChanges: true, updateCode: null }, run);
+}
+
+/**
+ * Lets tests call stores directly as a client that does or does not understand a rotating Dots or Churchie
+ * order changed after scoring; every other negotiated game is understood.
+ */
+export function runWithRotationOrderChangesSupport<T>(supported: boolean, run: () => T): T {
+  return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
+    gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true,
+    rotationOrderChanges: supported, updateCode: null }, run);
 }

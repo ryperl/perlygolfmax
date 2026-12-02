@@ -10,6 +10,7 @@ import type { NassauGameDefinition, MatchPlayGameDefinition, NassauResults } fro
 import type { DotsGameDefinition, DotsResults } from './dots.js';
 import type { DotsHighLowResults } from './dots-high-low.js';
 import type { GameHandicapSettings } from './game-handicaps.js';
+import { sameOrderHistory } from './order-history.js';
 
 export type StablefordPreset = 'standard' | 'modified';
 export type GameScoreBasis = 'gross' | 'net';
@@ -288,6 +289,7 @@ export function sameGameDefinitions(left: readonly RoundGameDefinition[], right:
         && game.groupNumber === other.groupNumber && game.mode === other.mode && game.version === other.version
         && game.rotationHoles === other.rotationHoles
         && game.orderMode === other.orderMode
+        && sameOrderHistory(game.earlierOrders, other.earlierOrders)
         && game.highLow?.version === other.highLow?.version && game.highLow?.handicapRule === other.highLow?.handicapRule
         && game.stakeMinor === other.stakeMinor && game.linkedGameId === other.linkedGameId
         && game.playerIds.length === other.playerIds.length && game.playerIds.every((id, i) => id === other.playerIds[i])
@@ -324,7 +326,8 @@ export function sameGameDefinitions(left: readonly RoundGameDefinition[], right:
         && game.name === other.name && game.groupNumber === other.groupNumber
         && game.version === other.version
         && (game.version === 1 || game.version === 3 && other.version === 3
-          && game.orderMode === other.orderMode && game.specials.length === other.specials.length
+          && game.orderMode === other.orderMode && sameOrderHistory(game.earlierOrders, other.earlierOrders)
+          && game.specials.length === other.specials.length
           && game.specials.every((special) => other.specials.some((entry) => entry.kind === special.kind && entry.units === special.units))
           || game.version === 2 && other.version === 2
           && game.enabledSpecials.length === other.enabledSpecials.length

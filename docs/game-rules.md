@@ -365,6 +365,11 @@ scored with the new teams from the same first hole; the rotation length and the
 first-teams method stay locked. Nothing per hole needs review, since teams are
 never stored on a hole. Nines has no sides or order to change.
 
+Rotating Dots and Churchie version 3 may change their P1–P4 order too. Every
+played hole is paired with the new order and shared awards follow the new
+partners; claims stay with the golfer who earned them. Churchie versions 1 and 2,
+fixed-partner Dots and linked Dots keep their order locked.
+
 ## Protocol and legacy compatibility
 
 The API advertises `gameHandicapRules: 1` in round scores. Current score, game,

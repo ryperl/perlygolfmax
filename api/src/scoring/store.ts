@@ -4,7 +4,8 @@ import type { DotHoleContext } from '../../../src/domain/dot-context.js';
 import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupportsGameSettings, clientSupportsGameSides,
   clientSupportsNassauStakes, clientSupportsNines, clientSupportsSixes, requireGameRemovalClient, requireGameSettingsSupport,
   requireGameSidesSupport, requireGameSupport, clientSupportsWolfOrderChanges, requireWolfOrderChangesSupport,
-  clientSupportsSixesOrderChanges, requireSixesOrderChangesSupport }
+  clientSupportsSixesOrderChanges, requireSixesOrderChangesSupport, clientSupportsRotationOrderChanges,
+  requireRotationOrderChangesSupport }
   from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
@@ -59,6 +60,8 @@ import { ninesGroupMatches } from '../../../src/domain/nines.js';
 import { sixesGroupMatches, sixesOrderProblem } from '../../../src/domain/sixes.js';
 import type { SixesGameDefinition } from '../../../src/domain/sixes.js';
 import { sameOrderHistory } from '../../../src/domain/order-history.js';
+import { changesRotationOrder, hasRotationOrder, rotationOrderProblem } from '../../../src/domain/rotation-order.js';
+import type { RotationOrderGame } from '../../../src/domain/rotation-order.js';
 import type { OrderChangeProblem } from '../../../src/domain/order-history.js';
 import { applySixesWrite } from './sixes-write.js';
 import { requireWolfOrders, requireWolfOrdersInValue } from '../../../src/contracts/wolf-orders.js';
@@ -175,9 +178,16 @@ function madeUnderCurrentOrder(game: WolfGameDefinition, record: WolfHoleRecord)
   return (record.choice.orderVersion ?? 0) === version;
 }
 
-/** The API error code for an order problem of a Wolf or Sixes game. */
-function orderErrorCode(kind: 'wolf' | 'sixes', problem: OrderChangeProblem): string {
-  const game = kind === 'wolf' ? 'WOLF' : 'SIXES';
+/** A game whose partner order may change after scoring: earned Wolf, Sixes, rotating Dots or Churchie version 3. */
+type OrderedDefinition = WolfGameDefinition | SixesGameDefinition | RotationOrderGame;
+
+function isOrderedDefinition(game: RoundGameDefinition): game is OrderedDefinition {
+  return game.kind === 'wolf' || game.kind === 'sixes' || hasRotationOrder(game);
+}
+
+/** The API error code for an order problem of a partner-order game, such as `WOLF_ORDER_PENDING`. */
+function orderErrorCode(kind: OrderedDefinition['kind'], problem: OrderChangeProblem): string {
+  const game = kind.toUpperCase();
   if (problem === 'order-pending') return `${game}_ORDER_PENDING`;
   return `INVALID_${game}_ORDER_HISTORY`;
 }
@@ -358,6 +368,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       requireWolfOrderChangesSupport(games);
       requireSixesOrderChangesSupport(games);
     }
+    // Testers may see Churchie, so a changed Dots or Churchie order is checked for every client.
+    requireRotationOrderChangesSupport(games);
     const pressScan = !clientSupportsNassauStakes() && !state.testerLink
       && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play');
     // Legacy tester projections omit Dots and Churchie declarations, so their claims never reach a tester.
@@ -401,15 +413,18 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
    */
   private async requireOrderHistory(eventId: string,
     state: Awaited<ReturnType<TableScoreStore['snapshot']>>, games: readonly RoundGameDefinition[]): Promise<void> {
-    const changed: { readonly previous: WolfGameDefinition | SixesGameDefinition; readonly game: RoundGameDefinition }[] = [];
+    const changed: { readonly previous: OrderedDefinition; readonly game: RoundGameDefinition }[] = [];
     for (const game of games) {
-      if (game.kind !== 'wolf' && game.kind !== 'sixes') continue;
+      if (!isOrderedDefinition(game)) continue;
       const previous = state.games?.games.find((entry) => entry.id === game.id);
-      if (previous?.kind !== game.kind) {
+      // A new game, or one that was another kind or mode, has no order to have changed.
+      if (!previous || previous.kind !== game.kind || !isOrderedDefinition(previous)) {
         if (game.earlierOrders !== undefined) throw new ApiError(400, orderErrorCode(game.kind, 'invalid-order-history'));
         continue;
       }
-      if (changesEarnedWolfOrder(previous, game) || changesSixesOrder(previous, game)) changed.push({ previous, game });
+      if (changesEarnedWolfOrder(previous, game) || changesSixesOrder(previous, game) || changesRotationOrder(previous, game)) {
+        changed.push({ previous, game });
+      }
     }
     if (changed.length === 0) return;
     const historyChanged = changed.some(({ previous, game }) =>
@@ -422,8 +437,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     }
   }
 
-  /** The order problem of one changed Wolf or Sixes game, read from the saved round and scorecards. */
-  private orderProblem(previous: WolfGameDefinition | SixesGameDefinition, game: RoundGameDefinition,
+  /** The order problem of one changed partner-order game, read from the saved round and scorecards. */
+  private orderProblem(previous: OrderedDefinition, game: RoundGameDefinition,
     round: RoundSnapshot, cards: readonly Scorecard[]): OrderChangeProblem | null {
     const started = round.scoringStarted === true;
     if (previous.kind === 'wolf' && game.kind === 'wolf') {
@@ -433,6 +448,9 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     if (previous.kind === 'sixes' && game.kind === 'sixes') {
       const sixesRound = { layoutNumbers: round.teeProfile.holes.map((hole) => hole.number), groups: round.groups, cards };
       return sixesOrderProblem(previous, game, sixesRound, started);
+    }
+    if (hasRotationOrder(previous) && hasRotationOrder(game) && previous.kind === game.kind) {
+      return rotationOrderProblem(previous, game, dotRound(round, cards), started);
     }
     return null;
   }
@@ -556,6 +574,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         scoredGameSides: true as const,
         scoredWolfOrder: true as const,
         scoredSixesOrder: true as const,
+        scoredRotationOrder: true as const,
         dotsSpecialKinds: dotsSpecialCatalog.map((entry) => entry.kind),
         internalGamesSupported: true, pullyMurphyTargets: true as const } : {}),
       supportedGameKinds: roundGameKinds.filter((kind) => (kind !== 'churchy' || this.churchieEnabled())
@@ -752,10 +771,11 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         previous.id === game.id && changesEarnedWolfOrder(previous, game)))) throw new ApiError(409, 'MATCH_SETUP_LOCKED');
       if (!clientSupportsSixesOrderChanges() && games.some((game) => previousMatches.some((previous) =>
         previous.id === game.id && changesSixesOrder(previous, game)))) throw new ApiError(409, 'MATCH_SETUP_LOCKED');
+      if (!clientSupportsRotationOrderChanges() && games.some((game) => previousMatches.some((previous) =>
+        previous.id === game.id && changesRotationOrder(previous, game)))) throw new ApiError(409, 'MATCH_SETUP_LOCKED');
       await this.requireHandicapChangeWithoutPresses(eventId, state, games);
       await this.requireReenabledClaimsCompatible(eventId, state, games);
     }
-    await this.requireOrderHistory(eventId, state, games);
     for (const game of games) {
       const previous = state.games?.games.find((entry) => entry.id === game.id);
       if (previous && previous.kind !== game.kind && (previous.kind === 'match-play'
@@ -789,15 +809,21 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       if (!group || group.playerIds.length !== 4 || !group.playerIds.every((id) => game.playerIds.includes(id))) {
         if (!previous || !sameGameDefinitions([game], [previous])) throw new ApiError(400, 'INVALID_CHURCHY_GROUP');
       }
+      // A version 3 order may change after scoring for clients that understand it; its history is checked below.
+      const orderEditable = previous?.version === 3 && game.version === 3 && clientSupportsRotationOrderChanges();
+      const orderChanged = previous !== undefined && previous.playerIds.some((id, index) => id !== game.playerIds[index]);
       if (state.round.scoringStarted && previous
-        && (previous.name !== game.name || previous.groupNumber !== game.groupNumber
-          || previous.playerIds.some((id, index) => id !== game.playerIds[index]))) {
+        && (previous.name !== game.name || previous.groupNumber !== game.groupNumber || orderChanged && !orderEditable)) {
         throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       }
+      if (state.round.scoringStarted && previous && !clientSupportsRotationOrderChanges()
+        && changesRotationOrder(previous, game)) throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       if (state.round.scoringStarted && !previous && game.version !== 1) {
         throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       }
     }
+    // After the locks above, so an older client keeps its familiar lock code instead of a history error.
+    await this.requireOrderHistory(eventId, state, games);
     const overallBinding = overallStablefordBinding(state.workspace.overallCompetition, roundId);
     // Deleting the selected game unbinds the round; converting it to another kind is still refused.
     const overallGameDeleted = overallBinding !== undefined && !games.some((game) => game.id === overallBinding.gameId);
