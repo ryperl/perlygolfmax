@@ -197,6 +197,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
     || value.gameRemoval !== undefined && value.gameRemoval !== true
     || value.scoredGameSettings !== undefined && value.scoredGameSettings !== true
     || value.scoredGameSides !== undefined && value.scoredGameSides !== true
+    || value.scoredWolfOrder !== undefined && value.scoredWolfOrder !== true
     || value.wolfOrderVersion !== undefined && value.wolfOrderVersion !== 1
     || value.wolfHighLowSweep !== undefined && value.wolfHighLowSweep !== true
     || value.sweepRulesVersion !== undefined && value.sweepRulesVersion !== 2)) return false;

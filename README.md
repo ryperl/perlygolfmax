@@ -886,9 +886,9 @@ stake, and the Churchie rate per dot. So can its rules: which Dots and Churchie
 specials are on and their units, the Dots Sweep rule and High/Low handicap rule,
 the earned Wolf and Sixes High/Low Sweep, and the score basis and handicap rule of
 Nassau, Match Play, earned Wolf, Nines, Sixes and Churchie. Nassau and Match Play
-sides can also be rearranged from the game's playing group; the format and group
-stay locked. Other games keep their golfers, partner order, rotation and playing
-group locked. Results are always derived from the
+sides can also be rearranged from the game's playing group, and earned Wolf can
+change its Wolf order; the format, foursome and group stay locked. Other games
+keep their golfers, partner order, rotation and playing group locked. Results are always derived from the
 saved setup, so a change applies to every hole already played. Manual presses keep
 their receipts and inherit the new stake; a Nassau or Match Play game with a manual
 press on its current sides keeps its score basis and handicap rule, since the press
@@ -903,6 +903,18 @@ never reused. Renaming a team does not. Older browsers ask without `gameSides=1`
 they get 426 `GAME_SIDES_CLIENT_UPDATE_REQUIRED` before any score, game, KP or
 purse write, and on reads, for a round whose sides changed, and they cannot change
 sides themselves. The UI offers it only when the API advertises `scoredGameSides`.
+
+When an earned Wolf order changes, every played hole is recalculated with the new
+rotation. The game keeps the rotations it used before (`earlierOrders`), and each
+later choice records the order it was made under, so a saved choice still counts
+when its hole has the same Wolf. A choice made for a different Wolf stays on the
+card, is no longer counted, and is listed for review; that hole can be declared
+again in score entry (the score-change audit keeps the replaced choice). The final
+two holes keep the saved comeback Wolf. A first-tee game's order changes only once
+it was chosen on the tee; afterwards its rotation lives in the game settings.
+Legacy Wolf stays locked. Older browsers ask without `wolfOrderChanges=1`; they get
+426 `WOLF_ORDER_CHANGES_CLIENT_UPDATE_REQUIRED` for such a round before any write
+and on reads. The UI offers it only when the API advertises `scoredWolfOrder`.
 
 A special switched off mid-round disappears from every played hole and totals
 recalculate. Saved claims stay on the cards untouched, so switching it back on

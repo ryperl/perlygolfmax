@@ -1,5 +1,5 @@
 import type { WolfComebackReceipt, WolfGameDefinition, WolfHoleChoice, WolfHoleRecord, WolfResults } from '../domain/wolf.js';
-import { calculateWolf, wolfForHole, wolfGroupMatchesRound, wolfOrder, wolfTransfers } from '../domain/wolf.js';
+import { calculateWolf, wolfForHole, wolfGroupMatchesRound, wolfOrder, wolfOrderVersion, wolfTransfers } from '../domain/wolf.js';
 import type { WolfRoundInput } from '../domain/wolf.js';
 import type { Scorecard } from '../domain/scoring.js';
 import { boundedText } from './catalog.js';
@@ -17,9 +17,19 @@ const reasons = ['missing-handicap-index', 'uncaptured-handicap-index', 'invalid
   'missing-stroke-index', 'missing-score-data', 'invalid-wolf-group', 'invalid-wolf-choice', 'arithmetic-range',
   'missing-numeric-ball', 'invalid-stroke-score'];
 
+/** Earlier Wolf rotations: at least one, each the same four golfers as the game in some order. */
+function isEarlierOrders(value: unknown, playerIds: unknown): boolean {
+  if (!Array.isArray(value) || value.length === 0 || !Array.isArray(playerIds)) return false;
+  const golfers: unknown[] = playerIds;
+  return value.every((order: unknown) => Array.isArray(order) && order.length === 4 && new Set(order).size === 4
+    && order.every((id: unknown) => golfers.includes(id)));
+}
+
 export function isWolfDefinition(value: unknown): value is WolfGameDefinition {
   return isRecord(value) && keys(value, ['id', 'name', 'kind', 'version', 'basis', 'groupNumber', 'playerIds', 'allowPig',
-    ...(value.version === 2 ? ['stakeMinor'] : [])], ['handicapRule', 'orderMode', ...(value.version === 2 ? ['highLowSweep'] : [])])
+    ...(value.version === 2 ? ['stakeMinor'] : [])],
+  ['handicapRule', 'orderMode', ...(value.version === 2 ? ['highLowSweep', 'earlierOrders'] : [])])
+    && (value.earlierOrders === undefined || isEarlierOrders(value.earlierOrders, value.playerIds))
     && (value.orderMode === undefined || value.orderMode === 'first-tee-v1')
     && isGameHandicapSettings(value)
     && (!Object.hasOwn(value, 'highLowSweep') || value.highLowSweep === true)
@@ -32,9 +42,11 @@ export function isWolfDefinition(value: unknown): value is WolfGameDefinition {
 
 export function isWolfChoice(value: unknown): value is WolfHoleChoice {
   return isRecord(value) && isUuid(value.gameId) && isEventRevision(value.gameEtag)
+    && (value.orderVersion === undefined || integer(value.orderVersion) && value.orderVersion >= 1)
     && (value.mode === 'partner'
-      ? keys(value, ['gameId', 'gameEtag', 'mode', 'partnerId']) && isUuid(value.partnerId)
-      : (value.mode === 'blind' || value.mode === 'pig' || value.mode === 'order') && keys(value, ['gameId', 'gameEtag', 'mode']));
+      ? keys(value, ['gameId', 'gameEtag', 'mode', 'partnerId'], ['orderVersion']) && isUuid(value.partnerId)
+      : (value.mode === 'blind' || value.mode === 'pig') && keys(value, ['gameId', 'gameEtag', 'mode'], ['orderVersion'])
+        || value.mode === 'order' && keys(value, ['gameId', 'gameEtag', 'mode']));
 }
 
 export function isWolfRecord(value: unknown): value is WolfHoleRecord {
@@ -76,6 +88,9 @@ export function wolfRecordMatchesGame(
     || record.choice.mode === 'pig' && !game.allowPig) return false;
   if (game.version === 1 && record.comeback !== undefined
     || game.version === 2 && record.outcome !== undefined && record.outcome !== 'scores') return false;
+  // New choices are made under the current order; once it changed after scoring it is no longer chosen on the tee.
+  if (record.choice.mode !== 'order' && (record.choice.orderVersion ?? 0) !== wolfOrderVersion(game)
+    || wolfOrderVersion(game) > 0 && (record.order !== undefined || record.choice.mode === 'order')) return false;
   const anchor = round.groups.find((group) => group.number === game.groupNumber)?.playerIds[0];
   const saved = cards.find((card) => card.playerId === anchor)?.holes
     .flatMap((hole) => hole.score.wolf?.filter((entry) => entry.choice.gameId === game.id) ?? []) ?? [];

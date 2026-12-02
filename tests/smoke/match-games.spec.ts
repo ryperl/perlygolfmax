@@ -335,6 +335,28 @@ for (const theme of ['light', 'dark']) {
       await page.getByRole('combobox', { name: 'Leaderboard game', exact: true }).selectOption({ index: 0 });
       await expect(page.getByLabel('3 earned dots', { exact: true })).toBeVisible();
       await narrowControls(page, page.getByRole('region', { name: 'Round leaderboard', exact: true }));
+      // Swapping the first two Wolves after scoring holds hole 1's PIG for review until it is declared again.
+      await page.getByRole('button', { name: 'Games', exact: true }).click();
+      await page.getByRole('button', { name: 'Edit Wolf', exact: true }).click();
+      const order = page.getByRole('group', { name: 'Wolf order', exact: true });
+      await expect(order.getByRole('combobox', { name: 'First Wolf', exact: true })).toHaveValue(wolf.playerIds[0] ?? '');
+      await order.getByRole('combobox', { name: 'First Wolf', exact: true }).selectOption(wolf.playerIds[1] ?? '');
+      await expect(order.getByRole('combobox', { name: 'Second Wolf', exact: true })).toHaveValue(wolf.playerIds[0] ?? '');
+      await narrowControls(page, order);
+      await page.getByRole('button', { name: 'Save game', exact: true }).click();
+      await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
+      await openWolf();
+      await expect(wolfResults.getByText(/Needs review: Hole 1 kept a declaration made for a different Wolf/)).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`wolf-order-review-${theme}.png`), fullPage: true });
+      await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
+      await expect(wolfControls.getByText(/made for a different Wolf before the order/)).toBeVisible();
+      await form.getByRole('combobox', { name: 'Wolf declaration', exact: true }).selectOption('blind');
+      await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Hole 2', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Games', exact: true }).click();
+      await openWolf();
+      await expect(wolfResults.getByText(/Needs review/)).toHaveCount(0);
     } finally { await fixture.close(); }
   });
 }

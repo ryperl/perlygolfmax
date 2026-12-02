@@ -1,4 +1,5 @@
 import type { WolfComebackState, WolfGameDefinition, WolfHoleRecord, WolfHoleResult, WolfOrderReceipt } from '../../domain/wolf';
+import { wolfOrderVersion } from '../../domain/wolf';
 import { WolfSoloProgress } from './WolfSoloProgress';
 
 export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft, players, disabled, comeback, onChange, holes, reviewMessages = [],
@@ -21,11 +22,16 @@ export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft,
 }) {
   const record = draft ?? saved;
   const name = (id: string) => players.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable';
-  const choice = saved?.choice.mode !== 'order' ? saved?.choice ?? record?.choice : record?.choice;
-  const declarationLocked = saved !== undefined && saved.choice.mode !== 'order';
+  // A choice made for a different Wolf under an earlier order no longer counts, so the hole is declared again.
+  const earlierOrderChoice = holes?.find((hole) => hole.number === holeNumber)?.earlierOrderChoice === true;
+  const savedChoice = saved?.choice.mode !== 'order' && !earlierOrderChoice ? saved?.choice : undefined;
+  const choice = savedChoice ?? (draft ?? (earlierOrderChoice ? undefined : saved))?.choice;
+  const declarationLocked = savedChoice !== undefined;
   const order = savedOrder ?? record?.order;
   const orderMissing = game.orderMode !== undefined && !savedOrder;
-  const commonOrder = record?.order ? { order: record.order } : {};
+  const orderVersion = wolfOrderVersion(game);
+  // Once the order changed after scoring it lives in the game settings, so a declaration never carries one.
+  const commonOrder = record?.order && orderVersion === 0 ? { order: record.order } : {};
   const receipt = game.version === 2 && comeback?.status === 'available' && comeback.receipt ? { comeback: comeback.receipt } : {};
   return <>
     {game.orderMode && <fieldset disabled={disabled || !orderSupported}><legend>{game.name} · Wolf order</legend>
@@ -52,7 +58,7 @@ export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft,
     <label>Wolf declaration<select disabled={declarationLocked} value={choice?.mode === 'partner' ? `partner:${choice.partnerId}` : choice?.mode === 'order' ? '' : choice?.mode ?? ''}
       onChange={(event) => {
         const value = event.target.value;
-        const common = { gameId: game.id, gameEtag: etag };
+        const common = { gameId: game.id, gameEtag: etag, ...(orderVersion > 0 ? { orderVersion } : {}) };
         if (value === 'blind' || value === 'pig' && game.allowPig) onChange({ number: holeNumber, ...receipt, ...commonOrder, choice: { ...common, mode: value },
           ...(record?.outcome ? { outcome: record.outcome } : {}) });
         else if (value.startsWith('partner:')) {
@@ -67,6 +73,8 @@ export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft,
       <option value="blind">Blind Wolf · ×2</option>
       {game.allowPig && <option value="pig">PIG · before drives · ×3</option>}
     </select></label>
+    {earlierOrderChoice && !draft && <p role="status">The saved declaration was made for a different Wolf before the order
+      changed. It is kept but no longer counts; record this hole&apos;s declaration again.</p>}
     {declarationLocked && <p>Saved mode and partner are locked.{game.version === 1 && ' Explicit match outcomes may still be corrected.'}</p>}
     {game.version === 1 && <label>Wolf match outcome<select disabled={!choice} value={record?.outcome ?? 'scores'} onChange={(event) => {
       const outcome = event.target.value;

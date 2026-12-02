@@ -89,7 +89,8 @@ describe('Nassau sides after scoring', () => {
   });
 
   it('says what can still change', () => {
-    expect(lockedAfterScoringMessage(true, true)).toMatch(/Sides, stakes, specials and handicap rules can still change/);
+    expect(lockedAfterScoringMessage(true, true)).toMatch(/Nassau and Match Play sides, stakes, specials and handicap rules can still change/);
+    expect(lockedAfterScoringMessage(true, false, true)).toMatch(/The earned Wolf order, stakes, specials and handicap rules can still change/);
     expect(scoredGamesHint({ scoredGameSettings: true, scoredGameSides: true })).toMatch(/Nassau and Match Play sides/);
     expect(scoredGamesHint({ scoredGameSettings: true })).toMatch(/Golfers, sides and order are locked/);
     expect(scoredGamesHint({})).toMatch(/stakes can still change/);

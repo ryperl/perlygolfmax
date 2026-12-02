@@ -3,6 +3,7 @@ import type { DotsGameDefinition } from './dots.js';
 import type { GameHandicapRule } from './game-handicaps.js';
 import type { PressMatchGameDefinition } from './nassau.js';
 import { sameNassauSides } from './nassau.js';
+import { changesWolfOrder } from './wolf.js';
 import { sameGameDefinitions } from './games.js';
 
 /**
@@ -11,9 +12,9 @@ import { sameGameDefinitions } from './games.js';
  * Results are always recalculated from the saved game setup, so a new stake, rate per dot, handicap
  * rule or set of specials simply applies to every hole already played. A special switched off keeps its
  * saved claims on the cards; they are not counted until it is switched back on. Nassau and Match Play
- * sides may be rearranged within their playing group: hole decisions and presses saved for the earlier
- * sides are kept for review and no longer counted. Every other game keeps its golfers, partner order,
- * rotation and playing group locked once scoring starts.
+ * sides may be rearranged within their playing group, and earned Wolf may change its Wolf order: hole
+ * decisions, presses and Wolf choices that no longer fit are kept for review and no longer counted. Every
+ * other game keeps its golfers, partner order, rotation and playing group locked once scoring starts.
  */
 
 /** True when the game has its own money setting that can still be changed after scoring starts. */
@@ -130,9 +131,18 @@ function withNeutralSides(game: RoundGameDefinition): RoundGameDefinition {
   return game;
 }
 
+/**
+ * Returns an earned Wolf game with its golfers in a neutral order and no order history. Its Wolf order may
+ * change after scoring; the foursome may not. The API checks the order history separately.
+ */
+function withNeutralWolfOrder(game: RoundGameDefinition): RoundGameDefinition {
+  if (game.kind !== 'wolf' || game.version !== 2) return game;
+  return { ...game, playerIds: [...game.playerIds].sort(), earlierOrders: [] };
+}
+
 /** The game with every setting that may change after scoring made neutral, leaving only what stays locked. */
 function lockedOnceScored(game: RoundGameDefinition): RoundGameDefinition {
-  return withNeutralSides(withNeutralSpecials(withNeutralHandicap(game)));
+  return withNeutralWolfOrder(withNeutralSides(withNeutralSpecials(withNeutralHandicap(game))));
 }
 
 /**
@@ -176,4 +186,11 @@ export function changesMatchSides(previous: RoundGameDefinition, next: RoundGame
 
 function isPressMatch(game: RoundGameDefinition): game is PressMatchGameDefinition {
   return game.kind === 'nassau' || game.kind === 'match-play';
+}
+
+/** True when an earned Wolf game changes its Wolf order: new order history, or golfers listed in a new order. */
+export function changesEarnedWolfOrder(previous: RoundGameDefinition, next: RoundGameDefinition): boolean {
+  if (previous.kind !== 'wolf' || next.kind !== 'wolf') return false;
+  const sameHistory = JSON.stringify(previous.earlierOrders ?? []) === JSON.stringify(next.earlierOrders ?? []);
+  return !sameHistory || changesWolfOrder(previous, next);
 }

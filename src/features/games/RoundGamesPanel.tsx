@@ -19,7 +19,8 @@ import { GameSettings } from './GameSettings';
 import { canDeleteGame, canManageAllRoundGames, canManageGame, canManageRoundGames } from './game-permissions';
 import { hasEditableHandicapAfterScoring } from '../../domain/game-money';
 import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported,
-  scoredGamesHint, scoredSidesSupported, withSavedSidesVersion }
+  scoredGamesHint, scoredSidesSupported, scoredWolfOrderPending, scoredWolfOrderSupported, withSavedSidesVersion,
+  withSavedWolfOrder, currentWolfRotation }
   from './scored-game-settings';
 import { gamesAfterDeleting, linkedDotsGames } from './game-deletion';
 import { InternalSettlement } from '../dots';
@@ -92,8 +93,19 @@ function settlementUnit(settlement: InternalGameSettlement, games: readonly Roun
   return pointGames.some((game) => settlement.gameIds.includes(game.id)) ? 'points' : 'dots';
 }
 
+/**
+ * The draft for a saved game. A scored earned Wolf game lists its golfers in its current rotation, which for a
+ * first-tee game is the order chosen on the tee rather than the saved player order.
+ */
+function savedGameDraft(round: RoundScores, game: RoundGameDefinition): GameDraft {
+  const draft = draftFromGame(game);
+  if (!round.setupLocked || game.kind !== 'wolf' || game.version !== 2) return draft;
+  const rotation = currentWolfRotation(game, round);
+  return rotation ? { ...draft, wolfPlayers: rotation } : draft;
+}
+
 function createEditor(round: RoundScores, game?: RoundGameDefinition, defaultGroupNumber?: number): Editor {
-  const draft = game ? draftFromGame(game) : canManageAllRoundGames(round) ? newGameDraft(round.gameHandicapRules === 1)
+  const draft = game ? savedGameDraft(round, game) : canManageAllRoundGames(round) ? newGameDraft(round.gameHandicapRules === 1)
     : defaultGameGroup(setGameKind(newGameDraft(), 'dots', round.cards.length), round.groups,
       [1, 2, 3, 4].filter((count) => supportsIndividualDotsPlayerCount(round, count)), defaultGroupNumber);
   return {
@@ -186,7 +198,8 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     const previousGame = editor.base.find((entry) => entry.id === editor.draft.id);
     const scoredLocked = round.setupLocked || editingRound.setupLocked;
     const built = buildGame(editor.draft, editor.roster.map((card) => card.playerId));
-    const game = built && withSavedSidesVersion(previousGame, built, scoredLocked);
+    const withSides = built && withSavedSidesVersion(previousGame, built, scoredLocked);
+    const game = withSides && withSavedWolfOrder(previousGame, withSides, editingRound, scoredLocked);
     const lockedMoneyGame = editor.draft.kind === 'nassau' || editor.draft.kind === 'match-play'
       || editor.draft.kind === 'wolf' || editor.draft.kind === 'dots' || editor.draft.kind === 'nines'
       || editor.draft.kind === 'sixes';
@@ -194,10 +207,11 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     // that does not build (an invalid dollar amount, say) skips this check so the validation message below can explain it.
     const settingsSupported = scoredSettingsSupported(round, editingRound);
     const sidesSupported = scoredSidesSupported(round, editingRound);
+    const wolfOrderSupported = scoredWolfOrderSupported(round, editingRound);
     const changeAllowed = game !== null && previousGame !== undefined
-      && allowedAfterScoring(previousGame, game, settingsSupported, sidesSupported);
+      && allowedAfterScoring(previousGame, game, settingsSupported, sidesSupported, wolfOrderSupported);
     if (game !== null && scoredLocked && lockedMoneyGame && !changeAllowed) {
-      setMessage(lockedAfterScoringMessage(settingsSupported, sidesSupported));
+      setMessage(lockedAfterScoringMessage(settingsSupported, sidesSupported, wolfOrderSupported));
       return;
     }
     const scoredProblem = game !== null && scoredLocked && previousGame !== undefined
@@ -588,6 +602,8 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           setupLocked={round.setupLocked || editingRound.setupLocked}
           scoredSettingsSupported={scoredSettingsSupported(round, editingRound)}
           scoredSidesSupported={scoredSidesSupported(round, editingRound)}
+          scoredWolfOrderSupported={scoredWolfOrderSupported(round, editingRound)}
+          wolfOrderPending={scoredWolfOrderPending(editor.base.find((game) => game.id === editor.draft.id), editingRound)}
           allowChurchieCreation={!editor.base.some((game) => game.id === editor.draft.id)}
           saveDisabled={editor.conflict || unsupportedSweep || unsupportedWolfOrder || unsupportedDotsRules} cancelDisabled={working} retry={editor.attempt !== null && !saving}
           onChange={change} onSave={() => { void save(); }} onCancel={() => {

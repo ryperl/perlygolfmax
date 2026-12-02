@@ -78,6 +78,8 @@ export interface RoundScores {
   readonly scoredGameSettings?: true;
   /** The API lets Nassau and Match Play sides change after scoring starts. */
   readonly scoredGameSides?: true;
+  /** The API lets an earned Wolf game change its Wolf order after scoring starts. */
+  readonly scoredWolfOrder?: true;
   /** The API can save and score Dots linked to Nines. */
   readonly ninesLinkedDots?: true;
   /** The API can save and score Dots linked to a Sixes game (Sixes or 3s). */

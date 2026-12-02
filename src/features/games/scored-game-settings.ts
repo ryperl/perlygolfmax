@@ -1,9 +1,10 @@
 import type { RoundGameDefinition } from '../../domain/games';
-import { changeAllowedAfterScoring, changesHandicap, changesMatchSides, identicalGameDefinitions, withMoneyFrom }
-  from '../../domain/game-money';
+import { changeAllowedAfterScoring, changesEarnedWolfOrder, changesHandicap, changesMatchSides, identicalGameDefinitions,
+  withMoneyFrom } from '../../domain/game-money';
+import { withWolfRotation, wolfOrder } from '../../domain/wolf';
 import { hasCurrentNassauPress, withNassauSidesVersion } from '../../domain/nassau';
 import type { RoundScores } from '../../domain/scoring';
-import { nassauRecordsFor } from '../../domain/game-declarations';
+import { nassauRecordsFor, wolfRecordsFor } from '../../domain/game-declarations';
 import { specialsChangeRestoresConflict } from '../../domain/scored-claims';
 import type { DotRoundInput } from '../../domain/dot-context';
 
@@ -20,14 +21,20 @@ export function scoredSidesSupported(...rounds: readonly Pick<RoundScores, 'scor
   return rounds.every((round) => round.scoredGameSides === true);
 }
 
+/** True when every given round's API advertises that an earned Wolf order may change after scoring starts. */
+export function scoredWolfOrderSupported(...rounds: readonly Pick<RoundScores, 'scoredWolfOrder'>[]): boolean {
+  return rounds.every((round) => round.scoredWolfOrder === true);
+}
+
 /**
  * True when `next` may replace `previous` once scoring has started: always the money; the specials, Sweep
- * rules and handicap rule when the API supports changing them; and Nassau and Match Play sides when it
- * supports that too.
+ * rules and handicap rule when the API supports changing them; and Nassau and Match Play sides and the
+ * earned Wolf order when it supports those too.
  */
 export function allowedAfterScoring(previous: RoundGameDefinition, next: RoundGameDefinition, settingsSupported: boolean,
-  sidesSupported = false): boolean {
+  sidesSupported = false, wolfOrderSupported = false): boolean {
   if (!sidesSupported && changesMatchSides(previous, next)) return false;
+  if (!wolfOrderSupported && changesEarnedWolfOrder(previous, next)) return false;
   if (settingsSupported) return changeAllowedAfterScoring(previous, next);
   return identicalGameDefinitions(previous, withMoneyFrom(next, previous));
 }
@@ -44,22 +51,55 @@ export function withSavedSidesVersion(previous: RoundGameDefinition | undefined,
 }
 
 /** The short note under a scored round's games, saying what can still change. */
-export function scoredGamesHint(round: Pick<RoundScores, 'scoredGameSettings' | 'scoredGameSides'>): string {
+export function scoredGamesHint(round: Pick<RoundScores, 'scoredGameSettings' | 'scoredGameSides' | 'scoredWolfOrder'>): string {
   if (round.scoredGameSettings !== true) return 'Setup locked by saved scoring; stakes can still change.';
-  if (round.scoredGameSides !== true) {
+  if (round.scoredGameSides !== true && round.scoredWolfOrder !== true) {
     return 'Golfers, sides and order are locked by saved scoring; stakes, specials and handicap rules can still change.';
   }
-  return 'Golfers and order are locked by saved scoring; Nassau and Match Play sides, stakes, specials and '
-    + 'handicap rules can still change.';
+  const changeable = [round.scoredGameSides === true ? 'Nassau and Match Play sides' : '',
+    round.scoredWolfOrder === true ? 'the earned Wolf order' : '', 'stakes, specials and handicap rules'].filter(Boolean);
+  return `Golfers are locked by saved scoring; ${changeable.join(', ')} can still change.`;
+}
+
+/** The rounds' details an earned Wolf game's current rotation is read from. */
+type WolfRoundDetails = Pick<RoundScores, 'layout' | 'groups' | 'cards'>;
+
+/**
+ * The Wolf rotation an earned Wolf game uses now: its saved order, or for a first-tee game the order chosen on
+ * the first tee. Null while a first-tee order is still to be chosen.
+ */
+export function currentWolfRotation(game: RoundGameDefinition, round: WolfRoundDetails): readonly string[] | null {
+  if (game.kind !== 'wolf') return null;
+  const order = wolfOrder(game, { layout: round.layout, groups: round.groups }, wolfRecordsFor(game, round.groups, round.cards));
+  return order?.playerIds ?? null;
+}
+
+/** True for a scored first-tee earned Wolf game whose order is still to be chosen on the tee, so it cannot change. */
+export function scoredWolfOrderPending(game: RoundGameDefinition | undefined,
+  round: WolfRoundDetails & Pick<RoundScores, 'setupLocked'>): boolean {
+  if (!round.setupLocked || game?.kind !== 'wolf' || game.version !== 2) return false;
+  return currentWolfRotation(game, round) === null;
+}
+
+/**
+ * Returns an earned Wolf game ready to save after `previous`, where its golfers are listed in the rotation the
+ * scorer chose. A draft never carries the order history, so it is added here (see `withWolfRotation`).
+ */
+export function withSavedWolfOrder(previous: RoundGameDefinition | undefined, next: RoundGameDefinition,
+  round: WolfRoundDetails, scoringStarted: boolean): RoundGameDefinition {
+  if (next.kind !== 'wolf' || previous?.kind !== 'wolf' || next.version !== 2) return next;
+  const records = wolfRecordsFor(previous, round.groups, round.cards);
+  return withWolfRotation(previous, next, { layout: round.layout, groups: round.groups }, records, scoringStarted);
 }
 
 /** Explains what saved scoring still allows, for a draft that changes something locked. */
-export function lockedAfterScoringMessage(settingsSupported: boolean, sidesSupported = false): string {
+export function lockedAfterScoringMessage(settingsSupported: boolean, sidesSupported = false, wolfOrderSupported = false): string {
   const games = 'Dots, Nassau, Match Play, Wolf, Nines, Sixes and 3s';
-  if (settingsSupported && sidesSupported) {
-    return 'Saved scoring locks the golfers and order of Dots, Wolf, Nines, Sixes and 3s, and the format and '
-      + 'playing group of Nassau and Match Play. Sides, stakes, specials and handicap rules can still change. '
-      + 'Your draft is retained.';
+  if (settingsSupported && (sidesSupported || wolfOrderSupported)) {
+    const changeable = [sidesSupported ? 'Nassau and Match Play sides' : '', wolfOrderSupported ? 'the earned Wolf order' : '',
+      'stakes, specials and handicap rules'].filter(Boolean).join(', ');
+    return `Saved scoring locks the golfers, format and playing group of ${games}. `
+      + `${changeable.charAt(0).toUpperCase()}${changeable.slice(1)} can still change. Your draft is retained.`;
   }
   if (settingsSupported) {
     return `Saved scoring locks the golfers, sides and order of ${games}. `

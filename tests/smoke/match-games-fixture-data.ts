@@ -50,6 +50,7 @@ export function matchRound(late = false, count: 9 | 18 = 18): RoundScores {
     wolfOrderVersion: 1,
     scoredGameSettings: true,
     scoredGameSides: true,
+    scoredWolfOrder: true,
     teeStrokeAllocation: true,
     gameInputContext: { courseVersionId: matchFixture.snapshot.courseVersionId, teeProfileId: matchFixture.snapshot.teeProfile.id },
     permissions: { role: 'public', writePlayerIds: cards.map((card) => card.playerId), canManageGames: true },

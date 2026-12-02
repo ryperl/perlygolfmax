@@ -4,6 +4,7 @@ import { maximumPointsRows, teamSize } from '../../domain/games';
 import { LockedStakeSettings } from './LockedStakeSettings';
 import { ScoredRuleSettings } from './ScoredRuleSettings';
 import { NassauSideSettings } from './NassauSideSettings';
+import { WolfOrderSettings } from './WolfOrderSettings';
 import { hasScoredRuleSettings } from './scored-rule-fields';
 import { lockedStakeFields } from './locked-stake-fields';
 import type { RoundGameKind } from '../../domain/games';
@@ -67,6 +68,10 @@ interface GameSettingsProps {
   readonly scoredSettingsSupported?: boolean;
   /** The API lets Nassau and Match Play sides change after scoring starts. */
   readonly scoredSidesSupported?: boolean;
+  /** The API lets an earned Wolf order change after scoring starts. */
+  readonly scoredWolfOrderSupported?: boolean;
+  /** A scored first-tee Wolf game whose order is still to be chosen on the first tee, so it cannot change yet. */
+  readonly wolfOrderPending?: boolean;
   readonly allowChurchieCreation?: boolean;
   readonly supportedGameKinds?: readonly RoundGameKind[] | undefined;
   readonly games?: readonly RoundGameDefinition[];
@@ -109,7 +114,11 @@ function scoreLabel(value: number): string {
 }
 
 /** Says what saved scoring still allows for a locked money game. */
-function lockedGameNote(stakeEditable: boolean, settingsEditable: boolean, sidesEditable: boolean): string {
+function lockedGameNote(stakeEditable: boolean, settingsEditable: boolean, sidesEditable: boolean, wolfOrderEditable: boolean): string {
+  if (wolfOrderEditable) {
+    return 'Saved scoring locks the golfers and playing group of this game. The Wolf order, stake and rules can still change. '
+      + 'Choices saved for a different Wolf are kept for review and no longer counted; declare those holes again.';
+  }
   if (sidesEditable) {
     return 'Saved scoring locks the format and playing group of this game. Sides, stakes and rules can still change. '
       + 'Hole decisions and presses saved for earlier sides are kept for review and no longer counted.';
@@ -122,7 +131,7 @@ function lockedGameNote(stakeEditable: boolean, settingsEditable: boolean, sides
 export function GameSettings({
   draft, disabled, saveDisabled, cancelDisabled, retry, onChange, onSave, onCancel, roster = [],
   churchieEnabled = false, groups = [], setupLocked = false, scoredSettingsSupported = false, scoredSidesSupported = false,
-  allowChurchieCreation = false,
+  scoredWolfOrderSupported = false, wolfOrderPending = false, allowChurchieCreation = false,
   supportedGameKinds,
   games = [], internalOnly = false, wolfV2Supported = false, churchieV2Supported = false, dotsV2Supported = false,
   dotsIndividualPlayerCounts = [4], dotsSpecialKinds, presetStore, existing = false, churchieV3Supported = false,
@@ -154,7 +163,9 @@ export function GameSettings({
   const stakeEditable = matchLocked && lockedStakeFields(draft).length > 0;
   // Scored Nassau and Match Play show their sides outside the locked form when the API lets them change.
   const scoredSides = matchLocked && scoredSidesSupported && (draft.kind === 'nassau' || draft.kind === 'match-play');
-  const scoredEditable = stakeEditable || scoredDots || scoredRules || scoredSides;
+  // Scored earned Wolf shows its order outside the locked form when the API lets it change.
+  const scoredWolfOrder = matchLocked && scoredWolfOrderSupported && draft.kind === 'wolf' && draft.wolfVersion === 2;
+  const scoredEditable = stakeEditable || scoredDots || scoredRules || scoredSides || scoredWolfOrder && !wolfOrderPending;
   const [teamQuery, setTeamQuery] = useState('');
   const [golferQuery, setGolferQuery] = useState('');
   const [teamPage, setTeamPage] = useState(0);
@@ -603,10 +614,16 @@ export function GameSettings({
         <legend>Sides</legend>
         <NassauSideSettings draft={draft} roster={roster} groups={groups} onChange={onChange} />
       </fieldset>}
+      {scoredWolfOrder && <fieldset disabled={disabled || wolfOrderPending} className="locked-stake-settings">
+        <legend>Wolf order</legend>
+        {wolfOrderPending ? <p>Choose the Wolf order on this group&apos;s first tee first.</p>
+          : <WolfOrderSettings draft={draft} roster={roster} onChange={onChange} />}
+      </fieldset>}
       {matchLocked && !scoredDots && <LockedStakeSettings draft={draft} disabled={disabled} onChange={onChange} />}
       {scoredRules && <ScoredRuleSettings draft={draft} disabled={disabled} gameHandicapsSupported={gameHandicapsSupported}
         wolfHighLowSweepSupported={wolfHighLowSweepSupported} legacyWolfSweep={legacyWolfSweep} onChange={onChange} />}
-      {matchLocked && <p>{lockedGameNote(stakeEditable, scoredEditable && scoredSettingsSupported, scoredSides)}</p>}
+      {matchLocked && <p>{lockedGameNote(stakeEditable, scoredEditable && scoredSettingsSupported, scoredSides,
+        scoredWolfOrder && !wolfOrderPending)}</p>}
       {draft.kind === 'churchy' && draft.churchieVersion === 2 && !churchieV2Supported
         && <p>Churchie edits are temporarily unavailable in this app version. Saved games are unchanged.</p>}
       {draft.kind === 'churchy' && draft.churchieVersion === 3 && !churchieV3Supported

@@ -352,6 +352,14 @@ earlier sides is kept on the card but no longer counted, and is listed for
 review. The match is never left unavailable because of it, and a new decision
 can be saved for the new sides.
 
+Earned Wolf may change its Wolf order with the same four golfers. Every played
+hole is then scored with the new rotation. A saved choice still counts when its
+hole has the same Wolf as before; otherwise it is kept on the card, not counted,
+and listed for review, and that hole is declared again. The final two holes keep
+the saved comeback Wolf. A first-tee order must first be chosen on the tee; after
+a change the rotation is the one saved in the game settings. Legacy Wolf stays
+locked.
+
 ## Protocol and legacy compatibility
 
 The API advertises `gameHandicapRules: 1` in round scores. Current score, game,

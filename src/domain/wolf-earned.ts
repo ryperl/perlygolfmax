@@ -4,7 +4,7 @@ import { groupStartingHole } from './round-navigation.js';
 import { hasStrokeAllocation } from './tees.js';
 import { handicapStrokesForHole } from './handicap-strokes.js';
 import { compareHighLow } from './high-low.js';
-import { wolfForHole, wolfGroupMatchesRound, wolfOrder } from './wolf.js';
+import { isEarlierOrderChoice, wolfForHole, wolfGroupMatchesRound, wolfOrder, wolfOrderVersion } from './wolf.js';
 import type {
   WolfComebackReceipt, WolfComebackState, WolfContestResult, WolfGameDefinition,
   WolfHoleRecord, WolfHoleResult, WolfResults, WolfRoundInput, WolfUnavailableReason,
@@ -72,7 +72,8 @@ export function calculateEarnedWolf(
     }
   }
   const orphan = records.some((record) => !layout.some((hole) => hole.number === record.number));
-  function holeResult(number: number, wolfId: string | null): WolfHoleResult {
+  /** `rotation` is false on the final two holes, whose Wolf is the saved comeback choice, not the rotation. */
+  function holeResult(number: number, wolfId: string | null, rotation: boolean): WolfHoleResult {
     const entries = records.filter((record) => record.number === number);
     if (orphan || entries.length > 1) return empty(number, wolfId, 'invalid-wolf-choice');
     if (!wolfId) return empty(number, null);
@@ -80,6 +81,9 @@ export function calculateEarnedWolf(
     if (!record) return empty(number, wolfId);
     const choice = record.choice;
     if (choice.mode === 'order') return empty(number, wolfId);
+    if ((choice.orderVersion ?? 0) > wolfOrderVersion(game)) return empty(number, wolfId, 'invalid-wolf-choice');
+    // A choice made for a different Wolf under an earlier order is kept for review; the hole waits for a new one.
+    if (rotation && isEarlierOrderChoice(game, round, records, record)) return { ...empty(number, wolfId), earlierOrderChoice: true };
     if (choice.gameId !== game.id || choice.mode === 'pig' && !game.allowPig
       || choice.mode === 'partner' && (choice.partnerId === wolfId || !game.playerIds.includes(choice.partnerId))
       || record.outcome !== undefined && record.outcome !== 'scores') return empty(number, wolfId, 'invalid-wolf-choice');
@@ -137,7 +141,7 @@ export function calculateEarnedWolf(
           + (swept && (winner === 'wolf' ? wolfSide : opponents).includes(playerId) ? 1 : 0) })) : [] };
   }
 
-  const first = prefix.map((number) => holeResult(number, wolfForHole(game, round, number, records)));
+  const first = prefix.map((number) => holeResult(number, wolfForHole(game, round, number, records), true));
   let comeback: WolfComebackState = { status: 'pending', receipt: null, changed: false };
   const points = round.comebackPoints;
   const malformedPoints = points !== undefined && (points.length !== 4 || new Set(points.map((point) => point.playerId)).size !== 4
@@ -197,7 +201,7 @@ export function calculateEarnedWolf(
     comeback = { status: 'unavailable', receipt: null, changed: false, reason: 'missing-comeback-receipt' };
   }
   const tail = finals.map((number) => comeback.status === 'unavailable'
-    ? empty(number, null, 'invalid-wolf-choice') : holeResult(number, comeback.receipt?.wolfId ?? null));
+    ? empty(number, null, 'invalid-wolf-choice') : holeResult(number, comeback.receipt?.wolfId ?? null, false));
   const holes = [...first, ...tail].sort((a, b) => a.number - b.number);
   const status = holes.some((hole) => hole.status === 'unavailable') ? 'unavailable'
     : holes.every((hole) => hole.status === 'won' || hole.status === 'tied') ? 'complete' : 'in-progress';
