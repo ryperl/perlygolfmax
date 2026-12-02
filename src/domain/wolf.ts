@@ -22,6 +22,12 @@ export interface WolfGameDefinition extends GameHandicapSettings {
   readonly allowPig: boolean;
   readonly highLowSweep?: true;
   readonly orderMode?: 'first-tee-v1';
+  /**
+   * The Wolf rotations used before each order change made after scoring started, oldest first. Once present,
+   * the rotation is `playerIds` in order, also for a first-tee game. Each saved choice keeps the order version
+   * it was made under, so a choice whose Wolf has since changed is never counted for the new Wolf.
+   */
+  readonly earlierOrders?: readonly (readonly string[])[];
   readonly format?: never;
   readonly teams?: never;
   readonly preset?: never;
@@ -32,6 +38,8 @@ export interface WolfGameDefinition extends GameHandicapSettings {
 export type WolfHoleChoice = {
   readonly gameId: string;
   readonly gameEtag: string;
+  /** The game's order version when the choice was made; absent for the original order. */
+  readonly orderVersion?: number;
 } & (
   | { readonly mode: 'partner'; readonly partnerId: string }
   | { readonly mode: 'blind' | 'pig' | 'order'; readonly partnerId?: never }
@@ -102,6 +110,8 @@ export interface WolfHoleResult {
   readonly transfers: readonly { readonly playerId: string; readonly dots: number }[];
   readonly recordedLate?: true;
   readonly contests?: readonly WolfContestResult[];
+  /** The saved choice was made under an earlier order for a different Wolf, so it is not counted and needs review. */
+  readonly earlierOrderChoice?: true;
 }
 export interface WolfPlayerLedger {
   readonly playerId: string;
@@ -128,13 +138,19 @@ export interface WolfResults {
 export function sameWolfChoice(left: WolfHoleChoice | undefined, right: WolfHoleChoice | undefined): boolean {
   return left === undefined || right === undefined ? left === right
     : left.gameId === right.gameId && left.gameEtag === right.gameEtag
-      && left.mode === right.mode && left.partnerId === right.partnerId;
+      && left.mode === right.mode && left.partnerId === right.partnerId && left.orderVersion === right.orderVersion;
+}
+
+/** How many times the Wolf order changed after scoring started: 0 for the original order. */
+export function wolfOrderVersion(game: Pick<WolfGameDefinition, 'earlierOrders'>): number {
+  return game.earlierOrders?.length ?? 0;
 }
 
 export function wolfOrder(
   game: WolfGameDefinition, round: Pick<WolfRoundInput, 'layout' | 'groups'>, records: readonly WolfHoleRecord[],
 ): WolfOrderReceipt | null {
-  if (!game.orderMode) return { playerIds: game.playerIds };
+  // After an order change the rotation is the saved player order, even for a first-tee game.
+  if (!game.orderMode || wolfOrderVersion(game) > 0) return { playerIds: game.playerIds };
   const first = groupStartingHole(round.groups.find((group) => group.number === game.groupNumber), round.layout);
   const receipts = records.filter((record) => record.choice.gameId === game.id && record.order !== undefined);
   const record = receipts[0], order = record?.order;
@@ -143,15 +159,98 @@ export function wolfOrder(
     ? order : null;
 }
 
+/** The rotation in use at an order version: an earlier one from the game's history, or the current one. */
+function rotationAt(game: WolfGameDefinition, round: Pick<WolfRoundInput, 'layout' | 'groups'>,
+  records: readonly WolfHoleRecord[], version: number): WolfOrderReceipt | null {
+  const earlier = game.earlierOrders?.[version];
+  if (earlier) return { playerIds: earlier };
+  return wolfOrder(game, round, records);
+}
+
+/** The rotation Wolf for a hole, under the current order or, when given, an earlier order version. */
 export function wolfForHole(game: WolfGameDefinition, round: Pick<WolfRoundInput, 'layout' | 'groups'>, number: number,
-  records: readonly WolfHoleRecord[] = []): string | null {
+  records: readonly WolfHoleRecord[] = [], version = wolfOrderVersion(game)): string | null {
   const group = round.groups.find((entry) => entry.number === game.groupNumber);
   const start = groupStartingHole(group, round.layout);
   const holes = [...round.layout].sort((a, b) => a.number - b.number);
   const first = holes.findIndex((hole) => hole.number === start), current = holes.findIndex((hole) => hole.number === number);
-  const order = wolfOrder(game, round, records);
+  const order = rotationAt(game, round, records, version);
   return first < 0 || current < 0 || !order ? null
     : order.playerIds[((current - first + holes.length) % holes.length) % 4] ?? null;
+}
+
+/**
+ * True when a saved choice was made under an earlier order for a different rotation Wolf than the hole has now.
+ * It stays on the card but is not counted, and the hole may be declared again. Only rotation holes can be
+ * affected: the final two holes of earned Wolf follow the saved comeback Wolf.
+ */
+export function isEarlierOrderChoice(game: WolfGameDefinition, round: Pick<WolfRoundInput, 'layout' | 'groups'>,
+  records: readonly WolfHoleRecord[], record: WolfHoleRecord): boolean {
+  if (record.choice.mode === 'order') return false;
+  const version = record.choice.orderVersion ?? 0;
+  if (version >= wolfOrderVersion(game)) return false;
+  return wolfForHole(game, round, record.number, records, version) !== wolfForHole(game, round, record.number, records);
+}
+
+/** True when two versions of a Wolf game list the same golfers in a different order. */
+export function changesWolfOrder(previous: WolfGameDefinition, next: WolfGameDefinition): boolean {
+  return previous.playerIds.length !== next.playerIds.length
+    || previous.playerIds.some((playerId, index) => next.playerIds[index] !== playerId);
+}
+
+function sameOrders(left: readonly (readonly string[])[] | undefined, right: readonly (readonly string[])[] | undefined): boolean {
+  return JSON.stringify(left ?? []) === JSON.stringify(right ?? []);
+}
+
+/** Why a saved earned Wolf game cannot replace `previous`, as far as its order goes. */
+export type WolfOrderProblem = 'order-pending' | 'invalid-order-history';
+
+/**
+ * Checks the order history of an earned Wolf game saved after `previous`. Keeping the history means the
+ * order did not change, so the golfers keep their saved order. Adding exactly the rotation in use until now
+ * changes the order to the new `playerIds`; that needs scoring to have started and, for a first-tee game,
+ * its order chosen on the first tee. A first-tee game's saved player order is not its rotation, so only the
+ * history, never the player order alone, says that the order changed.
+ */
+export function wolfOrderProblem(previous: WolfGameDefinition, next: WolfGameDefinition,
+  round: Pick<WolfRoundInput, 'layout' | 'groups'>, records: readonly WolfHoleRecord[], scoringStarted: boolean,
+): WolfOrderProblem | null {
+  if (sameOrders(previous.earlierOrders, next.earlierOrders)) {
+    if (scoringStarted && changesWolfOrder(previous, next)) return 'invalid-order-history';
+    return null;
+  }
+  if (!scoringStarted) return 'invalid-order-history';
+  const current = wolfOrder(previous, round, records);
+  if (!current) return 'order-pending';
+  if (!sameOrders([...previous.earlierOrders ?? [], current.playerIds], next.earlierOrders)) return 'invalid-order-history';
+  // A new history entry needs a new rotation; repeating the current one would only make choices look older.
+  const sameRotation = current.playerIds.every((playerId, index) => next.playerIds[index] === playerId);
+  if (sameRotation) return 'invalid-order-history';
+  return null;
+}
+
+/**
+ * Returns `next` ready to save after `previous`, where `next.playerIds` is the rotation the scorer chose. After
+ * scoring starts, a new rotation adds the one in use until now to the history; choosing the current rotation
+ * again keeps the saved game's player order.
+ */
+export function withWolfRotation(previous: WolfGameDefinition, next: WolfGameDefinition,
+  round: Pick<WolfRoundInput, 'layout' | 'groups'>, records: readonly WolfHoleRecord[], scoringStarted: boolean,
+): WolfGameDefinition {
+  if (!scoringStarted) return next;
+  const current = wolfOrder(previous, round, records);
+  // With no order chosen yet there is nothing to change; the API refuses a new player order.
+  if (current === null) return withEarlierOrders(next, previous.earlierOrders);
+  const sameRotation = current.playerIds.every((playerId, index) => next.playerIds[index] === playerId);
+  if (sameRotation) return withEarlierOrders({ ...next, playerIds: previous.playerIds }, previous.earlierOrders);
+  return withEarlierOrders(next, [...previous.earlierOrders ?? [], current.playerIds]);
+}
+
+function withEarlierOrders(game: WolfGameDefinition, earlierOrders: WolfGameDefinition['earlierOrders']): WolfGameDefinition {
+  if (earlierOrders?.length) return { ...game, earlierOrders };
+  const { earlierOrders: _replaced, ...original } = game;
+  void _replaced;
+  return original;
 }
 
 export function wolfGroupMatchesRound(game: WolfGameDefinition, round: Pick<WolfRoundInput, 'layout' | 'groups'>): boolean {

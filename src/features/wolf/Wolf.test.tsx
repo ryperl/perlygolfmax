@@ -181,4 +181,27 @@ describe('Wolf declarations and ledger', () => {
     expect(screen.queryByText('Earned dots')).not.toBeInTheDocument();
     expect(view.container).toHaveTextContent('No dollar settlement');
   });
+
+  it('lets a hole whose saved declaration was for a different Wolf be declared again, and lists it for review', () => {
+    const { f, game: legacy } = fixture();
+    const golfers = legacy.playerIds;
+    const game: WolfGameDefinition = { ...legacy, version: 2, stakeMinor: null,
+      playerIds: [golfers[1] ?? '', golfers[0] ?? '', ...golfers.slice(2)], earlierOrders: [golfers] };
+    const saved: WolfHoleRecord = { number: 1, choice: { gameId: game.id, gameEtag: 'earlier', mode: 'blind' } };
+    const round = { layout: f.snapshot.teeProfile.holes, groups: f.snapshot.groups, players: f.snapshot.players.map((player) => ({
+      playerId: player.playerId, displayName: player.displayName, layout: f.snapshot.teeProfile.holes, strokeAllocation: true, handicap: 0 })) };
+    const result = calculateWolf(game, round, f.cards, [saved]);
+    const onChange = vi.fn<(record: WolfHoleRecord) => void>();
+    render(<WolfHoleControls game={game} wolfId={result.holes[0]?.wolfId ?? null} holeNumber={1} etag="current" saved={saved}
+      draft={undefined} players={f.cards} disabled={false} holes={result.holes} onChange={onChange} />);
+    expect(screen.getByText(/made for a different Wolf before the order\s+changed/)).toBeVisible();
+    const declaration = screen.getByLabelText('Wolf declaration');
+    expect(declaration).toBeEnabled();
+    expect(declaration).toHaveValue('');
+    fireEvent.change(declaration, { target: { value: 'blind' } });
+    expect(onChange.mock.lastCall?.[0]).toEqual({ number: 1,
+      choice: { gameId: game.id, gameEtag: 'current', orderVersion: 1, mode: 'blind' } });
+    render(<WolfResults game={game} result={result} />);
+    expect(screen.getByText(/Needs review: Hole 1 kept a declaration made for a different Wolf/)).toBeVisible();
+  });
 });

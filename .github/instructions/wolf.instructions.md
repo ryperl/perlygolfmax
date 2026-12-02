@@ -26,8 +26,25 @@ How Wolf scores is in `docs/game-rules.md` ("How each game scores").
   declarations.
 - Wolf and Nassau setup lock after the first score, except Nassau sides (see
   `stroke-games`); unchanged peer games survive edits to other games. Earned
-  Wolf keeps its stake, High/Low Sweep, score basis and handicap rule editable
-  (`changeAllowedAfterScoring`); legacy Wolf stays fully locked.
+  Wolf keeps its stake, High/Low Sweep, score basis, handicap rule and Wolf
+  order editable (`changeAllowedAfterScoring`); legacy Wolf stays fully locked.
+
+## Wolf order after scoring (Option A)
+
+- An order change keeps the foursome. The definition adds the rotation in use
+  until now to `earlierOrders`; once present, the rotation is `playerIds`, also
+  for a first-tee game (`wolfOrderProblem`, 400 `INVALID_WOLF_ORDER_HISTORY`).
+  A first-tee game changes only after its order receipt exists (409
+  `WOLF_ORDER_PENDING`). Repeating the current rotation is not a change.
+- New choices carry the current `orderVersion`. A rotation-hole choice from an
+  earlier version counts only if that hole's Wolf is unchanged; otherwise it is
+  `earlierOrderChoice`: kept, not counted, pending, listed for review, and the
+  only kind of saved choice that may be replaced. Final holes follow the saved
+  comeback Wolf. Never rewrite order or comeback receipts.
+- Older browsers need `wolfOrderChanges=1` and the advertised `scoredWolfOrder`;
+  others get 426 `WOLF_ORDER_CHANGES_CLIENT_UPDATE_REQUIRED` before any write
+  (cards are scanned too, since a deleted game can leave such choices) and keep
+  409 `MATCH_SETUP_LOCKED` for an order change.
 - Keep saved choices, server-marked late recovery and honest honor-system
   timing.
 

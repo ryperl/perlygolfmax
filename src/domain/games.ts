@@ -301,6 +301,7 @@ export function sameGameDefinitions(left: readonly RoundGameDefinition[], right:
         && game.basis === other.basis && game.groupNumber === other.groupNumber && game.allowPig === other.allowPig
         && game.version === other.version && game.stakeMinor === other.stakeMinor
         && game.orderMode === other.orderMode
+        && JSON.stringify(game.earlierOrders ?? []) === JSON.stringify(other.earlierOrders ?? [])
         && game.playerIds.length === other.playerIds.length && game.playerIds.every((id, i) => id === other.playerIds[i]);
     }
     if (game.kind === 'nassau' || game.kind === 'match-play' || other.kind === 'nassau' || other.kind === 'match-play') {

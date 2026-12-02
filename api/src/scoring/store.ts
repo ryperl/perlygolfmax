@@ -3,7 +3,7 @@ import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts 
 import type { DotHoleContext } from '../../../src/domain/dot-context.js';
 import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupportsGameSettings, clientSupportsGameSides,
   clientSupportsNassauStakes, clientSupportsNines, clientSupportsSixes, requireGameRemovalClient, requireGameSettingsSupport,
-  requireGameSidesSupport, requireGameSupport }
+  requireGameSidesSupport, requireGameSupport, clientSupportsWolfOrderChanges, requireWolfOrderChangesSupport }
   from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
@@ -15,7 +15,7 @@ import { retainMurphyTargets } from './murphy-write.js';
 import type { GameChange, GameConfiguration, RoundGameDefinition, RoundGameResult } from '../../../src/domain/games.js';
 import type { DotsGameDefinition } from '../../../src/domain/dots.js';
 import { gameTeamsMatchRoster, isStablefordGame, sameGameDefinitions, roundGameKinds } from '../../../src/domain/games.js';
-import { changeAllowedAfterScoring, changesHandicap, changesMatchSides, hasEditableHandicapAfterScoring,
+import { changeAllowedAfterScoring, changesEarnedWolfOrder, changesHandicap, changesMatchSides, hasEditableHandicapAfterScoring,
   identicalGameDefinitions } from '../../../src/domain/game-money.js';
 import { maximumPrivateWriteBytes } from '../../../src/contracts/private-values.js';
 import { calculateGameResults } from '../../../src/domain/stableford.js';
@@ -45,12 +45,15 @@ import type { KpSelection, KpWriteResult } from '../../../src/domain/kp.js';
 import { calculateKp, calculateKpPayout, kpContext, sameKpEntry } from '../../../src/domain/kp.js';
 import { isKpSelection } from '../../../src/contracts/kp.js';
 import { configuredKpRounds, readKpPot } from './kp.js';
-import { GameDeclarationConflictError, dotsRecordsFor, gameAnchorPlayerId, nassauRecordsFor, sameDotsRecords, sameNassauRecords, sameWolfRecords, scoreMatchesIntent } from '../../../src/domain/game-declarations.js';
+import { GameDeclarationConflictError, dotsRecordsFor, gameAnchorPlayerId, nassauRecordsFor, sameDotsRecords, sameNassauRecords,
+  sameWolfRecords, scoreMatchesIntent, wolfRecordsFor } from '../../../src/domain/game-declarations.js';
 import { expectedNassauSidesVersion, hasCurrentNassauPress, nassauConfigurationIssues, validateNassauManualPress }
   from '../../../src/domain/nassau.js';
 import type { PressMatchGameDefinition } from '../../../src/domain/nassau.js';
 import { nassauRecordsMatchGame } from '../../../src/contracts/nassau.js';
-import { wolfForHole, wolfGroupMatchesRound, wolfOrder } from '../../../src/domain/wolf.js';
+import { isEarlierOrderChoice, wolfForHole, wolfGroupMatchesRound, wolfOrder, wolfOrderProblem, wolfOrderVersion }
+  from '../../../src/domain/wolf.js';
+import type { WolfGameDefinition, WolfHoleRecord } from '../../../src/domain/wolf.js';
 import { ninesGroupMatches } from '../../../src/domain/nines.js';
 import { sixesGroupMatches } from '../../../src/domain/sixes.js';
 import { applySixesWrite } from './sixes-write.js';
@@ -152,6 +155,17 @@ function projectedGamesEtag(etag: string | null, visible: readonly RoundGameDefi
 function overallStablefordBinding(competition: OverallCompetition | undefined, roundId: string) {
   if (competition?.kind !== 'stableford') return undefined;
   return competition.roundGames.find((binding) => binding.roundId === roundId);
+}
+
+/**
+ * True when a Wolf declaration is made under the game's current order: a choice carries the current order
+ * version, and a first-tee order is chosen only while the order never changed after scoring.
+ */
+function madeUnderCurrentOrder(game: WolfGameDefinition, record: WolfHoleRecord): boolean {
+  const version = wolfOrderVersion(game);
+  if (version > 0 && (record.order !== undefined || record.choice.mode === 'order')) return false;
+  if (record.choice.mode === 'order') return true;
+  return (record.choice.orderVersion ?? 0) === version;
 }
 
 /**
@@ -323,8 +337,12 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     proposed: readonly RoundGameDefinition[] = []): Promise<void> {
     // Proposed games count too: the first change on a round with a press or a saved claim must be refused as well.
     const games = [...state.games?.games ?? [], ...proposed];
-    // Changed sides live in the game definitions, so no scorecards are needed. Tester projections omit Nassau.
-    if (!state.testerLink) requireGameSidesSupport(games);
+    // Changed sides and Wolf orders live in the game definitions, so no scorecards are needed for them.
+    // Tester projections omit Nassau and Wolf.
+    if (!state.testerLink) {
+      requireGameSidesSupport(games);
+      requireWolfOrderChangesSupport(games);
+    }
     const pressScan = !clientSupportsNassauStakes() && !state.testerLink
       && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play');
     // Legacy tester projections omit Dots and Churchie declarations, so their claims never reach a tester.
@@ -332,10 +350,13 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       && games.some((game) => game.kind === 'dots' || game.kind === 'churchy' && game.version !== 1);
     // A deleted game's records, or a round with every game deleted. Tester projections omit versioned records.
     const removalScan = !clientSupportsGameRemoval() && !state.testerLink;
-    if (!pressScan && !claimScan && !removalScan) return;
+    // A deleted Wolf game can leave choices made under a changed order on the cards.
+    const orderScan = !clientSupportsWolfOrderChanges() && !state.testerLink;
+    if (!pressScan && !claimScan && !removalScan && !orderScan) return;
     const value = { games, cards: cards ?? await this.cards(eventId, state.round, state.lock) };
     if (pressScan) requireGameSupport(value);
     if (claimScan) requireGameSettingsSupport(value);
+    if (orderScan) requireWolfOrderChangesSupport(value);
     // The saved configuration goes in whole, so an emptied one (no games, a revision) is caught too.
     if (removalScan) requireGameSupport({ ...value, saved: { etag: state.games?.etag ?? null, games: state.games?.games ?? [] } });
   }
@@ -356,6 +377,36 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     // Presses saved for earlier sides are already left uncounted, so only the new sides' presses lock the rule.
     const pressed = changed.some((game) => hasCurrentNassauPress(game, nassauRecordsFor(game, state.round.groups, cards)));
     if (pressed) throw new ApiError(409, 'NASSAU_PRESS_HANDICAP_LOCKED');
+  }
+
+  /**
+   * Checks the order history of each earned Wolf game against its saved version (see `wolfOrderProblem`).
+   * A new order needs the rotation in use until now, which a first-tee game keeps on its scorecard, so
+   * scorecards are read only when the history changes.
+   */
+  private async requireWolfOrderHistory(eventId: string,
+    state: Awaited<ReturnType<TableScoreStore['snapshot']>>, games: readonly RoundGameDefinition[]): Promise<void> {
+    const scoringStarted = state.round.scoringStarted === true;
+    const changed: { readonly previous: WolfGameDefinition; readonly game: WolfGameDefinition }[] = [];
+    for (const game of games) {
+      if (game.kind !== 'wolf') continue;
+      const previous = state.games?.games.find((entry) => entry.id === game.id);
+      if (previous?.kind !== 'wolf') {
+        if (game.earlierOrders !== undefined) throw new ApiError(400, 'INVALID_WOLF_ORDER_HISTORY');
+        continue;
+      }
+      if (changesEarnedWolfOrder(previous, game)) changed.push({ previous, game });
+    }
+    if (changed.length === 0) return;
+    const historyChanged = changed.some(({ previous, game }) =>
+      JSON.stringify(previous.earlierOrders ?? []) !== JSON.stringify(game.earlierOrders ?? []));
+    const cards = historyChanged ? await this.cards(eventId, state.round, state.lock) : [];
+    const round = { layout: state.round.teeProfile.holes, groups: state.round.groups };
+    for (const { previous, game } of changed) {
+      const problem = wolfOrderProblem(previous, game, round, wolfRecordsFor(previous, state.round.groups, cards), scoringStarted);
+      if (problem === 'order-pending') throw new ApiError(409, 'WOLF_ORDER_PENDING');
+      if (problem === 'invalid-order-history') throw new ApiError(400, 'INVALID_WOLF_ORDER_HISTORY');
+    }
   }
 
   /**
@@ -475,6 +526,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         gameRemoval: true as const,
         scoredGameSettings: true as const,
         scoredGameSides: true as const,
+        scoredWolfOrder: true as const,
         dotsSpecialKinds: dotsSpecialCatalog.map((entry) => entry.kind),
         internalGamesSupported: true, pullyMurphyTargets: true as const } : {}),
       supportedGameKinds: roundGameKinds.filter((kind) => (kind !== 'churchy' || this.churchieEnabled())
@@ -667,9 +719,12 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       // A client that predates changed sides keeps the old lock rather than learning a new refusal.
       if (!clientSupportsGameSides() && games.some((game) => previousMatches.some((previous) =>
         previous.id === game.id && changesMatchSides(previous, game)))) throw new ApiError(409, 'MATCH_SETUP_LOCKED');
+      if (!clientSupportsWolfOrderChanges() && games.some((game) => previousMatches.some((previous) =>
+        previous.id === game.id && changesEarnedWolfOrder(previous, game)))) throw new ApiError(409, 'MATCH_SETUP_LOCKED');
       await this.requireHandicapChangeWithoutPresses(eventId, state, games);
       await this.requireReenabledClaimsCompatible(eventId, state, games);
     }
+    await this.requireWolfOrderHistory(eventId, state, games);
     for (const game of games) {
       const previous = state.games?.games.find((entry) => entry.id === game.id);
       if (previous && previous.kind !== game.kind && (previous.kind === 'match-play'
@@ -971,6 +1026,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
           || gameAnchorPlayerId(game, state.round.groups) !== playerId
           || !wolfGroupMatchesRound(game, { layout: state.round.teeProfile.holes, groups: state.round.groups })
           || record.choice.mode === 'pig' && !game.allowPig
+          || !madeUnderCurrentOrder(game, record)
           || game.version === 1 && record.comeback !== undefined
           || game.version === 2 && record.outcome !== undefined && record.outcome !== 'scores'
           || record.order && (!game.orderMode || !wolfOrder(game, wolfRound, orderRecords))
@@ -992,13 +1048,16 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
             throw new ApiError(409, 'WOLF_COMEBACK_CHANGED');
           }
         }
-        if (previous && previous.choice.mode !== 'order'
+        // A choice made for another Wolf under an earlier order no longer counts, so the hole may be declared again.
+        const replaceable = previous !== undefined && isEarlierOrderChoice(game, wolfRound, orderRecords, previous);
+        if (previous && previous.choice.mode !== 'order' && !replaceable
           && (previous.choice.mode !== record.choice.mode || previous.choice.partnerId !== record.choice.partnerId)) {
           throw new ApiError(409, 'WOLF_CHOICE_LOCKED');
         }
         const index = wolf.findIndex((entry) => entry.choice.gameId === game.id);
         const stored = wolf[index];
-        const late = previous?.choice.mode !== 'order' && previous ? previous.recordedLate === true : game.playerIds.some((id) => cards.find((entry) => entry.playerId === id)?.holes
+        const keepsSavedChoice = previous !== undefined && previous.choice.mode !== 'order' && !replaceable;
+        const late = keepsSavedChoice ? previous.recordedLate === true : game.playerIds.some((id) => cards.find((entry) => entry.playerId === id)?.holes
           .some((hole) => hole.number === holeNumber && hole.score.kind !== 'unplayed'));
         if (stored) {
           wolf[index] = { number: stored.number, choice: stored.choice, ...(stored.outcome ? { outcome: stored.outcome } : {}),

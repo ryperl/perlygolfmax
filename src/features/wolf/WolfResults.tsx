@@ -3,6 +3,15 @@ import { WolfSoloProgress } from './WolfSoloProgress';
 import { PlayerName } from '../player-names';
 import { playerInitials } from '../../domain/player-initials';
 
+/** Lists holes whose saved choice was made for a different Wolf before the order changed, or null when none. */
+function earlierOrderReview(result: Results): string | null {
+  const holes = result.holes.filter((hole) => hole.earlierOrderChoice === true).map((hole) => hole.number);
+  if (holes.length === 0) return null;
+  const label = holes.length === 1 ? 'Hole' : 'Holes';
+  return `Needs review: ${label} ${holes.join(', ')} kept a declaration made for a different Wolf before the order changed. `
+    + 'It is not counted; record those holes again in score entry.';
+}
+
 export function WolfResults({ game, result }: {
   readonly game: WolfGameDefinition;
   readonly result: Results | undefined;
@@ -16,6 +25,7 @@ export function WolfResults({ game, result }: {
     {!result ? <p>Saved Wolf results unavailable. Refresh to retry.</p> : <>
       <p>{result.status}{game.version === 1 && ' · No dollar settlement'}</p>
       <WolfSoloProgress game={game} holes={result.holes} players={result.players} />
+      {earlierOrderReview(result) !== null && <p role="status">{earlierOrderReview(result)}</p>}
       <div className="game-scroll" role="region" aria-label="Wolf ledger" tabIndex={0}><table>
         <caption>{game.version === 2 ? 'Saved earned base-game dots · Not transfers' : 'Saved zero-sum dot ledger'}</caption>
         <thead><tr><th scope="col">Golfer</th>{game.version === 1 && <><th scope="col">Won</th><th scope="col">Lost</th></>}
