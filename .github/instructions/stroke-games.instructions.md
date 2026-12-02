@@ -69,7 +69,9 @@ How these games score is in `docs/game-rules.md` ("How each game scores").
   `INVALID_MATCH_SIDES_VERSION`), which gives the matches new IDs. Outcomes and
   presses on earlier IDs are never rewritten, reused or counted: they report as
   `superseded-outcome` and `superseded-press` for review and leave the game
-  available. Unknown match IDs still fail closed.
+  available. Only the format's own side pairs from an earlier version count as
+  superseded; any other match ID still fails closed. Legacy testers never see
+  Nassau, so a sides change never refuses their raw score saves.
 - Older browsers decode definitions with fixed keys, so a round with
   `sidesVersion` needs `gameSides=1` and the advertised `scoredGameSides`;
   others get 426 `GAME_SIDES_CLIENT_UPDATE_REQUIRED` before any write, and keep

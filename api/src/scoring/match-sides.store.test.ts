@@ -4,6 +4,7 @@ import { nassauMatchId } from '../../../src/domain/nassau.js';
 import type { RoundScores } from '../../../src/domain/scoring.js';
 import { scoringFixture } from '../../test/scoring-fixtures.js';
 import { publicFixture } from '../public-access/test-support.js';
+import { testerFixture } from '../test-access/test-support.js';
 import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event } from '../../test/fixtures.js';
 import { runWithGameSidesSupport } from '../game-negotiation.js';
@@ -189,5 +190,21 @@ describe('Nassau and Match Play sides changed after scoring', () => {
     await expect(runWithGameSidesSupport(true, () => f.scores.saveGames(f.actor, event.id, f.roundId, [swapped(game, 1)],
       gamesEtag(configured.round), identifier(39092)))).rejects.toMatchObject({ status: 403 });
     expect(new Map(f.rows)).toEqual(before);
+  });
+
+  it('leaves legacy testers scoring raw strokes after the sides change, since they never see Nassau', async () => {
+    const f = await testerFixture();
+    const game = nassau(f.input.playerIds);
+    const configured = await f.scores.saveGames(creator, event.id, f.roundId, [game], null, identifier(39095));
+    const anchor = f.input.playerIds[0] ?? '';
+    const scored = await f.scores.write(creator, event.id, f.roundId, anchor, 1, { kind: 'strokes', strokes: 4 }, null,
+      identifier(39096));
+    const changed = await runWithGameSidesSupport(true, () => f.scores.saveGames(creator, event.id, f.roundId, [swapped(game, 1)],
+      gamesEtag(scored.round), identifier(39097)));
+    expect(changed.round.games?.configuration.games).toHaveLength(1);
+    const tester = await runWithGameSidesSupport(false, () => f.scores.write(f.actor, event.id, f.roundId, f.playerId, 2,
+      { kind: 'strokes', strokes: 4 }, cardEtag(changed.round, f.playerId), identifier(39098)));
+    expect(tester.change.after).toEqual({ kind: 'strokes', strokes: 4 });
+    expect(gamesEtag(configured.round)).not.toBe(gamesEtag(changed.round));
   });
 });
