@@ -102,6 +102,8 @@ function savedGameDraft(round: RoundScores, game: RoundGameDefinition): GameDraf
   if (!order) return draft;
   if (game.kind === 'wolf' && game.version === 2) return { ...draft, wolfPlayers: order };
   if (game.kind === 'sixes') return { ...draft, sixesPlayers: order };
+  if (game.kind === 'dots') return { ...draft, dotsPlayers: order, dotsPlayerIds: order };
+  if (game.kind === 'churchy') return { ...draft, churchiePlayers: order };
   return draft;
 }
 
@@ -603,6 +605,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           scoredSidesSupported={scoredEditSupport(round, editingRound).sides}
           scoredWolfOrderSupported={scoredEditSupport(round, editingRound).wolfOrder}
           scoredSixesOrderSupported={scoredEditSupport(round, editingRound).sixesOrder}
+          scoredRotationOrderSupported={scoredEditSupport(round, editingRound).rotationOrder}
           orderPending={scoredOrderPending(editor.base.find((game) => game.id === editor.draft.id), editingRound)}
           allowChurchieCreation={!editor.base.some((game) => game.id === editor.draft.id)}
           saveDisabled={editor.conflict || unsupportedSweep || unsupportedWolfOrder || unsupportedDotsRules} cancelDisabled={working} retry={editor.attempt !== null && !saving}

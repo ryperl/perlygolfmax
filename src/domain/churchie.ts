@@ -45,6 +45,11 @@ export interface ChurchieGameDefinitionV2 extends CommonChurchieGameDefinition {
 export interface ChurchieGameDefinitionV3 extends CommonChurchieGameDefinition {
   readonly version: 3;
   readonly orderMode: 'tee' | 'approach';
+  /**
+   * The P1-P4 orders used before each order change made after scoring started, oldest first. Once present,
+   * P1-P4 is `playerIds`; an approach receipt stays on the first hole but no longer sets the order.
+   */
+  readonly earlierOrders?: readonly (readonly string[])[];
   readonly specials: readonly DotsSpecialSelection[];
   readonly enabledSpecials?: never;
 }

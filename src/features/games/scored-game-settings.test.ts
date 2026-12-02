@@ -7,7 +7,7 @@ import type { ScoredEditSupport } from './scored-game-settings';
 
 /** What the API supports changing after scoring: the settings when `settings`, and the given orders and sides. */
 function support(settings: boolean, extra: Partial<ScoredEditSupport> = {}): ScoredEditSupport {
-  return { settings, sides: false, wolfOrder: false, sixesOrder: false, ...extra };
+  return { settings, sides: false, wolfOrder: false, sixesOrder: false, rotationOrder: false, ...extra };
 }
 
 const dots: DotsGameDefinition = { id: '00000000-0000-4000-8000-000000039000', name: 'Fictional Dots', kind: 'dots', version: 1,
@@ -68,7 +68,7 @@ describe('Nassau sides after scoring', () => {
     expect(scoredEditSupport({ scoredGameSides: true }, { scoredGameSides: true }).sides).toBe(true);
     expect(scoredEditSupport({ scoredGameSides: true }, {}).sides).toBe(false);
     expect(scoredEditSupport({ scoredSixesOrder: true, scoredWolfOrder: true }))
-      .toEqual({ settings: false, sides: false, wolfOrder: true, sixesOrder: true });
+      .toEqual({ settings: false, sides: false, wolfOrder: true, sixesOrder: true, rotationOrder: false });
   });
 
   it('allows new sides only when the API supports them', () => {

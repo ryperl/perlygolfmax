@@ -115,8 +115,16 @@ labels changed.
 ## Settings after scoring
 
 - Specials, their units, the Sweep rule and the High/Low handicap rule stay
-  editable after the first score; golfers, mode, link, partners, rotation and
-  whether High/Low is played stay locked.
+  editable after the first score; golfers, mode, link, fixed partners, rotation
+  length and whether High/Low is played stay locked.
+- Rotating Dots may change its P1–P4 order after scoring (`rotation-order.ts`,
+  shared `order-history.ts`): `earlierOrders` keeps the order in use, P1–P4 is
+  then `playerIds`, and the receipt still fixes the first hole and is never
+  rewritten. No receipt yet is 409 `DOTS_ORDER_PENDING`; a wrong history 400
+  `INVALID_DOTS_ORDER_HISTORY`. Older browsers need `rotationOrderChanges=1`
+  and the advertised `scoredRotationOrder`, otherwise 426
+  `ROTATION_ORDER_CHANGES_CLIENT_UPDATE_REQUIRED`, and keep 409
+  `MATCH_SETUP_LOCKED` for an order change.
 - A switched-off special keeps its saved claims, calls and contests on the card.
   Calculation, validation and coexistence count only enabled parts
   (`countedDotsRecord`), so a switched-off claim never blocks a round. Switching

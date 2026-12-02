@@ -82,14 +82,22 @@ interface CommonDotsDefinition {
   readonly format?: never; readonly teams?: never; readonly preset?: never; readonly points?: never;
   readonly handicapAllowancePercent?: never;
 }
+/**
+ * Rotating Dots may change its P1-P4 order after scoring starts. The orders used before each change are kept,
+ * oldest first; once present, P1-P4 is `playerIds` and the saved receipt only fixes the first hole.
+ */
+interface RotatingDotsOrder {
+  readonly earlierOrders?: readonly (readonly string[])[];
+}
 export type DotsGameDefinition = CommonDotsDefinition & (
-  | { readonly version: 3; readonly mode: 'rotating'; readonly rotationHoles: 3 | 6;
+  | ({ readonly version: 3; readonly mode: 'rotating'; readonly rotationHoles: 3 | 6;
       readonly orderMode: 'tee-flip' | 'approach'; readonly highLow?: DotsHighLowSettingsV2;
-      readonly stakeMinor: number | null; readonly partnerIds?: never; readonly linkedGameId?: never }
-  | { readonly version: 2; readonly mode: 'rotating'; readonly rotationHoles: 3 | 6; readonly orderMode?: never;
+      readonly stakeMinor: number | null; readonly partnerIds?: never; readonly linkedGameId?: never } & RotatingDotsOrder)
+  | ({ readonly version: 2; readonly mode: 'rotating'; readonly rotationHoles: 3 | 6; readonly orderMode?: never;
       readonly highLow?: DotsHighLowSettings;
-      readonly stakeMinor: number | null; readonly partnerIds?: never; readonly linkedGameId?: never }
-  | ({ readonly version: 1; readonly rotationHoles?: never; readonly highLow?: never; readonly orderMode?: never } & (
+      readonly stakeMinor: number | null; readonly partnerIds?: never; readonly linkedGameId?: never } & RotatingDotsOrder)
+  | ({ readonly version: 1; readonly rotationHoles?: never; readonly highLow?: never; readonly orderMode?: never;
+      readonly earlierOrders?: never } & (
   | { readonly mode: 'individual'; readonly stakeMinor: number | null; readonly partnerIds?: never; readonly linkedGameId?: never }
   | { readonly mode: 'fixed'; readonly partnerIds: readonly string[]; readonly stakeMinor: number | null; readonly linkedGameId?: never }
   | { readonly mode: 'linked'; readonly linkedGameId: string; readonly stakeMinor?: never; readonly partnerIds?: never })));

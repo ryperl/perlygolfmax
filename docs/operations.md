@@ -138,7 +138,9 @@ older browsers get 426 for a round whose sides changed unless they send
 `gameSides=1`. The earned Wolf order is editable too, advertised with
 `scoredWolfOrder`; older browsers get 426 for a round whose order changed unless
 they send `wolfOrderChanges=1`, and the same holds for the Sixes order
-(`scoredSixesOrder`, `sixesOrderChanges=1`). Deploy the API first, as usual.
+(`scoredSixesOrder`, `sixesOrderChanges=1`) and the rotating Dots and Churchie
+order (`scoredRotationOrder`, `rotationOrderChanges=1`). Deploy the API first, as
+usual.
 Identical definitions survive peer-game edits and committed creation retries.
 Invalid unstarted match assignments block the first score until repaired. Stroke
 Play may be added to captured inputs without unlocking them. Overall Stableford still rejects all three non-Stableford kinds.

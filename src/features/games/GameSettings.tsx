@@ -5,7 +5,7 @@ import { LockedStakeSettings } from './LockedStakeSettings';
 import { ScoredRuleSettings } from './ScoredRuleSettings';
 import { NassauSideSettings } from './NassauSideSettings';
 import { PartnerOrderSettings } from './PartnerOrderSettings';
-import { sixesPositionLabels, wolfPositionLabels } from './partner-order';
+import { churchiePositionLabels, sixesPositionLabels, wolfPositionLabels } from './partner-order';
 import { hasScoredRuleSettings } from './scored-rule-fields';
 import { lockedStakeFields } from './locked-stake-fields';
 import type { RoundGameKind } from '../../domain/games';
@@ -73,6 +73,8 @@ interface GameSettingsProps {
   readonly scoredWolfOrderSupported?: boolean;
   /** The API lets a Sixes or 3s P1-P4 order change after scoring starts. */
   readonly scoredSixesOrderSupported?: boolean;
+  /** The API lets rotating Dots and Churchie version 3 change their P1-P4 order after scoring starts. */
+  readonly scoredRotationOrderSupported?: boolean;
   /** A scored earned Wolf or Sixes game whose order is still to be chosen on the first hole, so it cannot change yet. */
   readonly orderPending?: boolean;
   readonly allowChurchieCreation?: boolean;
@@ -116,39 +118,77 @@ function scoreLabel(value: number): string {
   return value < 0 ? `${String(Math.abs(value))} under par` : `${String(value)} over par`;
 }
 
+/** A partner order that a scored game may change, shown outside its locked form. */
+type ScoredOrderKind = 'wolf' | 'sixes' | 'dots' | 'churchie';
+
+/** Which API capabilities let a scored game change its partner order. */
+interface ScoredOrderSupport {
+  readonly wolf: boolean;
+  readonly sixes: boolean;
+  /** Rotating Dots and Churchie version 3. */
+  readonly rotation: boolean;
+}
+
 /** Which partner order a scored game shows outside its locked form, or null when it has none the API lets change. */
-function scoredOrderKind(draft: GameDraft, matchLocked: boolean, wolfSupported: boolean, sixesSupported: boolean): 'wolf' | 'sixes' | null {
-  if (!matchLocked) return null;
-  if (wolfSupported && draft.kind === 'wolf' && draft.wolfVersion === 2) return 'wolf';
-  if (sixesSupported && draft.kind === 'sixes') return 'sixes';
+function scoredOrderKind(draft: GameDraft, setupLocked: boolean, support: ScoredOrderSupport): ScoredOrderKind | null {
+  if (!setupLocked) return null;
+  if (support.wolf && draft.kind === 'wolf' && draft.wolfVersion === 2) return 'wolf';
+  if (support.sixes && draft.kind === 'sixes') return 'sixes';
+  if (support.rotation && draft.kind === 'dots' && draft.dotsMode === 'rotating') return 'dots';
+  if (support.rotation && draft.kind === 'churchy' && draft.churchieVersion === 3) return 'churchie';
   return null;
 }
 
-/** The position names of a scored Wolf or Sixes order. */
+/** The position names of a scored partner order. */
 function partnerOrderLabels(draft: GameDraft): readonly string[] {
   if (draft.kind === 'wolf') return wolfPositionLabels;
+  if (draft.kind === 'churchy') return churchiePositionLabels[draft.churchieOrderMode ?? 'approach'];
+  if (draft.kind === 'dots') return sixesPositionLabels[draft.dotsOrderMode ?? 'tee-flip'];
   return sixesPositionLabels[draft.sixesOrderMode ?? 'tee-flip'];
 }
 
-/** The golfers of a Wolf or Sixes draft, in its order. */
+/** The golfers of a partner-order draft, in its order. */
 function partnerOrder(draft: GameDraft): readonly string[] {
   if (draft.kind === 'wolf') return draft.wolfPlayers ?? [];
+  if (draft.kind === 'churchy') return draft.churchiePlayers ?? [];
+  if (draft.kind === 'dots') return draft.dotsPlayerIds ?? draft.dotsPlayers ?? [];
   return draft.sixesPlayers ?? [];
 }
 
 function withPartnerOrder(draft: GameDraft, order: readonly string[]): GameDraft {
   if (draft.kind === 'wolf') return { ...draft, wolfPlayers: order };
+  if (draft.kind === 'churchy') return { ...draft, churchiePlayers: order };
+  if (draft.kind === 'dots') return { ...draft, dotsPlayers: order, dotsPlayerIds: order };
   return { ...draft, sixesPlayers: order };
+}
+
+/** The legend of a scored partner-order fieldset. */
+function partnerOrderLegend(kind: ScoredOrderKind): string {
+  if (kind === 'wolf') return 'Wolf order';
+  if (kind === 'sixes') return 'Sixes order';
+  if (kind === 'dots') return 'Dots order';
+  return 'Churchie order';
+}
+
+/** Says what saved scoring still allows for a scored Churchie game. */
+function churchieLockedNote(settingsLocked: boolean, orderEditable: boolean): string {
+  if (settingsLocked) return 'Saved scoring locks foursome and order; the organizer can still edit the planned amount per dot.';
+  if (orderEditable) {
+    return 'Saved scoring locks the foursome. The order, specials, the handicap rule and the amount per dot can still change; '
+      + 'results for holes already played are recalculated.';
+  }
+  return 'Saved scoring locks foursome and order. Specials, the handicap rule and the amount per dot can still change; '
+    + 'results for holes already played are recalculated.';
 }
 
 /** Says what saved scoring still allows for a locked money game. */
 function lockedGameNote(stakeEditable: boolean, settingsEditable: boolean, sidesEditable: boolean,
-  orderEditable: 'wolf' | 'sixes' | null): string {
+  orderEditable: ScoredOrderKind | null): string {
   if (orderEditable === 'wolf') {
     return 'Saved scoring locks the golfers and playing group of this game. The Wolf order, stake and rules can still change. '
       + 'Choices saved for a different Wolf are kept for review and no longer counted; declare those holes again.';
   }
-  if (orderEditable === 'sixes') {
+  if (orderEditable === 'sixes' || orderEditable === 'dots') {
     return 'Saved scoring locks the golfers, playing group and rotation of this game. The order, stake and rules can still '
       + 'change; every played hole is scored with the new teams.';
   }
@@ -164,7 +204,8 @@ function lockedGameNote(stakeEditable: boolean, settingsEditable: boolean, sides
 export function GameSettings({
   draft, disabled, saveDisabled, cancelDisabled, retry, onChange, onSave, onCancel, roster = [],
   churchieEnabled = false, groups = [], setupLocked = false, scoredSettingsSupported = false, scoredSidesSupported = false,
-  scoredWolfOrderSupported = false, scoredSixesOrderSupported = false, orderPending = false, allowChurchieCreation = false,
+  scoredWolfOrderSupported = false, scoredSixesOrderSupported = false, scoredRotationOrderSupported = false, orderPending = false,
+  allowChurchieCreation = false,
   supportedGameKinds,
   games = [], internalOnly = false, wolfV2Supported = false, churchieV2Supported = false, dotsV2Supported = false,
   dotsIndividualPlayerCounts = [4], dotsSpecialKinds, presetStore, existing = false, churchieV3Supported = false,
@@ -197,7 +238,8 @@ export function GameSettings({
   // Scored Nassau and Match Play show their sides outside the locked form when the API lets them change.
   const scoredSides = matchLocked && scoredSidesSupported && (draft.kind === 'nassau' || draft.kind === 'match-play');
   // Scored earned Wolf and Sixes show their order outside the locked form when the API lets it change.
-  const scoredOrder = scoredOrderKind(draft, matchLocked, scoredWolfOrderSupported, scoredSixesOrderSupported);
+  const scoredOrder = scoredOrderKind(draft, setupLocked,
+    { wolf: scoredWolfOrderSupported, sixes: scoredSixesOrderSupported, rotation: scoredRotationOrderSupported });
   const scoredEditable = stakeEditable || scoredDots || scoredRules || scoredSides || scoredOrder !== null && !orderPending;
   const [teamQuery, setTeamQuery] = useState('');
   const [golferQuery, setGolferQuery] = useState('');
@@ -515,10 +557,7 @@ export function GameSettings({
           <small>{draft.churchieVersion === 3 ? 'Per-opponent planned settlement; blank or 0 is points-only. Nothing paid.'
             : draft.churchieVersion === 2 ? 'Per-opponent planned settlement; 0 is points-only. Nothing paid.'
             : 'Dollars and cents: 1.00 = $1 per dot; 0 = no planned money. Planned shared pot only, no payments.'}</small>
-          {churchieLocked && <p>{churchieSettingsLocked
-            ? 'Saved scoring locks foursome and order; the organizer can still edit the planned amount per dot.'
-            : 'Saved scoring locks foursome and order. Specials, the handicap rule and the amount per dot can still change; '
-              + 'results for holes already played are recalculated.'}</p>}
+          {churchieLocked && <p>{churchieLockedNote(churchieSettingsLocked, scoredOrder === 'churchie' && !orderPending)}</p>}
         </section>}
         {draft.kind === 'skins' && <label>Carry tied skins forward
           <input type="checkbox" checked={draft.carryovers ?? false} onChange={(event) => {
@@ -648,7 +687,7 @@ export function GameSettings({
         <NassauSideSettings draft={draft} roster={roster} groups={groups} onChange={onChange} />
       </fieldset>}
       {scoredOrder !== null && <fieldset disabled={disabled || orderPending} className="locked-stake-settings">
-        <legend>{scoredOrder === 'wolf' ? 'Wolf order' : 'Sixes order'}</legend>
+        <legend>{partnerOrderLegend(scoredOrder)}</legend>
         {orderPending ? <p>Choose the order on this group&apos;s first hole first.</p>
           : <PartnerOrderSettings labels={partnerOrderLabels(draft)} order={partnerOrder(draft)} roster={roster}
             onChange={(order) => { onChange(withPartnerOrder(draft, order)); }} />}

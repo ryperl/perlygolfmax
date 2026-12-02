@@ -133,7 +133,7 @@ export function createCatalogClient(apiUrl: string, getToken: () => Promise<stri
     },
     async refreshEventIndex(eventId, playerId, observationId, etag, requestId, signal) {
       requireValid(isUuid(eventId) && isUuid(playerId) && isUuid(observationId) && isEventRevision(etag) && isUuid(requestId));
-      const value = await request(`events/${encodeURIComponent(eventId)}/players/${encodeURIComponent(playerId)}/handicap-refresh?wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2&sixes=2&nassauStakes=1&gameSettings=1&gameRemoval=1&gameSides=1&wolfOrderChanges=1&sixesOrderChanges=1`, signal, {
+      const value = await request(`events/${encodeURIComponent(eventId)}/players/${encodeURIComponent(playerId)}/handicap-refresh?wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2&sixes=2&nassauStakes=1&gameSettings=1&gameRemoval=1&gameSides=1&wolfOrderChanges=1&sixesOrderChanges=1&rotationOrderChanges=1`, signal, {
         method: 'POST', body: { observationId }, etag, requestId,
       });
       if (!isEventHandicapRefreshResult(value) || value.eventId !== eventId || value.playerId !== playerId) {

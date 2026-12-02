@@ -2,8 +2,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import type { WolfGameDefinition, WolfHoleRecord } from '../../domain/wolf';
 import type { SixesGameDefinition, SixesHoleRecord } from '../../domain/sixes';
+import type { DotsGameDefinition, DotsHoleRecord } from '../../domain/dots';
+import type { ChurchieGameDefinitionV3 } from '../../domain/churchie';
+import { defaultChurchieSpecialSelections } from '../../domain/churchie';
 import type { RoundGameDefinition } from '../../domain/games';
-import type { RoundScores } from '../../domain/scoring';
+import type { HoleScore, RoundScores } from '../../domain/scoring';
 import { strokeGameFixture, strokeGameId, strokeGamesRound } from '../../domain/stroke-games.test-support';
 import { RoundGamesPanel } from './RoundGamesPanel';
 import { withGolferAt } from './partner-order';
@@ -105,5 +108,46 @@ describe('Sixes order after scoring', () => {
   it('waits for the order to be chosen on the first hole', () => {
     show(scoredRound([sixes()]), 'Fictional Sixes');
     expect(screen.getByRole('group', { name: 'Sixes order' })).toBeDisabled();
+  });
+});
+
+describe('rotating Dots and Churchie order after scoring', () => {
+  /** A scored round where the first-hole record holds Dots claims or a Churchie order, as given. */
+  function rotationRound(games: readonly RoundGameDefinition[], hole: Pick<HoleScore, 'dots' | 'churchy'>): RoundScores {
+    const round = scoredRound(games);
+    const anchor = round.groups[0]?.playerIds[0];
+    const cards = round.cards.map((card) => card.playerId !== anchor ? card : { ...card, holes: card.holes.map((entry) =>
+      entry.number === 1 ? { ...entry, score: { ...entry.score, ...hole } } : entry) });
+    return { ...round, cards, scoredRotationOrder: true, supportedGameKinds: ['stableford', 'dots', 'churchy'],
+      dotsRulesVersions: [1, 2, 3], dotsHighLowVersion: 2, churchyEnabled: true, churchyRulesVersions: [1, 2, 3],
+      churchyCustomNames: true };
+  }
+
+  it('saves a new rotating Dots order with its history', async () => {
+    const ids = golfers();
+    const dots: DotsGameDefinition = { id: strokeGameId(965), name: 'Fictional Dots', kind: 'dots', version: 2, mode: 'rotating',
+      rotationHoles: 3, groupNumber: 1, playerIds: ids, specials: [{ kind: 'sandy', units: 1 }], stakeMinor: 100 };
+    const receipt: DotsHoleRecord = { number: 1, gameId: dots.id, gameEtag: 'fictional', players: [], contests: [],
+      rotation: { playerIds: ids } };
+    const onSave = show(rotationRound([dots], { dots: [receipt] }), 'Fictional Dots');
+    const order = screen.getByRole('group', { name: 'Dots order' });
+    fireEvent.change(within(order).getByLabelText('Second in tee flip'), { target: { value: ids[2] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
+    await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
+    expect(onSave.mock.calls[0]?.[0]).toEqual([{ ...dots, playerIds: withGolferAt(ids, 1, ids[2] ?? ''), earlierOrders: [ids] }]);
+  });
+
+  it('saves a new tee-order Churchie order with its history', async () => {
+    const ids = golfers();
+    const churchie: ChurchieGameDefinitionV3 = { id: strokeGameId(966), name: 'Fictional Churchie', kind: 'churchy', version: 3,
+      basis: 'net', groupNumber: 1, playerIds: ids, currency: 'USD', amountPerDotMinor: 50, orderMode: 'tee',
+      specials: defaultChurchieSpecialSelections };
+    const onSave = show(rotationRound([churchie], {}), 'Fictional Churchie');
+    const order = screen.getByRole('group', { name: 'Churchie order' });
+    fireEvent.change(within(order).getByLabelText('Churchie P1'), { target: { value: ids[3] } });
+    expect(screen.getByText(/The order, specials, the handicap rule and the amount per dot can still change/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
+    await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
+    expect(onSave.mock.calls[0]?.[0]).toEqual([{ ...churchie, playerIds: withGolferAt(ids, 0, ids[3] ?? ''), earlierOrders: [ids] }]);
   });
 });

@@ -82,6 +82,8 @@ export interface RoundScores {
   readonly scoredWolfOrder?: true;
   /** The API lets a Sixes or 3s game change its P1-P4 order after scoring starts. */
   readonly scoredSixesOrder?: true;
+  /** The API lets rotating Dots and Churchie version 3 change their P1-P4 order after scoring starts. */
+  readonly scoredRotationOrder?: true;
   /** The API can save and score Dots linked to Nines. */
   readonly ninesLinkedDots?: true;
   /** The API can save and score Dots linked to a Sixes game (Sixes or 3s). */

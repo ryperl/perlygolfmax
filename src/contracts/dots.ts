@@ -3,6 +3,7 @@ import type { DotsGameDefinition, DotsHoleRecord, DotsResults, DotsRotationStart
 import type { DotHoleContext, DotRoundInput } from '../domain/dot-context.js';
 import { isEventRevision, isRecord, isUuid } from './events.js';
 import { sameJsonValue } from './round-context.js';
+import { isOrderHistory } from './order-history.js';
 export { dotsDefinitionMatchesRound, dotsRecordsMatchGame } from '../domain/dots.js';
 
 function keys(value: Record<string, unknown>, required: readonly string[], optional: readonly string[] = []): boolean {
@@ -22,7 +23,8 @@ const members = (value: unknown, individual = false): value is string[] => Array
 
 export function isDotsDefinition(value: unknown): value is DotsGameDefinition {
   if (!isRecord(value) || !keys(value, ['id', 'name', 'kind', 'version', 'groupNumber', 'playerIds', 'specials', 'mode'],
-    ['stakeMinor', 'partnerIds', 'linkedGameId', 'rotationHoles', 'sweepRule', 'highLow', 'orderMode']) || !isUuid(value.id) || !text(value.name)
+    ['stakeMinor', 'partnerIds', 'linkedGameId', 'rotationHoles', 'sweepRule', 'highLow', 'orderMode', 'earlierOrders'])
+    || !isUuid(value.id) || !text(value.name)
     || value.kind !== 'dots' || value.version !== 1 && value.version !== 2 && value.version !== 3 || !positive(value.groupNumber)
     || !members(value.playerIds, value.version === 1 && value.mode === 'individual')
       && !(value.version === 1 && value.mode === 'linked' && isNinesTrio(value.playerIds))
@@ -30,6 +32,10 @@ export function isDotsDefinition(value: unknown): value is DotsGameDefinition {
       isRecord(entry) && keys(entry, ['kind', 'units']) && special(entry.kind) && positive(entry.units))
     || !distinct(value.specials.map((entry: { readonly kind: DotsSpecialKind }) => entry.kind))) return false;
   const kinds = value.specials.map((entry: { readonly kind: DotsSpecialKind }) => entry.kind);
+  // Only rotating Dots keeps an order history, from an order change after scoring.
+  if (Object.hasOwn(value, 'earlierOrders') && (value.mode !== 'rotating' || !isOrderHistory(value.earlierOrders, value.playerIds))) {
+    return false;
+  }
   if (value.version === 3 ? value.orderMode !== 'tee-flip' && value.orderMode !== 'approach'
     : Object.hasOwn(value, 'orderMode')) return false;
   if (Object.hasOwn(value, 'highLow') && (value.mode !== 'rotating'

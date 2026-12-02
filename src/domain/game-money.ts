@@ -12,7 +12,8 @@ import { sameGameDefinitions } from './games.js';
  * Results are always recalculated from the saved game setup, so a new stake, rate per dot, handicap
  * rule or set of specials simply applies to every hole already played. A special switched off keeps its
  * saved claims on the cards; they are not counted until it is switched back on. Nassau and Match Play
- * sides may be rearranged within their playing group, and earned Wolf and Sixes may change their order: hole
+ * sides may be rearranged within their playing group, and earned Wolf, Sixes, rotating Dots and Churchie
+ * version 3 may change their order: hole
  * decisions, presses and Wolf choices that no longer fit are kept for review and no longer counted. Every
  * other game keeps its golfers, partner order, rotation and playing group locked once scoring starts.
  */
@@ -146,9 +147,20 @@ function withNeutralSixesOrder(game: RoundGameDefinition): RoundGameDefinition {
   return { ...game, playerIds: [...game.playerIds].sort(), earlierOrders: [] };
 }
 
+/**
+ * Returns a rotating Dots or Churchie version 3 game with its golfers in a neutral order and no order history;
+ * the foursome stays locked. Other Dots modes and older Churchie versions keep their order locked.
+ */
+function withNeutralRotationOrder(game: RoundGameDefinition): RoundGameDefinition {
+  if (game.kind === 'dots' && game.mode === 'rotating') return { ...game, playerIds: [...game.playerIds].sort(), earlierOrders: [] };
+  if (game.kind === 'churchy' && game.version === 3) return { ...game, playerIds: [...game.playerIds].sort(), earlierOrders: [] };
+  return game;
+}
+
 /** The game with every setting that may change after scoring made neutral, leaving only what stays locked. */
 function lockedOnceScored(game: RoundGameDefinition): RoundGameDefinition {
-  return withNeutralSixesOrder(withNeutralWolfOrder(withNeutralSides(withNeutralSpecials(withNeutralHandicap(game)))));
+  const neutralOrders = withNeutralRotationOrder(withNeutralSixesOrder(withNeutralWolfOrder(game)));
+  return withNeutralSides(withNeutralSpecials(withNeutralHandicap(neutralOrders)));
 }
 
 /**

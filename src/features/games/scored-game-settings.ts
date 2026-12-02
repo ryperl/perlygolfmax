@@ -4,6 +4,7 @@ import { changeAllowedAfterScoring, changesEarnedWolfOrder, changesHandicap, cha
 import { withWolfRotation, wolfOrder } from '../../domain/wolf';
 import { currentSixesOrder, withSixesOrder } from '../../domain/sixes';
 import type { SixesRoundInput } from '../../domain/sixes';
+import { changesRotationOrder, currentRotationOrder, hasRotationOrder, withRotationOrder } from '../../domain/rotation-order';
 import { hasCurrentNassauPress, withNassauSidesVersion } from '../../domain/nassau';
 import type { RoundScores } from '../../domain/scoring';
 import { nassauRecordsFor, wolfRecordsFor } from '../../domain/game-declarations';
@@ -28,9 +29,12 @@ export interface ScoredEditSupport {
   readonly wolfOrder: boolean;
   /** The Sixes and 3s P1-P4 order. */
   readonly sixesOrder: boolean;
+  /** The rotating Dots and Churchie version 3 P1-P4 order. */
+  readonly rotationOrder: boolean;
 }
 
-type ScoredCapabilities = Pick<RoundScores, 'scoredGameSettings' | 'scoredGameSides' | 'scoredWolfOrder' | 'scoredSixesOrder'>;
+type ScoredCapabilities = Pick<RoundScores,
+  'scoredGameSettings' | 'scoredGameSides' | 'scoredWolfOrder' | 'scoredSixesOrder' | 'scoredRotationOrder'>;
 
 /** What every given round's API advertises it lets a scored money game change. */
 export function scoredEditSupport(...rounds: readonly ScoredCapabilities[]): ScoredEditSupport {
@@ -39,6 +43,7 @@ export function scoredEditSupport(...rounds: readonly ScoredCapabilities[]): Sco
     sides: rounds.every((round) => round.scoredGameSides === true),
     wolfOrder: rounds.every((round) => round.scoredWolfOrder === true),
     sixesOrder: rounds.every((round) => round.scoredSixesOrder === true),
+    rotationOrder: rounds.every((round) => round.scoredRotationOrder === true),
   };
 }
 
@@ -50,6 +55,7 @@ export function allowedAfterScoring(previous: RoundGameDefinition, next: RoundGa
   if (!support.sides && changesMatchSides(previous, next)) return false;
   if (!support.wolfOrder && changesEarnedWolfOrder(previous, next)) return false;
   if (!support.sixesOrder && changesSixesOrder(previous, next)) return false;
+  if (!support.rotationOrder && changesRotationOrder(previous, next)) return false;
   if (support.settings) return changeAllowedAfterScoring(previous, next);
   return identicalGameDefinitions(previous, withMoneyFrom(next, previous));
 }
@@ -66,11 +72,12 @@ export function withSavedSidesVersion(previous: RoundGameDefinition | undefined,
 }
 
 /** The order-related settings that can change after scoring, as words for the scorer. */
-function changeableOrders(support: Pick<ScoredEditSupport, 'sides' | 'wolfOrder' | 'sixesOrder'>): readonly string[] {
+function changeableOrders(support: Pick<ScoredEditSupport, 'sides' | 'wolfOrder' | 'sixesOrder' | 'rotationOrder'>): readonly string[] {
   const parts: string[] = [];
   if (support.sides) parts.push('Nassau and Match Play sides');
   if (support.wolfOrder) parts.push('the earned Wolf order');
   if (support.sixesOrder) parts.push('the Sixes and 3s order');
+  if (support.rotationOrder) parts.push('the rotating Dots and Churchie order');
   return parts;
 }
 
@@ -86,7 +93,7 @@ export function scoredGamesHint(round: ScoredCapabilities): string {
 }
 
 /** The round details a partner order is read from. */
-type OrderRoundDetails = Pick<RoundScores, 'layout' | 'groups' | 'cards'>;
+type OrderRoundDetails = Pick<RoundScores, 'layout' | 'groups' | 'cards' | 'playerTees'>;
 
 /**
  * The partner order an earned Wolf or Sixes game uses now: its saved order, or the one chosen on the group's
@@ -98,7 +105,13 @@ export function currentPartnerOrder(game: RoundGameDefinition, round: OrderRound
     return wolfOrder(game, { layout: round.layout, groups: round.groups }, records)?.playerIds ?? null;
   }
   if (game.kind === 'sixes') return currentSixesOrder(game, sixesRound(round));
+  if (hasRotationOrder(game)) return currentRotationOrder(game, dotRound(round));
   return null;
+}
+
+function dotRound(round: OrderRoundDetails): DotRoundInput {
+  return { layout: round.layout, groups: round.groups, cards: round.cards,
+    playerLayouts: round.playerTees?.map((entry) => ({ playerId: entry.playerId, layout: entry.profile.holes })) ?? [] };
 }
 
 function sixesRound(round: OrderRoundDetails): SixesRoundInput {
@@ -107,7 +120,7 @@ function sixesRound(round: OrderRoundDetails): SixesRoundInput {
 
 /** True for an earned Wolf or Sixes game whose order can change after scoring. */
 function hasChangeableOrder(game: RoundGameDefinition | undefined): boolean {
-  return game?.kind === 'sixes' || game?.kind === 'wolf' && game.version === 2;
+  return game?.kind === 'sixes' || game?.kind === 'wolf' && game.version === 2 || hasRotationOrder(game);
 }
 
 /** True for a scored earned Wolf or Sixes game whose order is still to be chosen on the first hole, so it cannot change. */
@@ -128,6 +141,9 @@ export function withSavedOrder(previous: RoundGameDefinition | undefined, next: 
     return withWolfRotation(previous, next, { layout: round.layout, groups: round.groups }, records, scoringStarted);
   }
   if (next.kind === 'sixes' && previous?.kind === 'sixes') return withSixesOrder(previous, next, sixesRound(round), scoringStarted);
+  if (hasRotationOrder(next) && hasRotationOrder(previous) && previous.kind === next.kind) {
+    return withRotationOrder(previous, next, dotRound(round), scoringStarted);
+  }
   return next;
 }
 
