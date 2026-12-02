@@ -338,12 +338,19 @@ All qualifications use personal gross score and par.
 
 ## Settings after scoring
 
-After the first saved score, golfers, sides, partner order, rotation and playing
-group stay locked. Money games keep their stake, specials and unit counts, Sweep
-rules and handicap rule editable; results recalculate for every played hole.
-A special switched off mid-round is removed from every played hole. Its saved
-claims stay on the cards, so switching it back on restores them. A Nassau or
-Match Play game with a manual press keeps its score basis and handicap rule.
+After the first saved score, golfers, partner order, rotation and playing group
+stay locked. Money games keep their stake, specials and unit counts, Sweep rules
+and handicap rule editable; results recalculate for every played hole. A special
+switched off mid-round is removed from every played hole. Its saved claims stay
+on the cards, so switching it back on restores them. A Nassau or Match Play game
+with a manual press on its current sides keeps its score basis and handicap rule.
+
+Nassau and Match Play sides may be rearranged with golfers from the game's
+playing group; the format and group stay locked. Every played hole is then
+scored with the new sides. A concession, halve or manual press saved for the
+earlier sides is kept on the card but no longer counted, and is listed for
+review. The match is never left unavailable because of it, and a new decision
+can be saved for the new sides.
 
 ## Protocol and legacy compatibility
 

@@ -29,6 +29,16 @@ function fixture() {
 }
 
 describe('Nassau runtime definition contracts', () => {
+  it('accepts a positive whole sides version and binds records to that version\'s match IDs', () => {
+    const f = fixture();
+    expect(isNassauDefinition({ ...f.game, sidesVersion: 1 })).toBe(true);
+    for (const sidesVersion of [0, -1, 1.5, '1', null]) expect(isNassauDefinition({ ...f.game, sidesVersion })).toBe(false);
+    const changed = { ...f.game, sidesVersion: 1 };
+    expect(nassauRecordsMatchGame([f.record], changed)).toBe(false);
+    const current = { ...f.record, outcomes: [{ matchId: nassauMatchId(f.game.id, 0, 1, 1), outcome: 'side-b' as const }] };
+    expect(nassauRecordsMatchGame([current], changed)).toBe(true);
+  });
+
   it('accepts each match-play variant with exactly its explicit sides, including reversed 1v2', () => {
     const f = fixture();
     const players = f.snapshot.players;

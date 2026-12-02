@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { maximumPointsRows, teamSize } from '../../domain/games';
 import { LockedStakeSettings } from './LockedStakeSettings';
 import { ScoredRuleSettings } from './ScoredRuleSettings';
+import { NassauSideSettings } from './NassauSideSettings';
 import { hasScoredRuleSettings } from './scored-rule-fields';
 import { lockedStakeFields } from './locked-stake-fields';
 import type { RoundGameKind } from '../../domain/games';
@@ -64,6 +65,8 @@ interface GameSettingsProps {
   readonly setupLocked?: boolean;
   /** The API lets specials, Sweep rules and handicap rules of a money game change after scoring starts. */
   readonly scoredSettingsSupported?: boolean;
+  /** The API lets Nassau and Match Play sides change after scoring starts. */
+  readonly scoredSidesSupported?: boolean;
   readonly allowChurchieCreation?: boolean;
   readonly supportedGameKinds?: readonly RoundGameKind[] | undefined;
   readonly games?: readonly RoundGameDefinition[];
@@ -106,7 +109,11 @@ function scoreLabel(value: number): string {
 }
 
 /** Says what saved scoring still allows for a locked money game. */
-function lockedGameNote(stakeEditable: boolean, settingsEditable: boolean): string {
+function lockedGameNote(stakeEditable: boolean, settingsEditable: boolean, sidesEditable: boolean): string {
+  if (sidesEditable) {
+    return 'Saved scoring locks the format and playing group of this game. Sides, stakes and rules can still change. '
+      + 'Hole decisions and presses saved for earlier sides are kept for review and no longer counted.';
+  }
   if (settingsEditable) return 'Saved scoring locks the golfers, sides and order of this game. Stakes, specials and rules can still change.';
   if (stakeEditable) return 'Saved scoring locks the golfers, sides and rules of this game. Only the money can change.';
   return 'Saved scoring locks Dots, Nassau and Wolf setup. Other games can still be edited.';
@@ -114,7 +121,8 @@ function lockedGameNote(stakeEditable: boolean, settingsEditable: boolean): stri
 
 export function GameSettings({
   draft, disabled, saveDisabled, cancelDisabled, retry, onChange, onSave, onCancel, roster = [],
-  churchieEnabled = false, groups = [], setupLocked = false, scoredSettingsSupported = false, allowChurchieCreation = false,
+  churchieEnabled = false, groups = [], setupLocked = false, scoredSettingsSupported = false, scoredSidesSupported = false,
+  allowChurchieCreation = false,
   supportedGameKinds,
   games = [], internalOnly = false, wolfV2Supported = false, churchieV2Supported = false, dotsV2Supported = false,
   dotsIndividualPlayerCounts = [4], dotsSpecialKinds, presetStore, existing = false, churchieV3Supported = false,
@@ -144,7 +152,9 @@ export function GameSettings({
   const scoredDots = matchLocked && scoredSettingsSupported && draft.kind === 'dots';
   const scoredRules = matchLocked && scoredSettingsSupported && hasScoredRuleSettings(draft);
   const stakeEditable = matchLocked && lockedStakeFields(draft).length > 0;
-  const scoredEditable = stakeEditable || scoredDots || scoredRules;
+  // Scored Nassau and Match Play show their sides outside the locked form when the API lets them change.
+  const scoredSides = matchLocked && scoredSidesSupported && (draft.kind === 'nassau' || draft.kind === 'match-play');
+  const scoredEditable = stakeEditable || scoredDots || scoredRules || scoredSides;
   const [teamQuery, setTeamQuery] = useState('');
   const [golferQuery, setGolferQuery] = useState('');
   const [teamPage, setTeamPage] = useState(0);
@@ -377,23 +387,7 @@ export function GameSettings({
               {draft.nassauSides.map((side) => side.playerIds.map((id) =>
                 roster.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable').join(' + ')).join(' vs ')}
             </p>}
-            {(draft.nassauSides ?? []).map((side, sideIndex) => <fieldset key={side.id}>
-              <legend>{draft.nassauVariant === 'singles' ? sideIndex === 0 ? 'Golfer' : 'Opponent'
-                : `${side.playerIds.length === 1 ? 'Golfer' : 'Team'} ${String(sideIndex + 1)}`}</legend>
-              {side.playerIds.length > 1 && <label>Team {sideIndex + 1} name<input value={side.name} onChange={(event) => { onChange({ ...draft,
-                nassauSides: (draft.nassauSides ?? []).map((entry) => entry.id === side.id ? { ...entry, name: event.target.value } : entry) }); }} /></label>
-              }
-              {side.playerIds.map((id, index) => <label key={index}>{draft.nassauVariant === 'singles'
-                ? sideIndex === 0 ? 'Golfer' : 'Opponent' : side.playerIds.length === 1 ? `Golfer ${String(sideIndex + 1)}`
-                : `Team ${String(sideIndex + 1)} golfer ${String(index + 1)}`}<select value={id} onChange={(event) => {
-                onChange({ ...draft, nassauSides: (draft.nassauSides ?? []).map((entry) => entry.id === side.id
-                  ? { ...entry, playerIds: entry.playerIds.map((playerId, position) => position === index ? event.target.value : playerId) } : entry) });
-              }}><option value="">Choose participant</option>
-                {groups.find((group) => group.number === draft.groupNumber)?.playerIds.map((playerId) =>
-                  <option key={playerId} value={playerId} disabled={playerId !== id && draft.nassauSides?.some((entry) => entry.playerIds.includes(playerId))}>
-                    {roster.find((entry) => entry.playerId === playerId)?.displayName ?? 'Golfer unavailable'}</option>)}
-              </select></label>)}
-            </fieldset>)}
+            <NassauSideSettings draft={draft} roster={roster} groups={groups} onChange={onChange} />
             {(draft.kind === 'match-play' ? [{ label: 'Match', index: 2 }]
               : ['Front', 'Back', 'Overall'].map((label, index) => ({ label, index }))).map(({ label, index }) => <label key={label}>{label} stake per side · $<input inputMode="decimal"
               value={draft.nassauStakes?.[index] ?? ''} onChange={(event) => { onChange({ ...draft,
@@ -605,10 +599,14 @@ export function GameSettings({
           sixes={games.filter((game) => game.kind === 'sixes')} sixesLinkSupported={sixesLinkedDotsSupported}
           onChange={(patch) => { onChange({ ...draft, ...patch }); }} />
       </fieldset>}
+      {scoredSides && <fieldset disabled={disabled} className="locked-stake-settings">
+        <legend>Sides</legend>
+        <NassauSideSettings draft={draft} roster={roster} groups={groups} onChange={onChange} />
+      </fieldset>}
       {matchLocked && !scoredDots && <LockedStakeSettings draft={draft} disabled={disabled} onChange={onChange} />}
       {scoredRules && <ScoredRuleSettings draft={draft} disabled={disabled} gameHandicapsSupported={gameHandicapsSupported}
         wolfHighLowSweepSupported={wolfHighLowSweepSupported} legacyWolfSweep={legacyWolfSweep} onChange={onChange} />}
-      {matchLocked && <p>{lockedGameNote(stakeEditable, scoredEditable && scoredSettingsSupported)}</p>}
+      {matchLocked && <p>{lockedGameNote(stakeEditable, scoredEditable && scoredSettingsSupported, scoredSides)}</p>}
       {draft.kind === 'churchy' && draft.churchieVersion === 2 && !churchieV2Supported
         && <p>Churchie edits are temporarily unavailable in this app version. Saved games are unchanged.</p>}
       {draft.kind === 'churchy' && draft.churchieVersion === 3 && !churchieV3Supported

@@ -1,5 +1,5 @@
 import type { NassauGameDefinition, PressMatchGameDefinition, MatchPlayGameDefinition, NassauHandicapInputs, NassauHoleRecord, NassauManualPress, NassauResults, NassauRoundContext } from '../domain/nassau.js';
-import { calculateNassauFromHandicaps, nassauConfigurationIssues, nassauMatchId } from '../domain/nassau.js';
+import { calculateNassauFromHandicaps, nassauConfigurationIssues, nassauMatchIds } from '../domain/nassau.js';
 import type { Scorecard } from '../domain/scoring.js';
 import { boundedText } from './catalog.js';
 import { isEventRevision, isRecord, isUuid } from './events.js';
@@ -28,7 +28,9 @@ export function isMatchPlayDefinition(value: unknown): value is MatchPlayGameDef
 export function isPressMatchDefinition(value: unknown): value is PressMatchGameDefinition {
   if (!isRecord(value) || !isGameHandicapSettings(value) || !keys(value, ['id', 'name', 'kind', 'version', 'basis', 'groupNumber', 'variant', 'sides', 'stakes', 'automaticPresses',
     ...(Object.hasOwn(value, 'handicapRule') ? ['handicapRule'] : []),
-    ...(Object.hasOwn(value, 'playOrder') ? ['playOrder'] : [])])
+    ...(Object.hasOwn(value, 'playOrder') ? ['playOrder'] : []),
+    ...(Object.hasOwn(value, 'sidesVersion') ? ['sidesVersion'] : [])])
+    || Object.hasOwn(value, 'sidesVersion') && !integer(value.sidesVersion, 1)
     || Object.hasOwn(value, 'playOrder') && (value.kind !== 'nassau' || value.playOrder !== 'shared-group-v1')
     || !isUuid(value.id) || !boundedText(value.name) || value.kind !== 'nassau' && value.kind !== 'match-play' || value.version !== 1
     || (value.basis !== 'gross' && value.basis !== 'net') || !integer(value.groupNumber, 1)
@@ -85,9 +87,7 @@ export function nassauDefinitionMatchesRound(game: PressMatchGameDefinition, rou
 export function nassauRecordsMatchGame(value: unknown, game: PressMatchGameDefinition): value is readonly NassauHoleRecord[] {
   if (!isPressMatchDefinition(game) || !Array.isArray(value) || !value.every(isNassauHoleRecord)) return false;
   const records: NassauHoleRecord[] = value;
-  const matches = game.variant === 'three-way'
-    ? [nassauMatchId(game.id, 0, 1), nassauMatchId(game.id, 0, 2), nassauMatchId(game.id, 1, 2)]
-    : [nassauMatchId(game.id, 0, 1)];
+  const matches = nassauMatchIds(game);
   const presses = records.flatMap((record) => record.presses);
   return new Set(records.map((record) => record.number)).size === records.length
     && new Set(presses.map((press) => press.id)).size === presses.length

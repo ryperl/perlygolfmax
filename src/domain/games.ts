@@ -308,6 +308,7 @@ export function sameGameDefinitions(left: readonly RoundGameDefinition[], right:
         && game.kind === other.kind && game.id === other.id && game.name === other.name
         && game.basis === other.basis && game.groupNumber === other.groupNumber && game.variant === other.variant
         && game.playOrder === other.playOrder
+        && game.sidesVersion === other.sidesVersion
         && game.automaticPresses === other.automaticPresses
         && game.stakes.frontMinor === other.stakes.frontMinor && game.stakes.backMinor === other.stakes.backMinor
         && game.stakes.overallMinor === other.stakes.overallMinor && game.sides.length === other.sides.length

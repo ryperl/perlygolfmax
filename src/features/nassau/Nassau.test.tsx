@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { NassauGameDefinition, MatchPlayGameDefinition, NassauHoleRecord } from '../../domain/nassau';
-import { calculateNassau } from '../../domain/nassau';
+import { calculateNassau, nassauMatchId } from '../../domain/nassau';
 import { strokeGameFixture, strokeGameId } from '../../domain/stroke-games.test-support';
 import { NassauHoleControls } from './NassauHoleControls';
 import { NassauResults } from './NassauResults';
@@ -168,5 +168,20 @@ describe('Nassau saved match UI', () => {
     view.rerender(<NassauResults game={game} result={stale} players={f.cards} />);
     expect(within(screen.getByRole('region', { name: 'Nassau planned settlement' })).getAllByText('Unavailable', { exact: true })).toHaveLength(3);
     expect(screen.getByText(/stale press declaration/)).toBeVisible();
+  });
+
+  it('lists hole decisions and presses saved for earlier sides as needing review, keeping the matchboard', () => {
+    const base = fixture();
+    const matchId = nassauMatchId(base.game.id, 0, 1);
+    const records: NassauHoleRecord[] = [{ number: 1, gameId: base.game.id, gameEtag: 'fictional-game-revision',
+      outcomes: [{ matchId, outcome: 'side-a' }], presses: [] }];
+    const changed = { ...base.game, sidesVersion: 1 };
+    const result = calculateNassau(changed, base.f.snapshot, base.cards, records);
+    render(<NassauResults game={changed} result={result} players={base.cards} />);
+    const board = screen.getByRole('region', { name: 'Fictional Nassau matchboard' });
+    expect(within(board).getByText(
+      'Needs review: 1 hole with a concession or halve saved for earlier sides. Kept on the cards, not counted.')).toBeVisible();
+    expect(within(board).queryByText(/stale press declaration/)).not.toBeInTheDocument();
+    expect(board).toHaveTextContent('Saved matches · in-progress');
   });
 });

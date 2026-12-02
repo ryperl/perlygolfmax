@@ -132,8 +132,10 @@ order and press settings. Their stakes stay editable and reprice played holes;
 manual press proofs are compared without stake values. Money games also keep
 specials, Sweep and handicap rules editable; the API advertises this with
 `scoredGameSettings` and older browsers that would still count a switched-off
-special's claims get 426 unless they send `gameSettings=1`. Deploy the API
-first, as usual. Identical definitions survive peer-game edits and committed
+special's claims get 426 unless they send `gameSettings=1`. Nassau and Match
+Play sides are editable after scoring too, advertised with `scoredGameSides`;
+older browsers get 426 for a round whose sides changed unless they send
+`gameSides=1`. Deploy the API first, as usual. Identical definitions survive peer-game edits and committed
 creation retries. Invalid unstarted match assignments block the first score
 until repaired. Stroke Play may be added to captured inputs without unlocking
 them. Overall Stableford still rejects all three non-Stableford kinds.

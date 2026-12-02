@@ -18,7 +18,8 @@ import { GameResults } from './GameResults';
 import { GameSettings } from './GameSettings';
 import { canDeleteGame, canManageAllRoundGames, canManageGame, canManageRoundGames } from './game-permissions';
 import { hasEditableHandicapAfterScoring } from '../../domain/game-money';
-import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported }
+import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported,
+  scoredGamesHint, scoredSidesSupported, withSavedSidesVersion }
   from './scored-game-settings';
 import { gamesAfterDeleting, linkedDotsGames } from './game-deletion';
 import { InternalSettlement } from '../dots';
@@ -182,19 +183,21 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       setMessage('Churchie disabled. Cancel editing and refresh; ordinary scores and other games remain available.');
       return;
     }
-    const game = buildGame(editor.draft, editor.roster.map((card) => card.playerId));
     const previousGame = editor.base.find((entry) => entry.id === editor.draft.id);
+    const scoredLocked = round.setupLocked || editingRound.setupLocked;
+    const built = buildGame(editor.draft, editor.roster.map((card) => card.playerId));
+    const game = built && withSavedSidesVersion(previousGame, built, scoredLocked);
     const lockedMoneyGame = editor.draft.kind === 'nassau' || editor.draft.kind === 'match-play'
       || editor.draft.kind === 'wolf' || editor.draft.kind === 'dots' || editor.draft.kind === 'nines'
       || editor.draft.kind === 'sixes';
     // After the first saved score, a money game may only change its stake, specials and handicap rule. A draft
     // that does not build (an invalid dollar amount, say) skips this check so the validation message below can explain it.
-    const scoredLocked = round.setupLocked || editingRound.setupLocked;
     const settingsSupported = scoredSettingsSupported(round, editingRound);
+    const sidesSupported = scoredSidesSupported(round, editingRound);
     const changeAllowed = game !== null && previousGame !== undefined
-      && allowedAfterScoring(previousGame, game, settingsSupported);
+      && allowedAfterScoring(previousGame, game, settingsSupported, sidesSupported);
     if (game !== null && scoredLocked && lockedMoneyGame && !changeAllowed) {
-      setMessage(lockedAfterScoringMessage(settingsSupported));
+      setMessage(lockedAfterScoringMessage(settingsSupported, sidesSupported));
       return;
     }
     const scoredProblem = game !== null && scoredLocked && previousGame !== undefined
@@ -535,9 +538,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       </div>)}
       {round.setupLocked && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play' || game.kind === 'wolf'
         || game.kind === 'dots' || game.kind === 'nines' || game.kind === 'sixes')
-        && <p className="game-hint">{round.scoredGameSettings === true
-          ? 'Golfers, sides and order are locked by saved scoring; stakes, specials and handicap rules can still change.'
-          : 'Setup locked by saved scoring; stakes can still change.'} Score entry retains hole declarations.</p>}
+        && <p className="game-hint">{scoredGamesHint(round)} Score entry retains hole declarations.</p>}
       {!editor && !archived && canManage && <button type="button" disabled={changesBlocked || games.length >= maximumGamesPerRound}
         onClick={() => { open(); }}>Add game</button>}
       {deletion && !working && <button type="button" onClick={() => {
@@ -586,6 +587,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           ballDropThreeNetSupported={round.ballDropThreeNet === true && editingRound.ballDropThreeNet === true}
           setupLocked={round.setupLocked || editingRound.setupLocked}
           scoredSettingsSupported={scoredSettingsSupported(round, editingRound)}
+          scoredSidesSupported={scoredSidesSupported(round, editingRound)}
           allowChurchieCreation={!editor.base.some((game) => game.id === editor.draft.id)}
           saveDisabled={editor.conflict || unsupportedSweep || unsupportedWolfOrder || unsupportedDotsRules} cancelDisabled={working} retry={editor.attempt !== null && !saving}
           onChange={change} onSave={() => { void save(); }} onCancel={() => {

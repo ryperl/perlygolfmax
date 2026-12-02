@@ -872,8 +872,8 @@ lock once saved. Timing is honor-system: an initial choice added after existing
 raw scores is permitted for recovery but visibly marked late by the server.
 
 Configure Nassau/Wolf before the round's first saved score; their definitions,
-order, sides and press settings then lock. Stakes stay editable after scoring
-(see below). Other games remain editable
+order and press settings then lock. Stakes, and Nassau and Match Play sides,
+stay editable after scoring (see below). Other games remain editable
 while these unchanged definitions are retained. Stale unstarted assignments
 must be repaired before the first score. Declarations share conditional,
 idempotent score/card/event/grant checks and immutable audit receipts. Legacy
@@ -885,11 +885,24 @@ back and overall, the Match Play stake, the Dots, earned Wolf, Nines and Sixes
 stake, and the Churchie rate per dot. So can its rules: which Dots and Churchie
 specials are on and their units, the Dots Sweep rule and High/Low handicap rule,
 the earned Wolf and Sixes High/Low Sweep, and the score basis and handicap rule of
-Nassau, Match Play, earned Wolf, Nines, Sixes and Churchie. Golfers, sides, partner
-order, rotation and playing group stay locked. Results are always derived from the
+Nassau, Match Play, earned Wolf, Nines, Sixes and Churchie. Nassau and Match Play
+sides can also be rearranged from the game's playing group; the format and group
+stay locked. Other games keep their golfers, partner order, rotation and playing
+group locked. Results are always derived from the
 saved setup, so a change applies to every hole already played. Manual presses keep
 their receipts and inherit the new stake; a Nassau or Match Play game with a manual
-press keeps its score basis and handicap rule, since the press was proved under it.
+press on its current sides keeps its score basis and handicap rule, since the press
+was proved under it.
+
+When Nassau or Match Play sides change, every played hole is recalculated with the
+new sides. Concessions, halves and manual presses saved for the earlier sides stay
+on the cards untouched, are no longer counted, and the matchboard lists them as
+needing review; the rest of the game stays available. Each change of sides raises
+the game's `sidesVersion`, which gives its matches new IDs, so old decisions are
+never reused. Renaming a team does not. Older browsers ask without `gameSides=1`;
+they get 426 `GAME_SIDES_CLIENT_UPDATE_REQUIRED` before any score, game, KP or
+purse write, and on reads, for a round whose sides changed, and they cannot change
+sides themselves. The UI offers it only when the API advertises `scoredGameSides`.
 
 A special switched off mid-round disappears from every played hole and totals
 recalculate. Saved claims stay on the cards untouched, so switching it back on
