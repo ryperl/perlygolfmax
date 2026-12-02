@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { WolfGameDefinition, WolfHoleRecord } from '../../../src/domain/wolf.js';
 import type { RoundScores } from '../../../src/domain/scoring.js';
 import { scoringFixture } from '../../test/scoring-fixtures.js';
 import { publicFixture } from '../public-access/test-support.js';
+import { testerFixture } from '../test-access/test-support.js';
 import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event } from '../../test/fixtures.js';
 import { runWithWolfOrderChangesSupport } from '../game-negotiation.js';
@@ -171,7 +173,27 @@ describe('earned Wolf order changed after scoring', () => {
     await expect(runWithWolfOrderChangesSupport(false, () => f.scores.write(creator, event.id, f.roundId, peer, 2,
       { kind: 'strokes', strokes: 5 }, cardEtag(emptied.round, peer), identifier(39463))))
       .rejects.toMatchObject({ status: 426, code: 'WOLF_ORDER_CHANGES_CLIENT_UPDATE_REQUIRED' });
+    // A staged game save is refused before its first part is stored, too.
+    const bytes = Buffer.from(JSON.stringify({ games: [] }));
+    const upload = { id: identifier(39464), bytes: bytes.length, parts: 1, sha256: createHash('sha256').update(bytes).digest('hex') };
+    await expect(runWithWolfOrderChangesSupport(false, () => f.scores.receiveGames(creator, event.id, f.roundId,
+      { privateUpload: { ...upload, index: 0, content: bytes.toString('base64') } }, gamesEtag(emptied.round), identifier(39465))))
+      .rejects.toMatchObject({ status: 426, code: 'WOLF_ORDER_CHANGES_CLIENT_UPDATE_REQUIRED' });
     expect(new Map(f.rows)).toEqual(before);
+  });
+
+  it('leaves legacy testers scoring raw strokes after the order changes, since they never see Wolf', async () => {
+    const f = await testerFixture();
+    const game = earnedWolf(f.input.playerIds.slice(0, 4));
+    await f.scores.saveGames(creator, event.id, f.roundId, [game], null, identifier(39480));
+    const anchor = f.input.playerIds[0] ?? '';
+    const scored = await f.scores.write(creator, event.id, f.roundId, anchor, 1, { kind: 'strokes', strokes: 4 }, null,
+      identifier(39481));
+    const changed = await runWithWolfOrderChangesSupport(true, () => f.scores.saveGames(creator, event.id, f.roundId, [swapped(game)],
+      gamesEtag(scored.round), identifier(39482)));
+    const tester = await runWithWolfOrderChangesSupport(false, () => f.scores.write(f.actor, event.id, f.roundId, f.playerId, 2,
+      { kind: 'strokes', strokes: 4 }, cardEtag(changed.round, f.playerId), identifier(39483)));
+    expect(tester.change.after).toEqual({ kind: 'strokes', strokes: 4 });
   });
 
   it('keeps the order with the organizer in an organizer-run event once scoring starts', async () => {

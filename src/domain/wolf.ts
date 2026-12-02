@@ -189,7 +189,18 @@ export function isEarlierOrderChoice(game: WolfGameDefinition, round: Pick<WolfR
   if (record.choice.mode === 'order') return false;
   const version = record.choice.orderVersion ?? 0;
   if (version >= wolfOrderVersion(game)) return false;
+  if (isComebackHole(game, round, record.number)) return false;
   return wolfForHole(game, round, record.number, records, version) !== wolfForHole(game, round, record.number, records);
+}
+
+/** True for the final two holes of earned Wolf's actual playing circuit, where the saved comeback Wolf plays. */
+function isComebackHole(game: WolfGameDefinition, round: Pick<WolfRoundInput, 'layout' | 'groups'>, number: number): boolean {
+  if (game.version !== 2) return false;
+  const layout = [...round.layout].sort((a, b) => a.number - b.number);
+  const group = round.groups.find((entry) => entry.number === game.groupNumber);
+  const start = layout.findIndex((hole) => hole.number === groupStartingHole(group, layout));
+  const circuit = start < 0 ? layout : [...layout.slice(start), ...layout.slice(0, start)];
+  return circuit.slice(-2).some((hole) => hole.number === number);
 }
 
 /** True when two versions of a Wolf game list the same golfers in a different order. */

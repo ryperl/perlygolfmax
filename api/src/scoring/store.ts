@@ -158,7 +158,7 @@ function overallStablefordBinding(competition: OverallCompetition | undefined, r
 }
 
 /** Game kinds a legacy tester link never sees, so their negotiation never blocks a tester's raw score. */
-const testerHiddenKinds: readonly string[] = ['nines', 'sixes', 'dots', 'nassau', 'match-play'];
+const testerHiddenKinds: readonly string[] = ['nines', 'sixes', 'dots', 'nassau', 'match-play', 'wolf'];
 
 /**
  * True when a Wolf declaration is made under the game's current order: a choice carries the current order
@@ -854,7 +854,9 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       requireGameSupport(current?.games ?? []);
       requireDotsHighLow(current?.games ?? [], dotsHighLow);
     }
-    if ((!clientSupportsNassauStakes() || !clientSupportsGameSettings() || !clientSupportsGameRemoval()) && head) {
+    // A deleted Wolf game can leave versioned choices on the cards, so a client without changed Wolf orders is scanned too.
+    if ((!clientSupportsNassauStakes() || !clientSupportsGameSettings() || !clientSupportsGameRemoval()
+      || !clientSupportsWolfOrderChanges()) && head) {
       const proposed = isRecord(body) && isRoundGameDefinitions(body.games) ? body.games : [];
       await this.requireScoredEditSupport(eventId, await this.snapshot(identity, eventId, roundId), undefined, proposed);
     }
@@ -926,8 +928,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     requireWolfOrders((state.games?.games ?? []).filter((game) => !state.testerLink || game.kind !== 'wolf'), wolfOrders);
     requireWolfOrdersInValue(score, wolfOrders);
     requireDotsRulesV3((state.games?.games ?? []).filter((game) => !state.testerLink || game.kind !== 'dots'), dotsRulesV3);
-    // Legacy tester links never see Nines, Sixes, Dots (including Dots linked to Nines), Nassau or Match Play,
-    // so their raw score writes stay available, also after Nassau sides change.
+    // Legacy tester links never see Nines, Sixes, Dots (including Dots linked to Nines), Nassau, Match Play or
+    // Wolf, so their raw score writes stay available, also after Nassau sides or a Wolf order change.
     requireGameSupport((state.games?.games ?? []).filter((game) =>
       !state.testerLink || !testerHiddenKinds.includes(game.kind ?? 'stableford')));
     requireDotsHighLow((state.games?.games ?? []).filter((game) => !state.testerLink || game.kind !== 'dots'), dotsHighLow);
