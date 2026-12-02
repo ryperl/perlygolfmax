@@ -67,6 +67,8 @@ paths:
   penalty.
 - In a legacy setup request, an undefined competition keeps saved settings and
   explicit `null` disables it.
+- Deleting a round's selected Stableford game drops that round's binding in
+  the same game save; the round then counts as not configured.
 - Admitted active-event viewers may read it. Reads stay bounded, quota-charged
   per round and check consistent event and access revisions. Archives stay
   owner-only.

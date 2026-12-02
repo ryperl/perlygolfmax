@@ -139,7 +139,7 @@ export function createScoringHandler(resolveApi: () => ScoringApi, action: Scori
           if (received.kind === 'part') return response(200, { privateStaged: { id: received.id, index: received.index } });
           body = received.value;
         }
-        if (!isRecord(body) || Object.keys(body).length !== 1 || !isRoundGameDefinitions(body.games) || body.games.length === 0) {
+        if (!isRecord(body) || Object.keys(body).length !== 1 || !isRoundGameDefinitions(body.games)) {
           throw new ApiError(400, 'INVALID_GAME_SETUP');
         }
         const result = await api.scores.saveGames(identity, eventId, roundId, body.games, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);

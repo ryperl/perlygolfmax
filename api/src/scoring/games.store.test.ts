@@ -8,6 +8,7 @@ import { creator, event, member } from '../../test/fixtures.js';
 import { canonical } from '../catalog/entities.js';
 import { TableEventStore } from '../events/store.js';
 import { gameChangeKey, gameConfigurationKey } from './games.js';
+import { runWithGameRemovalSupport } from '../game-negotiation.js';
 
 function game(number = 700, basis: 'gross' | 'net' = 'gross', preset: 'standard' | 'modified' = 'standard'): StablefordGameDefinition {
   return { id: identifier(number), name: `Fictional ${basis} ${preset}`, preset, basis,
@@ -88,7 +89,7 @@ describe('saved round games and authoritative results', () => {
       || partition === 'catalog:players' && row.startsWith('player:'))).toBe(true);
   });
 
-  it('replays a lost committed response with the same request and rejects stale revisions or removal of configured games', async () => {
+  it('replays a lost committed response with the same request and rejects stale revisions', async () => {
     const f = await scoringFixture();
     f.submit.mockImplementationOnce((actions) => {
       f.apply(actions);
@@ -99,9 +100,11 @@ describe('saved round games and authoritative results', () => {
     expect(await f.scores.saveGames(creator, event.id, f.roundId, definitions, null, identifier(800))).toEqual(first);
     expect(f.submit).toHaveBeenCalledOnce();
     await expect(f.scores.saveGames(creator, event.id, f.roundId, definitions, null, identifier(801))).rejects.toMatchObject({ code: 'GAMES_CHANGED' });
-    await expect(f.scores.saveGames(creator, event.id, f.roundId, [game()], first.round.games?.configuration.etag ?? null, identifier(802)))
-      .rejects.toMatchObject({ code: 'GAME_REMOVAL_NOT_SUPPORTED' });
     expect(f.submit).toHaveBeenCalledOnce();
+    // Deleting a game is an ordinary conditional save; deletion itself is covered in game-removal.store.test.ts.
+    const deleted = await runWithGameRemovalSupport(true, () => f.scores.saveGames(creator, event.id, f.roundId, [game()],
+      first.round.games?.configuration.etag ?? null, identifier(802)));
+    expect(deleted.round.games?.configuration.games).toEqual([game()]);
   });
 
   it('requires authoritative ownership but not global catalog management, denies members and keeps archives read-only', async () => {

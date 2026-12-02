@@ -99,7 +99,7 @@ describe('owner gross scoring network contracts', () => {
       }
       expect(isRoundScores({ ...value, churchyEnabled: false })).toBe(false);
     });
-    it('rejects result-version drift, unconfigured declarations and cross-group score bindings', () => {
+    it('rejects result-version drift and cross-group score bindings, ignoring a deleted game’s declarations', () => {
       const value = churchieRound();
       const games = value.games;
       if (!games) throw new Error('Expected fictional Churchie games');
@@ -108,7 +108,8 @@ describe('owner gross scoring network contracts', () => {
       const { games: omitted, ...missingConfiguration } = value;
       expect(omitted).toBe(games);
       expect(isRoundScores(missingConfiguration)).toBe(false);
-      expect(isRoundScores(churchieRound((specials) => ({ ...specials, gameId: id(899) })))).toBe(false);
+      // Declarations of a game no longer configured were left by a deletion: stored, and ignored.
+      expect(isRoundScores(churchieRound((specials) => ({ ...specials, gameId: id(899) })))).toBe(true);
       expect(isRoundScores({ ...value, groups: [
         { number: 1, playerIds: value.cards.slice(0, 3).map((card) => card.playerId) },
         { number: 2, playerIds: value.cards.slice(3).map((card) => card.playerId) },

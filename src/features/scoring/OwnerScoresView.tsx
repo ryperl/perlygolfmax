@@ -18,7 +18,7 @@ import { GroupHoleEntry } from './GroupHoleEntry';
 import { ScoreActionIcon } from './ScoreActionIcon';
 import type { ScoreFeedbackState } from './ScoreSaveIndicator';
 import { SavedScorecards } from './SavedScorecards';
-import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole } from './entry-state';
+import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole, withoutDeletedGameRecords } from './entry-state';
 import type { HoleDraft } from './entry-state';
 import { planGroup, saveGroupEntries } from './save-group';
 import './scoring.css';
@@ -229,8 +229,9 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
   function review(playerId: string) {
     if (!round || !hole || busy || !canEditGroup || !writeIds.includes(playerId)) return;
     const key = entryKey(playerId, hole.number);
-    const local = currentDrafts.current.get(key);
-    if (!local || local.status !== 'conflict' || local.conflictAt === undefined || refreshVersion <= local.conflictAt) return;
+    const stored = currentDrafts.current.get(key);
+    if (!stored || stored.status !== 'conflict' || stored.conflictAt === undefined || refreshVersion <= stored.conflictAt) return;
+    const { draft: local, dropped } = withoutDeletedGameRecords(stored, round.games?.configuration.games ?? []);
     const currentCard = cardFor(round, playerId);
     const gameEtag = round.games?.configuration.etag;
     if ((local.nassau?.length || local.wolf?.length || local.dots?.length || local.sixes?.length) && (!gameEtag
@@ -245,8 +246,10 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       setNotice({ kind: 'attention', message: 'A staged game is no longer available. Use the saved value or discard its drafts before continuing.' });
       return;
     }
-    update(key, { text: (local.kp !== undefined || local.nassau !== undefined || local.wolf !== undefined || local.dots !== undefined
-      || local.sixes !== undefined) && !local.rawEdited
+    // Raw-score intent comes from the unpruned draft: a declaration-only draft adopts the refreshed strokes,
+    // even when the deleted game's declarations were all it held.
+    update(key, { text: (stored.kp !== undefined || stored.nassau !== undefined || stored.wolf !== undefined
+      || stored.dots !== undefined || stored.sixes !== undefined || stored.churchie !== undefined) && !stored.rawEdited
       ? scoreEntryText(savedHole(currentCard, hole.number)) : local.text,
       baseEtag: currentCard.etag, status: 'draft', mustWrite: true,
       ...(local.rawEdited ? { rawEdited: true } : {}),
@@ -258,7 +261,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       ...(local.sixes ? { sixes: local.sixes.map((record) => ({ ...record, gameEtag: gameEtag ?? record.gameEtag })) } : {}),
       ...(local.wolf ? { wolf: local.wolf.map((record) => ({ ...record,
         choice: { ...record.choice, gameEtag: gameEtag ?? record.choice.gameEtag } })) } : {}) });
-    setNotice(null);
+    setNotice(dropped ? { kind: 'attention',
+      message: 'Declarations for a deleted game were removed from this draft. Your other entries are kept.' } : null);
   }
   async function refreshSavedRound(): Promise<RoundScores | null> {
     const value = await refresh();

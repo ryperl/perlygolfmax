@@ -16,10 +16,11 @@ import { buildGame, defaultGameGroup, dotsDraftProblem, draftFromGame, newGameDr
   sixesDraftProblem, sixesGameName } from './game-draft';
 import { GameResults } from './GameResults';
 import { GameSettings } from './GameSettings';
-import { canManageAllRoundGames, canManageGame, canManageRoundGames } from './game-permissions';
+import { canDeleteGame, canManageAllRoundGames, canManageGame, canManageRoundGames } from './game-permissions';
 import { hasEditableHandicapAfterScoring } from '../../domain/game-money';
 import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported }
   from './scored-game-settings';
+import { gamesAfterDeleting, linkedDotsGames } from './game-deletion';
 import { InternalSettlement } from '../dots';
 import { gameDisplayName } from './game-presentation';
 import { dotsSpecialCatalog } from '../../domain/dots';
@@ -43,6 +44,11 @@ interface Attempt {
   readonly games: readonly RoundGameDefinition[];
   readonly etag: string | null;
   readonly id: string;
+}
+
+/** A delete that has been sent; a retry reuses it so the API sees one request. */
+interface Deletion extends Attempt {
+  readonly gameId: string;
 }
 
 interface Editor {
@@ -113,6 +119,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
   const [working, setWorking] = useState(false);
   // The attempt is recorded before its request goes out, so "Retry save" waits until that request has ended.
   const [saving, setSaving] = useState(false);
+  const [deletion, setDeletion] = useState<Deletion | null>(null);
   const inFlight = useRef(false);
   const dirtyCallback = useRef(onDirtyChange);
   const initiallyEditing = useRef(editor !== null);
@@ -121,6 +128,8 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
   const editingRound = editor?.latest ?? editor?.context ?? round;
   const canManage = canManageRoundGames(round) && (!editor?.latest || canManageRoundGames(editor.latest));
   const disabled = busy || working || archived || !canManage;
+  // A pending delete blocks every other game change until it is settled.
+  const changesBlocked = disabled || deletion !== null;
   const editorShown = editor !== null && canManage && (editor.draft.kind !== 'churchy' || round.churchyEnabled === true);
   const draftGame = editor ? buildGame(editor.draft, editor.roster.map((card) => card.playerId)) : null;
   const sweepDefinitions = [...(editor?.base ?? []), ...(draftGame ? [draftGame] : [])];
@@ -134,13 +143,21 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     && (!supportsDotsGameRules(round, game) || !supportsDotsGameRules(editingRound, game)));
 
   useEffect(() => { dirtyCallback.current = onDirtyChange; }, [onDirtyChange]);
+  const pendingGameSaved = deletion === null || games.some((game) => game.id === deletion.gameId);
+  useEffect(() => {
+    // A refresh showing the game gone settles the pending delete: retrying it would only conflict.
+    if (pendingGameSaved || working) return;
+    setDeletion(null);
+    setMessage('The game is no longer in the saved games.');
+    dirtyCallback.current(false);
+  }, [pendingGameSaved, working]);
   useEffect(() => {
     if (initiallyEditing.current) dirtyCallback.current(true);
     return () => { dirtyCallback.current(false); };
   }, []);
 
   function open(game?: RoundGameDefinition) {
-    if (disabled || editor || !game && games.length >= maximumGamesPerRound) return;
+    if (changesBlocked || editor || !game && games.length >= maximumGamesPerRound) return;
     if (game && !canManageGame(round, game)) return;
     if (game && !supportsRoundGame(round, game.kind ?? 'stableford')) return;
     if (game?.kind === 'churchy' && round.churchyEnabled !== true) return;
@@ -394,6 +411,51 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     }
   }
 
+  /** The delete request for this game: the unconfirmed one again on retry, or a new one. */
+  function deletionFor(game: RoundGameDefinition): Deletion {
+    if (deletion?.gameId === game.id) return deletion;
+    return { gameId: game.id, games: gamesAfterDeleting(games, game), etag: round.games?.configuration.etag ?? null,
+      id: crypto.randomUUID() };
+  }
+
+  /** Ends a pending delete: it was acknowledged, refused, reconciled by a refresh, or discarded. */
+  function settleDeletion(notice: string) {
+    setDeletion(null);
+    setMessage(notice);
+    onDirtyChange(false);
+  }
+
+  // An unconfirmed delete stays pending, keeping navigation blocked and its request ID for Retry,
+  // until it is acknowledged, refused, discarded, or a refresh shows the game is no longer saved.
+  async function deleteGame(game: RoundGameDefinition) {
+    if (disabled || editor || inFlight.current || !canDeleteGame(round, game)) return;
+    if (deletion && deletion.gameId !== game.id) return;
+    const attempt = deletionFor(game);
+    const name = gameDisplayName(game);
+    setDeletion(attempt);
+    setMessage(`Deleting ${name}…`);
+    inFlight.current = true;
+    setWorking(true);
+    onDirtyChange(true);
+    try {
+      const result = await onSave(attempt.games, attempt.etag, attempt.id);
+      if (!result || result.change.id !== attempt.id || !sameGameDefinitions(result.change.after, attempt.games)) {
+        setMessage(`Deleting ${name} is not confirmed. Retry, or discard it and refresh to see the saved games.`);
+        return;
+      }
+      settleDeletion(`${name} deleted.`);
+    } catch (error) {
+      if (error instanceof EventChangedError) {
+        settleDeletion('Game settings changed. Refresh, then delete again if you still want to.');
+      } else {
+        setMessage(error instanceof Error ? error.message : `Deleting ${name} failed. Retry when ready.`);
+      }
+    } finally {
+      inFlight.current = false;
+      setWorking(false);
+    }
+  }
+
   async function refresh() {
     if (!editor || disabled || inFlight.current) return;
     inFlight.current = true;
@@ -461,9 +523,14 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           holeNumbers={round.layout.map((hole) => hole.number)} players={round.cards}
           stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion} />}
         {canManage && (canManageAllRoundGames(round) || canManageGame(round, game)) && <button type="button"
-          disabled={disabled || editor !== null || !supportsRoundGame(round, game.kind ?? 'stableford') || !canManageGame(round, game)}
+          disabled={changesBlocked || editor !== null || !supportsRoundGame(round, game.kind ?? 'stableford')
+            || !canManageGame(round, game)}
           onClick={() => { open(game); }}>Edit {gameDisplayName(game)}{game.kind === 'churchy'
             && games.filter((entry) => entry.kind === 'churchy').length > 1 ? ` · Group ${String(game.groupNumber)}` : ''}</button>}
+        {canDeleteGame(round, game) && <DeleteGameButton game={game} games={games}
+          retry={deletion?.gameId === game.id && !working}
+          disabled={disabled || editor !== null || deletion !== null && deletion.gameId !== game.id}
+          onDelete={() => { void deleteGame(game); }} />}
         {!supportsRoundGame(round, game.kind ?? 'stableford') && <p>Editing this game is temporarily unavailable in this app version.</p>}
       </div>)}
       {round.setupLocked && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play' || game.kind === 'wolf'
@@ -471,8 +538,11 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         && <p className="game-hint">{round.scoredGameSettings === true
           ? 'Golfers, sides and order are locked by saved scoring; stakes, specials and handicap rules can still change.'
           : 'Setup locked by saved scoring; stakes can still change.'} Score entry retains hole declarations.</p>}
-      {!editor && !archived && canManage && <button type="button" disabled={disabled || games.length >= maximumGamesPerRound}
+      {!editor && !archived && canManage && <button type="button" disabled={changesBlocked || games.length >= maximumGamesPerRound}
         onClick={() => { open(); }}>Add game</button>}
+      {deletion && !working && <button type="button" onClick={() => {
+        settleDeletion('Delete discarded. Refresh to see whether it was saved.');
+      }}>Discard delete</button>}
       {games.length >= maximumGamesPerRound && <p>This round has reached the 16-game limit.</p>}
       {message && !editorShown && <p role="status" className="game-notice">{message}</p>}
       {editorShown && <>
@@ -528,4 +598,25 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         onClick={() => { setEditor(null); onDirtyChange(false); }}>Cancel unavailable Churchie edit</button>}
     </section>
   );
+}
+
+interface DeleteGameButtonProps {
+  readonly game: RoundGameDefinition;
+  readonly games: readonly RoundGameDefinition[];
+  readonly retry: boolean;
+  readonly disabled: boolean;
+  readonly onDelete: () => void;
+}
+
+/** One-step delete. A Dots game linked to this one goes with it, and the button says so. */
+function DeleteGameButton({ game, games, retry, disabled, onDelete }: DeleteGameButtonProps) {
+  const linked = linkedDotsGames(games, game);
+  const noteId = `delete-note-${game.id}`;
+  const label = retry ? `Retry delete ${gameDisplayName(game)}` : `Delete ${gameDisplayName(game)}`;
+  return <>
+    <button type="button" className="game-delete" disabled={disabled} onClick={onDelete}
+      aria-describedby={linked.length > 0 ? noteId : undefined}>{label}</button>
+    {linked.length > 0 && <p id={noteId} className="game-hint">
+      Also deletes {linked.map((entry) => gameDisplayName(entry)).join(', ')}.</p>}
+  </>;
 }

@@ -196,6 +196,24 @@ export class TableWorkspaceStore {
     return change;
   }
 
+  /**
+   * The workspace write, for the caller's game save transaction, that drops a round's overall
+   * Stableford binding because its game is being deleted. The round then counts as not configured in
+   * the overall standings until the organizer selects another game. The caller's conditional event
+   * update keeps the header and the games consistent.
+   */
+  async overallGameUnbinding(identity: ScoreActor, eventId: string, roundId: string): Promise<TransactionAction> {
+    const row = await optionalRow(this.table, eventId, 'workspace');
+    if (!row) throw new ApiError(503, 'INVALID_STORED_WORKSPACE');
+    const header = decode(await privateContent(this.table, eventId, 'workspace', row.content), isHeader);
+    const competition = header.overallCompetition;
+    if (competition?.kind !== 'stableford') throw new ApiError(409, 'EVENT_CHANGED');
+    const roundGames = competition.roundGames.filter((binding) => binding.roundId !== roundId);
+    const content = await stagePrivateContent(this.table, eventId, 'workspace', identity,
+      canonical({ ...header, overallCompetition: { ...competition, roundGames } }));
+    return ['update', { partitionKey: eventId, rowKey: 'workspace', content }, 'Merge', { etag: revision(row) }];
+  }
+
   private async load(summary: EventSummary, currentUnstartedIndices = true,
     chargeRound?: () => Promise<void>): Promise<EventWorkspace> {
     const header = await optionalRow(this.table, summary.id, 'workspace');

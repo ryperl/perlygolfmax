@@ -12,7 +12,7 @@ import { isRecord } from '../contracts/events';
 import { sameJsonValue } from '../contracts/round-context';
 import { createPrivateRequest, readPrivateValue, writePrivateValue } from './private-request';
 
-export const scoringRulesQuery = 'murphy=score-v1&paree=score-v1&stringRules=2&dotsCalls=score-v1&categorySweeps=1&churchyNames=1&sweepRules=2&dotCoexistence=2&gameHandicaps=1&gameCalculations=2&wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2&sixes=2&nassauStakes=1&gameSettings=1';
+export const scoringRulesQuery = 'murphy=score-v1&paree=score-v1&stringRules=2&dotsCalls=score-v1&categorySweeps=1&churchyNames=1&sweepRules=2&dotCoexistence=2&gameHandicaps=1&gameCalculations=2&wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2&sixes=2&nassauStakes=1&gameSettings=1&gameRemoval=1';
 
 function decodeRoundResult(value: unknown): unknown {
   return isRecord(value) ? { ...value, round: decodeRoundScores(value.round) } : value;
@@ -94,7 +94,8 @@ export function createScoresClient(apiUrl: string, getToken: () => Promise<strin
     },
     async saveGames(eventId, roundId, games, etag, requestId, signal) {
       const base = path(eventId, roundId);
-      if (!isRoundGameDefinitions(games) || games.length === 0 || !isUuid(requestId)
+      // An empty list deletes every saved game, so it needs the saved revision.
+      if (!isRoundGameDefinitions(games) || games.length === 0 && etag === null || !isUuid(requestId)
         || etag !== null && !isEventRevision(etag)) throw new Error('Check the game settings. Nothing was sent.');
       const value = decodeRoundResult(await writePrivateValue(gameRequest, `${base}/games?format=lean&${scoringRulesQuery}`, signal, {
         method: 'PUT', body: { games }, requestId, ...(etag === null ? { createOnly: true } : { etag }),

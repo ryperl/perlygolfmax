@@ -207,4 +207,38 @@ describe('separate Dots in the scoring workflow', () => {
     expect(store.read().cards.find((card) => card.playerId === first.playerId)?.holes.find((hole) => hole.number === 1)?.score)
       .toEqual({ kind: 'strokes', strokes: 3 });
   });
+
+  it('reviewing after the Dots game was deleted drops its declarations and adopts the refreshed strokes', async () => {
+    const f = dotsFixture();
+    const store = memoryScores(f.round);
+    const user = userEvent.setup();
+    render(<OwnerScoresView client={store.client} eventId={f.round.eventId} roundId={f.round.roundId} onSessionExpired={vi.fn()} />);
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+    const first = f.f.cards[0];
+    if (!first) throw new Error('Missing fictional golfer');
+    await user.click(screen.getByRole('button', { name: `Dots for ${first.displayName} · ${f.game.name}` }));
+    fireEvent.change(screen.getByLabelText(`Sandy count · ${first.displayName}`), { target: { value: '2' } });
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    vi.mocked(store.client.save).mockRejectedValueOnce(new EventChangedError('Fictional changed card'));
+    await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
+    await waitFor(() => { expect(screen.getByRole('button', { name: `Dots for ${first.displayName} · ${f.game.name}` })).toBeDisabled(); });
+    // Another scorer saves 3 strokes, then someone deletes the Dots game.
+    act(() => {
+      const current = store.read();
+      if (!current.games) throw new Error('Missing fictional games');
+      store.replace({ ...current,
+        games: { configuration: { ...current.games.configuration, etag: 'fictional-games-2', games: [] }, results: [] },
+        cards: current.cards.map((card) => card.playerId === first.playerId
+          ? { ...card, etag: 'fictional-refreshed-card', holes: card.holes.map((hole) => hole.number === 1
+            ? { ...hole, score: { kind: 'strokes', strokes: 3 } } : hole) } : card) });
+    });
+    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    const row = within(screen.getByRole('article', { name: `${first.displayName} scorecard` }));
+    await user.click(row.getByRole('button', { name: /Review my value/ }));
+    expect(row.getByRole('textbox')).toHaveValue('3');
+    expect(screen.getByText('Declarations for a deleted game were removed from this draft. Your other entries are kept.'))
+      .toBeVisible();
+  });
 });
+

@@ -157,6 +157,13 @@ Every area relies on these; area files do not repeat them.
 - Nothing finalizes a round or event.
 - Money is exact integer cents; users type dollars (`1`, `.50`). Amounts are
   planned pays and collects; the app never moves money.
+- Any saved game may be deleted, before or after scoring, in one step. Its
+  scorecard records stay stored and ignored. Linked Dots goes with its base
+  game, an overall Stableford binding is dropped in the same save, and a purse
+  prize from it stays saved as a missing source for repair. Deleting every game
+  saves an empty list that keeps its revision. Deleting, and rounds keeping a
+  deleted game's records or emptied by deletion, need `gameRemoval=1`; others
+  get 426 `GAME_REMOVAL_CLIENT_UPDATE_REQUIRED` before any write.
 
 ### Partner order receipts
 

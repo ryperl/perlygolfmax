@@ -3,7 +3,7 @@ import { EventChangedError } from '../../client/events';
 import type { HoleScore, RoundScores, ScoreChange } from '../../domain/scoring';
 import { sameHoleScore, preserveScoreExtras, supportsDotsSpecials, supportsIndividualDotsPlayerCount, supportsDotsGameRules } from '../../domain/scoring';
 import { scoreDeclarationIntent } from '../../domain/game-declarations';
-import { cardFor, conflictedDraft, entryKey, entryScore, savedHole } from './entry-state';
+import { cardFor, conflictedDraft, entryKey, entryScore, savedHole, withoutDeletedGameRecords } from './entry-state';
 import type { HoleDraft } from './entry-state';
 import { scoreAccessKey, writablePlayerIds } from './score-access';
 import { isHoleScore } from '../../contracts/scoring';
@@ -64,6 +64,19 @@ function unlessEmptyAndUnsaved(churchie: ChurchieSpecials | undefined, saved: Ho
   return isEmptyDotsRecord(churchie) ? undefined : churchie;
 }
 
+/**
+ * The draft without a deleted game's declarations. A retry must resend exactly what its request ID
+ * first carried, so a draft changed this way gets a new request: it either saves, or the card's
+ * revision check turns it into an ordinary conflict for review.
+ */
+function draftForCurrentGames(stored: HoleDraft, round: RoundScores): HoleDraft {
+  const { draft, dropped } = withoutDeletedGameRecords(stored, round.games?.configuration.games ?? []);
+  if (!dropped || draft.attempt === undefined) return draft;
+  const { attempt: replaced, ...rest } = draft;
+  void replaced;
+  return rest;
+}
+
 export interface GroupWrite {
   readonly playerId: string;
   readonly draft: HoleDraft;
@@ -86,7 +99,9 @@ export function planGroup(round: RoundScores, playerIds: readonly string[], hole
   for (const playerId of playerIds) {
     const card = cardFor(round, playerId);
     const saved = savedHole(card, holeNumber);
-    const draft = drafts.get(entryKey(playerId, holeNumber));
+    // A deleted game's declarations can no longer be saved; they must not block the rest of the group.
+    const stored = drafts.get(entryKey(playerId, holeNumber));
+    const draft = stored && draftForCurrentGames(stored, round);
     const draftChurchie = unlessEmptyAndUnsaved(draft?.churchie, saved);
     const draftDots = draft?.dots?.filter((record) => !emptyAndUnsaved(record, saved));
     if (draft?.churchieCounts && !validChurchieCounts(draft.churchieCounts)) { invalid.push(playerId); continue; }

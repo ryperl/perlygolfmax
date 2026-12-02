@@ -119,15 +119,17 @@ export function isRoundGameDefinitions(value: unknown): value is readonly RoundG
 export function isGameConfiguration(value: unknown): value is GameConfiguration {
   return isRecord(value) && keys(value, ['eventId', 'roundId', 'etag', 'games'])
     && isUuid(value.eventId) && isUuid(value.roundId) && isRoundGameDefinitions(value.games)
-    && (value.games.length === 0 ? value.etag === null : isEventRevision(value.etag));
+    && (value.etag === null ? value.games.length === 0 : isEventRevision(value.etag));
 }
 
 export function isGameChange(value: unknown): value is GameChange {
   return isRecord(value)
     && keys(value, ['id', 'eventId', 'roundId', 'expectedEtag', 'before', 'after', 'recordedAt', 'recordedBy'])
     && isUuid(value.id) && isUuid(value.eventId) && isUuid(value.roundId)
-    && isRoundGameDefinitions(value.before) && isRoundGameDefinitions(value.after) && value.after.length > 0
-    && (value.before.length === 0 ? value.expectedEtag === null : isEventRevision(value.expectedEtag))
+    && isRoundGameDefinitions(value.before) && isRoundGameDefinitions(value.after)
+    // Deleting every game saves an empty list, and a game added later builds on that saved revision.
+    && (value.before.length > 0 || value.after.length > 0)
+    && (value.expectedEtag === null ? value.before.length === 0 : isEventRevision(value.expectedEtag))
     && typeof value.recordedAt === 'string' && value.recordedAt.length <= 40
     && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value.recordedAt)
     && isDateOnly(value.recordedAt.slice(0, 10))

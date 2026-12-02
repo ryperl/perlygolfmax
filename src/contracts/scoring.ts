@@ -194,6 +194,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
     || value.ninesLinkedDots !== undefined && value.ninesLinkedDots !== true
     || value.sixesLinkedDots !== undefined && value.sixesLinkedDots !== true
     || value.ballDropThreeNet !== undefined && value.ballDropThreeNet !== true
+    || value.gameRemoval !== undefined && value.gameRemoval !== true
     || value.scoredGameSettings !== undefined && value.scoredGameSettings !== true
     || value.wolfOrderVersion !== undefined && value.wolfOrderVersion !== 1
     || value.wolfHighLowSweep !== undefined && value.wolfHighLowSweep !== true
@@ -391,14 +392,16 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
       handicap: entry.courseHandicap ?? entry.unavailableReason ?? null })) ?? [];
     for (const card of cards) for (const hole of card.holes) for (const record of hole.score.wolf ?? []) {
       const game = value.games.configuration.games.find((game) => game.id === record.choice.gameId);
+      // A deleted game's records stay stored on the card and are ignored.
+      if (!game) continue;
       if (record.order || record.choice.mode === 'order') {
-        if (game?.kind !== 'wolf' || !game.orderMode) return false;
+        if (game.kind !== 'wolf' || !game.orderMode) return false;
         const group = groups.find((group) => group.number === game.groupNumber);
         if (card.playerId !== group?.playerIds[0] || record.number !== hole.number
           || record.number !== groupStartingHole(group, layout)
           || !wolfOrder(game, { layout, groups }, card.holes.flatMap((hole) => hole.score.wolf ?? []))) return false;
       }
-      if (game?.kind === 'wolf' && game.orderMode) {
+      if (game.kind === 'wolf' && game.orderMode) {
         const group = groups.find((group) => group.number === game.groupNumber);
         const anchor = cardsById.get(group?.playerIds[0] ?? '');
         if (!anchor || card.playerId !== anchor.playerId || !wolfOrder(game, { layout, groups },
@@ -414,10 +417,12 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
         const extras = hole.score.churchy;
         if (!extras) continue;
         const game = value.games.configuration.games.find((entry) => entry.id === extras.gameId);
+        // A deleted game's records stay stored on the card and are ignored.
+        if (!game) continue;
         if (extras.version !== 2 && extras.version !== 3
-          && !(game?.kind === 'churchy' && game.version !== 1)) continue;
+          && !(game.kind === 'churchy' && game.version !== 1)) continue;
         // Claims for a switched-off special stay saved; only what the game counts must match it.
-        if (game?.kind !== 'churchy' || !churchieSpecialsMatchGame(countedChurchieSpecials(extras, game), game)
+        if (game.kind !== 'churchy' || !churchieSpecialsMatchGame(countedChurchieSpecials(extras, game), game)
           || !game.playerIds.includes(card.playerId)
           || extras.version === 3 && (game.version !== 3 || extras.number !== hole.number
             || groups.find((group) => group.number === game.groupNumber)?.playerIds[0] !== card.playerId)
@@ -494,14 +499,19 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
     || Array.isArray(value.internalSettlements) && value.internalSettlements.length === 0;
 }
 
-/** Every Sixes record names a Sixes game in this round and sits on that group's first golfer's card. */
+/**
+ * Every Sixes record for a saved game names a Sixes game and sits on that group's first golfer's card.
+ * Records for a deleted game are ignored.
+ */
 function sixesRecordsOnAnchorCards(cards: readonly Scorecard[], games: readonly RoundGameDefinition[],
   groups: readonly RoundGroup[]): boolean {
   for (const card of cards) {
     for (const hole of card.holes) {
       for (const record of hole.score.sixes ?? []) {
         const game = games.find((entry) => entry.id === record.gameId);
-        if (game?.kind !== 'sixes' || sixesAnchorPlayerId(game, groups) !== card.playerId) return false;
+        // A deleted game's records stay stored on the card and are ignored.
+        if (!game) continue;
+        if (game.kind !== 'sixes' || sixesAnchorPlayerId(game, groups) !== card.playerId) return false;
       }
     }
   }

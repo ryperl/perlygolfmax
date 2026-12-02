@@ -10,6 +10,7 @@ import { SavedScorecards } from './SavedScorecards';
 import { draftFromGame, buildGame } from '../games/game-draft';
 import { GameSettings } from '../games/GameSettings';
 import { createScoresClient } from '../../client/scoring';
+import { EventChangedError } from '../../client/events';
 import { useState } from 'react';
 import type { RoundGameDefinition } from '../../domain/games';
 import type { RoundScores } from '../../domain/scoring';
@@ -169,6 +170,38 @@ describe('Churchie workflow integration', () => {
     await act(async () => { pending.resolve(await original(...call)); });
     expect(await screen.findByRole('heading', { name: 'Hole 2' })).toBeVisible();
     expect(store.client.save).toHaveBeenCalledOnce();
+  });
+  it('reviewing a Churchie-only draft after its game was deleted adopts the refreshed strokes', async () => {
+    const f = churchieFixture();
+    const initial = f.round();
+    const store = memoryScores(initial);
+    render(<OwnerScoresView client={store.client} eventId={initial.eventId} roundId={initial.roundId} onSessionExpired={vi.fn()} />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+    await user.click(screen.getByRole('button', { name: 'Dots for Fictional golfer 1' }));
+    await user.click(within(screen.getByRole('dialog')).getByLabelText(/Murphy called/));
+    await user.click(screen.getByRole('button', { name: 'Return to score entry' }));
+    vi.mocked(store.client.save).mockRejectedValueOnce(new EventChangedError('Fictional changed card'));
+    await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
+    const first = initial.cards[0];
+    if (!first || !initial.games) throw new Error('Missing fictional golfer or games');
+    const games = initial.games;
+    // Another scorer saves 6 strokes, then someone deletes the Churchie game.
+    act(() => {
+      const current = store.read();
+      store.replace({ ...current,
+        games: { configuration: { ...games.configuration, etag: 'fictional-games-2',
+          games: games.configuration.games.filter((game) => game.id !== f.game.id) },
+        results: games.results.filter((result) => result.gameId !== f.game.id) },
+        cards: current.cards.map((card) => card.playerId === first.playerId
+          ? { ...card, etag: 'fictional-refreshed-card', holes: card.holes.map((hole) => hole.number === 1
+            ? { ...hole, score: { kind: 'strokes', strokes: 6 } } : hole) } : card) });
+    });
+    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    const row = within(screen.getByRole('article', { name: `${first.displayName} scorecard` }));
+    await user.click(row.getByRole('button', { name: /Review my value/ }));
+    expect(row.getByRole('textbox')).toHaveValue('6');
   });
   it.each([false, undefined])('hides every experimental surface for off/old capability %s while retaining known definitions and ordinary games', (enabled) => {
     const f = churchieFixture();

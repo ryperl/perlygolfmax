@@ -15,6 +15,7 @@ import { isGameWriteResult, isRoundScores } from '../../../src/contracts/scoring
 import { isQuickCourse, isQuickCourseVersion, isQuickPage, isQuickPlayerPage } from '../../../src/contracts/quick-round.js';
 import { stablefordPoints } from '../../../src/domain/stableford.js';
 import { TableQuickRoundStore } from './store.js';
+import { runWithGameRemovalSupport } from '../game-negotiation.js';
 import { createQuickRoundHandler } from './handlers.js';
 import type { QuickRoundAction } from './handlers.js';
 import { createPublicHandler } from '../public-access/handlers.js';
@@ -270,6 +271,23 @@ describe('public Quick round authority and persistence', () => {
     expect((await f.scores.saveGames(f.actor, f.id, f.roundId, games, null, identifier(8041))).change).toEqual(result.change);
     await expect(f.scores.saveGames(f.actor, f.id, f.roundId, games, null, identifier(8042))).rejects.toMatchObject({ code: 'GAMES_CHANGED' });
     expect([...f.rows.keys()].some((key) => key.startsWith(`${f.id}|member:`))).toBe(false);
+  });
+
+  it('lets Quick round scorers delete any game together, even after the first score', async () => {
+    const f = await fixture();
+    await f.quick.create(f.id, f.input);
+    const points = { id: identifier(8090), name: 'Fictional shared Stableford', basis: 'gross' as const,
+      preset: 'standard' as const, handicapAllowancePercent: 95, points: stablefordPoints('standard') };
+    const skins: RoundGameDefinition = { id: identifier(8091), name: 'Fictional Skins', kind: 'skins', version: 1,
+      basis: 'gross', carryovers: false };
+    const saved = await f.scores.saveGames(f.actor, f.id, f.roundId, [points, skins], null, identifier(8092));
+    await f.scores.write(f.actor, f.id, f.roundId, f.input.playerIds[0] ?? '', 1, { kind: 'strokes', strokes: 4 },
+      null, identifier(8093));
+    const deleted = await runWithGameRemovalSupport(true, () => f.scores.saveGames(f.actor, f.id, f.roundId, [points],
+      saved.round.games?.configuration.etag ?? null, identifier(8094)));
+    expect(deleted.round.games?.configuration.games).toEqual([points]);
+    expect(deleted.round.setupLocked).toBe(true);
+    expect(deleted.change.recordedBy).toEqual(f.actor);
   });
 
   it('accepts existing team/stroke/Churchie definitions through the shared engine and honors the Churchie kill switch', async () => {

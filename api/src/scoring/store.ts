@@ -1,12 +1,13 @@
 import type { TableClient, TransactionAction } from '@azure/data-tables';
 import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts } from '../../../src/domain/linked-dots.js';
 import type { DotHoleContext } from '../../../src/domain/dot-context.js';
-import { clientSupportsAllNegotiatedGames, clientSupportsGameSettings, clientSupportsNassauStakes, clientSupportsNines,
-  clientSupportsSixes, requireGameSettingsSupport, requireGameSupport } from '../game-negotiation.js';
+import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupportsGameSettings, clientSupportsNassauStakes,
+  clientSupportsNines, clientSupportsSixes, requireGameRemovalClient, requireGameSettingsSupport, requireGameSupport }
+  from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
 import type { ScoreActor } from '../../../src/domain/test-access.js';
-import type { EventWorkspace, RoundPlayerSnapshot, RoundSnapshot } from '../../../src/domain/setup.js';
+import type { EventWorkspace, OverallCompetition, RoundPlayerSnapshot, RoundSnapshot } from '../../../src/domain/setup.js';
 import type { GameWriteResult, HoleScore, RoundScores, Scorecard, ScoreChange, ScoreHistoryPage, ScoreWriteResult } from '../../../src/domain/scoring.js';
 import { createHash } from 'node:crypto';
 import { retainMurphyTargets } from './murphy-write.js';
@@ -133,6 +134,22 @@ function linkedDotsWriteContexts(game: DotsGameDefinition, games: readonly Round
   const sixes = linkedSixesGame(game, games, round.groups);
   if (sixes) return sixesDotsContexts(sixes, { layoutNumbers, groups: round.groups, cards });
   return results.find((result) => result.gameId === game.linkedGameId)?.wolf?.contexts ?? [];
+}
+
+/**
+ * The revision published with a round's games. Legacy testers whose filtered view is empty keep seeing
+ * none, as before. Everyone else sees the saved revision, even after every game was deleted, because
+ * the next save must build on it.
+ */
+function projectedGamesEtag(etag: string | null, visible: readonly RoundGameDefinition[], testerView: boolean): string | null {
+  if (testerView && visible.length === 0) return null;
+  return etag;
+}
+
+/** The game a round contributes to the overall Stableford competition, if one is selected. */
+function overallStablefordBinding(competition: OverallCompetition | undefined, roundId: string) {
+  if (competition?.kind !== 'stableford') return undefined;
+  return competition.roundGames.find((binding) => binding.roundId === roundId);
 }
 
 export class TableScoreStore {
@@ -280,11 +297,12 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   }
 
   /**
-   * Older browsers reject a round that a setting changed after scoring has made them read differently: a
-   * Nassau or Match Play press repriced by a stake change, or a saved claim for a special switched off.
-   * They are refused before anything is saved, not only on the reply. Clients sending `nassauStakes=1`
-   * and `gameSettings=1` skip the extra scorecard read, as do legacy testers (their projections omit match
-   * ledgers and Dots and Churchie declarations). The scorecards are read at most once.
+   * Older browsers reject a round that a later change has made them read differently: a Nassau or Match
+   * Play press repriced by a stake change, a saved claim for a special switched off, or scorecard records
+   * of a deleted game (or no games left at all). They are refused before anything is saved, not only on
+   * the reply. Clients sending `nassauStakes=1`, `gameSettings=1` and `gameRemoval=1` skip the extra
+   * scorecard read, as do legacy testers (their projections omit match ledgers and versioned declarations).
+   * The scorecards are read at most once.
    */
   private async requireScoredEditSupport(eventId: string,
     state: Awaited<ReturnType<TableScoreStore['snapshot']>>, cards?: readonly Scorecard[],
@@ -296,10 +314,14 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     // Legacy tester projections omit Dots and Churchie declarations, so their claims never reach a tester.
     const claimScan = !clientSupportsGameSettings() && !state.testerLink
       && games.some((game) => game.kind === 'dots' || game.kind === 'churchy' && game.version !== 1);
-    if (!pressScan && !claimScan) return;
+    // A deleted game's records, or a round with every game deleted. Tester projections omit versioned records.
+    const removalScan = !clientSupportsGameRemoval() && !state.testerLink;
+    if (!pressScan && !claimScan && !removalScan) return;
     const value = { games, cards: cards ?? await this.cards(eventId, state.round, state.lock) };
     if (pressScan) requireGameSupport(value);
     if (claimScan) requireGameSettingsSupport(value);
+    // The saved configuration goes in whole, so an emptied one (no games, a revision) is caught too.
+    if (removalScan) requireGameSupport({ ...value, saved: { etag: state.games?.etag ?? null, games: state.games?.games ?? [] } });
   }
 
   /**
@@ -433,6 +455,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         dotsManualSweep: true as const, wolfHighLowSweep: true as const, ninesLinkedDots: true as const,
         sixesLinkedDots: true as const,
         ballDropThreeNet: true as const,
+        gameRemoval: true as const,
         scoredGameSettings: true as const,
         dotsSpecialKinds: dotsSpecialCatalog.map((entry) => entry.kind),
         internalGamesSupported: true, pullyMurphyTargets: true as const } : {}),
@@ -464,7 +487,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         ? { overallHandicaps: publishedPlayingHandicaps(round, competition.handicapAllowancePercent) } : {}),
       lastUpdatedAt: timestamps.at(-1) ?? null,
       ...(games && visibleGames ? { games: { configuration: { ...games, games: visibleGames,
-        etag: visibleGames.length ? games.etag : null }, results: calculateGameResults(visibleGames, round, cards) } } : {}),
+        etag: projectedGamesEtag(games.etag, visibleGames, access.testerLink !== undefined) },
+        results: calculateGameResults(visibleGames, round, cards) } } : {}),
     };
     return visibleGames && projection.games && !access.testerLink
       ? { ...projection, internalSettlements: calculateInternalSettlements(visibleGames, projection.games.results, projection) }
@@ -559,12 +583,15 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
 
   async saveGames(identity: AccountIdentity | PublicScoreIdentity, eventId: string, roundId: string, games: readonly RoundGameDefinition[],
     expectedEtag: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchieNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true): Promise<GameWriteResult> {
-    if (!isUuid(requestId) || !isRoundGameDefinitions(games) || games.length === 0
+    // An empty list is only a deletion of every saved game, so it needs a saved revision.
+    if (!isUuid(requestId) || !isRoundGameDefinitions(games) || games.length === 0 && expectedEtag === null
       || expectedEtag !== null && !isEventRevision(expectedEtag)) throw new ApiError(400, 'INVALID_GAME_SETUP');
     if (Buffer.byteLength(JSON.stringify({ games }), 'utf8') > maximumPrivateWriteBytes) {
       throw new ApiError(413, 'REQUEST_TOO_LARGE');
     }
     const state = await this.snapshot(identity, eventId, roundId);
+    // The response guard sees only the final games, so an older client's deletion is refused here, before writing.
+    if (state.games?.games.some((saved) => !games.some((game) => game.id === saved.id))) requireGameRemovalClient();
     await this.requireCalculationWriter(identity, eventId, roundId, gameCalculations,
       [...state.games?.games ?? [], ...games]);
     requireStringRules([...state.games?.games ?? [], ...games], stringRules);
@@ -582,6 +609,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
     const replay = await this.replayGames(identity, eventId, roundId, games, expectedEtag, requestId);
     if (replay) return replay;
+    // An empty list deletes the saved games; with none saved there is nothing to delete or audit.
+    if (games.length === 0 && (state.games?.games.length ?? 0) === 0) throw new ApiError(400, 'INVALID_GAME_SETUP');
     for (const game of games) {
       const previous = state.games?.games.find((entry) => entry.id === game.id);
       const rule = 'handicapRule' in game ? game.handicapRule : undefined;
@@ -609,8 +638,9 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     const lockedKinds: readonly string[] = ['nassau', 'match-play', 'wolf', 'dots', 'nines', 'sixes'];
     const previousMatches = state.games?.games.filter((game) => lockedKinds.includes(game.kind ?? 'stableford')) ?? [];
     if (state.round.scoringStarted) {
-      const previousMatchKept = (previous: RoundGameDefinition) =>
-        games.some((game) => changeAllowedAfterScoring(previous, game));
+      // A deleted game is gone, not changed; a kept one may change only what stays editable after scoring.
+      const previousMatchKept = (previous: RoundGameDefinition) => !games.some((game) => game.id === previous.id)
+        || games.some((game) => changeAllowedAfterScoring(previous, game));
       const nextMatchAllowed = (game: RoundGameDefinition) => !lockedKinds.includes(game.kind ?? 'stableford')
         || previousMatches.some((previous) => changeAllowedAfterScoring(previous, game));
       if (!previousMatches.every(previousMatchKept) || !games.every(nextMatchAllowed)) {
@@ -633,6 +663,10 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     }
     const savedChurchie = state.games?.games.filter((game) => game.kind === 'churchy') ?? [];
     const nextChurchie = games.filter((game) => game.kind === 'churchy');
+    // A saved Churchie game may be deleted, but never resaved under its ID as another kind.
+    if (savedChurchie.some((previous) => games.some((game) => game.id === previous.id && game.kind !== 'churchy'))) {
+      throw new ApiError(400, 'CHURCHY_REQUIRES_NEW_GAME');
+    }
     if (!this.churchieEnabled() && !sameGameDefinitions(savedChurchie, nextChurchie)) {
       throw new ApiError(403, 'CHURCHY_DISABLED');
     }
@@ -656,12 +690,11 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       }
     }
-    if (savedChurchie.some((previous) => !games.some((game) => game.id === previous.id && game.kind === 'churchy'))) {
-      throw new ApiError(409, 'CHURCHY_REMOVAL_NOT_SUPPORTED');
-    }
-    const competition = state.workspace.overallCompetition;
-    if (competition?.kind === 'stableford' && competition.roundGames.some((binding) => binding.roundId === roundId
-      && !games.some((game) => game.id === binding.gameId && isStablefordGame(game)))) {
+    const overallBinding = overallStablefordBinding(state.workspace.overallCompetition, roundId);
+    // Deleting the selected game unbinds the round; converting it to another kind is still refused.
+    const overallGameDeleted = overallBinding !== undefined && !games.some((game) => game.id === overallBinding.gameId);
+    if (overallBinding && !overallGameDeleted
+      && !games.some((game) => game.id === overallBinding.gameId && isStablefordGame(game))) {
       throw new ApiError(400, 'INVALID_OVERALL_GAME');
     }
     // Unchanged stale peers must survive while their assignments are repaired one game at a time.
@@ -674,7 +707,6 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     }
     const before = state.games;
     if ((before?.etag ?? null) !== expectedEtag) throw new ApiError(409, 'GAMES_CHANGED');
-    if (before?.games.some((saved) => !games.some((game) => game.id === saved.id))) throw new ApiError(409, 'GAME_REMOVAL_NOT_SUPPORTED');
     const recordedAt = new Date().toISOString();
     const actor: GameChange['recordedBy'] = 'kind' in identity
       ? { kind: 'public-score', eventId: identity.eventId } : { tenantId: identity.tenantId, objectId: identity.objectId };
@@ -688,6 +720,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       content: await stagePrivateContent(this.table, eventId, gameConfigurationKey(roundId), identity, canonical(gameConfigurationContent(eventId, roundId, games))),
     };
     const changeContent = await stagePrivateContent(this.table, eventId, gameChangeKey(roundId, requestId), identity, canonical(change));
+    const unbinding = overallGameDeleted ? [await this.workspace.overallGameUnbinding(identity, eventId, roundId)] : [];
     try {
       await this.table.submitTransaction([
         ['update', { partitionKey: eventId, rowKey: 'event', gameRoundIds: canonical(configuredRounds) }, 'Merge', { etag: state.summary.etag }],
@@ -697,6 +730,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         ] satisfies TransactionAction] : []),
         expectedEtag === null ? ['create', entity] : ['update', entity, 'Replace', { etag: expectedEtag }],
         ['create', { partitionKey: eventId, rowKey: gameChangeKey(roundId, requestId), kind: 'game-change', roundId, content: changeContent }],
+        ...unbinding,
       ]);
     } catch (error) {
       const committed = await this.replayGames(identity, eventId, roundId, games, expectedEtag, requestId);
@@ -740,7 +774,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       requireGameSupport(current?.games ?? []);
       requireDotsHighLow(current?.games ?? [], dotsHighLow);
     }
-    if ((!clientSupportsNassauStakes() || !clientSupportsGameSettings()) && head) {
+    if ((!clientSupportsNassauStakes() || !clientSupportsGameSettings() || !clientSupportsGameRemoval()) && head) {
       const proposed = isRecord(body) && isRoundGameDefinitions(body.games) ? body.games : [];
       await this.requireScoredEditSupport(eventId, await this.snapshot(identity, eventId, roundId), undefined, proposed);
     }

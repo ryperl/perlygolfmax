@@ -597,8 +597,8 @@ Quick rounds retain their other supported public game management. Saves are
 online, conditional and idempotent, with
 before/after audit records. Active-event games can be added or adjusted on
 existing stroke cards; archived events remain read-only. Conflicts preserve
-the draft and require explicit refresh/review. Saved-game removal and a
-general administrative/history interface are not included. Technical budgets
+the draft and require explicit refresh/review. A general administrative/history
+interface is not included. Technical budgets
 are 16 games and 32 points rows. Ordinary game, whole-event setup and purse
 requests allow 12 KiB UTF-8; other ordinary writes retain their 4 KiB limit.
 Larger configurations use bounded immutable upload parts and conditional
@@ -695,9 +695,41 @@ Skins leaderboards omit golfers with zero awarded skins from standings and
 search/pages; pending and unavailable results remain explicit. This is display
 filtering only, not a change to awards or purse calculations.
 Overall Stableford selection accepts only Stableford games; remove a selected
-binding before converting that game to Ball Drop or Skins. Legacy Stableford
+binding before converting that game to Ball Drop or Skins. Deleting the selected
+game instead unbinds that round, which then counts as not configured. Legacy Stableford
 definitions/results remain readable without migration and retain their existing
 points tables and allowances.
+
+### Deleting a game
+
+Any game can be deleted from a round with one tap of **Delete**, before or
+after the first saved score, with no extra confirmation. Owners and Quick-round
+scorers may delete any game; public visitors in an organizer-run event may
+delete only the Dots, new Wolf or Churchie games they could set up, and only
+before scoring. The save is conditional and idempotent with the usual
+before/after game audit.
+
+- The deleted game's records on the scorecards (Nassau presses, Wolf choices
+  and orders, Dots declarations, Sixes orders, Churchie extras) stay stored and
+  are ignored. Raw cards and receipts are never rewritten.
+- A Dots game linked to Wolf, Nines, Sixes or 3s is deleted with its base game,
+  since it has no stake of its own. The button says so before the tap. Linked
+  Dots can also be deleted on its own.
+- Deleting the overall Stableford game for a round unbinds that round in the
+  same save.
+- A purse prize funded by the deleted game stays saved and shows as
+  unavailable (missing game) until the organizer chooses another source or
+  removes it. No money is moved.
+- Deleting the last game (or a base game and its linked Dots) saves an empty
+  list that keeps its revision, so a later game builds on it and is audited.
+- While a delete is unconfirmed it stays pending with **Retry delete** and
+  **Discard delete**; round switching and other game changes wait for it.
+- Older browsers ask without `gameRemoval=1`. They get 426
+  `GAME_REMOVAL_CLIENT_UPDATE_REQUIRED` before any score, game, KP or purse
+  write, and on reads, for a round whose cards keep a deleted game's records or
+  whose games were all deleted. They cannot delete a game themselves. Other
+  rounds read as before. The UI offers Delete only when the API advertises
+  `gameRemoval`.
 
 ### Nines
 

@@ -225,3 +225,30 @@ test('compact game cards keep golfers visible with shared scrolling and working 
     await server.close();
   }
 });
+
+test('delete controls for scored games stay reachable and fit narrow, enlarged layouts', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/#events');
+  await expect(page.getByRole('heading', { name: 'Events', exact: true })).toBeVisible();
+  const stylesheets = await page.locator('link[rel="stylesheet"]').evaluateAll((links) =>
+    links.map((link) => link.getAttribute('href')).filter((href): href is string => href !== null));
+  const noop = () => undefined;
+  // The fixture round is already scored; an API advertising deletion still offers it for every game.
+  const deletable = { ...round, gameRemoval: true };
+  const panel = await renderComponentFixture('/src/features/games/RoundGamesPanel.tsx', 'RoundGamesPanel', {
+    round: deletable, busy: false, onDirtyChange: noop, onSave: () => Promise.resolve(null),
+    onRefresh: () => Promise.resolve(deletable),
+  });
+  await page.setContent(`<html><head><meta name="viewport" content="width=device-width, initial-scale=1">${stylesheets.map((href) => `<link rel="stylesheet" href="${href}">`).join('')}</head>
+    <body><div class="app"><main><section class="owner-scores"><div>${panel}</div></section></main></div></body></html>`);
+  await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+  const names = round.games?.configuration.games.map((game) => game.name) ?? [];
+  expect(names.length).toBeGreaterThan(0);
+  for (const name of names) {
+    const button = page.getByRole('button', { name: `Delete ${name}`, exact: true });
+    await expect(button).toBeVisible();
+    await button.focus();
+    await expect(button).toBeFocused();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

@@ -62,6 +62,20 @@ function requireValidPointGameLinks(before: readonly RoundGameDefinition[], afte
   }
 }
 
+/**
+ * Deleting a Wolf, Nines or Sixes game also deletes the Dots game linked to it in the same save:
+ * linked Dots has no stake of its own and settles at its base game's stake, so it cannot stand alone.
+ */
+function requireLinkedDotsDeletedWithBase(before: readonly RoundGameDefinition[],
+  after: readonly RoundGameDefinition[]): void {
+  for (const game of after) {
+    if (game.kind !== 'dots' || game.mode !== 'linked') continue;
+    const baseWasSaved = before.some((entry) => entry.id === game.linkedGameId);
+    const baseKept = after.some((entry) => entry.id === game.linkedGameId);
+    if (baseWasSaved && !baseKept) throw new ApiError(400, 'INVALID_DOTS_LINK');
+  }
+}
+
 function sameGameList(before: readonly RoundGameDefinition[], after: readonly RoundGameDefinition[]): boolean {
   return before.length === after.length && before.every((game, index) => {
     const other = after[index];
@@ -125,6 +139,7 @@ export function validateInternalGameChanges(
   if (publicOnly && round.scoringStarted && !sameGameList(before, after)) {
     throw new ApiError(409, 'MATCH_SETUP_LOCKED');
   }
+  requireLinkedDotsDeletedWithBase(before, after);
   requireValidPointGameLinks(before, after, round);
   for (const groupNumber of affected) {
     const peers = after.filter((game) => (game.kind === 'dots' || game.kind === 'wolf' || game.kind === 'churchy')

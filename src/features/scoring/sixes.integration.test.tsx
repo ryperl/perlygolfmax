@@ -82,6 +82,41 @@ describe('Sixes in the scoring workflow', () => {
     expect(screen.getByText(/Saving the recovered order is marked late by the server/)).toBeVisible();
   });
 
+  it('saves the strokes of a draft whose staged order belongs to a game deleted since, without the order', () => {
+    const { ids, game, round } = fixture();
+    const anchor = ids[0] ?? '';
+    const deleted: RoundScores = { ...round, games: { configuration: { eventId: round.eventId, roundId: round.roundId,
+      etag: 'fictional-game-revision-2', games: [] }, results: [] } };
+    const cardEtag = round.cards.find((card) => card.playerId === anchor)?.etag ?? null;
+    const staged: HoleDraft = { text: '4', baseEtag: cardEtag, status: 'draft', rawEdited: true,
+      sixes: [{ number: 4, gameId: game.id, gameEtag: 'fictional-game-revision', order: { playerIds: ids } }] };
+    const plan = planGroup(deleted, [anchor], 4, new Map([[entryKey(anchor, 4), staged]]));
+    expect(plan.invalid).toEqual([]);
+    expect(plan.writes.map((write) => write.score)).toEqual([{ kind: 'strokes', strokes: 4 }]);
+    expect(plan.writes[0]?.draft.sixes).toBeUndefined();
+  });
+
+  it('retries a sent draft with a new request once a deleted game’s order is dropped from it', () => {
+    const { ids, game, round } = fixture();
+    const anchor = ids[0] ?? '';
+    const deleted: RoundScores = { ...round, games: { configuration: { eventId: round.eventId, roundId: round.roundId,
+      etag: 'fictional-game-revision-2', games: [] }, results: [] } };
+    const cardEtag = round.cards.find((card) => card.playerId === anchor)?.etag ?? null;
+    const order = { number: 4, gameId: game.id, gameEtag: 'fictional-game-revision', order: { playerIds: ids } };
+    const sent: HoleDraft = { text: '4', baseEtag: cardEtag, status: 'failed', rawEdited: true, mustWrite: true,
+      attempt: { id: 'fictional-first-request', etag: cardEtag, sent: true }, sixes: [order] };
+    const plan = planGroup(deleted, [anchor], 4, new Map([[entryKey(anchor, 4), sent]]));
+    // The first request carried the order; resending its ID without it would be refused as a different request.
+    expect(plan.writes[0]?.draft.attempt).toBeUndefined();
+    // If the first request did save, the card moved on, so the changed draft becomes a conflict for review.
+    const committed: RoundScores = { ...deleted, cards: deleted.cards.map((card) => card.playerId === anchor
+      ? { ...card, etag: 'fictional-card-after-first-request' } : card) };
+    expect(planGroup(committed, [anchor], 4, new Map([[entryKey(anchor, 4), sent]])).conflicts).toEqual([anchor]);
+    // A sent draft that loses nothing keeps its request ID for an exact retry.
+    const kept = planGroup(round, [anchor], 4, new Map([[entryKey(anchor, 4), sent]]));
+    expect(kept.writes[0]?.draft.attempt?.id).toBe('fictional-first-request');
+  });
+
   it('treats a staged order as a conflict when another scorer already saved a different one', () => {
     const { ids, game, round } = fixture();
     const anchor = ids[0] ?? '';

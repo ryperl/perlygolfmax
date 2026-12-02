@@ -84,7 +84,8 @@ An explicit product decision:
 - In ordinary active events, the public may set up Dots, new Wolf and enabled
   Churchie games before scoring, and nothing else.
 - Check old and new game scope, unchanged protected peers, actual saved groups,
-  version and setup locks.
+  version and setup locks. Deleting follows the same scope: only those games,
+  only before scoring. Quick-round scorers may delete any game at any time.
 - No legacy Wolf conversion, protected game-ID conversion, owner promotion,
   general setup, catalog, Ball Drop administration, purse or archive authority.
 - Old tester projections stay unchanged, without internal ledgers or
