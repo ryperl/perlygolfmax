@@ -55,6 +55,25 @@ describe('serialized group save protocol', () => {
     expect(record.players[0]?.counts.hogan).toBe(1);
   });
 
+  it('lets a switched-off special stay saved without blocking a score correction, but never adds one', () => {
+    const f = dotsFixture();
+    const [anchor, peer] = f.ids;
+    if (!anchor || !peer || !f.round.games) throw new Error('Missing fictional group');
+    // Hogan was claimed on hole 1, then switched off after scoring; only Other is counted now.
+    const game = { ...f.game, specials: [{ kind: 'other' as const, units: 1 }] };
+    const record: DotsHoleRecord = { gameId: game.id, gameEtag: f.round.games.configuration.etag ?? '',
+      number: 1, contests: [], players: [{ playerId: peer, counts: { hogan: 1 }, calls: [] }] };
+    const round: RoundScores = { ...f.round, dotsCoexistenceRulesVersion: 2,
+      games: { ...f.round.games, configuration: { ...f.round.games.configuration, games: [game] } },
+      cards: f.round.cards.map((card) => card.playerId === anchor ? { ...card, holes: card.holes.map((hole) =>
+        hole.number === 1 ? { ...hole, score: { ...hole.score, dots: [record] } } : hole) } : card) };
+    const corrected = new Map<string, HoleDraft>([[entryKey(peer, 1), editedDraft('5', cardFor(round, peer))]]);
+    expect(planGroup(round, f.ids, 1, corrected).invalid).toEqual([]);
+    const added = new Map<string, HoleDraft>([[entryKey(anchor, 1), { ...editedDraft('4', cardFor(round, anchor)),
+      dots: [{ ...record, players: [{ playerId: peer, counts: { hogan: 2 }, calls: [] }] }] }]]);
+    expect(planGroup(round, f.ids, 1, added).invalid).toEqual([anchor]);
+  });
+
   it('checks changed category selections against their same-source Seve while allowing Blue Plate/Gorilla and historical unrelated peers', () => {
     const f = dotsFixture();
     const [anchor, peer] = f.ids;

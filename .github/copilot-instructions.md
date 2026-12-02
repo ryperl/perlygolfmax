@@ -143,8 +143,9 @@ Every area relies on these; area files do not repeat them.
 - Scoring is online-only. Do not infer admission, offline durability, team
   rules or permission to unlock scored rounds.
 - The first saved score captures the round inputs and locks setup. Score, audit
-  and grant checks stay atomic. Money games keep only their stake editable; see
-  `src/domain/game-money.ts`.
+  and grant checks stay atomic. Money games keep their stake, specials, Sweep
+  and handicap rules editable; golfers, sides, order and group stay locked. See
+  `changeAllowedAfterScoring` in `src/domain/game-money.ts`.
 - Results come from acknowledged saved scores, never drafts or optimistic local
   totals.
 - Keep pending, unavailable and zero distinct. Keep unplayed, pickup, DNF and

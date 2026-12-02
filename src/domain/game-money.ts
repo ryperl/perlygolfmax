@@ -1,12 +1,15 @@
 import type { RoundGameDefinition } from './games.js';
+import type { DotsGameDefinition } from './dots.js';
+import type { GameHandicapRule } from './game-handicaps.js';
 import { sameGameDefinitions } from './games.js';
 
 /**
- * Money settings that may change after a round's first saved score.
+ * Settings of a money game that may change after a round's first saved score.
  *
- * Payouts are always recalculated from the saved game setup, so changing a stake or a rate per dot
- * simply reprices every hole already played. Everything else about a money game (golfers, sides,
- * order, specials, handicap rules) stays locked once scoring starts.
+ * Results are always recalculated from the saved game setup, so a new stake, rate per dot, handicap
+ * rule or set of specials simply applies to every hole already played. A special switched off keeps its
+ * saved claims on the cards; they are not counted until it is switched back on. Golfers, sides, partner
+ * order, rotation and playing group stay locked once scoring starts.
  */
 
 /** True when the game has its own money setting that can still be changed after scoring starts. */
@@ -26,6 +29,30 @@ export function hasEditableMoney(game: RoundGameDefinition): boolean {
     default:
       return false;
   }
+}
+
+/** True when the game's score basis and net handicap rule can still be changed after scoring starts. */
+export function hasEditableHandicapAfterScoring(game: RoundGameDefinition): boolean {
+  switch (game.kind) {
+    case 'nassau':
+    case 'match-play':
+    case 'nines':
+    case 'sixes':
+    case 'churchy':
+      return true;
+    case 'wolf':
+      return game.version === 2;
+    default:
+      return false;
+  }
+}
+
+/**
+ * True when anything about the game can still be changed after scoring starts: its money, its specials
+ * and Sweep rules, or its handicap rule. Legacy Wolf is the only money-game kind with none of these.
+ */
+export function hasEditableSettingsAfterScoring(game: RoundGameDefinition): boolean {
+  return hasEditableMoney(game) || hasEditableHandicapAfterScoring(game) || game.kind === 'dots';
 }
 
 /** Returns `game` with its money settings copied from `source`, when both are the same kind of game. */
@@ -54,8 +81,49 @@ export function withMoneyFrom(game: RoundGameDefinition, source: RoundGameDefini
 }
 
 /**
- * `sameGameDefinitions` skips two scoring rules: Wolf's High/Low Sweep and the Dots Sweep rule.
- * Both change earned points, so a scored game must keep them exactly as saved.
+ * The same value every game of a kind gets for a setting that may change after scoring, so a comparison
+ * ignores that setting. Optional fields are given a value rather than removed, which keeps each game a
+ * complete definition of its own kind.
+ */
+const neutralHandicapRule: GameHandicapRule = 'full-course-v1';
+
+/** Returns `game` with its score basis and net handicap rule set to the same neutral values for every game. */
+function withNeutralHandicap(game: RoundGameDefinition): RoundGameDefinition {
+  if (!hasEditableHandicapAfterScoring(game)) return game;
+  // Churchie always plays net, so only its handicap rule can differ.
+  if (game.kind === 'churchy') return { ...game, handicapRule: neutralHandicapRule };
+  if (game.kind === 'nassau' || game.kind === 'match-play') return { ...game, basis: 'net', handicapRule: neutralHandicapRule };
+  if (game.kind === 'nines' || game.kind === 'sixes' || game.kind === 'wolf') {
+    return { ...game, basis: 'net', handicapRule: neutralHandicapRule };
+  }
+  return game;
+}
+
+/** Returns a Dots game with its High/Low handicap rule neutral; turning High/Low on or off stays a setup change. */
+function withNeutralDotsHighLow(game: DotsGameDefinition): DotsGameDefinition {
+  if (game.version === 3 && game.highLow) return { ...game, highLow: { version: 2 as const, handicapRule: neutralHandicapRule } };
+  if (game.version === 2 && game.highLow) return { ...game, highLow: { version: 1 as const, handicapRule: neutralHandicapRule } };
+  return game;
+}
+
+/** Returns `game` with its specials and Sweep rules set to the same neutral values for every game. */
+function withNeutralSpecials(game: RoundGameDefinition): RoundGameDefinition {
+  if (game.kind === 'dots') return { ...withNeutralDotsHighLow(game), specials: [], sweepRule: 'manual-v1' as const };
+  if (game.kind === 'churchy' && game.version === 2) return { ...game, enabledSpecials: [] };
+  if (game.kind === 'churchy' && game.version === 3) return { ...game, specials: [] };
+  if (game.kind === 'wolf' && game.version === 2) return { ...game, highLowSweep: true as const };
+  if (game.kind === 'sixes') return { ...game, highLowSweep: true };
+  return game;
+}
+
+/** The game with every setting that may change after scoring made neutral, leaving only what stays locked. */
+function lockedOnceScored(game: RoundGameDefinition): RoundGameDefinition {
+  return withNeutralSpecials(withNeutralHandicap(game));
+}
+
+/**
+ * `sameGameDefinitions` skips two scoring rules: Wolf's High/Low Sweep and the Dots Sweep rule. Both
+ * change earned points, so a comparison of whole definitions has to check them as well.
  */
 function sameSweepRules(previous: RoundGameDefinition, next: RoundGameDefinition): boolean {
   const previousWolfSweep = previous.kind === 'wolf' ? previous.highLowSweep === true : undefined;
@@ -65,10 +133,23 @@ function sameSweepRules(previous: RoundGameDefinition, next: RoundGameDefinition
   return previousWolfSweep === nextWolfSweep && previousDotsSweep === nextDotsSweep;
 }
 
+/** True when two definitions are the same game with the same settings, Sweep rules included. */
+export function identicalGameDefinitions(previous: RoundGameDefinition, next: RoundGameDefinition): boolean {
+  return sameGameDefinitions([next], [previous]) && sameSweepRules(previous, next);
+}
+
 /**
- * True when `next` is the same game as `previous` apart from its money settings (or identical).
- * Golfers, sides, order, specials, handicap and Sweep rules must all match.
+ * True when `next` may replace `previous` after scoring starts: it is the same game, and only settings
+ * allowed after scoring differ (money, specials and Sweep rules, score basis and handicap rule).
+ * Golfers, sides, partner order, rotation and playing group must all match.
  */
-export function changesOnlyMoney(previous: RoundGameDefinition, next: RoundGameDefinition): boolean {
-  return sameGameDefinitions([withMoneyFrom(next, previous)], [previous]) && sameSweepRules(previous, next);
+export function changeAllowedAfterScoring(previous: RoundGameDefinition, next: RoundGameDefinition): boolean {
+  return identicalGameDefinitions(lockedOnceScored(previous), lockedOnceScored(withMoneyFrom(next, previous)));
+}
+
+/** True when the score basis or net handicap rule differs between two versions of a game. */
+export function changesHandicap(previous: RoundGameDefinition, next: RoundGameDefinition): boolean {
+  const previousRule = 'handicapRule' in previous ? previous.handicapRule : undefined;
+  const nextRule = 'handicapRule' in next ? next.handicapRule : undefined;
+  return previous.basis !== next.basis || previousRule !== nextRule;
 }

@@ -23,7 +23,7 @@ import type { HoleDraft } from './entry-state';
 import { planGroup, saveGroupEntries } from './save-group';
 import './scoring.css';
 import type { ChurchieSpecials } from '../../domain/churchie';
-import { churchieSpecialsMatchGame } from '../../domain/churchie';
+import { churchieSpecialsMatchGame, countedChurchieSpecials } from '../../domain/churchie';
 import type { ChurchieCountTexts } from '../churchie';
 import { savedGrossProgress } from './saved-gross-progress';
 import type { KpEntry, KpSelection } from '../../domain/kp';
@@ -163,7 +163,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       && entry.groupNumber === group.number && entry.playerIds.includes(playerId));
     if (game?.kind !== 'churchy' || game.version !== 1 && !round.churchyRulesVersions?.includes(game.version)
       || (churchie.version === 3 ? game.version !== 3 || churchie.number !== hole.number
-        : !churchieSpecialsMatchGame(churchie, game))) return;
+        : !churchieSpecialsMatchGame(countedChurchieSpecials(churchie, game), game))) return;
     const card = cardFor(round, playerId);
     const key = entryKey(playerId, hole.number);
     const previous = currentDrafts.current.get(key);

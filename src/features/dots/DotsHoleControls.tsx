@@ -1,4 +1,4 @@
-import { dotsCoexistenceWriteIssues, dotsSpecialCatalog, isEmptyDotsDeclaration, sameDotsPlayerDeclaration } from '../../domain/dots';
+import { countedDotsRecord, dotsCoexistenceWriteIssues, dotsSpecialCatalog, isEmptyDotsDeclaration, sameDotsPlayerDeclaration } from '../../domain/dots';
 import { assassinLabelForContest } from '../../domain/dot-award-labels';
 import type { DotsContest, DotsGameDefinition, DotsHoleRecord, DotsPlayerDeclaration, DotsRotationContext, DotsSpecialKind } from '../../domain/dots';
 import type { DotHoleContext } from '../../domain/dot-context';
@@ -101,6 +101,8 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
   readonly coexistenceRules?: boolean;
 }) {
   const record = draft ?? saved ?? { number: holeNumber, gameId: game.id, gameEtag: etag, players: [], contests: [] };
+  // Switched-off claims stay in the emitted record, but only counted claims take part in conflict checks.
+  const counted = countedDotsRecord(record, game);
   const enabled = (kind: string) => game.specials.some((special) => special.kind === kind);
   const name = (id: string) => players.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable';
   const sides = game.mode === 'fixed' ? [game.partnerIds.slice(0, 2), game.partnerIds.slice(2)]
@@ -128,12 +130,12 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
   }
   function contestIssues(playerId: string, contest: DotsContest) {
     if (!coexistenceRules) return [];
-    const declaration = record.players.find((player) => player.playerId === playerId) ?? { playerId, counts: {}, calls: [] };
+    const declaration = counted.players.find((player) => player.playerId === playerId) ?? { playerId, counts: {}, calls: [] };
     return dotsCoexistenceWriteIssues(declaration, {
       score: playerScores?.find((player) => player.playerId === playerId)?.score,
       par: playerPars?.find((player) => player.playerId === playerId)?.par ?? par,
       categoryPar: par,
-      contests: [...record.contests.filter((entry) => entry.kind !== contest.kind), contest],
+      contests: [...counted.contests.filter((entry) => entry.kind !== contest.kind), contest],
     }).conflicts.filter((issue) => issue.kinds.includes(contest.kind));
   }
   return <fieldset disabled={disabled}><legend>{game.name} specials · Hole {holeNumber}</legend>
@@ -157,7 +159,7 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
         saved={saved?.players.find((entry) => entry.playerId === playerId)} onChange={changePlayer} specialLabels={specialLabels}
         allowMurphyPresses={allowMurphyPresses} scoreDerivedMurphy={scoreDerivedMurphy} scoreDerivedParee={scoreDerivedParee}
         scoreDerivedPullyMurphy={scoreDerivedPullyMurphy}
-        coexistenceRules={coexistenceRules} contests={record.contests} categoryPar={par}
+        coexistenceRules={coexistenceRules} contests={counted.contests} categoryPar={par}
         score={playerScores?.find((entry) => entry.playerId === playerId)?.score} />;
       return selectedPlayerId ? <div key={playerId}>{controls}</div>
         : <details key={playerId}><summary>{name(playerId)} · Specials and calls</summary>{controls}</details>;
@@ -189,7 +191,7 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
           .filter((id): id is string => id !== undefined).flatMap((id) => contestIssues(id, contest).map((issue) =>
             <p role="alert" key={`${id}:${issue.kinds.join(':')}`}>{name(id)}: {coexistenceMessage(issue, (kind) =>
               dotsSpecialCatalog.find((special) => special.kind === kind)?.label ?? kind)} Correct the conflicting claim or change this category selection.</p>))}
-        {coexistenceRules && (kind === 'kp' || kind === 'long-drive') && record.players.some((player) =>
+        {coexistenceRules && (kind === 'kp' || kind === 'long-drive') && counted.players.some((player) =>
           (player.counts.seve ?? 0) > 0 || kind === 'kp' && (player.counts.sandy ?? 0) > 0)
           && <small>{label} excludes a source golfer&apos;s {kind === 'kp' ? 'Seve or Sandy' : 'Seve'} on this hole. Teammates may earn separate awards.</small>}
       </div>;

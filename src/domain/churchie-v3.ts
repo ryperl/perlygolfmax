@@ -1,6 +1,6 @@
 import type { ChurchieGameDefinitionV3, ChurchieHoleReceipt, ChurchieLane, ChurchiePlayerInput, ChurchieSpecialsV3 } from './churchie.js';
 import { calculateChurchieInternalSettlement } from './churchie.js';
-import { calculateDots, dotsDeclarationIssues, dotsDefinitionMatchesRound, dotsRecordsMatchGame, dotsSpecialSavedName, sameDotsPlayerDeclaration } from './dots.js';
+import { calculateDots, countedDotsRecord, dotsDeclarationIssues, dotsDefinitionMatchesRound, dotsRecordsMatchGame, dotsSpecialSavedName, sameDotsPlayerDeclaration } from './dots.js';
 import type { DotsGameDefinition, DotsHoleRecord, DotsRotationContext } from './dots.js';
 import type { DotAward, DotRoundInput } from './dot-context.js';
 import type { GamePlayerResult, RoundGameResult } from './games.js';
@@ -77,7 +77,8 @@ export function calculateChurchieV3Results(game: ChurchieGameDefinitionV3, input
   groupValid: boolean, stringRulesVersion: 1 | 2 = 2): RoundGameResult {
   const round: DotRoundInput = { groups, cards, layout: defaultLayout, stringRulesVersion,
     playerLayouts: inputs.map((input) => ({ playerId: input.playerId, layout: input.layout })) };
-  const records = churchieV3Records(game, groups, cards);
+  // Claims for a switched-off special stay saved but are not counted.
+  const records = churchieV3Records(game, groups, cards).map((record) => countedDotsRecord(record, game));
   const rotation = churchieV3Context(game, round, records);
   const validRecords = churchieV3RecordsMatchGame(records, game, round, undefined, 'review');
   const selected = game.playerIds.map((id) => inputs.find((entry) => entry.playerId === id));

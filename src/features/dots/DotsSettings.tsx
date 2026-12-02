@@ -123,6 +123,10 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   readonly manualSweepSupported?: boolean;
   readonly highLowSupported?: boolean;
   readonly v3Supported?: boolean;
+  /**
+   * Saved scoring locks the golfers, mode, link, partners, first-team method and whether High/Low is
+   * played. Specials, Sweep rules, the High/Low handicap rule and the stake stay editable.
+   */
   readonly locked?: boolean;
   readonly handicaps?: readonly PlayerCourseHandicap[];
   readonly defaultStartingHole?: number | undefined;
@@ -158,7 +162,8 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
     <div className="dots-setup-fields">
     {!hidePlayingGroup && <DotsPlayingGroupSelect draft={draft} groups={groups} onChange={onChange}
       individualPlayerCounts={individualPlayerCounts} ninesLinkSupported={ninesLinkSupported} />}
-    <label>Dots mode<select value={mode === 'rotating' ? `rotating-${String(draft.dotsRotationHoles ?? 3)}` : mode} onChange={(event) => {
+    <label>Dots mode<select value={mode === 'rotating' ? `rotating-${String(draft.dotsRotationHoles ?? 3)}` : mode}
+      disabled={locked} onChange={(event) => {
       const patch = dotsModeChange(draft, event.target.value,
         { existing, smallGroup, ninesLink: ninesTrio, v2Supported, v3Supported, compatible });
       if (patch) onChange(patch);
@@ -199,7 +204,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       <label><input type="checkbox" checked={draft.dotsHighLow === true} disabled={locked || !netAvailable}
         onChange={(event) => { onChange({ dotsHighLow: event.target.checked }); }} />Net High/Low</label>
       {draft.dotsHighLow && <>
-        <label>High/Low net strokes<select value={rule} disabled={locked || !netAvailable}
+        <label>High/Low net strokes<select value={rule} disabled={!netAvailable}
           onChange={(event) => {
             const rule = event.target.value;
             if (rule === 'full-course-v1' || rule === 'group-low-v1') onChange({ dotsHighLowHandicapRule: rule });
@@ -230,7 +235,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
     {!v2Supported && <small>Rotating Dots is temporarily unavailable in this app version.</small>}
     <small>Changing mode clears incompatible specials.</small>
     {draft.dotsMode === 'linked' ? <>
-      <label>Linked game<select value={draft.linkedGameId ?? ''} onChange={(event) => {
+      <label>Linked game<select value={draft.linkedGameId ?? ''} disabled={locked} onChange={(event) => {
         const linkedGameId = event.target.value;
         if (nines.some((game) => game.id === linkedGameId)) {
           onChange({ linkedGameId, dotsSpecials: specials.filter((special) => compatible(special.kind, 'individual')) });
@@ -253,7 +258,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       {draft.stake?.trim() && Number(draft.stake) !== 0 && <button type="button" onClick={() => { onChange({ stake: '' }); }}>Clear planned rate for solo play</button>}
     </> : <>
       {draft.dotsMode === 'fixed' && (draft.dotsPlayers ?? []).map((id, index) => <label key={index}>
-        Team {index < 2 ? '1' : '2'} golfer {index % 2 + 1}<select value={id} onChange={(event) => {
+        Team {index < 2 ? '1' : '2'} golfer {index % 2 + 1}<select value={id} disabled={locked} onChange={(event) => {
           const ids = [...(draft.dotsPlayers ?? [])], other = ids.indexOf(event.target.value);
           if (other >= 0) { ids[other] = id; ids[index] = event.target.value; onChange({ dotsPlayers: ids }); }
         }}>{group?.playerIds.map((playerId) => <option key={playerId} value={playerId}>

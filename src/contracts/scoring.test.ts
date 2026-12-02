@@ -118,16 +118,21 @@ describe('owner gross scoring network contracts', () => {
         murphyPresses: 0, sandy: false, pully: false,
       })))).toBe(false);
     });
-    it('rejects disabled named declarations even when unavailable results match the raw cards', () => {
+    // A special switched off after scoring keeps its saved claims on the card; they are simply not counted.
+    it('accepts saved claims for a switched-off special only with results that leave them out', () => {
       const value = churchieRound((specials) => specials.version === 2 ? { ...specials, sticky: true } : specials);
       const games = value.games;
       const definition = games?.configuration.games[0];
       if (!games || definition?.kind !== 'churchy' || definition.version !== 2) throw new Error('Expected fictional v2 definition');
       const disabled = { ...definition, enabledSpecials: [] };
-      const results = [calculateChurchieResults(disabled, value.cards.map((card) => ({
+      const inputs = value.cards.map((card) => ({
         playerId: card.playerId, displayName: card.displayName, layout: value.layout, handicap: 0,
-      })), value.cards)];
-      expect(isRoundScores({ ...value, games: { configuration: { ...games.configuration, games: [disabled] }, results } })).toBe(false);
+      }));
+      const counted = [calculateChurchieResults(disabled, inputs, value.cards)];
+      const stillCountingSticky = [calculateChurchieResults(definition, inputs, value.cards)];
+      const configuration = { ...games.configuration, games: [disabled] };
+      expect(isRoundScores({ ...value, games: { configuration, results: counted } })).toBe(true);
+      expect(isRoundScores({ ...value, games: { configuration, results: stillCountingSticky } })).toBe(false);
       expect(isRoundScores(value)).toBe(true);
     });
   });
