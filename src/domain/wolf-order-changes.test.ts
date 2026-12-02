@@ -128,5 +128,8 @@ describe('earned Wolf order changed after scoring', () => {
     expect(result.comeback).toMatchObject({ status: 'saved', receipt: candidate });
     expect(result.holes.find((hole) => hole.number === 8)).toMatchObject({ wolfId: candidate.wolfId, mode: 'blind', status: 'tied' });
     expect(result.holes.find((hole) => hole.number === 8)?.earlierOrderChoice).toBeUndefined();
+    // Hole 9's rotation Wolf would change with the swap, but the comeback Wolf plays it, so its choice stays locked.
+    expect(isEarlierOrderChoice(swappedFirstTwo(f.game), f.round, prefix, blind(f.game, 9))).toBe(false);
+    expect(isEarlierOrderChoice(swappedFirstTwo(f.game), f.round, prefix, blind(f.game, 1))).toBe(true);
   });
 });

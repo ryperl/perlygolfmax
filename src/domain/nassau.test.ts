@@ -430,6 +430,11 @@ describe('Nassau presses and historical proofs', () => {
     expect(isSupersededNassauMatch(changed, nassauMatchId(f.game.id, 0, 1, 3))).toBe(false);
     expect(isSupersededNassauMatch(changed, nassauMatchId(strokeGameId(951), 0, 1))).toBe(false);
     expect(isSupersededNassauMatch(f.game, nassauMatchId(f.game.id, 0, 1))).toBe(false);
+    // Only side pairs this format ever played count; invented IDs never existed.
+    const singles = { ...fixture().game, sidesVersion: 1 };
+    expect(isSupersededNassauMatch(singles, nassauMatchId(singles.id, 0, 1))).toBe(true);
+    expect(isSupersededNassauMatch(singles, nassauMatchId(singles.id, 1, 0))).toBe(false);
+    expect(isSupersededNassauMatch(singles, nassauMatchId(singles.id, 9, 10))).toBe(false);
   });
 
   it('raises the sides version only when golfers move after scoring starts', () => {
@@ -490,10 +495,12 @@ describe('Nassau presses and historical proofs', () => {
   it('still fails closed for an unknown match ID alongside records kept for earlier sides', () => {
     const f = fixture();
     const changed = { ...f.game, sidesVersion: 1 };
-    const records: NassauHoleRecord[] = [{ number: 1, gameId: f.game.id, gameEtag: 'fictional-game-revision',
-      outcomes: [{ matchId: f.matchId, outcome: 'halved' }, { matchId: 'unknown-match', outcome: 'halved' }], presses: [] }];
-    const result = calculateNassau(changed, f.snapshot, f.cards, records);
-    expect(result.issues).toContainEqual({ code: 'unknown-match', number: 1 });
-    expect(result.status).toBe('unavailable');
+    for (const unknown of ['unknown-match', nassauMatchId(f.game.id, 1, 0)]) {
+      const records: NassauHoleRecord[] = [{ number: 1, gameId: f.game.id, gameEtag: 'fictional-game-revision',
+        outcomes: [{ matchId: f.matchId, outcome: 'halved' }, { matchId: unknown, outcome: 'halved' }], presses: [] }];
+      const result = calculateNassau(changed, f.snapshot, f.cards, records);
+      expect(result.issues).toContainEqual({ code: 'unknown-match', number: 1 });
+      expect(result.status).toBe('unavailable');
+    }
   });
 });

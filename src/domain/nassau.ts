@@ -213,20 +213,18 @@ export function nassauMatchIds(game: Pick<PressMatchGameDefinition, 'id' | 'vari
   return matchPairs(game).map(([a, b]) => nassauMatchId(game.id, a, b, game.sidesVersion));
 }
 
-/** The sides version a match ID was made for: 0 for the original sides, or null when it is not this game's. */
-function matchSidesVersion(gameId: string, matchId: string): number | null {
-  const pattern = /^match:\d+:\d+(?::sides:([1-9]\d*))?$/;
-  const prefix = `${gameId}:`;
-  if (!matchId.startsWith(prefix)) return null;
-  const found = pattern.exec(matchId.slice(prefix.length));
-  if (!found) return null;
-  return found[1] === undefined ? 0 : Number(found[1]);
-}
-
-/** True when a match ID belongs to this game's sides before they last changed. */
-export function isSupersededNassauMatch(game: Pick<PressMatchGameDefinition, 'id' | 'sidesVersion'>, matchId: string): boolean {
-  const version = matchSidesVersion(game.id, matchId);
-  return version !== null && version < (game.sidesVersion ?? 0);
+/**
+ * True when a match ID is one of this game's matches under an earlier sides version: the same side-index pairs
+ * for its format, which stays locked after scoring. Any other ID never existed, so it is not merely superseded.
+ */
+export function isSupersededNassauMatch(game: Pick<PressMatchGameDefinition, 'id' | 'variant' | 'sidesVersion'>,
+  matchId: string): boolean {
+  const current = game.sidesVersion ?? 0;
+  for (let version = 0; version < current; version += 1) {
+    const earlier = { id: game.id, variant: game.variant, ...(version > 0 ? { sidesVersion: version } : {}) };
+    if (nassauMatchIds(earlier).includes(matchId)) return true;
+  }
+  return false;
 }
 
 /** True when two versions of a game put the same golfers, in the same order, on the same sides. */

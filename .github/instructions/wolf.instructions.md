@@ -44,7 +44,9 @@ How Wolf scores is in `docs/game-rules.md` ("How each game scores").
 - Older browsers need `wolfOrderChanges=1` and the advertised `scoredWolfOrder`;
   others get 426 `WOLF_ORDER_CHANGES_CLIENT_UPDATE_REQUIRED` before any write
   (cards are scanned too, since a deleted game can leave such choices) and keep
-  409 `MATCH_SETUP_LOCKED` for an order change.
+  409 `MATCH_SETUP_LOCKED` for an order change. The staged game save scans
+  cards for them as well. Legacy testers never see Wolf, so their raw saves are
+  never refused for it.
 - Keep saved choices, server-marked late recovery and honest honor-system
   timing.
 
