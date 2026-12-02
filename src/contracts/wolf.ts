@@ -5,6 +5,7 @@ import type { Scorecard } from '../domain/scoring.js';
 import { boundedText } from './catalog.js';
 import { isEventRevision, isRecord, isUuid } from './events.js';
 import { sameJsonValue } from './round-context.js';
+import { isOrderHistory } from './order-history.js';
 
 function keys(value: Record<string, unknown>, required: readonly string[], optional: readonly string[] = []): boolean {
   return required.every((key) => Object.hasOwn(value, key))
@@ -17,19 +18,11 @@ const reasons = ['missing-handicap-index', 'uncaptured-handicap-index', 'invalid
   'missing-stroke-index', 'missing-score-data', 'invalid-wolf-group', 'invalid-wolf-choice', 'arithmetic-range',
   'missing-numeric-ball', 'invalid-stroke-score'];
 
-/** Earlier Wolf rotations: at least one, each the same four golfers as the game in some order. */
-function isEarlierOrders(value: unknown, playerIds: unknown): boolean {
-  if (!Array.isArray(value) || value.length === 0 || !Array.isArray(playerIds)) return false;
-  const golfers: unknown[] = playerIds;
-  return value.every((order: unknown) => Array.isArray(order) && order.length === 4 && new Set(order).size === 4
-    && order.every((id: unknown) => golfers.includes(id)));
-}
-
 export function isWolfDefinition(value: unknown): value is WolfGameDefinition {
   return isRecord(value) && keys(value, ['id', 'name', 'kind', 'version', 'basis', 'groupNumber', 'playerIds', 'allowPig',
     ...(value.version === 2 ? ['stakeMinor'] : [])],
   ['handicapRule', 'orderMode', ...(value.version === 2 ? ['highLowSweep', 'earlierOrders'] : [])])
-    && (value.earlierOrders === undefined || isEarlierOrders(value.earlierOrders, value.playerIds))
+    && (value.earlierOrders === undefined || isOrderHistory(value.earlierOrders, value.playerIds))
     && (value.orderMode === undefined || value.orderMode === 'first-tee-v1')
     && isGameHandicapSettings(value)
     && (!Object.hasOwn(value, 'highLowSweep') || value.highLowSweep === true)

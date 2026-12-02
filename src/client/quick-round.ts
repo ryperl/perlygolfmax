@@ -7,6 +7,7 @@ import { gameSettingsQuery } from '../contracts/game-settings-negotiation';
 import { gameRemovalQuery } from '../contracts/game-removal-negotiation';
 import { gameSidesQuery } from '../contracts/game-sides-negotiation';
 import { wolfOrderChangesQuery } from '../contracts/wolf-order-changes-negotiation';
+import { sixesOrderChangesQuery } from '../contracts/sixes-order-changes-negotiation';
 import { isCourseId, isVersionId } from '../contracts/catalog';
 import { isEventSetupInput, isEventWorkspace } from '../contracts/setup';
 import { isPublicPlayerInput, isQuickCourse, isQuickCourseVersion, isQuickPage, isQuickPlayer, isQuickPlayerPage } from '../contracts/quick-round';
@@ -54,7 +55,7 @@ export function createQuickRoundClient(apiUrl: string, send: typeof fetch = fetc
     if (!isUuid(requestId) || !isEventSetupInput(input) || input.rounds.length !== 1
       || input.overallCompetition !== undefined && input.overallCompetition !== null
       || etag !== null && !isEventRevision(etag)) throw new Error('Check the Quick round setup. Nothing was sent.');
-    const value = await writePrivateValue(request, `${eventId}${etag === null ? '' : '/workspace'}?${ninesQuery}&${ballDropQuery}&${sixesQuery}&${nassauStakesQuery}&${gameSettingsQuery}&${gameRemovalQuery}&${gameSidesQuery}&${wolfOrderChangesQuery}`, signal, {
+    const value = await writePrivateValue(request, `${eventId}${etag === null ? '' : '/workspace'}?${ninesQuery}&${ballDropQuery}&${sixesQuery}&${nassauStakesQuery}&${gameSettingsQuery}&${gameRemovalQuery}&${gameSidesQuery}&${wolfOrderChangesQuery}&${sixesOrderChangesQuery}`, signal, {
       method: 'PUT', body: input, requestId, ...(etag === null ? { createOnly: true } : { etag }),
     }, maximumEventSetupBytes);
     if (!isRecord(value) || value.eventId !== eventId || value.requestId !== requestId || !isEventRevision(value.workspaceEtag)) {

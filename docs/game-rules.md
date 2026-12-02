@@ -360,6 +360,11 @@ the saved comeback Wolf. A first-tee order must first be chosen on the tee; afte
 a change the rotation is the one saved in the game settings. Legacy Wolf stays
 locked.
 
+Sixes and 3s may change their P1–P4 order the same way. Every played hole is
+scored with the new teams from the same first hole; the rotation length and the
+first-teams method stay locked. Nothing per hole needs review, since teams are
+never stored on a hole. Nines has no sides or order to change.
+
 ## Protocol and legacy compatibility
 
 The API advertises `gameHandicapRules: 1` in round scores. Current score, game,

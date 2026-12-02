@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { HoleScore, Scorecard } from './scoring.js';
 import { calculateGameResults } from './stableford.js';
 import { strokeGameFixture, strokeGameId } from './stroke-games.test-support.js';
-import { calculateSixes, calculateSixesSettlement, sameSixesDefinition, sixesGroupMatches, sixesRotation } from './sixes.js';
+import { calculateSixes, calculateSixesSettlement, currentSixesOrder, sameSixesDefinition, sixesGroupMatches, sixesOrderProblem, sixesRotation,
+  withSixesOrder } from './sixes.js';
+import { changeAllowedAfterScoring, changesSixesOrder } from './game-money.js';
 import type { SixesGameDefinition, SixesHoleRecord } from './sixes.js';
 import { savedGameKindChangeAllowed } from './internal-game-management.js';
 
@@ -264,5 +266,54 @@ describe('Sixes setup checks', () => {
     expect(savedGameKindChangeAllowed('stableford', 'sixes')).toBe(false);
     expect(savedGameKindChangeAllowed('sixes', 'nines')).toBe(false);
     expect(savedGameKindChangeAllowed('sixes', 'sixes')).toBe(true);
+  });
+});
+
+describe('Sixes order changed after scoring', () => {
+  function round(f: ReturnType<typeof fixture>, cards: readonly Scorecard[]) {
+    return { layoutNumbers: f.snapshot.teeProfile.holes.map((hole) => hole.number), groups: f.snapshot.groups, cards };
+  }
+
+  it('scores every played hole with the new order, keeping the receipt and its first hole', () => {
+    const f = fixture(undefined, 3);
+    const cards = f.withOrder(f.onHole(f.blank, 3, [strokes(3), strokes(4), strokes(5), strokes(5)]), 3, f.ids);
+    // Tee flip 12/34 first: golfers a and b win both contests.
+    expect(f.hole(cards, 3).byGolfer).toEqual([2, 2, 0, 0]);
+    const changed = { ...f.game, playerIds: [f.a, f.c, f.b, f.d], earlierOrders: [f.ids] };
+    // Now a and c partner b and d: High ties at 5, and a's 3 wins Low for a and c.
+    const result = f.hole(cards, 3, changed);
+    expect(result.sides).toEqual([[f.a, f.c], [f.b, f.d]]);
+    expect(result.byGolfer).toEqual([1, 0, 1, 0]);
+    expect(f.result(cards, changed).sixes?.order).toEqual({ playerIds: [f.a, f.c, f.b, f.d] });
+    expect(f.result(cards, changed).sixes?.firstHole).toBe(3);
+    // The receipt itself is never rewritten.
+    expect(cards[0]?.holes.find((hole) => hole.number === 3)?.score.sixes?.[0]?.order.playerIds).toEqual(f.ids);
+  });
+
+  it('checks and stamps the order history the API receives', () => {
+    const f = fixture();
+    const cards = f.withOrder(f.onHole(f.blank, 1, [strokes(4), strokes(4), strokes(4), strokes(4)]), 1, [f.d, f.c, f.b, f.a]);
+    const scored = round(f, cards);
+    expect(currentSixesOrder(f.game, scored)).toEqual([f.d, f.c, f.b, f.a]);
+    const chosen = { ...f.game, playerIds: [f.a, f.c, f.b, f.d] };
+    const stamped = withSixesOrder(f.game, chosen, scored, true);
+    expect(stamped).toEqual({ ...chosen, earlierOrders: [[f.d, f.c, f.b, f.a]] });
+    expect(sixesOrderProblem(f.game, stamped, scored, true)).toBeNull();
+    // Picking the order chosen on the first hole again keeps the saved player order.
+    expect(withSixesOrder(f.game, { ...f.game, playerIds: [f.d, f.c, f.b, f.a] }, scored, true)).toEqual(f.game);
+    expect(sixesOrderProblem(f.game, chosen, scored, true)).toBe('invalid-order-history');
+    expect(sixesOrderProblem(f.game, stamped, round(f, f.blank), true)).toBe('order-pending');
+    expect(sameSixesDefinition(f.game, stamped)).toBe(false);
+  });
+
+  it('lets only the order change after scoring, never the foursome, rotation or first-teams method', () => {
+    const f = fixture();
+    const reordered = { ...f.game, playerIds: [f.b, f.a, f.c, f.d], earlierOrders: [f.ids] };
+    expect(changeAllowedAfterScoring(f.game, reordered)).toBe(true);
+    expect(changesSixesOrder(f.game, reordered)).toBe(true);
+    expect(changesSixesOrder(f.game, { ...f.game, stakeMinor: 100 })).toBe(false);
+    expect(changeAllowedAfterScoring(f.game, { ...reordered, rotationHoles: 3 as const })).toBe(false);
+    expect(changeAllowedAfterScoring(f.game, { ...reordered, orderMode: 'approach' as const })).toBe(false);
+    expect(changeAllowedAfterScoring(f.game, { ...reordered, playerIds: [f.a, f.b, f.c, strokeGameId(1699)] })).toBe(false);
   });
 });

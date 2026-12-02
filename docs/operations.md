@@ -137,10 +137,11 @@ Play sides are editable after scoring too, advertised with `scoredGameSides`;
 older browsers get 426 for a round whose sides changed unless they send
 `gameSides=1`. The earned Wolf order is editable too, advertised with
 `scoredWolfOrder`; older browsers get 426 for a round whose order changed unless
-they send `wolfOrderChanges=1`. Deploy the API first, as usual. Identical definitions survive peer-game edits and committed
-creation retries. Invalid unstarted match assignments block the first score
-until repaired. Stroke Play may be added to captured inputs without unlocking
-them. Overall Stableford still rejects all three non-Stableford kinds.
+they send `wolfOrderChanges=1`, and the same holds for the Sixes order
+(`scoredSixesOrder`, `sixesOrderChanges=1`). Deploy the API first, as usual.
+Identical definitions survive peer-game edits and committed creation retries.
+Invalid unstarted match assignments block the first score until repaired. Stroke
+Play may be added to captured inputs without unlocking them. Overall Stableford still rejects all three non-Stableford kinds.
 
 Group-level match declarations live on the saved playing group's first golfer's
 card, not Wolf P1. The server checks group/game revisions, card/event/input

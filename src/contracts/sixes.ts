@@ -10,6 +10,7 @@ import type { SixesGameDefinition, SixesHoleRecord } from '../domain/sixes.js';
 import { boundedText } from './catalog.js';
 import { isRecord, isUuid } from './events.js';
 import { sameJsonValue } from './round-context.js';
+import { isOrderHistory } from './order-history.js';
 
 /** Longest saved game configuration revision a receipt may carry. */
 const maximumGameEtagLength = 256;
@@ -33,7 +34,8 @@ export function isSixesDefinition(value: unknown): value is SixesGameDefinition 
   if (!isRecord(value) || value.kind !== 'sixes' || value.version !== 1) return false;
   const required = ['id', 'name', 'kind', 'version', 'basis', 'groupNumber', 'playerIds', 'rotationHoles', 'orderMode',
     'highLowSweep', 'stakeMinor'];
-  if (!hasExactKeys(value, required, ['handicapRule'])) return false;
+  if (!hasExactKeys(value, required, ['handicapRule', 'earlierOrders'])) return false;
+  if (Object.hasOwn(value, 'earlierOrders') && !isOrderHistory(value.earlierOrders, value.playerIds)) return false;
   if (!isUuid(value.id) || !boundedText(value.name)) return false;
   if (!wholeNumber(value.groupNumber) || value.groupNumber < 1) return false;
   if (!isFourDistinctGolfers(value.playerIds)) return false;

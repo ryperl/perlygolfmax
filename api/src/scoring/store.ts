@@ -3,7 +3,8 @@ import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts 
 import type { DotHoleContext } from '../../../src/domain/dot-context.js';
 import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupportsGameSettings, clientSupportsGameSides,
   clientSupportsNassauStakes, clientSupportsNines, clientSupportsSixes, requireGameRemovalClient, requireGameSettingsSupport,
-  requireGameSidesSupport, requireGameSupport, clientSupportsWolfOrderChanges, requireWolfOrderChangesSupport }
+  requireGameSidesSupport, requireGameSupport, clientSupportsWolfOrderChanges, requireWolfOrderChangesSupport,
+  clientSupportsSixesOrderChanges, requireSixesOrderChangesSupport }
   from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
@@ -15,7 +16,7 @@ import { retainMurphyTargets } from './murphy-write.js';
 import type { GameChange, GameConfiguration, RoundGameDefinition, RoundGameResult } from '../../../src/domain/games.js';
 import type { DotsGameDefinition } from '../../../src/domain/dots.js';
 import { gameTeamsMatchRoster, isStablefordGame, sameGameDefinitions, roundGameKinds } from '../../../src/domain/games.js';
-import { changeAllowedAfterScoring, changesEarnedWolfOrder, changesHandicap, changesMatchSides, hasEditableHandicapAfterScoring,
+import { changeAllowedAfterScoring, changesEarnedWolfOrder, changesSixesOrder, changesHandicap, changesMatchSides, hasEditableHandicapAfterScoring,
   identicalGameDefinitions } from '../../../src/domain/game-money.js';
 import { maximumPrivateWriteBytes } from '../../../src/contracts/private-values.js';
 import { calculateGameResults } from '../../../src/domain/stableford.js';
@@ -55,7 +56,10 @@ import { isEarlierOrderChoice, wolfForHole, wolfGroupMatchesRound, wolfOrder, wo
   from '../../../src/domain/wolf.js';
 import type { WolfGameDefinition, WolfHoleRecord } from '../../../src/domain/wolf.js';
 import { ninesGroupMatches } from '../../../src/domain/nines.js';
-import { sixesGroupMatches } from '../../../src/domain/sixes.js';
+import { sixesGroupMatches, sixesOrderProblem } from '../../../src/domain/sixes.js';
+import type { SixesGameDefinition } from '../../../src/domain/sixes.js';
+import { sameOrderHistory } from '../../../src/domain/order-history.js';
+import type { OrderChangeProblem } from '../../../src/domain/order-history.js';
 import { applySixesWrite } from './sixes-write.js';
 import { requireWolfOrders, requireWolfOrdersInValue } from '../../../src/contracts/wolf-orders.js';
 import { requireDotsHighLow, requireDotsHighLowInValue } from '../../../src/contracts/dots-high-low-rules.js';
@@ -169,6 +173,13 @@ function madeUnderCurrentOrder(game: WolfGameDefinition, record: WolfHoleRecord)
   if (version > 0 && (record.order !== undefined || record.choice.mode === 'order')) return false;
   if (record.choice.mode === 'order') return true;
   return (record.choice.orderVersion ?? 0) === version;
+}
+
+/** The API error code for an order problem of a Wolf or Sixes game. */
+function orderErrorCode(kind: 'wolf' | 'sixes', problem: OrderChangeProblem): string {
+  const game = kind === 'wolf' ? 'WOLF' : 'SIXES';
+  if (problem === 'order-pending') return `${game}_ORDER_PENDING`;
+  return `INVALID_${game}_ORDER_HISTORY`;
 }
 
 /**
@@ -345,6 +356,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     if (!state.testerLink) {
       requireGameSidesSupport(games);
       requireWolfOrderChangesSupport(games);
+      requireSixesOrderChangesSupport(games);
     }
     const pressScan = !clientSupportsNassauStakes() && !state.testerLink
       && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play');
@@ -383,33 +395,46 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   }
 
   /**
-   * Checks the order history of each earned Wolf game against its saved version (see `wolfOrderProblem`).
-   * A new order needs the rotation in use until now, which a first-tee game keeps on its scorecard, so
-   * scorecards are read only when the history changes.
+   * Checks the order history of each earned Wolf and Sixes game against its saved version (see
+   * `orderChangeProblem`). A new order needs the order in use until now, which a first-tee Wolf or Sixes game
+   * keeps on its scorecard, so scorecards are read only when a history changes.
    */
-  private async requireWolfOrderHistory(eventId: string,
+  private async requireOrderHistory(eventId: string,
     state: Awaited<ReturnType<TableScoreStore['snapshot']>>, games: readonly RoundGameDefinition[]): Promise<void> {
-    const scoringStarted = state.round.scoringStarted === true;
-    const changed: { readonly previous: WolfGameDefinition; readonly game: WolfGameDefinition }[] = [];
+    const changed: { readonly previous: WolfGameDefinition | SixesGameDefinition; readonly game: RoundGameDefinition }[] = [];
     for (const game of games) {
-      if (game.kind !== 'wolf') continue;
+      if (game.kind !== 'wolf' && game.kind !== 'sixes') continue;
       const previous = state.games?.games.find((entry) => entry.id === game.id);
-      if (previous?.kind !== 'wolf') {
-        if (game.earlierOrders !== undefined) throw new ApiError(400, 'INVALID_WOLF_ORDER_HISTORY');
+      if (previous?.kind !== game.kind) {
+        if (game.earlierOrders !== undefined) throw new ApiError(400, orderErrorCode(game.kind, 'invalid-order-history'));
         continue;
       }
-      if (changesEarnedWolfOrder(previous, game)) changed.push({ previous, game });
+      if (changesEarnedWolfOrder(previous, game) || changesSixesOrder(previous, game)) changed.push({ previous, game });
     }
     if (changed.length === 0) return;
     const historyChanged = changed.some(({ previous, game }) =>
-      JSON.stringify(previous.earlierOrders ?? []) !== JSON.stringify(game.earlierOrders ?? []));
+      'earlierOrders' in game && !sameOrderHistory(previous.earlierOrders, game.earlierOrders));
     const cards = historyChanged ? await this.cards(eventId, state.round, state.lock) : [];
-    const round = { layout: state.round.teeProfile.holes, groups: state.round.groups };
     for (const { previous, game } of changed) {
-      const problem = wolfOrderProblem(previous, game, round, wolfRecordsFor(previous, state.round.groups, cards), scoringStarted);
-      if (problem === 'order-pending') throw new ApiError(409, 'WOLF_ORDER_PENDING');
-      if (problem === 'invalid-order-history') throw new ApiError(400, 'INVALID_WOLF_ORDER_HISTORY');
+      const problem = this.orderProblem(previous, game, state.round, cards);
+      if (problem === 'order-pending') throw new ApiError(409, orderErrorCode(previous.kind, problem));
+      if (problem === 'invalid-order-history') throw new ApiError(400, orderErrorCode(previous.kind, problem));
     }
+  }
+
+  /** The order problem of one changed Wolf or Sixes game, read from the saved round and scorecards. */
+  private orderProblem(previous: WolfGameDefinition | SixesGameDefinition, game: RoundGameDefinition,
+    round: RoundSnapshot, cards: readonly Scorecard[]): OrderChangeProblem | null {
+    const started = round.scoringStarted === true;
+    if (previous.kind === 'wolf' && game.kind === 'wolf') {
+      const wolfRound = { layout: round.teeProfile.holes, groups: round.groups };
+      return wolfOrderProblem(previous, game, wolfRound, wolfRecordsFor(previous, round.groups, cards), started);
+    }
+    if (previous.kind === 'sixes' && game.kind === 'sixes') {
+      const sixesRound = { layoutNumbers: round.teeProfile.holes.map((hole) => hole.number), groups: round.groups, cards };
+      return sixesOrderProblem(previous, game, sixesRound, started);
+    }
+    return null;
   }
 
   /**
@@ -530,6 +555,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         scoredGameSettings: true as const,
         scoredGameSides: true as const,
         scoredWolfOrder: true as const,
+        scoredSixesOrder: true as const,
         dotsSpecialKinds: dotsSpecialCatalog.map((entry) => entry.kind),
         internalGamesSupported: true, pullyMurphyTargets: true as const } : {}),
       supportedGameKinds: roundGameKinds.filter((kind) => (kind !== 'churchy' || this.churchieEnabled())
@@ -724,10 +750,12 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         previous.id === game.id && changesMatchSides(previous, game)))) throw new ApiError(409, 'MATCH_SETUP_LOCKED');
       if (!clientSupportsWolfOrderChanges() && games.some((game) => previousMatches.some((previous) =>
         previous.id === game.id && changesEarnedWolfOrder(previous, game)))) throw new ApiError(409, 'MATCH_SETUP_LOCKED');
+      if (!clientSupportsSixesOrderChanges() && games.some((game) => previousMatches.some((previous) =>
+        previous.id === game.id && changesSixesOrder(previous, game)))) throw new ApiError(409, 'MATCH_SETUP_LOCKED');
       await this.requireHandicapChangeWithoutPresses(eventId, state, games);
       await this.requireReenabledClaimsCompatible(eventId, state, games);
     }
-    await this.requireWolfOrderHistory(eventId, state, games);
+    await this.requireOrderHistory(eventId, state, games);
     for (const game of games) {
       const previous = state.games?.games.find((entry) => entry.id === game.id);
       if (previous && previous.kind !== game.kind && (previous.kind === 'match-play'

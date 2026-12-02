@@ -61,6 +61,21 @@ test('3s can be set up, scored, ranked and settled on a narrow phone screen', as
     await expect(board.getByRole('list', { name: 'Standings', exact: true }).getByRole('listitem')).toHaveCount(4);
     await expect(board.getByRole('list', { name: 'Standings', exact: true }).getByRole('listitem').first()).toContainText('42');
 
+    // After scoring, the P1-P4 order can still change; the next edit starts from the new order.
+    await page.getByRole('button', { name: 'Edit 3s', exact: true }).click();
+    const order = page.getByRole('group', { name: 'Sixes order', exact: true });
+    const first = order.getByRole('combobox', { name: 'First in tee flip', exact: true });
+    const second = order.getByRole('combobox', { name: 'Second in tee flip', exact: true });
+    const golferTwo = await second.inputValue();
+    await first.selectOption(golferTwo);
+    await expect(second).not.toHaveValue(golferTwo);
+    await expect(page.getByText(/every played hole is scored with the new teams/)).toBeVisible();
+    await page.getByRole('button', { name: 'Save game', exact: true }).click();
+    await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Edit 3s', exact: true }).click();
+    await expect(order.getByRole('combobox', { name: 'First in tee flip', exact: true })).toHaveValue(golferTwo);
+    await page.screenshot({ path: testInfo.outputPath('sixes-order-after-scoring.png'), fullPage: true });
+
     // Nothing spills sideways on a 320px phone.
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally {

@@ -886,8 +886,8 @@ stake, and the Churchie rate per dot. So can its rules: which Dots and Churchie
 specials are on and their units, the Dots Sweep rule and High/Low handicap rule,
 the earned Wolf and Sixes High/Low Sweep, and the score basis and handicap rule of
 Nassau, Match Play, earned Wolf, Nines, Sixes and Churchie. Nassau and Match Play
-sides can also be rearranged from the game's playing group, and earned Wolf can
-change its Wolf order; the format, foursome and group stay locked. Other games
+sides can also be rearranged from the game's playing group, and earned Wolf, Sixes
+and 3s can change their partner order; the format, foursome and group stay locked. Other games
 keep their golfers, partner order, rotation and playing group locked. Results are always derived from the
 saved setup, so a change applies to every hole already played. Manual presses keep
 their receipts and inherit the new stake; a Nassau or Match Play game with a manual
@@ -915,6 +915,16 @@ it was chosen on the tee; afterwards its rotation lives in the game settings.
 Legacy Wolf stays locked. Older browsers ask without `wolfOrderChanges=1`; they get
 426 `WOLF_ORDER_CHANGES_CLIENT_UPDATE_REQUIRED` for such a round before any write
 and on reads. The UI offers it only when the API advertises `scoredWolfOrder`.
+
+Sixes and 3s store only their P1–P4 order receipt; teams per hole are derived. A
+new order after scoring keeps the earlier one in `earlierOrders` and uses the saved
+player order from then on, so every played hole (and linked Dots) is scored with
+the new teams, starting from the receipt's hole. The receipt is never rewritten.
+The order must first be chosen on the first played hole; the rotation length and
+first-teams method stay locked. Older browsers ask without `sixesOrderChanges=1`
+and get 426 `SIXES_ORDER_CHANGES_CLIENT_UPDATE_REQUIRED` for such a round; the UI
+offers it only when the API advertises `scoredSixesOrder`. Nines has no sides or
+order, so nothing about its golfers changes after scoring.
 
 A special switched off mid-round disappears from every played hole and totals
 recalculate. Saved claims stay on the cards untouched, so switching it back on

@@ -23,20 +23,25 @@ let cards: readonly Scorecard[] = fixture.cards;
 for (const hole of fixture.snapshot.teeProfile.holes) cards = strokeGameCards(cards, hole.number, [...foursome, ...threesome]);
 
 /**
- * Stands in for score entry: the group already chose golfers 1-4 as P1-P4 on hole 1, so each saved
- * Sixes game gets that order receipt on the group-first golfer's card.
+ * Stands in for score entry: the group already chose golfers 1-4 as P1-P4 on hole 1, so each newly saved
+ * Sixes game gets that order receipt on the group-first golfer's card. A saved receipt is never replaced.
  */
 function withOrders(round: RoundScores, games: readonly RoundGameDefinition[]): readonly Scorecard[] {
   const group = round.groups.find((entry) => entry.number === 1);
   const anchor = group?.playerIds[0];
-  const receipts = games.flatMap((game) => game.kind === 'sixes' ? [{ number: 1, gameId: game.id,
-    gameEtag: 'fictional-games-v2', order: { playerIds: game.playerIds } }] : []);
+  const saved = round.cards.find((card) => card.playerId === anchor)?.holes.find((hole) => hole.number === 1)?.score.sixes ?? [];
+  const receipts = games.flatMap((game) => {
+    if (game.kind !== 'sixes') return [];
+    const existing = saved.find((record) => record.gameId === game.id);
+    return [existing ?? { number: 1, gameId: game.id, gameEtag: 'fictional-games-v2', order: { playerIds: game.playerIds } }];
+  });
   return round.cards.map((card) => card.playerId !== anchor ? card : { ...card, holes: card.holes.map((hole) =>
     hole.number === 1 ? { ...hole, score: { ...hole.score, sixes: receipts } } : hole) });
 }
 
 function withGames(round: RoundScores, games: readonly RoundGameDefinition[], etag: string): RoundScores {
-  const scored = { ...round, cards: withOrders(round, games) };
+  // Saving a game here stands in for a round whose holes are already scored, so setup locks.
+  const scored = { ...round, cards: withOrders(round, games), setupLocked: games.length > 0 };
   const next: RoundScores = { ...scored, games: {
     configuration: { eventId: round.eventId, roundId: round.roundId, etag, games },
     results: calculateGameResults(games, fixture.snapshot, scored.cards),
@@ -46,7 +51,8 @@ function withGames(round: RoundScores, games: readonly RoundGameDefinition[], et
 
 const base = strokeGamesRound({ ...fixture, cards });
 // Setup is still open (no lock), and this app version understands every game kind, including Sixes.
-const initial = withGames({ ...base, setupLocked: false, supportedGameKinds: roundGameKinds, gameHandicapRules: 1 }, [], 'fictional-games-v1');
+const initial = withGames({ ...base, setupLocked: false, supportedGameKinds: roundGameKinds, gameHandicapRules: 1,
+  scoredGameSettings: true, scoredSixesOrder: true }, [], 'fictional-games-v1');
 
 export function Fixture() {
   const [round, setRound] = useState<RoundScores>(initial);

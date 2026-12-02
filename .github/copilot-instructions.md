@@ -145,8 +145,9 @@ Every area relies on these; area files do not repeat them.
 - The first saved score captures the round inputs and locks setup. Score, audit
   and grant checks stay atomic. Money games keep their stake, specials, Sweep
   and handicap rules editable; golfers, order and group stay locked. Nassau and
-  Match Play sides may change within their group, and earned Wolf its order
-  (Option A: recalculate, keep records that no longer fit for review). See `changeAllowedAfterScoring`
+  Match Play sides may change within their group, and earned Wolf and Sixes
+  their order (Option A: recalculate, keep records that no longer fit for
+  review). See `changeAllowedAfterScoring`
   in `src/domain/game-money.ts`.
 - Results come from acknowledged saved scores, never drafts or optimistic local
   totals.
