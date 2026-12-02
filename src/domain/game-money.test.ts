@@ -3,9 +3,11 @@ import type { RoundGameDefinition } from './games.js';
 import type { NassauGameDefinition } from './nassau.js';
 import type { DotsGameDefinition } from './dots.js';
 import type { WolfGameDefinition } from './wolf.js';
+import type { GameHandicapRule } from './game-handicaps.js';
 import type { ChurchieGameDefinitionV3 } from './churchie.js';
 import { defaultChurchieSpecialSelections } from './churchie.js';
-import { changesOnlyMoney, hasEditableMoney, withMoneyFrom } from './game-money.js';
+import { changeAllowedAfterScoring, changesHandicap, hasEditableHandicapAfterScoring, hasEditableMoney, hasEditableSettingsAfterScoring,
+  identicalGameDefinitions, withMoneyFrom } from './game-money.js';
 
 const golfers = [
   '00000000-0000-4000-8000-000000009001', '00000000-0000-4000-8000-000000009002',
@@ -45,8 +47,10 @@ const churchie: ChurchieGameDefinitionV3 = {
   specials: defaultChurchieSpecialSelections,
 };
 
-describe('money edits after scoring starts', () => {
-  it('treats a stake change as money-only, for every game with its own stake', () => {
+describe('settings allowed after scoring starts', () => {
+  const earnedWolf: WolfGameDefinition = { ...legacyWolf, version: 2, stakeMinor: 100 };
+
+  it('allows a stake change for every game with its own stake', () => {
     const repriced: readonly [RoundGameDefinition, RoundGameDefinition][] = [
       [nassau, { ...nassau, stakes: { ...nassau.stakes, frontMinor: 50 } }],
       [dots, { ...dots, stakeMinor: 50 }],
@@ -54,53 +58,88 @@ describe('money edits after scoring starts', () => {
     ];
     for (const [previous, next] of repriced) {
       expect(hasEditableMoney(previous)).toBe(true);
-      expect(changesOnlyMoney(previous, next)).toBe(true);
+      expect(changeAllowedAfterScoring(previous, next)).toBe(true);
       expect(withMoneyFrom(next, previous)).toEqual(previous);
     }
   });
 
-  it('treats an unchanged game as money-only, so resaving peers still works', () => {
+  it('allows an unchanged game, so resaving peers still works', () => {
     for (const game of [nassau, dots, linkedDots, legacyWolf, churchie]) {
-      expect(changesOnlyMoney(game, game)).toBe(true);
+      expect(changeAllowedAfterScoring(game, game)).toBe(true);
     }
   });
 
-  it('refuses golfer, side, order or rule changes, even alongside a stake change', () => {
+  it('allows specials and their unit counts to change, together with the stake', () => {
+    const otherSpecials = { ...dots, stakeMinor: 50, specials: [{ kind: 'birdie' as const, units: 3 }, { kind: 'hogan' as const, units: 1 }] };
+    const fewerChurchieSpecials = { ...churchie, specials: defaultChurchieSpecialSelections.slice(0, 3) };
+    expect(changeAllowedAfterScoring(dots, otherSpecials)).toBe(true);
+    expect(changeAllowedAfterScoring(linkedDots, { ...linkedDots, specials: [] })).toBe(true);
+    expect(changeAllowedAfterScoring(churchie, fewerChurchieSpecials)).toBe(true);
+  });
+
+  it('allows the Sweep rules to change', () => {
+    expect(changeAllowedAfterScoring(earnedWolf, { ...earnedWolf, highLowSweep: true as const })).toBe(true);
+    const manualSweep = { ...dots, sweepRule: 'manual-v1' as const, specials: [...dots.specials, { kind: 'sweep' as const, units: 1 }] };
+    expect(changeAllowedAfterScoring(dots, manualSweep)).toBe(true);
+  });
+
+  it('allows the score basis and handicap rule of a money game to change', () => {
+    expect(changeAllowedAfterScoring(nassau, { ...nassau, basis: 'net', handicapRule: 'group-low-v1' })).toBe(true);
+    expect(changeAllowedAfterScoring(earnedWolf, { ...earnedWolf, basis: 'gross' })).toBe(true);
+    expect(changeAllowedAfterScoring(churchie, { ...churchie, handicapRule: 'full-course-v1' })).toBe(true);
+    expect(changesHandicap(nassau, { ...nassau, handicapRule: 'full-course-v1' })).toBe(true);
+    expect(changesHandicap(nassau, { ...nassau, stakes: { ...nassau.stakes, backMinor: 0 } })).toBe(false);
+  });
+
+  it('allows the Dots High/Low handicap rule to change, but not turning High/Low on or off', () => {
+    const rotating = (highLow?: GameHandicapRule): DotsGameDefinition => ({
+      id: dots.id, name: dots.name, kind: 'dots', groupNumber: 1, playerIds: golfers, specials: dots.specials,
+      version: 3, mode: 'rotating', rotationHoles: 3, orderMode: 'tee-flip', stakeMinor: 100,
+      ...(highLow ? { highLow: { version: 2 as const, handicapRule: highLow } } : {}),
+    });
+    expect(changeAllowedAfterScoring(rotating('full-course-v1'), rotating('group-low-v1'))).toBe(true);
+    expect(changeAllowedAfterScoring(rotating('full-course-v1'), rotating())).toBe(false);
+  });
+
+  it('keeps legacy Wolf rules locked, since it has no money of its own', () => {
+    expect(changeAllowedAfterScoring(legacyWolf, { ...legacyWolf, basis: 'gross' })).toBe(false);
+  });
+
+  it('refuses golfer, side, order or mode changes, even alongside allowed changes', () => {
     const swappedSides = { ...nassau, sides: [...nassau.sides].reverse(), stakes: { ...nassau.stakes, frontMinor: 50 } };
-    const otherSpecials = { ...dots, specials: [{ kind: 'birdie' as const, units: 3 }] };
-    const otherOrder = { ...churchie, orderMode: 'approach' as const };
+    const otherMode = { ...dots, mode: 'fixed' as const, partnerIds: golfers, specials: [] };
+    const otherOrder = { ...churchie, orderMode: 'approach' as const, specials: [] };
     const otherPlayers = { ...legacyWolf, playerIds: [...golfers].reverse() };
-    expect(changesOnlyMoney(nassau, swappedSides)).toBe(false);
-    expect(changesOnlyMoney(dots, otherSpecials)).toBe(false);
-    expect(changesOnlyMoney(churchie, otherOrder)).toBe(false);
-    expect(changesOnlyMoney(legacyWolf, otherPlayers)).toBe(false);
+    const otherGroup = { ...earnedWolf, groupNumber: 2, highLowSweep: true as const };
+    expect(changeAllowedAfterScoring(nassau, swappedSides)).toBe(false);
+    expect(changeAllowedAfterScoring(dots, otherMode)).toBe(false);
+    expect(changeAllowedAfterScoring(churchie, otherOrder)).toBe(false);
+    expect(changeAllowedAfterScoring(legacyWolf, otherPlayers)).toBe(false);
+    expect(changeAllowedAfterScoring(earnedWolf, otherGroup)).toBe(false);
   });
 
-  it('refuses a stake change that also changes a rule the game comparison skips', () => {
-    const earnedWolf: WolfGameDefinition = { ...legacyWolf, version: 2, stakeMinor: 100 };
-    expect(changesOnlyMoney(earnedWolf, { ...earnedWolf, stakeMinor: 50 })).toBe(true);
-    expect(changesOnlyMoney(earnedWolf, { ...earnedWolf, stakeMinor: 50, highLowSweep: true as const })).toBe(false);
-    expect(changesOnlyMoney(dots, { ...dots, stakeMinor: 50, sweepRule: 'manual-v1' as const })).toBe(false);
+  it('compares Sweep rules when checking for an identical game', () => {
+    expect(identicalGameDefinitions(earnedWolf, { ...earnedWolf, highLowSweep: true as const })).toBe(false);
+    expect(identicalGameDefinitions(dots, { ...dots, sweepRule: 'manual-v1' as const })).toBe(false);
+    expect(identicalGameDefinitions(dots, dots)).toBe(true);
   });
 
-  it('refuses a Sweep rule change even when the stake is unchanged', () => {
-    const earnedWolf: WolfGameDefinition = { ...legacyWolf, version: 2, stakeMinor: 100 };
-    expect(changesOnlyMoney(earnedWolf, { ...earnedWolf, highLowSweep: true as const })).toBe(false);
-    expect(changesOnlyMoney(dots, { ...dots, sweepRule: 'manual-v1' as const })).toBe(false);
-  });
-
-  it('accepts a stake change regardless of the order of the definition keys', () => {
+  it('accepts a change regardless of the order of the definition keys', () => {
     const reordered = Object.fromEntries(Object.entries({ ...dots, stakeMinor: 50 }).reverse()) as unknown as DotsGameDefinition;
-    expect(changesOnlyMoney(dots, reordered)).toBe(true);
+    expect(changeAllowedAfterScoring(dots, reordered)).toBe(true);
   });
 
-  it('has no money of its own for linked Dots or legacy Wolf', () => {
+  it('knows which games have settings left to edit after scoring', () => {
     expect(hasEditableMoney(linkedDots)).toBe(false);
+    expect(hasEditableSettingsAfterScoring(linkedDots)).toBe(true);
     expect(hasEditableMoney(legacyWolf)).toBe(false);
+    expect(hasEditableSettingsAfterScoring(legacyWolf)).toBe(false);
+    expect(hasEditableHandicapAfterScoring(dots)).toBe(false);
+    expect(hasEditableHandicapAfterScoring(earnedWolf)).toBe(true);
   });
 
-  it('never treats a different game as a money-only change', () => {
-    expect(changesOnlyMoney(nassau, dots)).toBe(false);
-    expect(changesOnlyMoney(dots, { ...dots, id: '00000000-0000-4000-8000-000000009299' })).toBe(false);
+  it('never treats a different game as an allowed change', () => {
+    expect(changeAllowedAfterScoring(nassau, dots)).toBe(false);
+    expect(changeAllowedAfterScoring(dots, { ...dots, id: '00000000-0000-4000-8000-000000009299' })).toBe(false);
   });
 });

@@ -17,8 +17,10 @@ import { buildGame, defaultGameGroup, dotsDraftProblem, draftFromGame, newGameDr
 import { GameResults } from './GameResults';
 import { GameSettings } from './GameSettings';
 import { canDeleteGame, canManageAllRoundGames, canManageGame, canManageRoundGames } from './game-permissions';
+import { hasEditableHandicapAfterScoring } from '../../domain/game-money';
+import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported }
+  from './scored-game-settings';
 import { gamesAfterDeleting, linkedDotsGames } from './game-deletion';
-import { changesOnlyMoney } from '../../domain/game-money';
 import { InternalSettlement } from '../dots';
 import { gameDisplayName } from './game-presentation';
 import { dotsSpecialCatalog } from '../../domain/dots';
@@ -185,12 +187,20 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     const lockedMoneyGame = editor.draft.kind === 'nassau' || editor.draft.kind === 'match-play'
       || editor.draft.kind === 'wolf' || editor.draft.kind === 'dots' || editor.draft.kind === 'nines'
       || editor.draft.kind === 'sixes';
-    // After the first saved score, a money game may only change its stake. A draft that does not build
-    // (an invalid dollar amount, say) skips this check so the validation message below can explain it.
-    const onlyMoneyChanged = game !== null && previousGame !== undefined && changesOnlyMoney(previousGame, game);
-    if (game !== null && (round.setupLocked || editingRound.setupLocked) && lockedMoneyGame && !onlyMoneyChanged) {
-      setMessage('Saved scoring locks the golfers, sides and rules of Dots, Nassau, Match Play, Wolf, Nines, Sixes and 3s. '
-        + 'Only the money can change. Your draft is retained.');
+    // After the first saved score, a money game may only change its stake, specials and handicap rule. A draft
+    // that does not build (an invalid dollar amount, say) skips this check so the validation message below can explain it.
+    const scoredLocked = round.setupLocked || editingRound.setupLocked;
+    const settingsSupported = scoredSettingsSupported(round, editingRound);
+    const changeAllowed = game !== null && previousGame !== undefined
+      && allowedAfterScoring(previousGame, game, settingsSupported);
+    if (game !== null && scoredLocked && lockedMoneyGame && !changeAllowed) {
+      setMessage(lockedAfterScoringMessage(settingsSupported));
+      return;
+    }
+    const scoredProblem = game !== null && scoredLocked && previousGame !== undefined
+      ? scoredChangeProblem(previousGame, game, editingRound) : null;
+    if (scoredProblem) {
+      setMessage(scoredProblem);
       return;
     }
     if (game && hasGameHandicapRules(game)
@@ -205,8 +215,10 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       return;
     }
     const previousRule = previousGame && 'handicapRule' in previousGame ? previousGame.handicapRule : undefined;
+    const ruleEditable = previousGame !== undefined && hasEditableHandicapAfterScoring(previousGame)
+      && settingsSupported;
     if (game && (round.setupLocked || editingRound.setupLocked)
-      && (('handicapRule' in game ? game.handicapRule : undefined) !== previousRule
+      && (('handicapRule' in game ? game.handicapRule : undefined) !== previousRule && !ruleEditable
         || game.kind === 'skins' && game.carryOrder !== (previousGame?.kind === 'skins' ? previousGame.carryOrder : undefined))) {
       setMessage('Saved scoring locks the game handicap and starting-hole rules. Your draft is retained.');
       return;
@@ -275,8 +287,10 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         return;
       }
       if ((round.setupLocked || editingRound.setupLocked) && previousGame?.kind === 'churchy'
-        && !sameGameDefinitions([game], [{ ...previousGame, amountPerDotMinor: game.amountPerDotMinor }])) {
-        setMessage('Saved scoring locks the Churchie foursome, order and enabled specials. Only the planned rate can change.');
+        && !allowedAfterScoring(previousGame, game, settingsSupported)) {
+        setMessage(settingsSupported
+          ? 'Saved scoring locks the Churchie foursome and order. Specials, handicap rule and the planned rate can still change.'
+          : 'Saved scoring locks the Churchie foursome, order and enabled specials. Only the planned rate can change.');
         return;
       }
     }
@@ -371,11 +385,11 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         return;
       }
       if (result.change.id !== attempt.id || result.change.expectedEtag !== attempt.etag
-        || !sameGameDefinitions(result.change.after, attempt.games)) {
+        || !identicalGameLists(result.change.after, attempt.games)) {
         setMessage('The response did not confirm these settings. Your draft is retained; retry to confirm.');
         return;
       }
-      if (!sameGameDefinitions(result.round.games?.configuration.games ?? [], attempt.games)) {
+      if (!identicalGameLists(result.round.games?.configuration.games ?? [], attempt.games)) {
         setEditor({ ...pending, conflict: true, latest: null });
         setMessage('Your save was acknowledged, but the latest settings differ. Refresh and review your game before saving again.');
         return;
@@ -521,7 +535,9 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       </div>)}
       {round.setupLocked && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play' || game.kind === 'wolf'
         || game.kind === 'dots' || game.kind === 'nines' || game.kind === 'sixes')
-        && <p className="game-hint">Setup locked by saved scoring; stakes can still change. Score entry retains hole declarations.</p>}
+        && <p className="game-hint">{round.scoredGameSettings === true
+          ? 'Golfers, sides and order are locked by saved scoring; stakes, specials and handicap rules can still change.'
+          : 'Setup locked by saved scoring; stakes can still change.'} Score entry retains hole declarations.</p>}
       {!editor && !archived && canManage && <button type="button" disabled={changesBlocked || games.length >= maximumGamesPerRound}
         onClick={() => { open(); }}>Add game</button>}
       {deletion && !working && <button type="button" onClick={() => {
@@ -569,6 +585,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           sixesLinkedDotsSupported={round.sixesLinkedDots === true && editingRound.sixesLinkedDots === true}
           ballDropThreeNetSupported={round.ballDropThreeNet === true && editingRound.ballDropThreeNet === true}
           setupLocked={round.setupLocked || editingRound.setupLocked}
+          scoredSettingsSupported={scoredSettingsSupported(round, editingRound)}
           allowChurchieCreation={!editor.base.some((game) => game.id === editor.draft.id)}
           saveDisabled={editor.conflict || unsupportedSweep || unsupportedWolfOrder || unsupportedDotsRules} cancelDisabled={working} retry={editor.attempt !== null && !saving}
           onChange={change} onSave={() => { void save(); }} onCancel={() => {

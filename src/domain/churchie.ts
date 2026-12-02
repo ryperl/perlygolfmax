@@ -9,6 +9,7 @@ import type { DotAward } from './dot-context.js';
 import type { RoundGroup } from './setup.js';
 import { calculateChurchieV3Results } from './churchie-v3.js';
 import { sameDotsRecords } from './game-declarations.js';
+import { countedDotsRecord, keepsUncountedDotsClaims } from './dots.js';
 import { gameHandicap } from './game-handicaps.js';
 import type { GameHandicapSettings } from './game-handicaps.js';
 export { churchieDotsDefinition as churchyDotsDefinition, churchieV3Context as churchyV3Context, churchieV3Records as churchyV3Records, churchieV3RecordsMatchGame as churchyV3RecordsMatchGame } from './churchie-v3.js';
@@ -166,6 +167,78 @@ export function churchiePairs(ids: readonly string[], number: number): readonly 
   }
 }
 
+/**
+ * Churchie extras as the game's current specials count them. A special switched off after scoring starts
+ * keeps its saved claims on the card, untouched, but they are not counted until it is switched back on.
+ * Returns the same value when nothing is switched off.
+ */
+export function countedChurchieSpecials<T extends ChurchieSpecials>(value: T, game: ChurchieGameDefinition): T;
+export function countedChurchieSpecials(value: ChurchieSpecials, game: ChurchieGameDefinition): ChurchieSpecials {
+  if (value.version === 3) return game.version === 3 && value.gameId === game.id ? countedDotsRecord(value, game) : value;
+  if (value.version !== 2 || game.version !== 2 || value.gameId !== game.id) return value;
+  const on = (special: ChurchieSpecialKey) => game.enabledSpecials.includes(special);
+  const murphy = value.murphy && on('murphy');
+  const counted: ChurchieSpecialsV2 = {
+    ...value,
+    paree: value.paree && on('paree'),
+    murphy,
+    murphyPresses: murphy ? value.murphyPresses : 0,
+    pully: value.pully && on('pully'),
+    sandyCount: on('sandy') ? value.sandyCount : 0,
+    sticky: value.sticky && on('sticky'),
+  };
+  return sameChurchieSpecials(counted, value) ? value : counted;
+}
+
+/** True when the extras claim a special that the game currently has switched off. */
+export function hasUncountedChurchieClaims(value: ChurchieSpecials, game: ChurchieGameDefinition): boolean {
+  return countedChurchieSpecials(value, game) !== value;
+}
+
+/** The version 2 claims a switched-off special holds, as [special, saved value] pairs. */
+function uncountedV2Claims(value: ChurchieSpecialsV2, game: ChurchieGameDefinitionV2): readonly (readonly [string, unknown])[] {
+  const off = (special: ChurchieSpecialKey) => !game.enabledSpecials.includes(special);
+  const claims: (readonly [string, unknown])[] = [];
+  if (off('paree') && value.paree) claims.push(['paree', true]);
+  if (off('murphy') && value.murphy) claims.push(['murphy', value.murphyPresses]);
+  if (off('pully') && value.pully) claims.push(['pully', true]);
+  if (off('sandy') && value.sandyCount > 0) claims.push(['sandy', value.sandyCount]);
+  if (off('sticky') && value.sticky) claims.push(['sticky', true]);
+  return claims;
+}
+
+/**
+ * True when `next` keeps each switched-off claim exactly as `saved` has it, or clears it. Those claims were
+ * checked when they were saved and count again if the special is switched back on, so a write may never
+ * add or change them while they are not counted.
+ */
+export function keepsUncountedChurchieClaims(next: ChurchieSpecials | undefined, saved: ChurchieSpecials | undefined,
+  game: ChurchieGameDefinition): boolean {
+  if (!next || next.gameId !== game.id) return true;
+  if (next.version === 3) {
+    if (game.version !== 3) return true;
+    const savedRecord = saved?.version === 3 && saved.gameId === game.id ? saved : undefined;
+    return keepsUncountedDotsClaims(next, savedRecord, game);
+  }
+  if (next.version !== 2 || game.version !== 2) return true;
+  const savedClaims = saved?.version === 2 && saved.gameId === game.id ? uncountedV2Claims(saved, game) : [];
+  return uncountedV2Claims(next, game).every(([special, claim]) =>
+    savedClaims.some(([savedSpecial, savedClaim]) => savedSpecial === special && savedClaim === claim));
+}
+
+/** The cards with each hole's Churchie extras for `game` reduced to what the game currently counts. */
+export function churchieCountedCards(cards: readonly Scorecard[], game: ChurchieGameDefinition): readonly Scorecard[] {
+  return cards.map((card) => {
+    if (!card.holes.some((hole) => hole.score.churchy !== undefined
+      && hasUncountedChurchieClaims(hole.score.churchy, game))) return card;
+    return { ...card, holes: card.holes.map((hole) => {
+      const extras = hole.score.churchy;
+      if (!extras) return hole;
+      return { ...hole, score: { ...hole.score, churchy: countedChurchieSpecials(extras, game) } };
+    }) };
+  });
+}
+
 export function sameChurchieSpecials(a: ChurchieSpecials | undefined, b: ChurchieSpecials | undefined): boolean {
   if (a?.version === 3 || b?.version === 3) return a?.version === 3 && b?.version === 3
     && sameDotsRecords([a], [b]);
@@ -216,6 +289,13 @@ export function calculateChurchieResults(game: ChurchieGameDefinition, inputs: r
   cards: readonly Scorecard[], groupValid = true, groups: readonly RoundGroup[] = [],
   defaultLayout: readonly CourseHole[] = [], stringRulesVersion: 1 | 2 = 2): RoundGameResult {
   if (game.version === 3) return calculateChurchieV3Results(game, inputs, cards, groups, defaultLayout, groupValid, stringRulesVersion);
+  return calculateLegacyChurchieResults(game, inputs, churchieCountedCards(cards, game), groupValid, groups);
+}
+
+/** Churchie version 1 and 2 results, from cards that hold only the claims the game currently counts. */
+function calculateLegacyChurchieResults(game: ChurchieGameDefinitionV1 | ChurchieGameDefinitionV2,
+  inputs: readonly ChurchiePlayerInput[], cards: readonly Scorecard[], groupValid: boolean,
+  groups: readonly RoundGroup[]): RoundGameResult {
   const selected = game.playerIds.map((id) => inputs.find((entry) => entry.playerId === id));
   const known = selected.flatMap((entry) => entry ? [entry] : []);
   const validHandicaps = selected.length === 4 && selected.every((entry) =>

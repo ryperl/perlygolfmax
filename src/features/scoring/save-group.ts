@@ -8,9 +8,10 @@ import type { HoleDraft } from './entry-state';
 import { scoreAccessKey, writablePlayerIds } from './score-access';
 import { isHoleScore } from '../../contracts/scoring';
 import { validChurchieCounts } from '../churchie';
-import { churchieSpecialsMatchGame, churchyV3Records, sameChurchieSpecials } from '../../domain/churchie';
+import { churchieSpecialsMatchGame, churchyV3Records, countedChurchieSpecials, keepsUncountedChurchieClaims, sameChurchieSpecials }
+  from '../../domain/churchie';
 import { dotsAutomaticWriteConflicts, dotsCoexistenceWriteConflicts, dotsDeclarationWriteIssues } from '../../domain/dots';
-import { isEmptyDotsRecord } from '../../domain/dots';
+import { countedDotsRecord, isEmptyDotsRecord, keepsUncountedDotsClaims } from '../../domain/dots';
 import type { DotsHoleRecord, DotsPlayerDeclaration } from '../../domain/dots';
 import type { ChurchieSpecials } from '../../domain/churchie';
 import { dotsRecordsFor } from '../../domain/game-declarations';
@@ -109,10 +110,14 @@ export function planGroup(round: RoundScores, playerIds: readonly string[], hole
       const game = round.games?.configuration.games.find((game) => game.kind === 'churchy' && game.id === specials.gameId);
       if (round.churchyEnabled !== true || game?.kind !== 'churchy'
         || game.version !== 1 && !round.churchyRulesVersions?.includes(game.version)
-        || !churchieSpecialsMatchGame(specials, game)
-        || specials.version === 3 && changedDeclarationConflicts(specials.players,
+        || !churchieSpecialsMatchGame(countedChurchieSpecials(specials, game), game)
+        || !keepsUncountedChurchieClaims(specials, saved.churchy, game)
+        || specials.version === 3 && changedDeclarationConflicts(countedChurchieSpecials(specials, game).players,
           saved.churchy?.version === 3 && saved.churchy.gameId === specials.gameId
-            && saved.churchy.number === specials.number ? saved.churchy.players : undefined)) { invalid.push(playerId); continue; }
+            && saved.churchy.number === specials.number ? countedChurchieSpecials(saved.churchy, game).players : undefined)) {
+        invalid.push(playerId);
+        continue;
+      }
     }
     if (draftDots?.some((record) => {
       const game = round.games?.configuration.games.find((game) => game.kind === 'dots' && game.id === record.gameId);
@@ -120,7 +125,10 @@ export function planGroup(round: RoundScores, playerIds: readonly string[], hole
         || !supportsDotsSpecials(round, game.specials)
         || game.mode === 'individual' && !supportsIndividualDotsPlayerCount(round, game.playerIds.length)) return true;
       const previous = saved.dots?.find((entry) => entry.gameId === record.gameId && entry.number === record.number);
-      return changedDeclarationConflicts(record.players, previous?.players);
+      if (!keepsUncountedDotsClaims(record, previous, game)) return true;
+      // Claims for a switched-off special are not counted, so they cannot conflict either.
+      return changedDeclarationConflicts(countedDotsRecord(record, game).players,
+        previous && countedDotsRecord(previous, game).players);
     })) { invalid.push(playerId); continue; }
     const entry = draft ? entryScore(draft.text, draftChurchie ?? saved.churchy, draft.kp !== undefined ? draft.kp : saved.kp,
       draft.nassau, draft.wolf, draftDots, chosenSixesOrders(draft.sixes)) : saved;

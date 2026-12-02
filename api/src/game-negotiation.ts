@@ -5,7 +5,8 @@
  * - Ball Drop: `ballDrop=2` (the 3 Net format).
  * - Sixes: `sixes=1` (the Sixes game, shown as Sixes and 3s) or `sixes=2` (also Dots linked to Sixes).
  * - Nassau stakes: `nassauStakes=1` (manual presses repriced by a stake change after scoring).
- * - Game removal: `gameRemoval=1` (scorecards keeping records of a deleted game).
+ * - Game settings: `gameSettings=1` (saved claims for a special switched off after scoring).
+ * - Game removal: `gameRemoval=1` (scorecards keeping records of a deleted game, or no games left).
  * Code deep inside stores and transports can then call `requireGameSupport()` without threading
  * another flag through every function signature.
  *
@@ -18,6 +19,7 @@ import { ballDropClientUpdateCode, containsNegotiatedBallDrop } from '../../src/
 import { containsNinesGame, containsNinesLinkedDots, ninesClientUpdateCode } from '../../src/contracts/nines-negotiation.js';
 import { containsSixesGame, containsSixesLinkedDots, sixesClientUpdateCode } from '../../src/contracts/sixes-negotiation.js';
 import { containsRepricedNassauPress, nassauStakesClientUpdateCode } from '../../src/contracts/nassau-stakes-negotiation.js';
+import { containsUncountedSpecialClaim, gameSettingsClientUpdateCode } from '../../src/contracts/game-settings-negotiation.js';
 import { containsGameRemovalState, gameRemovalClientUpdateCode } from '../../src/contracts/game-removal-negotiation.js';
 import { ApiError } from './errors.js';
 import { response } from './http.js';
@@ -35,7 +37,9 @@ interface GameRequestState {
   readonly sixesLevel: SixesLevel;
   /** The client keeps manual presses valid when Nassau or Match Play stakes change after scoring. */
   readonly nassauStakes: boolean;
-  /** The client ignores scorecard records left by a deleted game. */
+  /** The client skips saved claims for a special that was switched off after scoring. */
+  readonly gameSettings: boolean;
+  /** The client ignores scorecard records left by a deleted game, and a round with every game deleted. */
   readonly gameRemoval: boolean;
   /** Set when a check refused this request, so the wrapper always answers 426 with this code. */
   updateCode: string | null;
@@ -63,6 +67,10 @@ function supportsNassauStakes(): boolean {
   return requestState.getStore()?.nassauStakes ?? false;
 }
 
+function supportsGameSettings(): boolean {
+  return requestState.getStore()?.gameSettings ?? false;
+}
+
 function supportsGameRemoval(): boolean {
   return requestState.getStore()?.gameRemoval ?? false;
 }
@@ -82,7 +90,12 @@ export function clientSupportsNassauStakes(): boolean {
   return supportsNassauStakes();
 }
 
-/** The client ignores scorecard records left by a deleted game. */
+/** The client skips saved claims for a special that was switched off after scoring. */
+export function clientSupportsGameSettings(): boolean {
+  return supportsGameSettings();
+}
+
+/** The client ignores scorecard records left by a deleted game, and a round with every game deleted. */
 export function clientSupportsGameRemoval(): boolean {
   return supportsGameRemoval();
 }
@@ -90,7 +103,7 @@ export function clientSupportsGameRemoval(): boolean {
 /** The client understands every negotiated game, so compatibility scans can be skipped. */
 export function clientSupportsAllNegotiatedGames(): boolean {
   return ninesLevel() >= 2 && supportsBallDropThreeNet() && sixesLevel() >= 2 && supportsNassauStakes()
-    && supportsGameRemoval();
+    && supportsGameSettings() && supportsGameRemoval();
 }
 
 /** The 426 code for something in the value this client cannot read, or null when it can read it all. */
@@ -102,17 +115,29 @@ function unreadableCode(value: unknown): string | null {
   if (!clientSupportsSixes() && containsSixesGame(value)) return sixesClientUpdateCode;
   if (sixesLevel() < 2 && containsSixesLinkedDots(value)) return sixesClientUpdateCode;
   if (!supportsNassauStakes() && containsRepricedNassauPress(value)) return nassauStakesClientUpdateCode;
+  if (!supportsGameSettings() && containsUncountedSpecialClaim(value)) return gameSettingsClientUpdateCode;
   if (!supportsGameRemoval() && containsGameRemovalState(value)) return gameRemovalClientUpdateCode;
   return null;
+}
+
+function refuse(code: string): never {
+  const state = requestState.getStore();
+  if (state) state.updateCode = code;
+  throw new GameClientUpdateRequired(code);
 }
 
 /** Refuses the request before any change is made when it involves a game the client cannot read. */
 export function requireGameSupport(value: unknown): void {
   const code = unreadableCode(value);
-  if (code === null) return;
-  const state = requestState.getStore();
-  if (state) state.updateCode = code;
-  throw new GameClientUpdateRequired(code);
+  if (code !== null) refuse(code);
+}
+
+/**
+ * Refuses the request before any change is made when it holds a saved claim for a switched-off special
+ * and the client would still count it. Only this check runs, for callers that skip the other scans.
+ */
+export function requireGameSettingsSupport(value: unknown): void {
+  if (!supportsGameSettings() && containsUncountedSpecialClaim(value)) refuse(gameSettingsClientUpdateCode);
 }
 
 /** Refuses, before any change, a game save from a client that predates deleting games when it deletes one. */
@@ -147,6 +172,11 @@ function requestedNassauStakes(request: HttpRequest): boolean {
   return values.length === 1 && values[0] === '1';
 }
 
+function requestedGameSettings(request: HttpRequest): boolean {
+  const values = request.query.getAll('gameSettings');
+  return values.length === 1 && values[0] === '1';
+}
+
 function requestedGameRemoval(request: HttpRequest): boolean {
   const values = request.query.getAll('gameRemoval');
   return values.length === 1 && values[0] === '1';
@@ -160,6 +190,7 @@ export function withGameNegotiation(handler: HttpHandler): HttpHandler {
       ballDropThreeNet: requestedBallDropThreeNet(request),
       sixesLevel: requestedSixesLevel(request),
       nassauStakes: requestedNassauStakes(request),
+      gameSettings: requestedGameSettings(request),
       gameRemoval: requestedGameRemoval(request),
       updateCode: null,
     };
@@ -175,8 +206,8 @@ export function withGameNegotiation(handler: HttpHandler): HttpHandler {
 
 /**
  * Lets tests call stores directly as a client at a given Nines level (true means the newest).
- * Any supporting level also understands Ball Drop 3 Net, Sixes, repriced Nassau presses and deleted games;
- * false understands none.
+ * Any supporting level also understands Ball Drop 3 Net, Sixes, repriced Nassau presses, switched-off
+ * specials and deleted games; false understands none.
  */
 export function runWithNinesSupport<T>(support: boolean | NinesLevel, run: () => T): T {
   let level: NinesLevel = 0;
@@ -184,12 +215,12 @@ export function runWithNinesSupport<T>(support: boolean | NinesLevel, run: () =>
   else if (support !== false) level = support;
   const newer = support !== false;
   return requestState.run({ ninesLevel: level, ballDropThreeNet: newer, sixesLevel: newer ? 2 : 0, nassauStakes: newer,
-    gameRemoval: newer, updateCode: null }, run);
+    gameSettings: newer, gameRemoval: newer, updateCode: null }, run);
 }
 
 /** Lets tests call stores directly as a client that does or does not understand Ball Drop 3 Net. */
 export function runWithBallDropSupport<T>(supported: boolean, run: () => T): T {
-  return requestState.run({ ninesLevel: 2, ballDropThreeNet: supported, sixesLevel: 2, nassauStakes: true,
+  return requestState.run({ ninesLevel: 2, ballDropThreeNet: supported, sixesLevel: 2, nassauStakes: true, gameSettings: true,
     gameRemoval: true, updateCode: null }, run);
 }
 
@@ -202,7 +233,7 @@ export function runWithSixesSupport<T>(support: boolean | SixesLevel, run: () =>
   if (support === true) level = 2;
   else if (support !== false) level = support;
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: level, nassauStakes: true,
-    gameRemoval: true, updateCode: null }, run);
+    gameSettings: true, gameRemoval: true, updateCode: null }, run);
 }
 
 /**
@@ -211,7 +242,16 @@ export function runWithSixesSupport<T>(support: boolean | SixesLevel, run: () =>
  */
 export function runWithNassauStakesSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: supported,
-    gameRemoval: true, updateCode: null }, run);
+    gameSettings: true, gameRemoval: true, updateCode: null }, run);
+}
+
+/**
+ * Lets tests call stores directly as a client that does or does not skip saved claims for a special
+ * switched off after scoring; every other negotiated game is understood.
+ */
+export function runWithGameSettingsSupport<T>(supported: boolean, run: () => T): T {
+  return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
+    gameSettings: supported, gameRemoval: true, updateCode: null }, run);
 }
 
 /**
@@ -220,5 +260,5 @@ export function runWithNassauStakesSupport<T>(supported: boolean, run: () => T):
  */
 export function runWithGameRemovalSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
-    gameRemoval: supported, updateCode: null }, run);
+    gameSettings: true, gameRemoval: supported, updateCode: null }, run);
 }

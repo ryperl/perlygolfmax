@@ -32,7 +32,7 @@ import { isNinesResult } from './nines.js';
 import { sameJsonValue } from './round-context.js';
 import { isChurchieSpecials } from './churchie.js';
 import { isRoundDifferentials } from './round-differential.js';
-import { calculateChurchieResults, churchieSpecialsMatchGame } from '../domain/churchie.js';
+import { calculateChurchieResults, churchieSpecialsMatchGame, countedChurchieSpecials } from '../domain/churchie.js';
 import { isKpConfiguration, isKpEntry } from './kp.js';
 import { purseCurrencies } from '../domain/purse.js';
 import { restoreLeanRoundGames } from './lean-round-scores.js';
@@ -195,6 +195,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
     || value.sixesLinkedDots !== undefined && value.sixesLinkedDots !== true
     || value.ballDropThreeNet !== undefined && value.ballDropThreeNet !== true
     || value.gameRemoval !== undefined && value.gameRemoval !== true
+    || value.scoredGameSettings !== undefined && value.scoredGameSettings !== true
     || value.wolfOrderVersion !== undefined && value.wolfOrderVersion !== 1
     || value.wolfHighLowSweep !== undefined && value.wolfHighLowSweep !== true
     || value.sweepRulesVersion !== undefined && value.sweepRulesVersion !== 2)) return false;
@@ -420,7 +421,8 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
         if (!game) continue;
         if (extras.version !== 2 && extras.version !== 3
           && !(game.kind === 'churchy' && game.version !== 1)) continue;
-        if (game.kind !== 'churchy' || !churchieSpecialsMatchGame(extras, game)
+        // Claims for a switched-off special stay saved; only what the game counts must match it.
+        if (game.kind !== 'churchy' || !churchieSpecialsMatchGame(countedChurchieSpecials(extras, game), game)
           || !game.playerIds.includes(card.playerId)
           || extras.version === 3 && (game.version !== 3 || extras.number !== hole.number
             || groups.find((group) => group.number === game.groupNumber)?.playerIds[0] !== card.playerId)

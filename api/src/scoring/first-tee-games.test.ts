@@ -391,7 +391,7 @@ describe('first-tee Wolf and optional 3s protocols', () => {
       .toEqual({ playerIds: late.ids, recordedLate: true });
   });
 
-  it('negotiates Net 3s separately, saves raw scores and immutable base awards, and locks the selected handicap rule', async () => {
+  it('negotiates Net 3s separately, saves raw scores and immutable base awards, and lets the handicap rule change', async () => {
     const f = await fixture();
     const configured = await f.scores.saveGames(creator, event.id, f.roundId, [f.dots], null, identifier(33400));
     const old = `${base}&wolfOrders=1`;
@@ -429,9 +429,16 @@ describe('first-tee Wolf and optional 3s protocols', () => {
     expect(last?.change.dotAwardAudit?.[0]?.after).toHaveLength(2);
     const immutable = [...f.rows.values()].filter((row) => row.rowKey?.includes('score-change')).map((row) => row.content);
     expect(immutable).toHaveLength(4);
-    await expect(f.scores.saveGames(creator, event.id, f.roundId, [{ ...f.dots,
-      highLow: { version: 1 as const, handicapRule: 'group-low-v1' as const } }], configured.round.games?.configuration.etag ?? null, identifier(33420)))
+    const revision = configured.round.games?.configuration.etag ?? null;
+    // Whether High/Low is played stays locked once scoring starts; its handicap rule may change.
+    const { highLow, ...specialsOnly } = f.dots;
+    expect(highLow).toBeDefined();
+    await expect(f.scores.saveGames(creator, event.id, f.roundId, [specialsOnly], revision, identifier(33419)))
       .rejects.toMatchObject({ code: 'MATCH_SETUP_LOCKED' });
+    const strokesOff = await f.scores.saveGames(creator, event.id, f.roundId, [{ ...f.dots,
+      highLow: { version: 1 as const, handicapRule: 'group-low-v1' as const } }], revision, identifier(33420));
+    expect(strokesOff.round.games?.configuration.games[0]).toMatchObject({ highLow: { version: 1, handicapRule: 'group-low-v1' } });
+    // Saved score receipts are never rewritten; results are recalculated from the new rule.
     expect([...f.rows.values()].filter((row) => row.rowKey?.includes('score-change')).map((row) => row.content)).toEqual(immutable);
     const raw = await write(f.request('PUT', { score: { kind: 'strokes', strokes: 4 } }, current,
       last?.round.cards[0]?.etag ?? null), f.context);

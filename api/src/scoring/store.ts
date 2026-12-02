@@ -1,8 +1,8 @@
 import type { TableClient, TransactionAction } from '@azure/data-tables';
 import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts } from '../../../src/domain/linked-dots.js';
 import type { DotHoleContext } from '../../../src/domain/dot-context.js';
-import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupportsNassauStakes, clientSupportsNines,
-  clientSupportsSixes, requireGameRemovalClient, requireGameSupport }
+import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupportsGameSettings, clientSupportsNassauStakes,
+  clientSupportsNines, clientSupportsSixes, requireGameRemovalClient, requireGameSettingsSupport, requireGameSupport }
   from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
@@ -14,7 +14,8 @@ import { retainMurphyTargets } from './murphy-write.js';
 import type { GameChange, GameConfiguration, RoundGameDefinition, RoundGameResult } from '../../../src/domain/games.js';
 import type { DotsGameDefinition } from '../../../src/domain/dots.js';
 import { gameTeamsMatchRoster, isStablefordGame, sameGameDefinitions, roundGameKinds } from '../../../src/domain/games.js';
-import { changesOnlyMoney } from '../../../src/domain/game-money.js';
+import { changeAllowedAfterScoring, changesHandicap, hasEditableHandicapAfterScoring, identicalGameDefinitions }
+  from '../../../src/domain/game-money.js';
 import { maximumPrivateWriteBytes } from '../../../src/contracts/private-values.js';
 import { calculateGameResults } from '../../../src/domain/stableford.js';
 import { isGameChange, isRoundGameDefinitions } from '../../../src/contracts/games.js';
@@ -37,13 +38,15 @@ import { assertEventAccessUnchanged, readEventAccess } from '../event-access.js'
 import type { EventAccess } from '../event-access.js';
 import { publishedCourseHandicaps, publishedPlayingHandicaps } from '../../../src/domain/playing-handicaps.js';
 import { activeTesterLink, testerLinkKey } from '../test-access/authority.js';
-import { churchieSpecialsMatchGame, sameChurchieSpecials, churchyV3Records, churchyV3RecordsMatchGame } from '../../../src/domain/churchie.js';
+import { churchieSpecialsMatchGame, countedChurchieSpecials, keepsUncountedChurchieClaims, sameChurchieSpecials, churchyV3Records,
+  churchyV3RecordsMatchGame } from '../../../src/domain/churchie.js';
 import type { KpSelection, KpWriteResult } from '../../../src/domain/kp.js';
 import { calculateKp, calculateKpPayout, kpContext, sameKpEntry } from '../../../src/domain/kp.js';
 import { isKpSelection } from '../../../src/contracts/kp.js';
 import { configuredKpRounds, readKpPot } from './kp.js';
 import { GameDeclarationConflictError, dotsRecordsFor, gameAnchorPlayerId, nassauRecordsFor, sameDotsRecords, sameNassauRecords, sameWolfRecords, scoreMatchesIntent } from '../../../src/domain/game-declarations.js';
 import { nassauConfigurationIssues, validateNassauManualPress } from '../../../src/domain/nassau.js';
+import type { PressMatchGameDefinition } from '../../../src/domain/nassau.js';
 import { nassauRecordsMatchGame } from '../../../src/contracts/nassau.js';
 import { wolfForHole, wolfGroupMatchesRound, wolfOrder } from '../../../src/domain/wolf.js';
 import { ninesGroupMatches } from '../../../src/domain/nines.js';
@@ -53,7 +56,9 @@ import { requireWolfOrders, requireWolfOrdersInValue } from '../../../src/contra
 import { requireDotsHighLow, requireDotsHighLowInValue } from '../../../src/contracts/dots-high-low-rules.js';
 import { requireDotsRulesV3, requireDotsRulesV3InValue } from '../../../src/contracts/dots-rules-v3.js';
 import { dotsDefinitionMatchesRound, dotsRecordsMatchGame } from '../../../src/contracts/dots.js';
-import { dotsAutomaticWriteConflicts, dotsCoexistenceWriteConflicts, dotsDeclarationIssues, dotsDeclarationWriteIssues, dotsFirstPlayedHole, dotsSpecialCatalog } from '../../../src/domain/dots.js';
+import { countedDotsRecord, dotsAutomaticWriteConflicts, dotsCoexistenceWriteConflicts, dotsDeclarationIssues, dotsDeclarationWriteIssues,
+  dotsFirstPlayedHole, dotsSpecialCatalog, keepsUncountedDotsClaims } from '../../../src/domain/dots.js';
+import { specialsChangeRestoresConflict } from '../../../src/domain/scored-claims.js';
 import { DotsCoexistenceClientUpdateRequired } from '../../../src/contracts/dot-coexistence.js';
 import { dotRound, definitionCards, validateInternalGameChanges } from './internal-games.js';
 import { buildDotAwardAudit } from './dot-audit.js';
@@ -176,7 +181,7 @@ async receiveKp(identity: AccountIdentity, eventId: string, roundId: string, bod
   requireDotsRulesV3InValue(body, dotsRulesV3);
   requireDotsHighLowInValue(body, dotsHighLow);
   if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
-  await this.requireRepricedPressSupport(eventId, state);
+  await this.requireScoredEditSupport(eventId, state);
   requireStringRules(state.games?.games ?? [], stringRules);
   requireCategorySweeps(state.games?.games ?? [], categorySweeps);
   requireChurchieNames(state.games?.games ?? [], churchieNames);
@@ -196,7 +201,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   requireDotsRulesV3(state.games?.games ?? [], dotsRulesV3);
   requireGameSupport(state.games?.games ?? []);
   requireDotsHighLow(state.games?.games ?? [], dotsHighLow);
-  await this.requireRepricedPressSupport(eventId, state);
+  await this.requireScoredEditSupport(eventId, state);
   requireStringRules(state.games?.games ?? [], stringRules);
   requireCategorySweeps(state.games?.games ?? [], categorySweeps);
   requireChurchieNames(state.games?.games ?? [], churchieNames);
@@ -292,23 +297,67 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   }
 
   /**
-   * Older browsers reject a round holding a Nassau or Match Play press that a later stake change
-   * repriced, or scorecard records of a deleted game, so they are refused before anything is saved,
-   * not only on the reply. Clients sending `nassauStakes=1` and `gameRemoval=1`, and legacy testers
-   * (who never see match ledgers or versioned records), skip the extra scorecard read.
+   * Older browsers reject a round that a later change has made them read differently: a Nassau or Match
+   * Play press repriced by a stake change, a saved claim for a special switched off, or scorecard records
+   * of a deleted game (or no games left at all). They are refused before anything is saved, not only on
+   * the reply. Clients sending `nassauStakes=1`, `gameSettings=1` and `gameRemoval=1` skip the extra
+   * scorecard read, as do legacy testers (their projections omit match ledgers and versioned declarations).
+   * The scorecards are read at most once.
    */
-  private async requireRepricedPressSupport(eventId: string,
+  private async requireScoredEditSupport(eventId: string,
     state: Awaited<ReturnType<TableScoreStore['snapshot']>>, cards?: readonly Scorecard[],
     proposed: readonly RoundGameDefinition[] = []): Promise<void> {
-    if (state.testerLink) return;
-    // Proposed games count too: the first stake change on a round with a press must be refused as well.
+    // Proposed games count too: the first change on a round with a press or a saved claim must be refused as well.
     const games = [...state.games?.games ?? [], ...proposed];
-    const pressesMatter = !clientSupportsNassauStakes()
+    const pressScan = !clientSupportsNassauStakes() && !state.testerLink
       && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play');
-    if (!pressesMatter && clientSupportsGameRemoval()) return;
+    // Legacy tester projections omit Dots and Churchie declarations, so their claims never reach a tester.
+    const claimScan = !clientSupportsGameSettings() && !state.testerLink
+      && games.some((game) => game.kind === 'dots' || game.kind === 'churchy' && game.version !== 1);
+    // A deleted game's records, or a round with every game deleted. Tester projections omit versioned records.
+    const removalScan = !clientSupportsGameRemoval() && !state.testerLink;
+    if (!pressScan && !claimScan && !removalScan) return;
+    const value = { games, cards: cards ?? await this.cards(eventId, state.round, state.lock) };
+    if (pressScan) requireGameSupport(value);
+    if (claimScan) requireGameSettingsSupport(value);
     // The saved configuration goes in whole, so an emptied one (no games, a revision) is caught too.
-    const saved = { etag: state.games?.etag ?? null, games: state.games?.games ?? [] };
-    requireGameSupport({ saved, games, cards: cards ?? await this.cards(eventId, state.round, state.lock) });
+    if (removalScan) requireGameSupport({ ...value, saved: { etag: state.games?.etag ?? null, games: state.games?.games ?? [] } });
+  }
+
+  /**
+   * A manual press is proved by the match position under the handicap rule it was declared with, so a
+   * Nassau or Match Play game with a manual press keeps its score basis and handicap rule. Changing them
+   * would leave the press stale and the whole game unavailable. Reads scorecards only for such a change.
+   */
+  private async requireHandicapChangeWithoutPresses(eventId: string,
+    state: Awaited<ReturnType<TableScoreStore['snapshot']>>, games: readonly RoundGameDefinition[]): Promise<void> {
+    const changed = (state.games?.games ?? []).filter((previous): previous is PressMatchGameDefinition =>
+      (previous.kind === 'nassau' || previous.kind === 'match-play')
+      && games.some((game) => game.id === previous.id && changesHandicap(previous, game)));
+    if (changed.length === 0) return;
+    const cards = await this.cards(eventId, state.round, state.lock);
+    const pressed = changed.some((game) => nassauRecordsFor(game, state.round.groups, cards)
+      .some((record) => record.presses.length > 0));
+    if (pressed) throw new ApiError(409, 'NASSAU_PRESS_HANDICAP_LOCKED');
+  }
+
+  /**
+   * Switching a special back on counts its saved claims again. When one would then conflict with another
+   * claim on the same golfer's hole, the whole game would become unavailable, so the change is refused
+   * until the claims are repaired. Reads scorecards only when a Dots or Churchie game's specials change.
+   */
+  private async requireReenabledClaimsCompatible(eventId: string,
+    state: Awaited<ReturnType<TableScoreStore['snapshot']>>, games: readonly RoundGameDefinition[]): Promise<void> {
+    const changed = games.flatMap((game) => {
+      const previous = state.games?.games.find((entry) => entry.id === game.id);
+      const specialsGame = game.kind === 'dots' || game.kind === 'churchy' && game.version === 3;
+      return previous && specialsGame && !identicalGameDefinitions(previous, game) ? [{ previous, game }] : [];
+    });
+    if (changed.length === 0) return;
+    const cards = await this.cards(eventId, state.round, state.lock);
+    const conflict = changed.some(({ previous, game }) =>
+      specialsChangeRestoresConflict(previous, game, dotRound(state.round, cards)));
+    if (conflict) throw new ApiError(409, 'SPECIAL_CLAIMS_CONFLICT');
   }
 
   private async requireCalculationWriter(identity: ScoreActor, eventId: string, roundId: string,
@@ -407,6 +456,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         sixesLinkedDots: true as const,
         ballDropThreeNet: true as const,
         gameRemoval: true as const,
+        scoredGameSettings: true as const,
         dotsSpecialKinds: dotsSpecialCatalog.map((entry) => entry.kind),
         internalGamesSupported: true, pullyMurphyTargets: true as const } : {}),
       supportedGameKinds: roundGameKinds.filter((kind) => (kind !== 'churchy' || this.churchieEnabled())
@@ -548,7 +598,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     requireWolfOrders([...state.games?.games ?? [], ...games], wolfOrders);
     requireDotsRulesV3([...state.games?.games ?? [], ...games], dotsRulesV3);
     requireGameSupport([...state.games?.games ?? [], ...games]);
-    await this.requireRepricedPressSupport(eventId, state, undefined, games);
+    await this.requireScoredEditSupport(eventId, state, undefined, games);
     requireDotsHighLow([...state.games?.games ?? [], ...games], dotsHighLow);
     requireCategorySweeps([...state.games?.games ?? [], ...games], categorySweeps);
     requireChurchieNames([...state.games?.games ?? [], ...games], churchieNames);
@@ -567,7 +617,10 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       const previousRule = previous && 'handicapRule' in previous ? previous.handicapRule : undefined;
       const order = game.kind === 'skins' ? game.carryOrder : game.kind === 'nassau' ? game.playOrder : undefined;
       const previousOrder = previous?.kind === 'skins' ? previous.carryOrder : previous?.kind === 'nassau' ? previous.playOrder : undefined;
-      if (state.round.scoringStarted && (rule !== previousRule || order !== previousOrder)) {
+      // Money games may change their handicap rule after scoring; the setup lock below checks everything else.
+      const ruleEditable = previous !== undefined && hasEditableHandicapAfterScoring(previous)
+        && hasEditableHandicapAfterScoring(game);
+      if (state.round.scoringStarted && (rule !== previousRule && !ruleEditable || order !== previousOrder)) {
         throw new ApiError(409, 'GAME_HANDICAP_SETUP_LOCKED');
       }
       if (changesSkinsCarryRules(game, previous) && game.kind === 'skins'
@@ -580,18 +633,21 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       state.publicAccess === true && state.event.quickRound !== true);
     const grant = this.writer(state, undefined, true, true);
     // Money games lock once scoring starts, so golfers, sides and order cannot change mid-round.
-    // Their stakes stay editable: payouts are recalculated from the saved setup on every read.
+    // Their stakes, specials and handicap rule stay editable: results are recalculated from the saved
+    // setup on every read.
     const lockedKinds: readonly string[] = ['nassau', 'match-play', 'wolf', 'dots', 'nines', 'sixes'];
     const previousMatches = state.games?.games.filter((game) => lockedKinds.includes(game.kind ?? 'stableford')) ?? [];
     if (state.round.scoringStarted) {
-      // A deleted game is gone, not changed; a kept one may change only its stake.
+      // A deleted game is gone, not changed; a kept one may change only what stays editable after scoring.
       const previousMatchKept = (previous: RoundGameDefinition) => !games.some((game) => game.id === previous.id)
-        || games.some((game) => changesOnlyMoney(previous, game));
+        || games.some((game) => changeAllowedAfterScoring(previous, game));
       const nextMatchAllowed = (game: RoundGameDefinition) => !lockedKinds.includes(game.kind ?? 'stableford')
-        || previousMatches.some((previous) => changesOnlyMoney(previous, game));
+        || previousMatches.some((previous) => changeAllowedAfterScoring(previous, game));
       if (!previousMatches.every(previousMatchKept) || !games.every(nextMatchAllowed)) {
         throw new ApiError(409, 'MATCH_SETUP_LOCKED');
       }
+      await this.requireHandicapChangeWithoutPresses(eventId, state, games);
+      await this.requireReenabledClaimsCompatible(eventId, state, games);
     }
     for (const game of games) {
       const previous = state.games?.games.find((entry) => entry.id === game.id);
@@ -617,7 +673,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     for (const game of nextChurchie) {
       const previous = savedChurchie.find((entry) => entry.id === game.id);
       if (state.round.scoringStarted && (game.version === 3 || previous?.version === 3)
-        && (!previous || !changesOnlyMoney(previous, game))) throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
+        && (!previous || !changeAllowedAfterScoring(previous, game))) throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       if (!previous && state.games?.games.some((saved) => saved.id === game.id)) {
         throw new ApiError(400, 'CHURCHY_REQUIRES_NEW_GAME');
       }
@@ -626,9 +682,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         if (!previous || !sameGameDefinitions([game], [previous])) throw new ApiError(400, 'INVALID_CHURCHY_GROUP');
       }
       if (state.round.scoringStarted && previous
-        && (previous.name !== game.name || previous.groupNumber !== game.groupNumber || previous.playerIds.some((id, index) => id !== game.playerIds[index])
-          || previous.version === 2 && game.version === 2
-            && canonical(previous.enabledSpecials) !== canonical(game.enabledSpecials))) {
+        && (previous.name !== game.name || previous.groupNumber !== game.groupNumber
+          || previous.playerIds.some((id, index) => id !== game.playerIds[index]))) {
         throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       }
       if (state.round.scoringStarted && !previous && game.version !== 1) {
@@ -719,9 +774,9 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       requireGameSupport(current?.games ?? []);
       requireDotsHighLow(current?.games ?? [], dotsHighLow);
     }
-    if ((!clientSupportsNassauStakes() || !clientSupportsGameRemoval()) && head) {
+    if ((!clientSupportsNassauStakes() || !clientSupportsGameSettings() || !clientSupportsGameRemoval()) && head) {
       const proposed = isRecord(body) && isRoundGameDefinitions(body.games) ? body.games : [];
-      await this.requireRepricedPressSupport(eventId, await this.snapshot(identity, eventId, roundId), undefined, proposed);
+      await this.requireScoredEditSupport(eventId, await this.snapshot(identity, eventId, roundId), undefined, proposed);
     }
     if (isRecord(body) && isRoundGameDefinitions(body.games)) requireChurchieNames(body.games, churchieNames);
     if (!sweepRules) requireSweepRulesInValue(body);
@@ -818,7 +873,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     const requestHash = createHash('sha256').update(canonical(score)).digest('hex');
     const originalScore = score;
     const cards = await this.cards(eventId, state.round, state.lock);
-    await this.requireRepricedPressSupport(eventId, state, cards);
+    await this.requireScoredEditSupport(eventId, state, cards);
     const card = cards.find((entry) => entry.playerId === playerId);
     if (!card) throw new ApiError(503, 'INVALID_STORED_SCORECARD');
     if (card.etag !== expectedEtag) throw new ApiError(409, 'SCORECARD_CHANGED');
@@ -944,8 +999,12 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
           || state.round.groups.find((group) => group.number === game.groupNumber)?.playerIds[0] !== playerId) {
           throw new ApiError(409, 'DOTS_SETUP_CHANGED');
         }
-        for (const declaration of record.players) {
-          const prior = previous?.players.find((entry) => entry.playerId === declaration.playerId);
+        if (!keepsUncountedDotsClaims(record, previous, game)) throw new ApiError(409, 'DOTS_SETUP_CHANGED');
+        // Claims for a switched-off special are kept as saved but not counted, so only counted claims can conflict.
+        const counted = countedDotsRecord(record, game);
+        const countedPrevious = previous && countedDotsRecord(previous, game);
+        for (const declaration of counted.players) {
+          const prior = countedPrevious?.players.find((entry) => entry.playerId === declaration.playerId);
           if (canonical(declaration) !== canonical(prior ?? null)
             && dotsDeclarationIssues(declaration).conflicts.length) throw new ApiError(409, 'DOTS_SETUP_CHANGED');
           if (canonical(declaration) !== canonical(prior ?? null)
@@ -976,8 +1035,10 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         const records = nextCards.find((entry) => entry.playerId === playerId)?.holes
           .flatMap((hole) => hole.score.dots?.filter((item) => item.gameId === game.id) ?? []) ?? [];
         const contexts = linkedDotsWriteContexts(game, state.games?.games ?? [], results, state.round, nextCards);
-        if (!dotsRecordsMatchGame(records, game, dotRound(state.round, nextCards), contexts,
-          { records: dotsRecordsFor(game, state.round.groups, cards), round: dotRound(state.round, cards) })) {
+        const countedRecords = records.map((item) => countedDotsRecord(item, game));
+        const savedRecords = dotsRecordsFor(game, state.round.groups, cards).map((item) => countedDotsRecord(item, game));
+        if (!dotsRecordsMatchGame(countedRecords, game, dotRound(state.round, nextCards), contexts,
+          { records: savedRecords, round: dotRound(state.round, cards) })) {
           throw new ApiError(409, 'DOTS_SETUP_CHANGED');
         }
       }
@@ -995,7 +1056,8 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       const extras = savedScore.churchy;
       const game = state.games?.games.find((entry) => entry.kind === 'churchy' && entry.id === extras?.gameId);
       if (!extras || game?.kind !== 'churchy' || state.games?.etag !== extras.gameEtag
-        || !game.playerIds.includes(playerId) || !churchieSpecialsMatchGame(extras, game)) {
+        || !game.playerIds.includes(playerId) || !churchieSpecialsMatchGame(countedChurchieSpecials(extras, game), game)
+        || !keepsUncountedChurchieClaims(extras, before.score.churchy, game)) {
         throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
       }
       const group = state.round.groups.find((entry) => entry.number === game.groupNumber);
@@ -1007,9 +1069,11 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
           throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
         }
         const previous = before.score.churchy;
-        for (const declaration of extras.players) {
-          const prior = previous?.version === 3
-            ? previous.players.find((entry) => entry.playerId === declaration.playerId) : undefined;
+        // Claims for a switched-off special are kept as saved but not counted, so only counted claims can conflict.
+        const countedPrevious = previous && countedChurchieSpecials(previous, game);
+        for (const declaration of countedChurchieSpecials(extras, game).players) {
+          const prior = countedPrevious?.version === 3
+            ? countedPrevious.players.find((entry) => entry.playerId === declaration.playerId) : undefined;
           if (canonical(declaration) !== canonical(prior ?? null)
             && dotsDeclarationWriteIssues(declaration, {
               score: declaration.playerId === playerId ? savedScore
@@ -1031,8 +1095,10 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
         }
         const nextCards = cards.map((card) => card.playerId === playerId ? { ...card,
           holes: card.holes.map((hole) => hole.number === holeNumber ? { ...hole, score: savedScore } : hole) } : card);
-        if (!churchyV3RecordsMatchGame(churchyV3Records(game, state.round.groups, nextCards), game, dotRound(state.round, nextCards),
-          { records: churchyV3Records(game, state.round.groups, cards), round: dotRound(state.round, cards) })) {
+        const countedRecords = (from: readonly Scorecard[]) => churchyV3Records(game, state.round.groups, from)
+          .map((record) => countedChurchieSpecials(record, game));
+        if (!churchyV3RecordsMatchGame(countedRecords(nextCards), game, dotRound(state.round, nextCards),
+          { records: countedRecords(cards), round: dotRound(state.round, cards) })) {
           throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
         }
       }
@@ -1168,7 +1234,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     requireDotsRulesV3InValue(body, dotsRulesV3);
     requireDotsHighLowInValue(body, dotsHighLow);
     if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
-    await this.requireRepricedPressSupport(eventId, state);
+    await this.requireScoredEditSupport(eventId, state);
     requireStringRules(state.games?.games ?? [], stringRules);
     requireCategorySweeps(state.games?.games ?? [], categorySweeps);
     requireChurchieNames(state.games?.games ?? [], churchieNames);

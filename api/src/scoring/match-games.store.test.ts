@@ -146,6 +146,13 @@ describe('persisted Nassau and Wolf declarations', () => {
         expect(nassau?.stalePresses).toEqual(latest.games?.results[0]?.nassau?.stalePresses);
         expect(nassau?.matches[0]?.bets.find((bet) => bet.manualPress?.id === identifier(28020)))
           .toMatchObject({ status: pressed?.status, stakeMinor: 50 });
+        // A manual press is proved under the saved handicap rule, so the game keeps it while a press exists.
+        const beforeHandicapEdit = new Map(f.rows);
+        await expect(runWithNassauStakesSupport(true, () => f.scores.saveGames(writer, eventId, f.roundId,
+          [{ ...game, stakes: { ...game.stakes, overallMinor: 50 }, basis: game.basis === 'net' ? 'gross' : 'net' }],
+          repriced.round.games?.configuration.etag ?? null,
+          identifier(28029)))).rejects.toMatchObject({ status: 409, code: 'NASSAU_PRESS_HANDICAP_LOCKED' });
+        expect(new Map(f.rows)).toEqual(beforeHandicapEdit);
         // A browser that predates repriced presses is refused before anything is saved.
         const beforeOldBrowser = new Map(f.rows);
         const peer = input.playerIds[1] ?? '';

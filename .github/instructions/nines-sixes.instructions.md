@@ -22,7 +22,8 @@ How both games score, alone and with linked Dots, is in `docs/game-rules.md`.
 
 - Version 1, for one saved playing group of exactly three. A hole scores only
   when all three have saved it. An optional stake per point settles once, N = 3.
-  Setup locks at the first score, except the stake.
+  Setup locks at the first score, except the stake, score basis and handicap
+  rule.
 - Negotiate `nines=1`. Older clients get 426 for rounds with Nines and never see
   it advertised.
 - One Dots game may link to Nines, like Wolf version 2. Nines points are the
@@ -40,7 +41,7 @@ How both games score, alone and with linked Dots, is in `docs/game-rules.md`.
 - First teams use tee flip or approach ranking. P1–P4 is a partner order
   receipt, as in Dots version 3.
 - An optional stake settles once, N = 4. Setup locks at the first score, except
-  the stake.
+  the stake, High/Low Sweep, score basis and handicap rule.
 - Negotiate `sixes=1`. Older clients get 426 for rounds with Sixes and never see
   it advertised. Rotating Dots versions 2 and 3 stay unchanged.
 - One Dots game may link to Sixes or 3s, like Wolf version 2. Sides are the

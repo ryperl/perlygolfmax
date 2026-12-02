@@ -58,3 +58,6 @@ How these games score is in `docs/game-rules.md` ("How each game scores").
   their stake values, so a stake edit never makes a press stale. Older browsers
   compare proofs in full, so a round with a repriced press needs
   `nassauStakes=1`; others get 426 `NASSAU_STAKES_CLIENT_UPDATE_REQUIRED`.
+- Score basis and handicap rule stay editable after the first score, unless the
+  game has a manual press: its proof records the match position under the saved
+  rule, so the API refuses with 409 `NASSAU_PRESS_HANDICAP_LOCKED`.

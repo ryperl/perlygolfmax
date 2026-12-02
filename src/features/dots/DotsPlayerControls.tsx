@@ -1,5 +1,5 @@
 import {
-  dotsCallResult, dotsDeclarationWriteIssues, dotsCoexistenceWriteIssues, dotsManualKindsFor, dotsSpecialCatalog, withoutZeroCounts,
+  countedDotsDeclaration, dotsCallResult, dotsDeclarationWriteIssues, dotsCoexistenceWriteIssues, dotsManualKindsFor, dotsSpecialCatalog, withoutZeroCounts,
 } from '../../domain/dots';
 import type { DotsCall, DotsContest, DotsGameDefinition, DotsPlayerDeclaration, DotsSpecialKind } from '../../domain/dots';
 import type { HoleScore } from '../../domain/scoring';
@@ -27,11 +27,17 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
   const enabled = (kind: DotsSpecialKind) => game.specials.some((special) => special.kind === kind);
   const hasOpponents = game.mode !== 'individual' || game.playerIds.length > 1;
   const context = scoreDerivedMurphy || scoreDerivedParee || scoreDerivedPullyMurphy ? { score, par } : undefined;
-  const validate = (value: DotsPlayerDeclaration) => coexistenceRules
-    ? dotsCoexistenceWriteIssues(value, { score, par, contests, categoryPar }) : dotsDeclarationWriteIssues(value, context);
+  // A switched-off special keeps its saved claim, but only counted claims decide what else may be chosen.
+  const validate = (value: DotsPlayerDeclaration) => {
+    const counted = countedDotsDeclaration(value, game);
+    return coexistenceRules
+      ? dotsCoexistenceWriteIssues(counted, { score, par, contests, categoryPar }) : dotsDeclarationWriteIssues(counted, context);
+  };
   const issues = validate(declaration);
+  // A switched-off Hogan stays saved but is not counted, so it never blocks a Murphy call.
+  const countedHogan = (countedDotsDeclaration(declaration, game).counts.hogan ?? 0) > 0;
   const failedCallConflict = issues.conflicts.some((issue) => issue.code === 'FAILED_CALL_SPECIAL');
-  const hasFailedCall = declaration.calls.some((call) => dotsCallResult(call, score, par) === 'failure'
+  const hasFailedCall = countedDotsDeclaration(declaration, game).calls.some((call) => dotsCallResult(call, score, par) === 'failure'
     && (call.murphyTarget !== 'birdie' || score?.kind !== 'strokes' || score.strokes > par));
   const label = (kind: DotsSpecialKind) => specialLabels?.[kind] ?? (kind === 'sweep' && game.sweepRule === 'manual-v1'
     ? 'Manual Sweep' : dotsSpecialCatalog.find((special) => special.kind === kind)?.label ?? kind);
@@ -57,7 +63,9 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
   function countState(kind: DotsSpecialKind) {
     const count = declaration.counts[kind] ?? 0;
     const replacement: DotsSpecialKind | null = kind === 'dime' ? 'super-dime' : kind === 'super-dime' ? 'dime' : null;
-    const savedAlternative = replacement !== null && (saved?.counts[replacement] ?? 0) > 0 && active(replacement) && count <= 0;
+    // A switched-off saved alternative is not counted, so it never locks its replacement.
+    const countedSaved = saved && countedDotsDeclaration(saved, game);
+    const savedAlternative = replacement !== null && (countedSaved?.counts[replacement] ?? 0) > 0 && active(replacement) && count <= 0;
     const positive = { ...declaration, counts: { ...declaration.counts, [kind]: 1 } };
     const additions = validate(positive).conflicts.filter((issue) => issue.kinds.includes(kind));
     const additionBlocked = additions.some((issue) => issue.code !== 'DIME_SUPER_DIME');
@@ -95,7 +103,7 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
           </div>{coexistenceRules && reason && <small>{coexistenceMessage(reason, label)}</small>}</div>;
     })}
     {scoreDerivedMurphy && enabled('murphy') && <CalledSpecialControls kind="murphy" calls={declaration.calls} name={name}
-      score={score} par={par} blocked={(declaration.counts.hogan ?? 0) > 0} hasOpponents={hasOpponents}
+      score={score} par={par} blocked={countedHogan} hasOpponents={hasOpponents}
       validateCalls={coexistenceRules ? (calls) => validate({ ...declaration, calls }).conflicts.length === 0 : undefined}
       onChange={(value) => { onChange({ ...declaration, calls: value }); }} />}
     {scoreDerivedParee && enabled('paree') && <CalledSpecialControls kind="paree" calls={declaration.calls} name={name}
@@ -108,7 +116,7 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
       onChange={(value) => { onChange({ ...declaration, calls: value }); }} />}
     {calls.filter((kind) => enabled(kind) && !(scoreDerivedMurphy && kind === 'murphy')
       && !(scoreDerivedParee && kind === 'paree') && !(scoreDerivedPullyMurphy && kind === 'pully-murphy')).map((kind) => {
-      const callBlocked = kind === 'murphy' && (declaration.counts.hogan ?? 0) > 0;
+      const callBlocked = kind === 'murphy' && countedHogan;
       return <div className="dots-call-controls" key={kind}>
         <button type="button" aria-label={`Call ${label(kind)} · ${name}`} disabled={callBlocked} onClick={() => {
           onChange({ ...declaration, calls: [...declaration.calls, { id: crypto.randomUUID(), kind, result: 'pending',

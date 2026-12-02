@@ -882,12 +882,22 @@ ledgers/declarations and cannot submit new ones.
 
 After the first saved score, a money game's stake can still change: Nassau front,
 back and overall, the Match Play stake, the Dots, earned Wolf, Nines and Sixes
-stake, and the Churchie rate per dot. Golfers, sides, order, specials, Sweep and
-handicap rules stay locked. Payouts are always derived from the saved setup, so a new
-stake reprices every hole already played. Manual presses keep their receipts and
-inherit the new stake. Legacy Wolf and linked Dots have no stake of their own and
-stay fully locked. In organizer events, public visitors still cannot change a
-scored game's stake; Quick rounds keep collaborative editing.
+stake, and the Churchie rate per dot. So can its rules: which Dots and Churchie
+specials are on and their units, the Dots Sweep rule and High/Low handicap rule,
+the earned Wolf and Sixes High/Low Sweep, and the score basis and handicap rule of
+Nassau, Match Play, earned Wolf, Nines, Sixes and Churchie. Golfers, sides, partner
+order, rotation and playing group stay locked. Results are always derived from the
+saved setup, so a change applies to every hole already played. Manual presses keep
+their receipts and inherit the new stake; a Nassau or Match Play game with a manual
+press keeps its score basis and handicap rule, since the press was proved under it.
+
+A special switched off mid-round disappears from every played hole and totals
+recalculate. Saved claims stay on the cards untouched, so switching it back on
+restores them; later saves may keep or clear them but never add new ones. Older
+browsers would still count those claims, so a round holding one asks them to
+refresh. Legacy Wolf has nothing left to change and stays fully locked. In
+organizer events, public visitors still cannot change a scored game; Quick rounds
+keep collaborative editing.
 
 ### Independent Dots and earned Wolf
 
@@ -1399,7 +1409,7 @@ the named specials in play. Their agreed values are fixed, not a custom points
 editor. Public pre-scoring internal-game permissions apply; this does not
 grant general event, catalog or purse management. Saved group, order and special
 settings lock once round scoring starts, without unlocking captured setup;
-the rate per dot stays editable.
+the rate per dot, the enabled specials and the handicap rule stay editable.
 Partners are P1/P2 versus P3/P4 on holes 1–3, P1/P3 versus P2/P4 on 4–6,
 and P1/P4 versus P2/P3 on 7–9; these repeat on 10–18. Stakes 1, 2, 3 repeat.
 The group's starting hole changes navigation, never the scoring sequence.

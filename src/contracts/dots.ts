@@ -82,7 +82,7 @@ function validateDotsHoleRecord(value: unknown, manualSweep = false): value is D
     for (const [kind, count] of Object.entries(player.counts)) {
       if (!(dotsManualKinds.some((manual) => manual === kind) || manualSweep && kind === 'sweep') || !integer(count)) return false;
     }
-    if (Number(player.counts.dime ?? 0) > 0 && Number(player.counts['super-dime'] ?? 0) > 0) return false;
+    // Dime with Super Dime is refused against the counted claims (dotsRecordsMatchGame), since one may be switched off.
     for (const call of player.calls) {
       if (!isRecord(call) || !keys(call, ['id', 'kind', 'result'], ['murphyPresses', 'murphyTarget', 'pareeTarget', 'pullyMurphyTarget']) || !isUuid(call.id)
         || !['paree', 'murphy', 'pully-murphy'].includes(String(call.kind))

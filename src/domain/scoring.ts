@@ -74,6 +74,8 @@ export interface RoundScores {
   readonly dotsCoexistenceRulesVersion?: 2;
   readonly churchyCustomNames?: true;
   readonly dotsManualSweep?: true;
+  /** The API lets specials, Sweep rules and handicap rules of money games change after scoring starts. */
+  readonly scoredGameSettings?: true;
   /** The API can save and score Dots linked to Nines. */
   readonly ninesLinkedDots?: true;
   /** The API can save and score Dots linked to a Sixes game (Sixes or 3s). */

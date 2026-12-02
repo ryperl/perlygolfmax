@@ -1,6 +1,6 @@
 import type { RoundGameDefinition } from '../../../src/domain/games.js';
 import { sameGameDefinitions } from '../../../src/domain/games.js';
-import { changesOnlyMoney } from '../../../src/domain/game-money.js';
+import { changeAllowedAfterScoring, identicalGameDefinitions } from '../../../src/domain/game-money.js';
 import type { RoundSnapshot } from '../../../src/domain/setup.js';
 import type { Scorecard } from '../../../src/domain/scoring.js';
 import type { DotRoundInput } from '../../../src/domain/dot-context.js';
@@ -76,6 +76,13 @@ function requireLinkedDotsDeletedWithBase(before: readonly RoundGameDefinition[]
   }
 }
 
+function sameGameList(before: readonly RoundGameDefinition[], after: readonly RoundGameDefinition[]): boolean {
+  return before.length === after.length && before.every((game, index) => {
+    const other = after[index];
+    return other !== undefined && identicalGameDefinitions(game, other);
+  });
+}
+
 export function validateInternalGameChanges(
   before: readonly RoundGameDefinition[], after: readonly RoundGameDefinition[], round: RoundSnapshot,
   publicOnly: boolean,
@@ -108,13 +115,8 @@ export function validateInternalGameChanges(
     }
     const lockedOnceScored = game.kind === 'dots' || game.kind === 'wolf' && game.version === 2
       || previous?.kind === 'dots' || previous?.kind === 'wolf' && previous.version === 2;
-    if (previous && sameGameDefinitions([previous], [game])) {
-      // sameGameDefinitions skips the Sweep rules, which still lock once scoring starts.
-      if (round.scoringStarted && lockedOnceScored && !changesOnlyMoney(previous, game)) {
-        throw new ApiError(409, 'MATCH_SETUP_LOCKED');
-      }
-      continue;
-    }
+    // sameGameDefinitions skips the Sweep rules, so a Sweep-only change is still checked below.
+    if (previous && identicalGameDefinitions(previous, game)) continue;
     if (previous && !savedGameKindChangeAllowed(previous.kind ?? 'stableford', game.kind ?? 'stableford')) {
       throw new ApiError(400, 'INTERNAL_GAME_REQUIRES_NEW_GAME');
     }
@@ -125,15 +127,16 @@ export function validateInternalGameChanges(
         affected.add(previous.groupNumber);
       }
     }
-    const moneyOnly = previous !== undefined && changesOnlyMoney(previous, game);
-    if (round.scoringStarted && lockedOnceScored && !moneyOnly) {
+    const allowedAfterScoring = previous !== undefined && changeAllowedAfterScoring(previous, game);
+    if (round.scoringStarted && lockedOnceScored && !allowedAfterScoring) {
       throw new ApiError(409, 'MATCH_SETUP_LOCKED');
     }
     if (game.kind === 'dots' && !dotsDefinitionMatchesRound(game, dotRound(round, definitionCards(round)))) {
       throw new ApiError(400, 'INVALID_DOTS_GROUP');
     }
   }
-  if (publicOnly && round.scoringStarted && !sameGameDefinitions(before, after)) {
+  // Organizer-run events keep game settings with the organizer once scoring starts, Sweep rules included.
+  if (publicOnly && round.scoringStarted && !sameGameList(before, after)) {
     throw new ApiError(409, 'MATCH_SETUP_LOCKED');
   }
   requireLinkedDotsDeletedWithBase(before, after);
