@@ -9,6 +9,8 @@ import { calculateEarnedWolf } from './wolf-earned.js';
 import type { DotAward, DotHoleContext, DotPrefixPoints } from './dot-context.js';
 import { gameHandicap } from './game-handicaps.js';
 import type { GameHandicapSettings } from './game-handicaps.js';
+import { chosenOrder, orderChangeProblem, sameOrder } from './order-history.js';
+import type { OrderChangeProblem } from './order-history.js';
 
 export interface WolfGameDefinition extends GameHandicapSettings {
   readonly id: string;
@@ -194,56 +196,33 @@ export function isEarlierOrderChoice(game: WolfGameDefinition, round: Pick<WolfR
 
 /** True when two versions of a Wolf game list the same golfers in a different order. */
 export function changesWolfOrder(previous: WolfGameDefinition, next: WolfGameDefinition): boolean {
-  return previous.playerIds.length !== next.playerIds.length
-    || previous.playerIds.some((playerId, index) => next.playerIds[index] !== playerId);
-}
-
-function sameOrders(left: readonly (readonly string[])[] | undefined, right: readonly (readonly string[])[] | undefined): boolean {
-  return JSON.stringify(left ?? []) === JSON.stringify(right ?? []);
+  return !sameOrder(previous.playerIds, next.playerIds);
 }
 
 /** Why a saved earned Wolf game cannot replace `previous`, as far as its order goes. */
-export type WolfOrderProblem = 'order-pending' | 'invalid-order-history';
+export type WolfOrderProblem = OrderChangeProblem;
 
 /**
- * Checks the order history of an earned Wolf game saved after `previous`. Keeping the history means the
- * order did not change, so the golfers keep their saved order. Adding exactly the rotation in use until now
- * changes the order to the new `playerIds`; that needs scoring to have started and, for a first-tee game,
- * its order chosen on the first tee. A first-tee game's saved player order is not its rotation, so only the
- * history, never the player order alone, says that the order changed.
+ * Checks the order history of an earned Wolf game saved after `previous` (see `orderChangeProblem`). A first-tee
+ * game's current order is the one chosen on the tee, so it cannot change before that.
  */
 export function wolfOrderProblem(previous: WolfGameDefinition, next: WolfGameDefinition,
   round: Pick<WolfRoundInput, 'layout' | 'groups'>, records: readonly WolfHoleRecord[], scoringStarted: boolean,
 ): WolfOrderProblem | null {
-  if (sameOrders(previous.earlierOrders, next.earlierOrders)) {
-    if (scoringStarted && changesWolfOrder(previous, next)) return 'invalid-order-history';
-    return null;
-  }
-  if (!scoringStarted) return 'invalid-order-history';
-  const current = wolfOrder(previous, round, records);
-  if (!current) return 'order-pending';
-  if (!sameOrders([...previous.earlierOrders ?? [], current.playerIds], next.earlierOrders)) return 'invalid-order-history';
-  // A new history entry needs a new rotation; repeating the current one would only make choices look older.
-  const sameRotation = current.playerIds.every((playerId, index) => next.playerIds[index] === playerId);
-  if (sameRotation) return 'invalid-order-history';
-  return null;
+  const current = wolfOrder(previous, round, records)?.playerIds ?? null;
+  return orderChangeProblem(previous, next, current, scoringStarted);
 }
 
 /**
- * Returns `next` ready to save after `previous`, where `next.playerIds` is the rotation the scorer chose. After
- * scoring starts, a new rotation adds the one in use until now to the history; choosing the current rotation
- * again keeps the saved game's player order.
+ * Returns `next` ready to save after `previous`, where `next.playerIds` is the rotation the scorer chose (see
+ * `chosenOrder`).
  */
 export function withWolfRotation(previous: WolfGameDefinition, next: WolfGameDefinition,
   round: Pick<WolfRoundInput, 'layout' | 'groups'>, records: readonly WolfHoleRecord[], scoringStarted: boolean,
 ): WolfGameDefinition {
-  if (!scoringStarted) return next;
-  const current = wolfOrder(previous, round, records);
-  // With no order chosen yet there is nothing to change; the API refuses a new player order.
-  if (current === null) return withEarlierOrders(next, previous.earlierOrders);
-  const sameRotation = current.playerIds.every((playerId, index) => next.playerIds[index] === playerId);
-  if (sameRotation) return withEarlierOrders({ ...next, playerIds: previous.playerIds }, previous.earlierOrders);
-  return withEarlierOrders(next, [...previous.earlierOrders ?? [], current.playerIds]);
+  const current = wolfOrder(previous, round, records)?.playerIds ?? null;
+  const chosen = chosenOrder(previous, next.playerIds, current, scoringStarted);
+  return withEarlierOrders({ ...next, playerIds: chosen.playerIds }, chosen.earlierOrders);
 }
 
 function withEarlierOrders(game: WolfGameDefinition, earlierOrders: WolfGameDefinition['earlierOrders']): WolfGameDefinition {

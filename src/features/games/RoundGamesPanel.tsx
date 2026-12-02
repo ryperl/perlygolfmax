@@ -19,8 +19,7 @@ import { GameSettings } from './GameSettings';
 import { canDeleteGame, canManageAllRoundGames, canManageGame, canManageRoundGames } from './game-permissions';
 import { hasEditableHandicapAfterScoring } from '../../domain/game-money';
 import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported,
-  scoredGamesHint, scoredSidesSupported, scoredWolfOrderPending, scoredWolfOrderSupported, withSavedSidesVersion,
-  withSavedWolfOrder, currentWolfRotation }
+  scoredEditSupport, scoredGamesHint, scoredOrderPending, withSavedSidesVersion, withSavedOrder, currentPartnerOrder }
   from './scored-game-settings';
 import { gamesAfterDeleting, linkedDotsGames } from './game-deletion';
 import { InternalSettlement } from '../dots';
@@ -94,14 +93,16 @@ function settlementUnit(settlement: InternalGameSettlement, games: readonly Roun
 }
 
 /**
- * The draft for a saved game. A scored earned Wolf game lists its golfers in its current rotation, which for a
- * first-tee game is the order chosen on the tee rather than the saved player order.
+ * The draft for a saved game. A scored earned Wolf or Sixes game lists its golfers in its current order, which
+ * may be the order chosen on the group's first hole rather than the saved player order.
  */
 function savedGameDraft(round: RoundScores, game: RoundGameDefinition): GameDraft {
   const draft = draftFromGame(game);
-  if (!round.setupLocked || game.kind !== 'wolf' || game.version !== 2) return draft;
-  const rotation = currentWolfRotation(game, round);
-  return rotation ? { ...draft, wolfPlayers: rotation } : draft;
+  const order = round.setupLocked ? currentPartnerOrder(game, round) : null;
+  if (!order) return draft;
+  if (game.kind === 'wolf' && game.version === 2) return { ...draft, wolfPlayers: order };
+  if (game.kind === 'sixes') return { ...draft, sixesPlayers: order };
+  return draft;
 }
 
 function createEditor(round: RoundScores, game?: RoundGameDefinition, defaultGroupNumber?: number): Editor {
@@ -199,19 +200,17 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     const scoredLocked = round.setupLocked || editingRound.setupLocked;
     const built = buildGame(editor.draft, editor.roster.map((card) => card.playerId));
     const withSides = built && withSavedSidesVersion(previousGame, built, scoredLocked);
-    const game = withSides && withSavedWolfOrder(previousGame, withSides, editingRound, scoredLocked);
+    const game = withSides && withSavedOrder(previousGame, withSides, editingRound, scoredLocked);
     const lockedMoneyGame = editor.draft.kind === 'nassau' || editor.draft.kind === 'match-play'
       || editor.draft.kind === 'wolf' || editor.draft.kind === 'dots' || editor.draft.kind === 'nines'
       || editor.draft.kind === 'sixes';
     // After the first saved score, a money game may only change its stake, specials and handicap rule. A draft
     // that does not build (an invalid dollar amount, say) skips this check so the validation message below can explain it.
-    const settingsSupported = scoredSettingsSupported(round, editingRound);
-    const sidesSupported = scoredSidesSupported(round, editingRound);
-    const wolfOrderSupported = scoredWolfOrderSupported(round, editingRound);
-    const changeAllowed = game !== null && previousGame !== undefined
-      && allowedAfterScoring(previousGame, game, settingsSupported, sidesSupported, wolfOrderSupported);
+    const support = scoredEditSupport(round, editingRound);
+    const settingsSupported = support.settings;
+    const changeAllowed = game !== null && previousGame !== undefined && allowedAfterScoring(previousGame, game, support);
     if (game !== null && scoredLocked && lockedMoneyGame && !changeAllowed) {
-      setMessage(lockedAfterScoringMessage(settingsSupported, sidesSupported, wolfOrderSupported));
+      setMessage(lockedAfterScoringMessage(support));
       return;
     }
     const scoredProblem = game !== null && scoredLocked && previousGame !== undefined
@@ -304,7 +303,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         return;
       }
       if ((round.setupLocked || editingRound.setupLocked) && previousGame?.kind === 'churchy'
-        && !allowedAfterScoring(previousGame, game, settingsSupported)) {
+        && !allowedAfterScoring(previousGame, game, support)) {
         setMessage(settingsSupported
           ? 'Saved scoring locks the Churchie foursome and order. Specials, handicap rule and the planned rate can still change.'
           : 'Saved scoring locks the Churchie foursome, order and enabled specials. Only the planned rate can change.');
@@ -601,9 +600,10 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           ballDropThreeNetSupported={round.ballDropThreeNet === true && editingRound.ballDropThreeNet === true}
           setupLocked={round.setupLocked || editingRound.setupLocked}
           scoredSettingsSupported={scoredSettingsSupported(round, editingRound)}
-          scoredSidesSupported={scoredSidesSupported(round, editingRound)}
-          scoredWolfOrderSupported={scoredWolfOrderSupported(round, editingRound)}
-          wolfOrderPending={scoredWolfOrderPending(editor.base.find((game) => game.id === editor.draft.id), editingRound)}
+          scoredSidesSupported={scoredEditSupport(round, editingRound).sides}
+          scoredWolfOrderSupported={scoredEditSupport(round, editingRound).wolfOrder}
+          scoredSixesOrderSupported={scoredEditSupport(round, editingRound).sixesOrder}
+          orderPending={scoredOrderPending(editor.base.find((game) => game.id === editor.draft.id), editingRound)}
           allowChurchieCreation={!editor.base.some((game) => game.id === editor.draft.id)}
           saveDisabled={editor.conflict || unsupportedSweep || unsupportedWolfOrder || unsupportedDotsRules} cancelDisabled={working} retry={editor.attempt !== null && !saving}
           onChange={change} onSave={() => { void save(); }} onCancel={() => {

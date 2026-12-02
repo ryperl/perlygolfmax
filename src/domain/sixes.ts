@@ -29,6 +29,8 @@ import { groupFirstPlayedHole, isFourDistinct, partnerRotationHoles, playingCirc
 import type { HoleScore, Scorecard } from './scoring.js';
 import type { RoundGroup } from './setup.js';
 import { hasStrokeAllocation } from './tees.js';
+import { chosenOrder, orderChangeProblem, sameOrderHistory } from './order-history.js';
+import type { OrderChangeProblem } from './order-history.js';
 
 export const sixesPlayerCount = 4;
 
@@ -54,6 +56,11 @@ export interface SixesGameDefinition extends GameHandicapSettings {
   readonly highLowSweep: boolean;
   /** Exact US cents per point; null or 0 plays for points only. */
   readonly stakeMinor: number | null;
+  /**
+   * The P1-P4 orders used before each order change made after scoring started, oldest first. Once present,
+   * P1-P4 is `playerIds`; the saved receipt still fixes the hole the rotation starts on.
+   */
+  readonly earlierOrders?: readonly (readonly string[])[];
   readonly format?: never;
   readonly teams?: never;
   readonly preset?: never;
@@ -146,7 +153,8 @@ export function sameSixesDefinition(left: SixesGameDefinition, right: SixesGameD
     && left.basis === right.basis && left.handicapRule === right.handicapRule
     && left.groupNumber === right.groupNumber && left.rotationHoles === right.rotationHoles
     && left.orderMode === right.orderMode && left.highLowSweep === right.highLowSweep
-    && left.stakeMinor === right.stakeMinor && samePlayers;
+    && left.stakeMinor === right.stakeMinor && samePlayers
+    && sameOrderHistory(left.earlierOrders, right.earlierOrders);
 }
 
 /** True when the saved group still holds exactly the game's four golfers. */
@@ -187,12 +195,22 @@ export interface SixesRotation {
   readonly holes: readonly PartnerRotationHole[];
 }
 
+/**
+ * The P1-P4 order in use: the saved receipt's, or after an order change the game's saved player order. The
+ * receipt keeps its late-recovery mark; a changed order has none.
+ */
+function currentOrder(game: SixesGameDefinition, receipt: SixesHoleRecord | undefined): SixesOrderReceipt | undefined {
+  if (!receipt) return undefined;
+  if (game.earlierOrders?.length) return { playerIds: game.playerIds };
+  return receipt.order;
+}
+
 /** The partner schedule from the saved receipt. A saved receipt fixes the cycle origin for good. */
 export function sixesRotation(game: SixesGameDefinition, round: SixesRoundInput): SixesRotation {
   const circuit = sixesCircuit(game, round);
   const receipts = sixesRecordsFor(game, round.groups, round.cards);
   const receipt = receipts[0];
-  const order = receipt?.order;
+  const order = currentOrder(game, receipt);
   const firstHole = receipt?.number ?? sixesFirstPlayedHole(game, round);
   const receiptFits = !receipt || isFourDistinct(receipt.order.playerIds)
     && receipt.order.playerIds.every((id) => game.playerIds.includes(id)) && circuit.includes(receipt.number);
@@ -201,6 +219,27 @@ export function sixesRotation(game: SixesGameDefinition, round: SixesRoundInput)
   const holes = partnerRotationHoles({ circuit, firstHole, order: order?.playerIds, valid,
     rotationHoles: game.rotationHoles, orderMode: game.orderMode });
   return { firstHole, ...(order ? { order } : {}), holes };
+}
+
+/** The P1-P4 order a Sixes game uses now, or null while it is still to be chosen on the first played hole. */
+export function currentSixesOrder(game: SixesGameDefinition, round: SixesRoundInput): readonly string[] | null {
+  return sixesRotation(game, round).order?.playerIds ?? null;
+}
+
+/** Checks the order history of a Sixes game saved after `previous` (see `orderChangeProblem`). */
+export function sixesOrderProblem(previous: SixesGameDefinition, next: SixesGameDefinition, round: SixesRoundInput,
+  scoringStarted: boolean): OrderChangeProblem | null {
+  return orderChangeProblem(previous, next, currentSixesOrder(previous, round), scoringStarted);
+}
+
+/** Returns `next` ready to save after `previous`, where `next.playerIds` is the P1-P4 order the scorer chose. */
+export function withSixesOrder(previous: SixesGameDefinition, next: SixesGameDefinition, round: SixesRoundInput,
+  scoringStarted: boolean): SixesGameDefinition {
+  const chosen = chosenOrder(previous, next.playerIds, currentSixesOrder(previous, round), scoringStarted);
+  if (chosen.earlierOrders?.length) return { ...next, playerIds: chosen.playerIds, earlierOrders: chosen.earlierOrders };
+  const { earlierOrders: _replaced, ...original } = next;
+  void _replaced;
+  return { ...original, playerIds: chosen.playerIds };
 }
 
 /** How one golfer's hole plays: a ball to compare, a pickup with no ball, or not known yet. */

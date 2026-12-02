@@ -1,21 +1,24 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { WolfGameDefinition, WolfHoleRecord } from '../../domain/wolf';
+import type { SixesGameDefinition, SixesHoleRecord } from '../../domain/sixes';
 import type { RoundGameDefinition } from '../../domain/games';
 import type { RoundScores } from '../../domain/scoring';
 import { strokeGameFixture, strokeGameId, strokeGamesRound } from '../../domain/stroke-games.test-support';
 import { RoundGamesPanel } from './RoundGamesPanel';
-import { withWolfAt } from './wolf-order-draft';
+import { withGolferAt } from './partner-order';
 
 /** A scored round holding the given games; the group-first card can carry Wolf records on hole 1. */
-function scoredRound(games: readonly RoundGameDefinition[], orderSupported = true, records: readonly WolfHoleRecord[] = []): RoundScores {
+function scoredRound(games: readonly RoundGameDefinition[], orderSupported = true, records: readonly WolfHoleRecord[] = [],
+  sixes: readonly SixesHoleRecord[] = []): RoundScores {
   const base = strokeGamesRound(strokeGameFixture(18));
   const anchor = base.groups[0]?.playerIds[0];
   const cards = base.cards.map((card) => card.playerId !== anchor ? card : { ...card, holes: card.holes.map((hole) =>
-    hole.number === 1 ? { ...hole, score: { ...hole.score, wolf: records } } : hole) });
-  return { ...base, cards, setupLocked: true, gameHandicapRules: 1, supportedGameKinds: ['stableford', 'wolf'],
+    hole.number === 1 ? { ...hole, score: { ...hole.score, wolf: records, sixes } } : hole) });
+  const orders = orderSupported ? { scoredWolfOrder: true as const, scoredSixesOrder: true as const } : {};
+  return { ...base, cards, setupLocked: true, gameHandicapRules: 1, supportedGameKinds: ['stableford', 'wolf', 'sixes'],
     wolfRulesVersions: [1, 2], wolfOrderVersion: 1, wolfHighLowSweep: true, internalGamesSupported: true,
-    gameCalculationsVersion: 2, scoredGameSettings: true, ...(orderSupported ? { scoredWolfOrder: true as const } : {}),
+    gameCalculationsVersion: 2, scoredGameSettings: true, ...orders,
     games: { configuration: { eventId: base.eventId, roundId: base.roundId, etag: 'fictional-scored-games', games }, results: [] } };
 }
 
@@ -28,11 +31,11 @@ function wolf(extra: Partial<WolfGameDefinition> = {}): WolfGameDefinition {
     playerIds: golfers(), allowPig: true, stakeMinor: 100, ...extra };
 }
 
-function show(round: RoundScores) {
+function show(round: RoundScores, name = 'Fictional Wolf') {
   const onSave = vi.fn().mockResolvedValue(null);
   render(<RoundGamesPanel round={round} busy={false} onDirtyChange={vi.fn()} onSave={onSave}
     onRefresh={vi.fn().mockResolvedValue(round)} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Edit Fictional Wolf' }));
+  fireEvent.click(screen.getByRole('button', { name: `Edit ${name}` }));
   return onSave;
 }
 
@@ -46,7 +49,7 @@ describe('earned Wolf order after scoring', () => {
     expect(screen.getByText(/The Wolf order, stake and rules can still change/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
     await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
-    expect(onSave.mock.calls[0]?.[0]).toEqual([wolf({ playerIds: withWolfAt(ids, 0, ids[1] ?? ''), earlierOrders: [ids] })]);
+    expect(onSave.mock.calls[0]?.[0]).toEqual([wolf({ playerIds: withGolferAt(ids, 0, ids[1] ?? ''), earlierOrders: [ids] })]);
   });
 
   it('starts a first-tee game from the order chosen on the tee, and keeps it when only the stake changes', async () => {
@@ -67,11 +70,40 @@ describe('earned Wolf order after scoring', () => {
     show(scoredRound([wolf({ orderMode: 'first-tee-v1' })]));
     const order = screen.getByRole('group', { name: 'Wolf order' });
     expect(order).toBeDisabled();
-    expect(within(order).getByText(/Choose the Wolf order on this group's first tee first/)).toBeVisible();
+    expect(within(order).getByText(/Choose the order on this group's first hole first/)).toBeVisible();
   });
 
   it('keeps the order locked on an API that does not advertise changing it', () => {
     show(scoredRound([wolf()], false));
     expect(screen.queryByRole('group', { name: 'Wolf order' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Sixes order after scoring', () => {
+  function sixes(): SixesGameDefinition {
+    return { id: strokeGameId(964), name: 'Fictional Sixes', kind: 'sixes', version: 1, basis: 'gross', groupNumber: 1,
+      playerIds: golfers(), rotationHoles: 6, orderMode: 'approach', highLowSweep: false, stakeMinor: 100 };
+  }
+
+  function receipt(game: SixesGameDefinition, playerIds: readonly string[]): SixesHoleRecord {
+    return { number: 1, gameId: game.id, gameEtag: 'fictional', order: { playerIds } };
+  }
+
+  it('starts from the order chosen on the first hole and saves a new one with its history', async () => {
+    const game = sixes();
+    const chosen = [...golfers()].reverse();
+    const onSave = show(scoredRound([game], true, [], [receipt(game, chosen)]), 'Fictional Sixes');
+    const order = screen.getByRole('group', { name: 'Sixes order' });
+    expect(within(order).getByLabelText('Closest approach')).toHaveValue(chosen[0]);
+    fireEvent.change(within(order).getByLabelText('Closest approach'), { target: { value: chosen[1] } });
+    expect(screen.getByText(/every played hole is scored with the new teams/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
+    await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
+    expect(onSave.mock.calls[0]?.[0]).toEqual([{ ...game, playerIds: withGolferAt(chosen, 0, chosen[1] ?? ''), earlierOrders: [chosen] }]);
+  });
+
+  it('waits for the order to be chosen on the first hole', () => {
+    show(scoredRound([sixes()]), 'Fictional Sixes');
+    expect(screen.getByRole('group', { name: 'Sixes order' })).toBeDisabled();
   });
 });

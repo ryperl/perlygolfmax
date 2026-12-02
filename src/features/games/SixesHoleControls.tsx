@@ -2,6 +2,7 @@ import type { RoundScores, Scorecard } from '../../domain/scoring';
 import type { SixesGameDefinition, SixesHoleRecord, SixesRotation } from '../../domain/sixes';
 import { sixesAnchorPlayerId, sixesRecordsFor, sixesRotation } from '../../domain/sixes';
 import { sixesGameName } from './game-draft';
+import { sixesPositionLabels } from './partner-order';
 
 interface SixesHoleControlsProps {
   readonly round: RoundScores;
@@ -14,10 +15,7 @@ interface SixesHoleControlsProps {
   readonly onChange: (record: SixesHoleRecord) => void;
 }
 
-const positionLabels = {
-  'tee-flip': ['First in tee flip', 'Second in tee flip', 'Third in tee flip', 'Fourth in tee flip'],
-  approach: ['Closest approach', 'Next closest approach', 'Next farthest approach', 'Farthest approach'],
-} as const;
+const positionLabels = sixesPositionLabels;
 
 function orderHint(orderMode: SixesGameDefinition['orderMode']): string {
   if (orderMode === 'approach') {

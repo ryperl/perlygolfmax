@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { DotsGameDefinition } from '../../domain/dots';
 import type { NassauGameDefinition } from '../../domain/nassau';
-import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredGamesHint,
-  scoredSettingsSupported, scoredSidesSupported, withSavedSidesVersion } from './scored-game-settings';
+import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredEditSupport,
+  scoredGamesHint, scoredSettingsSupported, withSavedSidesVersion } from './scored-game-settings';
+import type { ScoredEditSupport } from './scored-game-settings';
+
+/** What the API supports changing after scoring: the settings when `settings`, and the given orders and sides. */
+function support(settings: boolean, extra: Partial<ScoredEditSupport> = {}): ScoredEditSupport {
+  return { settings, sides: false, wolfOrder: false, sixesOrder: false, ...extra };
+}
 
 const dots: DotsGameDefinition = { id: '00000000-0000-4000-8000-000000039000', name: 'Fictional Dots', kind: 'dots', version: 1,
   groupNumber: 1, playerIds: ['00000000-0000-4000-8000-000000039001'], mode: 'individual', stakeMinor: null,
@@ -16,13 +22,13 @@ describe('what a scored game may still change', () => {
 
   it('allows specials only when the API supports it, and the stake either way', () => {
     const otherSpecials = { ...dots, specials: [{ kind: 'other' as const, units: 2 }] };
-    expect(allowedAfterScoring(dots, otherSpecials, true)).toBe(true);
-    expect(allowedAfterScoring(dots, otherSpecials, false)).toBe(false);
-    expect(allowedAfterScoring(dots, { ...dots, stakeMinor: 50 }, false)).toBe(true);
+    expect(allowedAfterScoring(dots, otherSpecials, support(true))).toBe(true);
+    expect(allowedAfterScoring(dots, otherSpecials, support(false))).toBe(false);
+    expect(allowedAfterScoring(dots, { ...dots, stakeMinor: 50 }, support(false))).toBe(true);
   });
 
   it('never allows different golfers', () => {
-    expect(allowedAfterScoring(dots, { ...dots, playerIds: ['00000000-0000-4000-8000-000000039002'] }, true)).toBe(false);
+    expect(allowedAfterScoring(dots, { ...dots, playerIds: ['00000000-0000-4000-8000-000000039002'] }, support(true))).toBe(false);
   });
 
   it('explains when a saved claim would conflict once its special is switched back on', () => {
@@ -45,8 +51,8 @@ describe('what a scored game may still change', () => {
   });
 
   it('says what can still change', () => {
-    expect(lockedAfterScoringMessage(true)).toMatch(/specials and handicap rules can still change/);
-    expect(lockedAfterScoringMessage(false)).toMatch(/Only the money can change/);
+    expect(lockedAfterScoringMessage(support(true))).toMatch(/specials and handicap rules can still change/);
+    expect(lockedAfterScoringMessage(support(false))).toMatch(/Only the money can change/);
   });
 });
 
@@ -58,15 +64,17 @@ const nassau: NassauGameDefinition = { id: '00000000-0000-4000-8000-000000039100
 const swapped = { ...nassau, sides: nassau.sides.map((side, index) => ({ ...side, playerIds: nassau.sides[1 - index]?.playerIds ?? [] })) };
 
 describe('Nassau sides after scoring', () => {
-  it('needs every round to advertise changed sides', () => {
-    expect(scoredSidesSupported({ scoredGameSides: true }, { scoredGameSides: true })).toBe(true);
-    expect(scoredSidesSupported({ scoredGameSides: true }, {})).toBe(false);
+  it('needs every round to advertise changed sides and orders', () => {
+    expect(scoredEditSupport({ scoredGameSides: true }, { scoredGameSides: true }).sides).toBe(true);
+    expect(scoredEditSupport({ scoredGameSides: true }, {}).sides).toBe(false);
+    expect(scoredEditSupport({ scoredSixesOrder: true, scoredWolfOrder: true }))
+      .toEqual({ settings: false, sides: false, wolfOrder: true, sixesOrder: true });
   });
 
   it('allows new sides only when the API supports them', () => {
-    expect(allowedAfterScoring(nassau, swapped, true, true)).toBe(true);
-    expect(allowedAfterScoring(nassau, swapped, true, false)).toBe(false);
-    expect(allowedAfterScoring(nassau, { ...nassau, stakes: { ...nassau.stakes, frontMinor: 50 } }, true, false)).toBe(true);
+    expect(allowedAfterScoring(nassau, swapped, support(true, { sides: true }))).toBe(true);
+    expect(allowedAfterScoring(nassau, swapped, support(true))).toBe(false);
+    expect(allowedAfterScoring(nassau, { ...nassau, stakes: { ...nassau.stakes, frontMinor: 50 } }, support(true))).toBe(true);
   });
 
   it('stamps the sides version the API expects, and leaves other games alone', () => {
@@ -89,8 +97,8 @@ describe('Nassau sides after scoring', () => {
   });
 
   it('says what can still change', () => {
-    expect(lockedAfterScoringMessage(true, true)).toMatch(/Nassau and Match Play sides, stakes, specials and handicap rules can still change/);
-    expect(lockedAfterScoringMessage(true, false, true)).toMatch(/The earned Wolf order, stakes, specials and handicap rules can still change/);
+    expect(lockedAfterScoringMessage(support(true, { sides: true }))).toMatch(/Nassau and Match Play sides, stakes, specials and handicap rules can still change/);
+    expect(lockedAfterScoringMessage(support(true, { wolfOrder: true }))).toMatch(/The earned Wolf order, stakes, specials and handicap rules can still change/);
     expect(scoredGamesHint({ scoredGameSettings: true, scoredGameSides: true })).toMatch(/Nassau and Match Play sides/);
     expect(scoredGamesHint({ scoredGameSettings: true })).toMatch(/Golfers, sides and order are locked/);
     expect(scoredGamesHint({})).toMatch(/stakes can still change/);
