@@ -13,6 +13,7 @@ import type { WolfGameDefinition } from '../../domain/wolf';
 import type { NinesGameDefinition } from '../../domain/nines';
 import { linkedNinesGame, linkedSixesGame } from '../../domain/linked-dots';
 import type { SixesGameDefinition } from '../../domain/sixes';
+import { dotsSpecialCatalog } from '../../domain/dots';
 
 export function scorecardHandicapStrokes(
   handicap: number | null | undefined, layout: readonly CourseHole[], enabled: boolean | undefined,
@@ -36,6 +37,24 @@ export function summarizeCard(card: Scorecard, layout: readonly CourseHole[]) {
     missing: entries.length !== layout.length,
     complete: entries.length === layout.length && summary.completeGross !== null,
   };
+}
+
+const genericRoundBonusNote = 'Total includes round bonuses';
+
+function dotsAwardLabel(kind: string): string {
+  return dotsSpecialCatalog.find((entry) => entry.kind === kind)?.label ?? 'Round bonus';
+}
+
+/**
+ * The note under a golfer's Dots row. Round-only bonuses such as King of the Hill belong to no hole, so
+ * Out plus In falls short of Total; naming the golfer's own bonuses explains the gap on the card itself.
+ */
+export function dotsRoundBonusNote(game: ScorecardGame | undefined, playerId: string): string {
+  const awards = game?.result?.dots?.awards ?? [];
+  const bonuses = awards.filter((award) => award.number === null && award.recipientIds.includes(playerId));
+  if (bonuses.length === 0) return genericRoundBonusNote;
+  const parts = bonuses.map((award) => `${dotsAwardLabel(award.kind)} +${String(award.dots)}`);
+  return `Total includes ${parts.join(', ')}`;
 }
 
 export function cardTotalText(card: Scorecard, layout: readonly CourseHole[]): string {
