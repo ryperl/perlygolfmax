@@ -2,7 +2,7 @@ import { scoreEntryText } from '../../contracts/scoring';
 import type { CourseHole } from '../../domain/catalog';
 import type { HoleScore, PlayerCourseHandicap, Scorecard } from '../../domain/scoring';
 import type { PlayerTeeProfile } from '../../domain/tees';
-import { ballDropContribution, ballDropScoreText, cardTotalText, pointsTotalText, scorecardBallDropTeams, scorecardGamePlayer, scorecardHandicapStrokes, scorecardStrokeHandicap } from './scorecard-presentation';
+import { ballDropContribution, ballDropScoreText, cardTotalText, dotsRoundBonusNote, pointsTotalText, scorecardBallDropTeams, scorecardGamePlayer, scorecardHandicapStrokes, scorecardStrokeHandicap } from './scorecard-presentation';
 import type { RoundGroup } from '../../domain/setup';
 import type { ScorecardGame } from './scorecard-presentation';
 import { gameDisplayName, gameUnavailableMessage } from '../games';
@@ -137,7 +137,7 @@ export function ScorecardNine({ label, subtotal, layout, fullLayout, cards, game
               <th scope="row" aria-label={`${card.displayName} game ${unit}`}
                 title={!available ? gameUnavailableMessage(player?.strokeGame?.unavailableReason ?? player?.unavailableReason) : undefined}>
                 {game.definition.kind === 'wolf' && game.definition.version === 1 ? 'DOT BALANCE' : unit === 'dots' ? 'Earned dots' : unit === 'points' ? 'Points' : unit === 'strokes' ? `${game.definition.basis === 'net' ? 'Net' : 'Gross'} strokes` : unit === 'skins' ? 'Skins' : 'Team to par'}
-                {game.definition.kind === 'dots' && <small>Total includes round bonuses</small>}
+                {game.definition.kind === 'dots' && <small>{dotsRoundBonusNote(game, card.playerId)}</small>}
                 {game.definition.kind === 'churchy' && player && 'playingHandicap' in player
                   && <small>Churchie relative handicap {player.playingHandicap ?? 'unavailable'}</small>}
                 {player && 'teamId' in player && <small>{player.displayName}</small>}{!available && <small>Unavailable</small>}</th>

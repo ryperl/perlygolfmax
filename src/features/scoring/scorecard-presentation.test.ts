@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fictionalRoundScores } from '../../client/scoring.test-support';
-import { ballDropContribution, ballDropCountingLegend, ballDropScoreText, cardTotalText, pointsTotalText, scorecardBallDropTeams, scorecardGame, scorecardGameWarnings, scorecardHandicapStrokes, scorecardStrokeHandicap, summarizeCard } from './scorecard-presentation';
+import { ballDropContribution, ballDropCountingLegend, ballDropScoreText, cardTotalText, dotsRoundBonusNote, pointsTotalText, scorecardBallDropTeams, scorecardGame, scorecardGameWarnings, scorecardHandicapStrokes, scorecardStrokeHandicap, summarizeCard } from './scorecard-presentation';
 import { scorecardGamesFixture } from './scorecard-games.test-support';
 import { ballDropFormat, strokeGameCards, strokeGameFixture, strokeGamesRound } from '../../domain/stroke-games.test-support';
 import { ninesLinkedRound } from '../../domain/nines-linked.test-support';
@@ -140,5 +140,30 @@ describe('scorecard displayed totals', () => {
     const missing = { ...card, holes: [{ number: 1, score: { kind: 'strokes' as const, strokes: 4 } }] };
     expect(summarizeCard(missing, fictionalRoundScores.layout)).toEqual({ total: 4, completed: 1, complete: false, missing: true });
     expect(cardTotalText(missing, fictionalRoundScores.layout)).toBe('4*');
+  });
+});
+
+describe('Dots round bonus note', () => {
+  const golfer = '00000000-0000-4000-8000-000000000001';
+  const other = '00000000-0000-4000-8000-000000000002';
+  const bonus = (kind: string, recipientId: string, dots: number) => ({ id: `fictional:${kind}`, number: null, kind,
+    source: 'derived' as const, earnedBy: recipientId, recipientIds: [recipientId], units: dots, count: 1,
+    multiplier: 1 as const, dots, sourceHoles: [], scores: [], reason: 'Fictional round bonus.' });
+  /** A Dots scorecard game whose saved result holds only the given round-level awards. */
+  const gameWith = (awards: ReturnType<typeof bonus>[]) => ({
+    definition: { id: 'fictional-dots', name: 'Fictional Dots', kind: 'dots' as const, version: 1 as const,
+      mode: 'individual' as const, groupNumber: 1, playerIds: [golfer, other], specials: [], stakeMinor: null },
+    result: { gameId: 'fictional-dots', kind: 'dots' as const, players: [],
+      dots: { status: 'complete' as const, players: [], holes: [], issues: [], unawarded: [], awards } },
+  });
+
+  it('keeps the generic note when there is no game or the golfer earned no round bonus', () => {
+    expect(dotsRoundBonusNote(undefined, golfer)).toBe('Total includes round bonuses');
+    expect(dotsRoundBonusNote(gameWith([bonus('king-of-the-hill', other, 10)]), golfer)).toBe('Total includes round bonuses');
+  });
+
+  it('names every round bonus the golfer earned with its dots', () => {
+    const game = gameWith([bonus('king-of-the-hill', golfer, 10), bonus('king-of-the-hill', golfer, 3)]);
+    expect(dotsRoundBonusNote(game, golfer)).toBe('Total includes King of the Hill +10, King of the Hill +3');
   });
 });

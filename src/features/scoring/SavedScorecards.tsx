@@ -109,6 +109,7 @@ export function SavedScorecards({ round, groupNumber, busy, onGroupChange, onEnt
     </>}
     {game?.definition.kind === 'churchy' && <ChurchieResults game={game.definition} result={game.result} />}
     {game?.definition.kind === 'dots' && <DotsResults game={game.definition} result={game.result?.dots}
+      highLow={game.result?.dotsHighLow} players={game.result?.players}
       stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion} />}
   </section>;
 }
