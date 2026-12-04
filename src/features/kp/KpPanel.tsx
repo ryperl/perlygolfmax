@@ -162,7 +162,7 @@ function StaleKp({ round, owner, locked, onSetUpAgain }: {
   }
   const selection: KpSelection = { version: 1, context: currentKpContext(round), status: 'open', decisions: [] };
   return <>
-    <p role="alert">The round's course, tee or golfers changed after KP was set up. No KP entries were saved yet.</p>
+    <p role="alert">The round's course, tee or golfers changed after KP was set up. No KP entries are currently saved.</p>
     <button disabled={locked} onClick={() => { onSetUpAgain(selection); }}>Set up KP again for the saved course</button>
   </>;
 }

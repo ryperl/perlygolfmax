@@ -146,6 +146,7 @@ describe('round KP review', () => {
     const manage = vi.fn().mockResolvedValue(undefined);
     const round = staleKpRound();
     panel(round, manage);
+    expect(screen.getByText(/No KP entries are currently saved\./)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Set up KP again for the saved course' }));
     const currentContext = kpContext(round.layout, round.cards.map((card) => card.playerId), round.kpCaptureIdentity);
     expect(manage).toHaveBeenCalledWith({ version: 1, context: currentContext, status: 'open', decisions: [] },
