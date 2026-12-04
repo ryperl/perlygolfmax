@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { KpDecision, KpEntry, KpSelection } from '../../domain/kp';
-import { calculateKp, calculateKpPayout, kpContext } from '../../domain/kp';
+import { calculateKp, calculateKpPayout, canReplaceStaleKp, kpContext } from '../../domain/kp';
 import type { RoundScores } from '../../domain/scoring';
 import { scorePermissions } from '../../domain/scoring';
 import { KpEntryButton } from './KpEntryButton';
@@ -60,7 +60,9 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
       : !round.kp ? <>{owner && <button disabled={locked} onClick={() => { void manage({
         version: 1, context: kpContext(round.layout, round.cards.map((card) => card.playerId), round.kpCaptureIdentity), status: 'open', decisions: [],
       }); }}>Configure KP Competition</button>}<p>KP is not configured. The organizer can enable it without unlocking ordinary scores.</p></>
-        : results.status === 'unavailable' ? <p role="alert">Saved KP layout or roster is stale. No entries or payouts can be changed until organizer review.</p>
+        : results.status === 'unavailable' ? <StaleKp round={round} owner={owner} locked={locked} onSetUpAgain={(selection) => {
+          void manage(selection);
+        }} />
           : <>
             <p role="status" className="kp-panel-state">{round.kp.status === 'open' ? 'Entries open' : 'Entries closed'}</p>
             {!round.kpPot && owner && <p>No KP pot configured.</p>}
@@ -134,6 +136,35 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
       <button disabled={pending || busy || dirty} onClick={() => { void manage(); }}>Retry same KP request</button>
       <button disabled={pending || busy} onClick={() => { attempt.current = null; setError(''); onPendingChange(false); }}>Discard unconfirmed KP management intent</button></>}
   </section>;
+}
+
+/** The current saved round's KP context: the default tee's holes and the roster. */
+function currentKpContext(round: RoundScores): string {
+  const playerIds = round.cards.map((card) => card.playerId);
+  return kpContext(round.layout, playerIds, round.kpCaptureIdentity);
+}
+
+/** Only the owner may set up a stale KP again, when the API supports it and no entry or decision is bound to it. */
+function canSetUpAgain(round: RoundScores, owner: boolean): boolean {
+  if (!owner || round.kpStaleReplacement !== true || !round.kp) return false;
+  if (round.kp.context === currentKpContext(round)) return false;
+  return canReplaceStaleKp(round.kp, round.cards);
+}
+
+function StaleKp({ round, owner, locked, onSetUpAgain }: {
+  readonly round: RoundScores;
+  readonly owner: boolean;
+  readonly locked: boolean;
+  readonly onSetUpAgain: (selection: KpSelection) => void;
+}) {
+  if (!canSetUpAgain(round, owner)) {
+    return <p role="alert">Saved KP layout or roster is stale. No entries or payouts can be changed until organizer review.</p>;
+  }
+  const selection: KpSelection = { version: 1, context: currentKpContext(round), status: 'open', decisions: [] };
+  return <>
+    <p role="alert">The round's course, tee or golfers changed after KP was set up. No KP entries were saved yet.</p>
+    <button disabled={locked} onClick={() => { onSetUpAgain(selection); }}>Set up KP again for the saved course</button>
+  </>;
 }
 
 function KpTie({ ids, round, amount, disabled, onResolve }: {

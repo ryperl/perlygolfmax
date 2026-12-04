@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateKp, calculateKpPayout, kpContext, kpDistance, sameKpEntry } from './kp';
+import { calculateKp, calculateKpPayout, canReplaceStaleKp, kpContext, kpDistance, sameKpEntry } from './kp';
 import type { KpDecision, KpEntry } from './kp';
 import type { RoundScores } from './scoring';
 
@@ -85,5 +85,26 @@ describe('KP sparse closest results and exact planned payouts', () => {
     expect(calculateKp({ ...round, cards: round.cards.slice(1) }).status).toBe('unavailable');
     const personal: Pick<RoundScores, 'layout' | 'cards' | 'kp'> = round;
     expect(calculateKp(personal).status).toBe('closed');
+  });
+});
+
+describe('setting up a stale KP again', () => {
+  /** The fixture's cards with every KP entry replaced by the given value. */
+  function cardsWithKp(kp: KpEntry | null | undefined) {
+    return kpFixture().cards.map((card) => ({ ...card, holes: card.holes.map((hole) => ({ ...hole,
+      score: kp === undefined ? { kind: 'unplayed' as const } : { kind: 'unplayed' as const, kp } })) }));
+  }
+  it('is allowed while no card holds a KP entry and no decision is recorded', () => {
+    expect(canReplaceStaleKp({ decisions: [] }, cardsWithKp(undefined))).toBe(true);
+    expect(canReplaceStaleKp({ decisions: [] }, cardsWithKp(null))).toBe(true);
+  });
+  it('is refused once any measured or "No measurement" entry exists', () => {
+    expect(canReplaceStaleKp({ decisions: [] }, cardsWithKp(measurement(12)))).toBe(false);
+    expect(canReplaceStaleKp({ decisions: [] }, cardsWithKp({ kind: 'no-measurement' }))).toBe(false);
+  });
+  it('is refused once a tie decision is recorded', () => {
+    const decision: KpDecision = { holeNumber: 1, proof: 'fictional', kind: 'winner', playerIds: [ids[0] ?? ''],
+      holeAmountMinor: 2500, extraCentPlayerIds: [] };
+    expect(canReplaceStaleKp({ decisions: [decision] }, cardsWithKp(undefined))).toBe(false);
   });
 });

@@ -116,6 +116,8 @@ export interface RoundScores {
   readonly gameInputContext?: { readonly courseVersionId: string; readonly teeProfileId: number };
   readonly quickRound?: true;
   readonly kpEnabled?: boolean;
+  /** The API lets the owner set up a stale KP again while it holds no entries or tie decisions. */
+  readonly kpStaleReplacement?: true;
   readonly kpCaptureIdentity?: string;
   readonly kp?: KpConfiguration;
   readonly kpPot?: { readonly amountMinor: number; readonly currency: PurseCurrency };
