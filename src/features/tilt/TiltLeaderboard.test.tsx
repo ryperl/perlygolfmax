@@ -17,6 +17,16 @@ describe('TiltRoundLeaderboard', () => {
     ];
     render(<TiltRoundLeaderboard roundName="Round 1" rows={rows} />);
     const body = within(screen.getByRole('table', { name: 'Round 1 leaderboard' })).getAllByRole('row').slice(1);
-    expect(body.map((row) => row.textContent)).toEqual(['1Alex+40F', '2Blake+127', '–Casey–0']);
+    expect(body.map((row) => row.textContent)).toEqual(['1Alex+40F', '2Blake+127', '–CaseyNot started0']);
+  });
+
+  it('labels unavailable and waiting rounds differently from a round without scores', () => {
+    const rows = [
+      { playerId: 'd', displayName: 'Devon', place: null, round: round('unavailable', null, 0) },
+      { playerId: 'e', displayName: 'Ellis', place: null, round: round('waiting', null, 0) },
+    ];
+    render(<TiltRoundLeaderboard roundName="Round 2" rows={rows} />);
+    const body = within(screen.getByRole('table', { name: 'Round 2 leaderboard' })).getAllByRole('row').slice(1);
+    expect(body.map((row) => row.textContent)).toEqual(['–DevonUnavailable–', '–EllisWaiting0']);
   });
 });

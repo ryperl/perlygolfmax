@@ -41,7 +41,16 @@ export function TiltEventLeaderboard({ standings, payout }: {
 
 function thruText(row: TiltRoundRow): string {
   if (row.round.status === 'complete') return 'F';
+  if (row.round.status === 'unavailable') return '–';
   return String(row.round.holesCounted);
+}
+
+/** Keeps unavailable, waiting and not-started rounds distinct from each other and from a real score. */
+function roundPointsText(row: TiltRoundRow): string {
+  if (row.round.status === 'unavailable') return 'Unavailable';
+  if (row.round.status === 'not-started') return 'Not started';
+  if (row.round.points === null) return 'Waiting';
+  return pointsText(row.round.points);
 }
 
 /** One round's standings by that round's points. */
@@ -64,7 +73,7 @@ export function TiltRoundLeaderboard({ roundName, rows }: {
       {rows.map((row) => <tr key={row.playerId}>
         <td>{placeLabel(row)}</td>
         <th scope="row">{row.displayName}</th>
-        <td>{row.round.points === null ? '–' : pointsText(row.round.points)}</td>
+        <td>{roundPointsText(row)}</td>
         <td>{thruText(row)}</td>
       </tr>)}
     </tbody>
