@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { kpStoreFixture } from '../../test/kp-fixtures.js';
 import { identifier } from '../../test/catalog-fixtures.js';
@@ -5,6 +6,14 @@ import { creator, event, member } from '../../test/fixtures.js';
 import { calculateKp, calculateKpPayout, kpContext } from '../../../src/domain/kp.js';
 import { isRoundScores, isScoreWriteResult } from '../../../src/contracts/scoring.js';
 import { canonical } from '../catalog/entities.js';
+
+/** One staged part of a KP selection, as the client sends a body too large for one request. */
+function kpUploadPart(value: unknown) {
+  const bytes = Buffer.from(JSON.stringify(value));
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  return { privateUpload: { id: identifier(943), bytes: bytes.length, parts: 1, sha256, index: 0,
+    content: bytes.toString('base64') } };
+}
 
 const entry = { kind: 'measured', inches: 0, onGreen: true, measurementId: identifier(900) } as const;
 
@@ -121,6 +130,19 @@ describe('KP atomic lifecycle, authority, history and canonical purse integratio
     await expect(f.scores.saveKp(f.actor, event.id, f.roundId, { ...f.selection, status: 'closed', decisions: [tie] }, etag, identifier(931)))
       .rejects.toMatchObject({ status: 403, code: 'KP_OWNER_REQUIRED' });
     for (const id of [930, 931]) expect(f.rows.has(`${event.id}|kp-change:${identifier(id)}`)).toBe(false);
+  });
+  it('refuses public KP upload parts that do not target the saved KP, staging nothing', async () => {
+    const f = await kpStoreFixture();
+    const etag = f.configured.round.kp?.etag ?? null;
+    const part = kpUploadPart({ ...f.selection, status: 'closed' });
+    const rowsBefore = [...f.rows.keys()];
+    // A round with no saved KP has no etag to send, so a public setup arrives with a null precondition.
+    await expect(f.scores.receiveKp(f.actor, event.id, f.roundId, part, null, identifier(940)))
+      .rejects.toMatchObject({ status: 403, code: 'KP_OWNER_REQUIRED' });
+    await expect(f.scores.receiveKp(f.actor, event.id, f.roundId, part, `${etag ?? ''}-stale`, identifier(941)))
+      .rejects.toMatchObject({ status: 409, code: 'KP_CHANGED' });
+    expect([...f.rows.keys()]).toEqual(rowsBefore);
+    expect((await f.scores.receiveKp(f.actor, event.id, f.roundId, part, etag, identifier(942))).kind).toBe('part');
   });
   it('keeps closed KP intact when a valid Churchie special is edited through an older raw-plus-dots client', async () => {
     const f = await kpStoreFixture();
