@@ -102,4 +102,24 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     fireEvent.change(screen.getByLabelText('KP hole'), { target: { value: '2' } });
     expect(screen.getByRole('heading', { name: 'Hole 2 · Group 1' })).toBeVisible();
   });
+  it('the later KP save wins: it removes another scorer\'s KP in the group and warns about it', async () => {
+    const round = fictionalKpRound();
+    const store = memoryScores(round);
+    render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'KP Competition' }));
+    const [first, second] = round.cards;
+    if (!first || !second) throw new Error('Missing fixture');
+    await stageFeet(user, first.displayName, '6');
+    // Another scorer's phone saves the second golfer's KP before this one saves.
+    const otherKp = { kind: 'measured' as const, inches: 96, onGreen: true as const, measurementId: '50000000-0000-4000-8000-000000000001' };
+    await store.client.save(round.eventId, round.roundId, second.playerId, 1, { kind: 'unplayed', kp: otherKp },
+      second.etag, '60000000-0000-4000-8000-000000000001', new AbortController().signal, round.inputRevision ?? null);
+    await user.click(screen.getByRole('button', { name: 'Save KP entries' }));
+    expect(await screen.findByText(/Your later save replaced it/)).toHaveTextContent(`${second.displayName} (8 ft 0 in)`);
+    expect(store.read().cards[0]?.holes[0]?.score.kp).toEqual(sixFeet);
+    expect(store.read().cards[1]?.holes[0]?.score.kp ?? null).toBeNull();
+    expect(screen.getByRole('button', { name: /^KP · / })).toHaveTextContent(`KP · ${first.displayName} · 6 ft 0 in`);
+  });
 });

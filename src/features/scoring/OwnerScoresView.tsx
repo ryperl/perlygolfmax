@@ -21,6 +21,8 @@ import { SavedScorecards } from './SavedScorecards';
 import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole, withoutDeletedGameRecords } from './entry-state';
 import type { HoleDraft } from './entry-state';
 import { planGroup, saveGroupEntries } from './save-group';
+import type { ReplacedKp } from './kp-last-save';
+import { kpRemovalDraft, replacedGroupKps, replacedKpMessage } from './kp-last-save';
 import './scoring.css';
 import type { ChurchieSpecials } from '../../domain/churchie';
 import { churchieSpecialsMatchGame, countedChurchieSpecials } from '../../domain/churchie';
@@ -338,8 +340,10 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     const currentHole = hole.number;
     const following = adjacentHole(round.layout, currentHole, 1);
     const next = following?.number === groupStartingHole(group, round.layout) ? undefined : following;
+    let replacedKps: readonly ReplacedKp[] = [];
     function complete(writes: number) {
-      setNotice(writes > 0 ? { kind: 'saved' } : null);
+      if (replacedKps.length > 0) setNotice({ kind: 'attention', message: replacedKpMessage(replacedKps, currentHole) });
+      else setNotice(writes > 0 ? { kind: 'saved' } : null);
       if (screen === 'kp') return;
       if (next) { setHoleNumber(next.number); setFocusHole(next.number); }
       else setScreen('cards');
@@ -356,10 +360,20 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
         if (!current || scoreAccessKey(current) !== scoreAccessKey(round)) {
           throw new EventChangedError('Score permissions or playing groups changed. Refresh and review before saving.');
         }
-        return saveGroupEntries({
-          client, round, holeNumber: currentHole, plan, signal, refreshVersion, onDraft: update,
-          onProjection: (value) => { latest = value; accept(value); },
+        const onProjection = (value: RoundScores) => { latest = value; accept(value); };
+        const saved = await saveGroupEntries({
+          client, round, holeNumber: currentHole, plan, signal, refreshVersion, onDraft: update, onProjection,
         });
+        // Last save wins: remove a KP another scorer saved in this group while this one was being entered.
+        const replaced = replacedGroupKps(saved, group.playerIds, currentHole, plan.writes);
+        if (replaced.length === 0) return saved;
+        for (const entry of replaced) update(entryKey(entry.playerId, currentHole), kpRemovalDraft(saved, entry.playerId, currentHole));
+        const removals = planGroup(saved, group.playerIds, currentHole, currentDrafts.current);
+        const final = await saveGroupEntries({
+          client, round: saved, holeNumber: currentHole, plan: removals, signal, refreshVersion, onDraft: update, onProjection,
+        });
+        replacedKps = replaced;
+        return final;
       });
       if (result && alive.current) complete(plan.writes.length);
       else if (alive.current) setNotice({ kind: 'attention', message: 'No new requests sent. Wait for the active operation or service retry delay, then retry; entries are kept on this page.' });

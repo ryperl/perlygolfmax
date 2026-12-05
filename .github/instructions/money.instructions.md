@@ -60,7 +60,9 @@ paths:
   holes, lengths and stroke indexes, never personal tees or current catalogs.
 - Each playing group enters one KP per hole: the sheet chooses the closest
   golfer, and saving it removes other entries in that group. Sparse contenders
-  are enough.
+  are enough. When two scorers save different golfers, the last save wins: it
+  removes the other measured KP with a conditional write and warns the scorer.
+  Another scorer's KP on an untouched golfer is not a raw-score conflict.
 - Entries are whole feet and inches; saving a distance confirms the ball is on
   the green, and off-green balls stay blank. Explicit zero is a hole-in-one.
   Absent or an older "No measurement" is unknown, not zero or a missed green;

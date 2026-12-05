@@ -130,6 +130,10 @@ describe('group KP entry', () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
     expect(change).not.toHaveBeenCalled();
   });
+  it('warns on the KP button when another scorer left a second KP saved for the group', () => {
+    renderEntry(group([measured(200), measured(90)]));
+    expect(screen.getByRole('button', { name: /^KP · / })).toHaveTextContent('KP · Fictional golfer 2 · 7 ft 6 in · 2 KPs saved');
+  });
   it('shows the group KP as text when entry is read-only', () => {
     renderEntry(group([measured(0)]), true);
     expect(screen.queryByRole('button')).toBeNull();
