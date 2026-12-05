@@ -47,6 +47,8 @@ export function placeLabel(standing: { readonly place: number | null; readonly t
 export function standingTotalText(standing: TiltStanding): string {
   if (standing.status === 'unavailable') return 'Unavailable';
   if (standing.status === 'not-started' || standing.total === null) return 'Not started';
+  // Saved holes waiting on an earlier one have no counted points yet; that is not a score of 0.
+  if (standing.rounds.every((round) => round.points === null)) return 'Waiting';
   return pointsText(standing.total);
 }
 

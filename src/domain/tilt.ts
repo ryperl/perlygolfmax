@@ -1,4 +1,5 @@
 import { handicapStrokesForHole } from './handicap-strokes.js';
+import { maximumExactHoleStrokes } from './scoring.js';
 import type { TiltSettings } from './tilt-settings.js';
 
 /** A saved hole disposition. Pickup, X7 and DNF are all `unfinished` and score as a net double bogey. */
@@ -74,7 +75,6 @@ export interface TiltPlayerRound {
 }
 
 const firstBackNineHole = 10;
-const maximumStrokes = 30;
 const unfinishedScoreToPar = 2;
 
 const resultSteps: Readonly<Record<TiltResult, { readonly points: number; readonly multiplierStep: number }>> = {
@@ -117,7 +117,7 @@ export function tiltPlayingHandicap(courseHandicap: number, allowancePercent: nu
 }
 
 function isValidStrokes(strokes: number): boolean {
-  return Number.isSafeInteger(strokes) && strokes >= 1 && strokes <= maximumStrokes;
+  return Number.isSafeInteger(strokes) && strokes >= 1 && strokes <= maximumExactHoleStrokes;
 }
 
 /** Gross play receives no strokes; `null` handicap means gross. */
@@ -141,11 +141,15 @@ function roundHandicap(settings: TiltSettings, player: TiltPlayerRoundInput): nu
   return tiltPlayingHandicap(player.courseHandicap, settings.handicapAllowancePercent);
 }
 
-/** Net strokes need every saved hole's stroke index within the round's holes. */
-function hasInvalidStrokeIndex(player: TiltPlayerRoundInput): boolean {
+/**
+ * Net strokes need a complete allocation: each stroke index from 1 to the hole count exactly once, the same rule
+ * as `hasStrokeAllocation` in tees.ts. Duplicates would hand out extra strokes.
+ */
+function hasCompleteStrokeAllocation(player: TiltPlayerRoundInput): boolean {
   const holeCount = player.holes.length;
-  return player.holes.some((hole) => hole.score.kind !== 'unplayed'
-    && !(Number.isSafeInteger(hole.strokeIndex) && hole.strokeIndex >= 1 && hole.strokeIndex <= holeCount));
+  const indexes = player.holes.map((hole) => hole.strokeIndex);
+  const inRange = indexes.every((index) => Number.isSafeInteger(index) && index >= 1 && index <= holeCount);
+  return inRange && new Set(indexes).size === holeCount;
 }
 
 function hasInvalidScore(player: TiltPlayerRoundInput): boolean {
@@ -229,7 +233,7 @@ export function scoreTiltRound(settings: TiltSettings, roundId: string, player: 
   if (isNet && player.courseHandicap === null && hasSavedHole(player)) {
     return unavailableRound(roundId, player, startingMultiplier, 'missing-handicap');
   }
-  if (isNet && hasInvalidStrokeIndex(player)) {
+  if (isNet && hasSavedHole(player) && !hasCompleteStrokeAllocation(player)) {
     return unavailableRound(roundId, player, startingMultiplier, 'missing-stroke-index');
   }
   const holes = scoreHoles(settings, player, roundHandicap(settings, player), startingMultiplier);

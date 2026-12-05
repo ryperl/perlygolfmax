@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { holeDescription, multiplierBadge, ordinal, placeLabel, pointsText } from './tilt-labels';
+import type { TiltPlayerRound } from '../../domain/tilt';
+import type { TiltStanding } from '../../domain/tilt-standings';
+import { holeDescription, multiplierBadge, ordinal, placeLabel, pointsText, standingTotalText } from './tilt-labels';
+
+/** A provisional standing whose only round has the given points (`null` when nothing is counted yet). */
+function standingWithRoundPoints(points: number | null): TiltStanding {
+  const round: TiltPlayerRound = { roundId: 'r1', playerId: 'p', status: 'in-progress', startingMultiplier: 1,
+    currentMultiplier: null, points, holesCounted: 0, totalHoles: 18, birdiesOrBetter: 0, backNinePoints: 0,
+    holes: [] };
+  return { playerId: 'p', displayName: 'P', status: 'provisional', rounds: [round], total: 0, countedRoundIds: [],
+    roundsPlayed: 1, birdiesOrBetter: 0, finalRoundPoints: points, finalRoundBackNinePoints: 0, place: null,
+    tied: false };
+}
 
 describe('Tilt labels', () => {
   it('shows a TILT badge only above 1x and says when the multiplier is unknown', () => {
@@ -21,5 +33,10 @@ describe('Tilt labels', () => {
     expect(holeDescription({ status: 'waiting', number: 6, result: 'birdie' }))
       .toBe('Hole 6: birdie, waiting for an earlier hole');
     expect(holeDescription({ status: 'unavailable', number: 7 })).toBe('Hole 7: saved, points unavailable');
+  });
+
+  it('shows Waiting, not 0, when saved holes have no counted points yet', () => {
+    expect(standingTotalText(standingWithRoundPoints(null))).toBe('Waiting');
+    expect(standingTotalText(standingWithRoundPoints(0))).toBe('0');
   });
 });

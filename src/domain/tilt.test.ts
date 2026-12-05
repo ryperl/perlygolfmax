@@ -163,9 +163,23 @@ describe('Tilt handicaps', () => {
 
   it('is unavailable when a net stroke index is missing, instead of inventing a stroke', () => {
     const holes = [{ number: 1, par: 4, strokeIndex: 0, score: { kind: 'strokes' as const, strokes: 4 } }];
+    // One hole, so stroke index 1 would be the only valid allocation.
     const round = scoreTiltRound(grossSettings({ scoreBasis: 'net' }), 'round-1',
       { playerId: 'golfer-1', courseHandicap: 0, holes }, 1);
     expect(round).toMatchObject({ status: 'unavailable', reason: 'missing-stroke-index', points: null });
+  });
+
+  it('is unavailable when net stroke indexes repeat, instead of giving extra strokes', () => {
+    const holes = holesFromToPar([par, par]).map((hole) => ({ ...hole, strokeIndex: 1 }));
+    const round = scoreTiltRound(grossSettings({ scoreBasis: 'net' }), 'round-1',
+      { playerId: 'golfer-1', courseHandicap: 1, holes }, 1);
+    expect(round).toMatchObject({ status: 'unavailable', reason: 'missing-stroke-index' });
+  });
+
+  it('scores a very high stroke count as a double bogey or worse', () => {
+    const input = { playerId: 'golfer-1', courseHandicap: 0,
+      holes: [{ number: 1, par: 4, strokeIndex: 1, score: { kind: 'strokes' as const, strokes: 31 } }] };
+    expect(counted(scoreTiltRound(grossSettings(), 'round-1', input, 1))[0]).toMatchObject({ result: 'double' });
   });
 
   it('ignores stroke indexes on the Gross basis', () => {
