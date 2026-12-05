@@ -10,7 +10,7 @@ function measured(inches: number): KpEntry {
 }
 
 function golfer(playerId: string, value: KpEntry | null | undefined = undefined, editable = true): KpSheetGolfer {
-  return { playerId, name: `Fictional ${playerId}`, value, unsaved: false, editable };
+  return { playerId, name: `Fictional ${playerId}`, value, unsaved: false, saved: value, editable };
 }
 
 function draft(holderId: string | null, feet: string, inches = ''): KpGroupDraft {

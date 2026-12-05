@@ -22,7 +22,8 @@ import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole,
 import type { HoleDraft } from './entry-state';
 import { planGroup, saveGroupEntries } from './save-group';
 import type { ReplacedKp } from './kp-last-save';
-import { kpRemovalDraft, replacedGroupKps, replacedKpMessage } from './kp-last-save';
+import type { KpCleanup } from './kp-last-save';
+import { kpRemovalDraft, nextKpCleanup, replacedGroupKps, replacedKpMessage, withReplaced } from './kp-last-save';
 import './scoring.css';
 import type { ChurchieSpecials } from '../../domain/churchie';
 import { churchieSpecialsMatchGame, countedChurchieSpecials } from '../../domain/churchie';
@@ -110,6 +111,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
   const [notice, setNotice] = useState<{ readonly kind: 'attention'; readonly message: string } | { readonly kind: 'saved' } | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const saving = useRef(false);
+  const kpCleanup = useRef<KpCleanup | null>(null);
   const alive = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const { round, busy, error, stale, run, refresh, accept, pauseForEdit, currentRound } = useOwnerScores(
@@ -341,6 +343,29 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     const following = adjacentHole(round.layout, currentHole, 1);
     const next = following?.number === groupStartingHole(group, round.layout) ? undefined : following;
     let replacedKps: readonly ReplacedKp[] = [];
+    /**
+     * Last save wins: once this scorer's KP is saved, remove any other measured KP in the group,
+     * such as one another scorer saved meanwhile. Unfinished cleanup is kept for a retry.
+     */
+    async function finishKpCleanup(saved: RoundScores, playerIds: readonly string[], holeNumber: number,
+      signal: AbortSignal, onProjection: (value: RoundScores) => void): Promise<RoundScores> {
+      const pending = kpCleanup.current;
+      if (!pending || pending.holeNumber !== holeNumber || !playerIds.includes(pending.winnerId)) return saved;
+      const found = replacedGroupKps(saved, playerIds, pending);
+      const cleanup = withReplaced(pending, found);
+      kpCleanup.current = cleanup;
+      let final = saved;
+      if (found.length > 0) {
+        for (const entry of found) update(entryKey(entry.playerId, holeNumber), kpRemovalDraft(saved, entry.playerId, holeNumber));
+        const removals = planGroup(saved, playerIds, holeNumber, currentDrafts.current);
+        final = await saveGroupEntries({
+          client, round: saved, holeNumber, plan: removals, signal, refreshVersion, onDraft: update, onProjection,
+        });
+      }
+      kpCleanup.current = null;
+      replacedKps = cleanup.replaced;
+      return final;
+    }
     function complete(writes: number) {
       if (replacedKps.length > 0) setNotice({ kind: 'attention', message: replacedKpMessage(replacedKps, currentHole) });
       else setNotice(writes > 0 ? { kind: 'saved' } : null);
@@ -349,6 +374,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       else setScreen('cards');
     }
     if (plan.writes.length === 0) { complete(0); return; }
+    kpCleanup.current = nextKpCleanup(kpCleanup.current, currentHole, plan.writes);
     saving.current = true;
     setNotice(null);
     let latest: RoundScores = round;
@@ -364,16 +390,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
         const saved = await saveGroupEntries({
           client, round, holeNumber: currentHole, plan, signal, refreshVersion, onDraft: update, onProjection,
         });
-        // Last save wins: remove a KP another scorer saved in this group while this one was being entered.
-        const replaced = replacedGroupKps(saved, group.playerIds, currentHole, plan.writes);
-        if (replaced.length === 0) return saved;
-        for (const entry of replaced) update(entryKey(entry.playerId, currentHole), kpRemovalDraft(saved, entry.playerId, currentHole));
-        const removals = planGroup(saved, group.playerIds, currentHole, currentDrafts.current);
-        const final = await saveGroupEntries({
-          client, round: saved, holeNumber: currentHole, plan: removals, signal, refreshVersion, onDraft: update, onProjection,
-        });
-        replacedKps = replaced;
-        return final;
+        return finishKpCleanup(saved, group.playerIds, currentHole, signal, onProjection);
       });
       if (result && alive.current) complete(plan.writes.length);
       else if (alive.current) setNotice({ kind: 'attention', message: 'No new requests sent. Wait for the active operation or service retry delay, then retry; entries are kept on this page.' });
@@ -393,6 +410,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     if (busy) return;
     currentDrafts.current = new Map();
     draftAccess.current = null;
+    kpCleanup.current = null;
     setDrafts(new Map());
     setNotice(null);
   }

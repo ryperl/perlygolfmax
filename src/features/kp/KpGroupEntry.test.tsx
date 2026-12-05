@@ -21,7 +21,7 @@ const measured = (inches: number): KpEntry => ({ kind: 'measured', inches, onGre
 /** A fictional group of three on hole 7, with optional saved KP values in playing order. */
 function group(values: readonly (KpEntry | null | undefined)[] = [], editable = true): readonly KpSheetGolfer[] {
   return ['Fictional golfer 1', 'Fictional golfer 2', 'Fictional golfer 3'].map((name, index) => ({
-    playerId: `p${String(index + 1)}`, name, value: values[index], unsaved: false, editable,
+    playerId: `p${String(index + 1)}`, name, value: values[index], unsaved: false, saved: values[index], editable,
   }));
 }
 

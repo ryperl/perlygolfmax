@@ -3,7 +3,7 @@ import type { KpEntry } from '../../domain/kp';
 import { KpGroupSheet } from './KpGroupSheet';
 import { kpEntryLabel } from './kp-presentation';
 import type { KpSheetGolfer } from './kp-sheet-state';
-import { extraMeasuredGolfers, groupKpHolder } from './kp-sheet-state';
+import { groupKpHolder, savedMeasuredCount } from './kp-sheet-state';
 import './kp.css';
 
 /**
@@ -25,7 +25,7 @@ export function KpGroupEntry({ holeNumber, golfers, disabled, readOnly = false, 
   const holder = groupKpHolder(golfers);
   const unsaved = golfers.some((golfer) => golfer.unsaved);
   // Two scorers can save different golfers at once; flag it until someone keeps one.
-  const savedKps = holder ? 1 + extraMeasuredGolfers(golfers).length : 0;
+  const savedKps = savedMeasuredCount(golfers);
   const locked = disabled || readOnly;
 
   function close() {
