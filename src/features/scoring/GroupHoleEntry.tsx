@@ -19,6 +19,8 @@ import { emptyChurchieSpecials } from '../../domain/churchie';
 import type { SavedGrossProgress } from './saved-gross-progress';
 import { savedGrossProgressLabel } from './saved-gross-progress';
 import { CourseHandicap } from './CourseHandicap';
+import { HoleStrokes } from './HoleStrokes';
+import type { HoleStrokeSummary } from './hole-strokes';
 import { KpEntryButton } from '../kp';
 import type { KpEntry } from '../../domain/kp';
 import type { ReactNode } from 'react';
@@ -29,6 +31,8 @@ const scoreTypingPauseMs = 850;
 export interface GroupHoleEntryRow {
   readonly netGames?: readonly { readonly name: string; readonly strokesReceived: number | null }[];
   readonly strokesOff?: number | null;
+  /** Strokes on this hole from the round's saved net games; absent when none apply. */
+  readonly holeStrokes?: HoleStrokeSummary | null;
   readonly playerId: string;
   readonly displayName: string;
   readonly saved: HoleScore;
@@ -167,8 +171,10 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
               aria-label={row.strokesOff === null ? 'Strokes off the low player unavailable' : `Strokes off the low player: ${String(row.strokesOff)}`}>
               , SO {row.strokesOff ?? '—'}</span>}
             </span>{' '}
+            <HoleStrokes value={row.holeStrokes?.kind === 'same' ? row.holeStrokes : null} />{' '}
             {row.grossProgress && <span className="entry-gross-progress">{savedGrossProgressLabel(row.grossProgress)}</span>}</h3>
             <span className={`score-badge score-badge-${row.draft?.status ?? 'saved'}`}>{status}</span></div>
+          {row.holeStrokes?.kind === 'per-game' && <HoleStrokes value={row.holeStrokes} />}
           {row.teeLabel && <p className="entry-tee">{row.teeLabel} · Par {playerHole.par} · {playerHole.length} yards · Stroke index {playerHole.allocation}</p>}
           <div className="entry-value">
             <button type="button" aria-label={`Decrease score for ${row.displayName}`} disabled={disabled || (!blank && (numeric === undefined || numeric <= 1))} onClick={() => {

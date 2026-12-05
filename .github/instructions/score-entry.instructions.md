@@ -50,6 +50,10 @@ paths:
 - Show subtle CH with the applicable authoritative SO, such as `CH 4, SO 1`. SO
   is the total relative handicap, not this hole's strokes. Keep labels generic
   and the existing rule scope.
+- Mark this hole's strokes beside each golfer: a dot per stroke from the saved
+  net games' transmitted `strokesReceived`, so each game's own handicap rule
+  applies. When games disagree or an input is unavailable, name each game.
+  Gross games and scratch holes show nothing. Add no reads for it.
 - After saving, show gross progress against personal par, such as `Thru 6 +2`,
   `E` or `-2`. Count only acknowledged numeric holes; missing, pickup, X7 and
   DNF never count as par or turn the total into "Incomplete". Keep overall
