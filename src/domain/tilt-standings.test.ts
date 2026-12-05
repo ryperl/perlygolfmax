@@ -82,6 +82,30 @@ describe('Tilt counted rounds', () => {
   });
 });
 
+describe('Tilt rounds with unknown points', () => {
+  it('never counts a round still waiting on its carry as 0 among the best N', () => {
+    // Round 1 is unfinished at -4 (a double then an unplayed hole); round 2 waits on round 1's multiplier.
+    const settings = grossSettings({ multiplierBetweenRounds: 'carry', missedRound: 'excluded',
+      roundsCounted: { kind: 'best', count: 1 } });
+    const rounds = [{ roundId: 'r1', name: 'One', players: [playerRound('alex', [double])] },
+      completeRound('r2', { alex: [] })];
+    const alex = standingFor(calculateTiltStandings(settings, { roster: roster.slice(0, 1), rounds }).players, 'alex');
+    expect(alex.rounds[1]?.status).toBe('waiting');
+    expect(alex.total).toBe(-4);
+    expect(alex.countedRoundIds).toEqual(['r1']);
+  });
+
+  it('does not rank or pay a golfer whose saved holes have no counted points yet', () => {
+    // Blake saved hole 2 but not hole 1, so nothing counts yet; Casey is on -4.
+    const rounds = [{ roundId: 'r1', name: 'One', players: [playerRound('alex', [birdie]),
+      playerRound('blake', [null, birdie]), playerRound('casey', [double])] }];
+    const { players } = calculateTiltStandings(grossSettings(), event(rounds));
+    expect(players.map((player) => [player.playerId, player.place])).toEqual([
+      ['alex', 1], ['casey', 2], ['blake', null],
+    ]);
+  });
+});
+
 describe('Tilt ranking', () => {
   it('shares a place between equal totals when ties split', () => {
     const rounds = [completeRound('r1', { alex: [birdie], blake: [birdie], casey: [] })];

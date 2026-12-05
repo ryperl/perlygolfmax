@@ -40,6 +40,9 @@ export function draftFromSettings(settings: TiltSettings, roundCount: number): T
   };
 }
 
+/** Gross ignores the allowance; this placeholder keeps a cleared allowance from blocking Gross settings. */
+const ignoredGrossAllowance = 100;
+
 /** Whole numbers only; anything else becomes NaN so validation reports it. */
 function wholeNumber(text: string): number {
   if (!/^\d{1,6}$/.test(text.trim())) return Number.NaN;
@@ -55,6 +58,12 @@ function capText(cap: TiltMultiplierCap | null): TiltSettingsDraft['cap'] {
 
 function multiplierCap(cap: TiltSettingsDraft['cap']): TiltMultiplierCap | null {
   return tiltMultiplierCaps.find((value) => String(value) === cap) ?? null;
+}
+
+/** The typed allowance on Net; Gross keeps the typed text for a later switch back but does not validate it. */
+function allowanceFor(draft: TiltSettingsDraft): number {
+  if (draft.scoreBasis === 'gross') return ignoredGrossAllowance;
+  return wholeNumber(draft.allowance);
 }
 
 export type DraftResult =
@@ -74,7 +83,7 @@ export function settingsFromDraft(draft: TiltSettingsDraft, roundCount: number):
     version: 1,
     negativePoints: draft.negativePoints,
     scoreBasis: draft.scoreBasis,
-    handicapAllowancePercent: wholeNumber(draft.allowance),
+    handicapAllowancePercent: allowanceFor(draft),
     multiplierBetweenRounds: draft.betweenRounds,
     multiplierCap: multiplierCap(draft.cap),
     roundsCounted: draft.roundsMode === 'all' ? { kind: 'all' } : { kind: 'best', count: wholeNumber(draft.bestCount) },

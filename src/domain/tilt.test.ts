@@ -154,6 +154,26 @@ describe('Tilt handicaps', () => {
     expect(round.points).toBe(4);
   });
 
+  it('marks saved holes unavailable, not unplayed, when the net handicap is missing', () => {
+    const round = scoreTiltRound(grossSettings({ scoreBasis: 'net' }), 'round-1',
+      playerRound('golfer-1', [par], null), 1);
+    expect(round.holes[0]).toEqual({ status: 'unavailable', number: 1 });
+    expect(round.holes[1]).toEqual({ status: 'unplayed', number: 2, multiplier: null });
+  });
+
+  it('is unavailable when a net stroke index is missing, instead of inventing a stroke', () => {
+    const holes = [{ number: 1, par: 4, strokeIndex: 0, score: { kind: 'strokes' as const, strokes: 4 } }];
+    const round = scoreTiltRound(grossSettings({ scoreBasis: 'net' }), 'round-1',
+      { playerId: 'golfer-1', courseHandicap: 0, holes }, 1);
+    expect(round).toMatchObject({ status: 'unavailable', reason: 'missing-stroke-index', points: null });
+  });
+
+  it('ignores stroke indexes on the Gross basis', () => {
+    const holes = [{ number: 1, par: 4, strokeIndex: 0, score: { kind: 'strokes' as const, strokes: 4 } }];
+    const round = scoreTiltRound(grossSettings(), 'round-1', { playerId: 'golfer-1', courseHandicap: 18, holes }, 1);
+    expect(counted(round)[0]).toMatchObject({ result: 'par', points: 2, nextMultiplier: 1 });
+  });
+
   it('marks an impossible stroke count unavailable', () => {
     const input = { playerId: 'golfer-1', courseHandicap: 0,
       holes: [{ number: 1, par: 4, strokeIndex: 1, score: { kind: 'strokes' as const, strokes: 0 } }] };

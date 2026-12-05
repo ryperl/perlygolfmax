@@ -60,10 +60,13 @@ function scorePlayerRounds(settings: TiltSettings, rounds: readonly TiltRoundInp
   return scored;
 }
 
-/** The points a round can contribute, or `null` when it can never be one of the counted rounds. */
+/**
+ * The points a round can contribute, or `null` when it cannot be counted. Only a round without scores gets the
+ * configured zero; a round whose points are still unknown (waiting on an earlier hole or round) is never zero.
+ */
 function countableRoundPoints(settings: TiltSettings, round: TiltPlayerRound): number | null {
   if (round.status === 'not-started') return settings.missedRound === 'zero' ? 0 : null;
-  return round.points ?? 0;
+  return round.points;
 }
 
 function countedRounds(settings: TiltSettings, rounds: readonly TiltPlayerRound[]) {
@@ -125,8 +128,10 @@ function compareStandings(settings: TiltSettings, left: Unranked, right: Unranke
   return right.finalRoundBackNinePoints - left.finalRoundBackNinePoints;
 }
 
+/** A golfer needs counted points somewhere before taking a position; saved but uncounted holes are not zero. */
 function isRanked(standing: Unranked): boolean {
-  return standing.status !== 'unavailable' && standing.status !== 'not-started';
+  if (standing.status === 'unavailable') return false;
+  return standing.rounds.some((round) => round.points !== null);
 }
 
 function withPlaces(settings: TiltSettings, ordered: readonly Unranked[]): readonly TiltStanding[] {

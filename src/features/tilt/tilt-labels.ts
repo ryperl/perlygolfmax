@@ -31,6 +31,7 @@ export function multiplierBadge(multiplier: number | null): string {
 export function holeDescription(hole: TiltHole): string {
   const prefix = `Hole ${String(hole.number)}`;
   if (hole.status === 'unplayed') return `${prefix}: not played yet`;
+  if (hole.status === 'unavailable') return `${prefix}: saved, points unavailable`;
   if (hole.status === 'waiting') return `${prefix}: ${resultLabel(hole.result)}, waiting for an earlier hole`;
   const pickup = hole.unfinished ? ' (pickup)' : '';
   return `${prefix}: ${resultLabel(hole.result)}${pickup} at ${String(hole.multiplier)}x, `

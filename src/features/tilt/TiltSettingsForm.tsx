@@ -53,7 +53,8 @@ function ScoringFields({ draft, update, locked, name }: {
       </select>
     </label>
     <RadioPair legend="Rounds counted" name={`${name}-rounds`} value={draft.roundsMode}
-      options={[['all', 'All rounds'], ['best', 'Best rounds']]} onChange={(roundsMode) => { update({ roundsMode }); }} />
+      options={[['all', 'All rounds'], ['best', 'Best rounds']]}
+      onChange={(roundsMode) => { update({ roundsMode }); }} />
     {draft.roundsMode === 'best' && <>
       <label className="tilt-field">Number of best rounds
         <input inputMode="numeric" value={draft.bestCount}
@@ -88,7 +89,9 @@ function PayoutFields({ draft, update, name }: {
     <label className="tilt-field">Paid places
       <select value={draft.percents.length}
         onChange={(event) => { update({ percents: resizedPercents(draft.percents, Number(event.target.value)) }); }}>
-        {Array.from({ length: maximumPlaces }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
+        {Array.from({ length: maximumPlaces }, (_, index) => (
+          <option key={index} value={index + 1}>{index + 1}</option>
+        ))}
       </select>
     </label>
     <div className="tilt-percents">
@@ -105,7 +108,8 @@ function PayoutFields({ draft, update, name }: {
       In order: most birdies or better across the event, best final-round score, then final-round back nine.
       Golfers still level split the money.</p>}
     <label className="tilt-check"><input type="checkbox" checked={draft.dailyPrizeOn}
-      onChange={(event) => { update({ dailyPrizeOn: event.target.checked }); }} /> Daily prize for the best round</label>
+      onChange={(event) => { update({ dailyPrizeOn: event.target.checked }); }} />
+      Daily prize for the best round</label>
     {draft.dailyPrizeOn && <label className="tilt-field">Daily prize ($)
       <input inputMode="decimal" value={draft.dailyPrize}
         onChange={(event) => { update({ dailyPrize: event.target.value }); }} />

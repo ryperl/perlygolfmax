@@ -7,6 +7,7 @@ function HoleCell({ hole }: { readonly hole: TiltHole | undefined }) {
   const label = holeDescription(hole);
   if (hole.status === 'unplayed') return <td aria-label={label}><span aria-hidden="true">·</span></td>;
   if (hole.status === 'waiting') return <td aria-label={label}><span aria-hidden="true">…</span></td>;
+  if (hole.status === 'unavailable') return <td aria-label={label}><span aria-hidden="true">?</span></td>;
   const onTilt = hole.multiplier > 1;
   return <td aria-label={label} className={onTilt ? 'tilt-cell-multiplied' : undefined}>
     <span aria-hidden="true">{pointsText(hole.points)}</span>

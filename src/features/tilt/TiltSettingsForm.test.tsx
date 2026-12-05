@@ -87,6 +87,18 @@ describe('TiltSettingsForm', () => {
     expect(screen.getByLabelText('Handicap allowance (%)')).toBeDisabled();
   });
 
+  it('applies Gross even after the allowance was cleared, and keeps the typed allowance', async () => {
+    const user = userEvent.setup();
+    const onChange = renderForm();
+    await user.clear(screen.getByLabelText('Handicap allowance (%)'));
+    await user.click(screen.getByRole('radio', { name: 'Gross' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(lastSettings(onChange)?.scoreBasis).toBe('gross');
+    await user.click(screen.getByRole('radio', { name: 'Net' }));
+    expect(screen.getByLabelText('Handicap allowance (%)')).toHaveValue('');
+    expect(screen.getByRole('alert')).toHaveTextContent('Handicap allowance must be a whole percent');
+  });
+
   it('explains locked scoring rules', () => {
     renderForm(true);
     expect(screen.getByText(/Scoring rules lock once the first score is saved/)).toBeVisible();

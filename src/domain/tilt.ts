@@ -46,10 +46,12 @@ export type TiltHole =
   /** Not yet saved. `multiplier` is known only when every earlier hole is counted. */
   | { readonly status: 'unplayed'; readonly number: number; readonly multiplier: number | null }
   /** Saved, but an earlier hole (or round) is missing, so its multiplier and points are unknown. */
-  | { readonly status: 'waiting'; readonly number: number; readonly result: TiltResult };
+  | { readonly status: 'waiting'; readonly number: number; readonly result: TiltResult }
+  /** Saved, but the round's points cannot be calculated (see the round's `reason`). */
+  | { readonly status: 'unavailable'; readonly number: number };
 
 export type TiltRoundStatus = 'not-started' | 'in-progress' | 'complete' | 'waiting' | 'unavailable';
-export type TiltRoundReason = 'missing-handicap' | 'invalid-score';
+export type TiltRoundReason = 'missing-handicap' | 'missing-stroke-index' | 'invalid-score';
 
 export interface TiltPlayerRound {
   readonly roundId: string;
@@ -118,18 +120,32 @@ function isValidStrokes(strokes: number): boolean {
   return Number.isSafeInteger(strokes) && strokes >= 1 && strokes <= maximumStrokes;
 }
 
+/** Gross play receives no strokes; `null` handicap means gross. */
+function strokesReceived(hole: TiltHoleInput, handicap: number | null, holeCount: number): number {
+  if (handicap === null) return 0;
+  return handicapStrokesForHole(handicap, hole.strokeIndex, holeCount);
+}
+
 /** How a saved hole scores on the chosen basis; `null` for unplayed holes. */
-function holeResult(hole: TiltHoleInput, handicap: number, holeCount: number): TiltResult | null {
+function holeResult(hole: TiltHoleInput, handicap: number | null, holeCount: number): TiltResult | null {
   if (hole.score.kind === 'unplayed') return null;
   if (hole.score.kind === 'unfinished') return tiltResult(unfinishedScoreToPar);
-  const received = handicapStrokesForHole(handicap, hole.strokeIndex, holeCount);
+  const received = strokesReceived(hole, handicap, holeCount);
   return tiltResult(hole.score.strokes - received - hole.par);
 }
 
+/** The playing handicap for net rounds; `null` for gross rounds or a missing Course Handicap. */
 function roundHandicap(settings: TiltSettings, player: TiltPlayerRoundInput): number | null {
-  if (settings.scoreBasis === 'gross') return 0;
+  if (settings.scoreBasis === 'gross') return null;
   if (player.courseHandicap === null) return null;
   return tiltPlayingHandicap(player.courseHandicap, settings.handicapAllowancePercent);
+}
+
+/** Net strokes need every saved hole's stroke index within the round's holes. */
+function hasInvalidStrokeIndex(player: TiltPlayerRoundInput): boolean {
+  const holeCount = player.holes.length;
+  return player.holes.some((hole) => hole.score.kind !== 'unplayed'
+    && !(Number.isSafeInteger(hole.strokeIndex) && hole.strokeIndex >= 1 && hole.strokeIndex <= holeCount));
 }
 
 function hasInvalidScore(player: TiltPlayerRoundInput): boolean {
@@ -146,7 +162,10 @@ function unavailableRound(roundId: string, player: TiltPlayerRoundInput, startin
     roundId, playerId: player.playerId, status: 'unavailable', reason, startingMultiplier,
     currentMultiplier: null, points: null, holesCounted: 0, totalHoles: player.holes.length,
     birdiesOrBetter: 0, backNinePoints: 0,
-    holes: player.holes.map((hole) => ({ status: 'unplayed', number: hole.number, multiplier: null })),
+    holes: player.holes.map((hole): TiltHole => {
+      if (hole.score.kind === 'unplayed') return { status: 'unplayed', number: hole.number, multiplier: null };
+      return { status: 'unavailable', number: hole.number };
+    }),
   };
 }
 
@@ -155,7 +174,7 @@ function isBirdieOrBetter(result: TiltResult): boolean {
 }
 
 /** Walks the golfer's holes in playing order, carrying the multiplier until the first unplayed hole. */
-function scoreHoles(settings: TiltSettings, player: TiltPlayerRoundInput, handicap: number,
+function scoreHoles(settings: TiltSettings, player: TiltPlayerRoundInput, handicap: number | null,
   startingMultiplier: number | null) {
   const holes: TiltHole[] = [];
   let multiplier = startingMultiplier;
@@ -205,14 +224,17 @@ function roundStatus(holes: readonly TiltHole[], startingMultiplier: number | nu
 export function scoreTiltRound(settings: TiltSettings, roundId: string, player: TiltPlayerRoundInput,
   startingMultiplier: number | null): TiltPlayerRound {
   if (hasInvalidScore(player)) return unavailableRound(roundId, player, startingMultiplier, 'invalid-score');
-  const handicap = roundHandicap(settings, player);
-  // A missing handicap only matters once the golfer has a score to net.
-  if (handicap === null && hasSavedHole(player)) {
+  const isNet = settings.scoreBasis === 'net';
+  // Missing net inputs only matter once the golfer has a score to net.
+  if (isNet && player.courseHandicap === null && hasSavedHole(player)) {
     return unavailableRound(roundId, player, startingMultiplier, 'missing-handicap');
   }
-  const holes = scoreHoles(settings, player, handicap ?? 0, startingMultiplier);
+  if (isNet && hasInvalidStrokeIndex(player)) {
+    return unavailableRound(roundId, player, startingMultiplier, 'missing-stroke-index');
+  }
+  const holes = scoreHoles(settings, player, roundHandicap(settings, player), startingMultiplier);
   const counted = holes.filter((hole) => hole.status === 'scored');
-  const results = holes.flatMap((hole) => (hole.status === 'unplayed' ? [] : [hole.result]));
+  const results = holes.flatMap((hole) => (hole.status === 'scored' || hole.status === 'waiting' ? [hole.result] : []));
   const backNine = counted.filter((hole) => hole.number >= firstBackNineHole);
   return {
     roundId,

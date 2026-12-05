@@ -20,5 +20,6 @@ describe('Tilt labels', () => {
       basePoints: -4, points: -8, nextMultiplier: 1 })).toBe('Hole 5: double bogey or worse (pickup) at 2x, -8 points');
     expect(holeDescription({ status: 'waiting', number: 6, result: 'birdie' }))
       .toBe('Hole 6: birdie, waiting for an earlier hole');
+    expect(holeDescription({ status: 'unavailable', number: 7 })).toBe('Hole 7: saved, points unavailable');
   });
 });
