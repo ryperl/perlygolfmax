@@ -95,6 +95,33 @@ describe('KP atomic lifecycle, authority, history and canonical purse integratio
     expect(reopened.round.cards[0]?.holes[0]?.score.kp).toEqual(entry);
     await expect(f.scores.saveKp(member, event.id, f.roundId, closed, reopened.round.kp?.etag ?? null, identifier(906))).rejects.toMatchObject({ status: 404 });
   });
+  it('lets a public event link close and reopen KP, recording the public actor without a scoring grant', async () => {
+    const f = await kpStoreFixture();
+    await f.scores.write(f.actor, event.id, f.roundId, f.playerId, 1, { kind: 'unplayed', kp: entry }, null, identifier(920));
+    const before = await f.scores.get(f.actor, event.id, f.roundId);
+    expect(before.kpPublicEntryToggle).toBe(true);
+    const closed = await f.scores.saveKp(f.actor, event.id, f.roundId, { ...f.selection, status: 'closed' },
+      before.kp?.etag ?? null, identifier(921));
+    expect(closed.round.kp?.status).toBe('closed');
+    expect(closed.round.permissions?.role).toBe('public');
+    const batch = f.submit.mock.calls.at(-1)?.[0];
+    expect(batch?.map((action) => action[1].rowKey)).toEqual(['event', `round-kp:${f.roundId}`, `kp-change:${identifier(921)}`]);
+    expect(JSON.stringify(f.rows.get(`${event.id}|kp-change:${identifier(921)}`))).not.toContain('objectId');
+    const reopened = await f.scores.saveKp(f.actor, event.id, f.roundId, f.selection, closed.round.kp?.etag ?? null, identifier(922));
+    expect(reopened.round.kp?.status).toBe('open');
+    expect(reopened.round.cards[0]?.holes[0]?.score.kp).toEqual(entry);
+  });
+  it('refuses public KP setup, tie decisions and an unchanged status, writing nothing', async () => {
+    const f = await kpStoreFixture();
+    const etag = f.configured.round.kp?.etag ?? null;
+    const tie = { holeNumber: 1, proof: 'fictional', kind: 'winner' as const, playerIds: [f.playerId],
+      holeAmountMinor: 10000, extraCentPlayerIds: [] };
+    await expect(f.scores.saveKp(f.actor, event.id, f.roundId, f.selection, etag, identifier(930)))
+      .rejects.toMatchObject({ status: 403, code: 'KP_OWNER_REQUIRED' });
+    await expect(f.scores.saveKp(f.actor, event.id, f.roundId, { ...f.selection, status: 'closed', decisions: [tie] }, etag, identifier(931)))
+      .rejects.toMatchObject({ status: 403, code: 'KP_OWNER_REQUIRED' });
+    for (const id of [930, 931]) expect(f.rows.has(`${event.id}|kp-change:${identifier(id)}`)).toBe(false);
+  });
   it('keeps closed KP intact when a valid Churchie special is edited through an older raw-plus-dots client', async () => {
     const f = await kpStoreFixture();
     const game = { id: identifier(980), kind: 'churchy' as const, version: 1 as const, basis: 'net' as const,

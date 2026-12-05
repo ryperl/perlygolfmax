@@ -1258,7 +1258,10 @@ locks/captures ordinary setup inputs. Entry/closure races conflict on the shared
 event revision. Closure rejects changed KP authoritatively while allowing
 unchanged/preserved KP with ordinary score or Churchie edits.
 
-Only the organizer closes/reopens KP. Closure does not finalize ordinary golf.
+The organizer, or anyone with a public event link, closes and reopens KP.
+Public links may only flip the saved KP between open and closed; setup and tie
+decisions stay organizer-only. A public receipt records the public link, not a
+person. Closure does not finalize ordinary golf.
 Only closed KP can fully allocate its purse source. Its single canonical amount
 is the KP pool in the existing event purse plan; no amount is copied into KP
 configuration. The editor offers an unsaved 100.00 default in the plan currency,

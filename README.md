@@ -1309,7 +1309,9 @@ Once a tie is resolved, its organizer controls remain available under
 
 The organizer explicitly **closes KP entries** to establish final contenders,
 and can reopen for corrections. This does not finalize, lock or unlock ordinary
-golf scoring. Public/legacy score writers cannot configure, close or resolve ties.
+golf scoring. On a public event, anyone with the public link can also close and
+reopen KP entries. Only the organizer configures KP or resolves ties, and
+legacy player and tester score writers cannot close KP.
 Closed KP rejects changed distances, including stale clients; raw-only score
 edits preserve KP. Archived views remain owner-only and read-only.
 

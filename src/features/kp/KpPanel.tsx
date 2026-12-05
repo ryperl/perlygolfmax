@@ -36,6 +36,7 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
   const attempt = useRef<{ readonly selection: KpSelection; readonly etag: string | null; readonly id: string } | null>(null);
   const permission = scorePermissions(round);
   const owner = permission.role === 'owner' && round.eventStatus === 'active';
+  const canToggleEntries = canCloseAndReopen(round, owner);
   const results = calculateKp(round);
   const eligible = round.layout.filter((hole) => hole.par === 3);
   const payout = round.kpPot ? calculateKpPayout(round, round.kpPot.amountMinor) : null;
@@ -66,7 +67,7 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
           : <>
             <p role="status" className="kp-panel-state">{round.kp.status === 'open' ? 'Entries open' : 'Entries closed'}</p>
             {!round.kpPot && owner && <p>No KP pot configured.</p>}
-            {owner && <button disabled={locked} onClick={() => { if (round.kp) void manage({
+            {canToggleEntries && <button disabled={locked} onClick={() => { if (round.kp) void manage({
               version: 1, context: round.kp.context, status: round.kp.status === 'open' ? 'closed' : 'open',
               decisions: [],
             }); }}>{round.kp.status === 'open' ? 'Close KP entries' : 'Reopen KP entries'}</button>}
@@ -136,6 +137,16 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
       <button disabled={pending || busy || dirty} onClick={() => { void manage(); }}>Retry same KP request</button>
       <button disabled={pending || busy} onClick={() => { attempt.current = null; setError(''); onPendingChange(false); }}>Discard unconfirmed KP management intent</button></>}
   </section>;
+}
+
+/**
+ * The organizer closes and reopens KP. A public event link may too, when the API advertises it;
+ * setup and tie decisions stay organizer-only.
+ */
+function canCloseAndReopen(round: RoundScores, owner: boolean): boolean {
+  if (owner) return true;
+  if (round.eventStatus !== 'active') return false;
+  return scorePermissions(round).role === 'public' && round.kpPublicEntryToggle === true;
 }
 
 /** The current saved round's KP context: the default tee's holes and the roster. */

@@ -199,6 +199,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
     || value.scoredGameSides !== undefined && value.scoredGameSides !== true
     || value.scoredWolfOrder !== undefined && value.scoredWolfOrder !== true
     || value.kpStaleReplacement !== undefined && value.kpStaleReplacement !== true
+    || value.kpPublicEntryToggle !== undefined && value.kpPublicEntryToggle !== true
     || value.scoredSixesOrder !== undefined && value.scoredSixesOrder !== true
     || value.scoredRotationOrder !== undefined && value.scoredRotationOrder !== true
     || value.wolfOrderVersion !== undefined && value.wolfOrderVersion !== 1

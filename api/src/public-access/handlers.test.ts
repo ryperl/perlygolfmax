@@ -209,6 +209,16 @@ describe('explicit unsigned public HTTP namespace', () => {
     expect((await createPublicHandler(() => f.api, 'score-hole')(update, f.context)).status).toBe(200);
   });
 
+  it('routes a public KP change to the store, which refuses setting up KP from a public link', async () => {
+    const f = await fixture();
+    const putKp = (body: unknown) => createPublicHandler(() => f.api, 'kp')(f.request('kp', body, {}, {}, '', 'PUT'), f.context);
+    const selection = { version: 1, context: 'fictional', status: 'open', decisions: [] };
+    expect((await putKp(selection)).jsonBody).toEqual({ code: 'KP_OWNER_REQUIRED' });
+    expect((await putKp({ status: 'closed' })).status).toBe(400);
+    const read = await createPublicHandler(() => f.api, 'kp')(f.request('kp'), f.context);
+    expect(read.status).toBe(405);
+    expect(f.submit).not.toHaveBeenCalled();
+  });
   it('validates bounded continuationToken paging and never selects archived events through a query', async () => {
     const f = await fixture();
     const list = vi.spyOn(f.publicEvents, 'list');

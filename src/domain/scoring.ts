@@ -118,6 +118,8 @@ export interface RoundScores {
   readonly kpEnabled?: boolean;
   /** The API lets the owner set up a stale KP again while it holds no entries or tie decisions. */
   readonly kpStaleReplacement?: true;
+  /** The API lets a public event link close and reopen the saved KP. Setup and tie decisions stay organizer-only. */
+  readonly kpPublicEntryToggle?: true;
   readonly kpCaptureIdentity?: string;
   readonly kp?: KpConfiguration;
   readonly kpPot?: { readonly amountMinor: number; readonly currency: PurseCurrency };

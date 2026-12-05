@@ -34,6 +34,7 @@ describe('fixed anonymous public namespace registration', () => {
         { route: 'public/events/{id}/leaderboard', methods: ['GET'], authLevel: 'anonymous' },
         { route: 'public/events/{id}/purse', methods: ['GET'], authLevel: 'anonymous' },
         { route: 'public/events/{id}/rounds/{roundId}/games', methods: ['PUT'], authLevel: 'anonymous' },
+        { route: 'public/events/{id}/rounds/{roundId}/kp', methods: ['PUT'], authLevel: 'anonymous' },
       ]);
     const quickRegistrations = vi.mocked(app.http).mock.calls.filter(([name]) => name.startsWith('quickRound-'));
     expect(quickRegistrations.map(([, options]) => ({ route: options.route, methods: options.methods, authLevel: options.authLevel })))

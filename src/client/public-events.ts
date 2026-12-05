@@ -66,6 +66,13 @@ export function createPublicServices(apiUrl: string, send: typeof fetch = fetch)
       return value;
     },
     history: denied,
+    async saveKp(eventId, roundId, selection, etag, requestId, signal) {
+      const value = await rawScores.saveKp?.(eventId, roundId, selection, etag, requestId, signal);
+      if (!value || value.kp?.status !== selection.status) {
+        throw new Error('KP outcome uncertain. Refresh saved data before retrying.');
+      }
+      return value;
+    },
     async saveGames(eventId, roundId, games, etag, requestId, signal) {
       const value = await rawScores.saveGames(eventId, roundId, games, etag, requestId, signal);
       const authorized = value.round.quickRound === true && value.round.permissions?.canManageGames === true

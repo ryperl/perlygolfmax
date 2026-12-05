@@ -33,6 +33,8 @@ export function createScoresClient(apiUrl: string, getToken: () => Promise<strin
   authorization: 'Bearer' | 'Tester' | 'None' = 'Bearer'): ScoresClient {
   const request = createPrivateRequest(apiUrl, getToken, send, 4096, authorization);
   const gameRequest = createPrivateRequest(apiUrl, getToken, send, maximumGameConfigurationBytes, authorization);
+  // An unsigned client is the public event link; any other KP writer must be the signed-in organizer.
+  const kpWriterRole = authorization === 'None' ? 'public' : 'owner';
   function path(eventId: string, roundId: string) {
     if (!isUuid(eventId) || !isUuid(roundId)) throw new Error('Invalid event or round identifier.');
     return `events/${encodeURIComponent(eventId)}/rounds/${encodeURIComponent(roundId)}`;
@@ -47,7 +49,7 @@ export function createScoresClient(apiUrl: string, getToken: () => Promise<strin
       const round = isRecord(value) ? decodeRoundScores(value.round) : null;
       if (!isRecord(value) || !round || round.eventId !== eventId || round.roundId !== roundId
         || value.requestId !== requestId || value.expectedEtag !== etag || !sameJsonValue(value.selection, selection)
-        || round.kpEnabled !== true || !round.kp || round.permissions?.role !== 'owner') {
+        || round.kpEnabled !== true || !round.kp || round.permissions?.role !== kpWriterRole) {
         throw new Error('KP outcome uncertain. Your changes are kept. Refresh saved data before retrying.');
       }
       return round;

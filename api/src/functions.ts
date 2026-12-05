@@ -177,6 +177,7 @@ const publicRoutes: readonly { readonly action: PublicAction; readonly route: st
   { action: 'event-leaderboard', route: 'public/events/{id}/leaderboard', method: 'GET' },
   { action: 'purse', route: 'public/events/{id}/purse', method: 'GET' },
   { action: 'games', route: 'public/events/{id}/rounds/{roundId}/games', method: 'PUT' },
+  { action: 'kp', route: 'public/events/{id}/rounds/{roundId}/kp', method: 'PUT' },
 ];
 let publicApi: PublicApi | undefined;
 function resolvePublicApi(): PublicApi {

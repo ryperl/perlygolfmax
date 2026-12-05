@@ -107,7 +107,7 @@ describe('round KP review', () => {
     expect(useSaved).toHaveBeenCalledWith(first.playerId);
     expect(discard).toHaveBeenCalledOnce();
   });
-  it('exposes owner closure independently of scoring and keeps public/old API management unavailable', () => {
+  it('exposes owner closure independently of scoring and hides it from public links on an older API', () => {
     const round = fictionalKpRound();
     const manage = vi.fn().mockResolvedValue(undefined);
     const view = panel(round, manage);
@@ -117,6 +117,32 @@ describe('round KP review', () => {
     panel({ ...round, permissions: { role: 'public', writePlayerIds: round.cards.map((card) => card.playerId), canManageGames: false } });
     expect(screen.queryByRole('button', { name: 'Close KP entries' })).toBeNull();
     expect(screen.getByText(/Entries open/)).toBeVisible();
+  });
+  it('lets a public event link close and reopen KP when the API allows it, but never set it up or settle ties', () => {
+    const source = fictionalKpRound();
+    if (!source.kp) throw new Error('Missing fictional KP');
+    const { kp: savedKp, ...withoutKp } = source;
+    const permissions = { role: 'public' as const, writePlayerIds: source.cards.map((card) => card.playerId), canManageGames: false };
+    const open = { ...source, permissions, kpPublicEntryToggle: true as const };
+    const manage = vi.fn().mockResolvedValue(undefined);
+    const view = panel(open, manage);
+    fireEvent.click(screen.getByRole('button', { name: 'Close KP entries' }));
+    expect(manage).toHaveBeenCalledWith(expect.objectContaining({ status: 'closed', decisions: [] }), 'kp-current', expect.any(String));
+    view.unmount();
+    // Closed with a closest-distance tie on hole 1: reopening is offered, settling the tie is not.
+    const tiedCards = open.cards.map((card) => ({ ...card, holes: card.holes.map((hole) => hole.number === 1
+      ? { ...hole, score: { ...hole.score, kp: { kind: 'measured' as const, inches: 30, onGreen: true as const, measurementId: fictionalId(4000) } } }
+      : hole) }));
+    const closed = { ...open, cards: tiedCards, kp: { ...savedKp, status: 'closed' as const } };
+    const reopened = panel(closed);
+    expect(screen.getByRole('button', { name: 'Reopen KP entries' })).toBeEnabled();
+    expect(screen.queryByText('Resolve exact closest-distance tie')).toBeNull();
+    reopened.unmount();
+    const organizer = panel({ ...closed, permissions: { ...permissions, role: 'owner', canManageGames: true } });
+    expect(screen.getByText('Resolve exact closest-distance tie')).toBeVisible();
+    organizer.unmount();
+    panel({ ...withoutKp, permissions, kpPublicEntryToggle: true });
+    expect(screen.queryByRole('button', { name: 'Configure KP Competition' })).toBeNull();
   });
   it('requires explicit extra-cent recipients and binds split decisions to exact current contenders and hole amount', () => {
     const source = fictionalKpRound();
