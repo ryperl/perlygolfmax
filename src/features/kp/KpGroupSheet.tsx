@@ -10,6 +10,16 @@ const problemMessages: Record<KpSheetProblem, string> = {
 };
 
 /**
+ * Remove shows while the sheet holds a golfer or distance, and also while an editable golfer
+ * still has a saved entry, such as an older "No measurement", until a removal is staged.
+ */
+function showRemove(golfers: readonly KpSheetGolfer[], draft: KpGroupDraft): boolean {
+  if (draft.holderId !== null || draft.feet !== '' || draft.inches !== '') return true;
+  if (draft.dirty) return false;
+  return golfers.some((golfer) => golfer.editable && golfer.value != null);
+}
+
+/**
  * The group's one KP for a hole: choose who's closest and type the distance.
  * Save stages it into the hole's next score save and removes any other golfer's entry.
  */
@@ -26,7 +36,7 @@ export function KpGroupSheet({ holeNumber, golfers, readOnly, onSave, onClose }:
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
   const extras = extraMeasuredGolfers(golfers);
-  const canRemove = draft.holderId !== null || draft.feet !== '' || draft.inches !== '';
+  const canRemove = showRemove(golfers, draft);
 
   useLayoutEffect(() => {
     const element = dialog.current;

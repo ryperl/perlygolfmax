@@ -96,6 +96,18 @@ describe('group KP entry', () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
     expect(change).toHaveBeenCalledExactlyOnceWith('p2', null);
   });
+  it('offers Remove for an older No measurement entry and removes it on Save', () => {
+    const { change } = renderEntry(group([undefined, { kind: 'no-measurement' }]));
+    const sheet = openSheet();
+    fireEvent.click(sheet.getByRole('button', { name: 'Remove' }));
+    expect(sheet.queryByRole('button', { name: 'Remove' })).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
+    expect(change).toHaveBeenCalledExactlyOnceWith('p2', null);
+  });
+  it('hides Remove when the group has nothing to remove', () => {
+    renderEntry(group());
+    expect(openSheet().queryByRole('button', { name: 'Remove' })).toBeNull();
+  });
   it('keeps the sheet open and explains what is missing instead of guessing', async () => {
     const { change } = renderEntry(group());
     const sheet = openSheet();
