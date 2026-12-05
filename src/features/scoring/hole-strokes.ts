@@ -38,6 +38,30 @@ function strokesOnHole(handicap: unknown, holes: readonly CourseHole[], holeNumb
   return handicapStrokesForHole(handicap, hole.allocation, holes.length);
 }
 
+/** One strokes value from a game; a match also names the opposing side, since a golfer can be in several. */
+interface StrokeValue {
+  readonly strokes: number | null;
+  readonly opponent?: string;
+}
+
+/**
+ * Nassau and Match Play list the whole group in playerIds; only golfers on a side are in a match. A game without
+ * playerIds, such as Stableford, includes every golfer in the round.
+ */
+function isInGame(game: RoundGameDefinition, playerId: string): boolean {
+  if (game.kind === 'nassau' || game.kind === 'match-play') {
+    return game.sides.some((side) => side.playerIds.includes(playerId));
+  }
+  if (!('playerIds' in game)) return true;
+  return game.playerIds.includes(playerId);
+}
+
+/** A golfer in the game whose result sent no ledger for them stays unavailable, never skipped. */
+function unavailableFor(game: RoundGameDefinition, playerId: string): readonly StrokeValue[] {
+  if (isInGame(game, playerId)) return [{ strokes: null }];
+  return [];
+}
+
 function playerHoles(round: HoleStrokeRound, playerId: string): readonly CourseHole[] {
   return round.playerTees?.find((entry) => entry.playerId === playerId)?.profile.holes ?? round.layout;
 }
@@ -47,13 +71,10 @@ function playerHoles(round: HoleStrokeRound, playerId: string): readonly CourseH
  * Wolf (for example a stale saved group) sends no ledger, so a configured golfer stays unavailable, never skipped.
  */
 function wolfStrokes(round: HoleStrokeRound, game: WolfGameDefinition, result: RoundGameResult, playerId: string,
-  holeNumber: number) {
+  holeNumber: number): readonly StrokeValue[] {
   const player = result.wolf?.players.find((entry) => entry.playerId === playerId);
-  if (!player) {
-    if (game.playerIds.includes(playerId)) return [null];
-    return [];
-  }
-  return [strokesOnHole(player.playingHandicap, playerHoles(round, playerId), holeNumber)];
+  if (!player) return unavailableFor(game, playerId);
+  return [{ strokes: strokesOnHole(player.playingHandicap, playerHoles(round, playerId), holeNumber) }];
 }
 
 /**
@@ -61,34 +82,47 @@ function wolfStrokes(round: HoleStrokeRound, game: WolfGameDefinition, result: R
  * match results use, so a golfer in several matches (three-way) can get different strokes in each.
  */
 function matchStrokes(round: HoleStrokeRound, game: PressMatchGameDefinition, result: RoundGameResult,
-  playerId: string, holeNumber: number) {
+  playerId: string, holeNumber: number): readonly StrokeValue[] {
   const context = nassauContextFromScores(round);
   const matches = result.nassau?.matches.filter((match) =>
     match.sideA.playerIds.includes(playerId) || match.sideB.playerIds.includes(playerId)) ?? [];
+  if (matches.length === 0) return unavailableFor(game, playerId);
   return matches.map((match) => {
-    if (!context) return null;
+    const opponent = match.sideA.playerIds.includes(playerId) ? match.sideB.name : match.sideA.name;
+    if (!context) return { strokes: null, opponent };
     const ids = [...match.sideA.playerIds, ...match.sideB.playerIds];
     const published = { courseHandicaps: round.courseHandicaps ?? [] };
     const { relative, relativeValid } = nassauMatchHandicaps(game, context, published, ids);
-    if (!relativeValid) return null;
-    return strokesOnHole(relative.get(playerId), selectedTee(context, playerId).holes, holeNumber);
+    if (!relativeValid) return { strokes: null, opponent };
+    return { strokes: strokesOnHole(relative.get(playerId), selectedTee(context, playerId).holes, holeNumber), opponent };
   });
 }
 
 /** Games that send per-hole strokes: Stableford, stroke games, Churchie, Nines, Sixes and Dots High/Low. */
-function transmittedStrokes(result: RoundGameResult, playerId: string, holeNumber: number) {
+function transmittedStrokes(game: RoundGameDefinition, result: RoundGameResult, playerId: string,
+  holeNumber: number): readonly StrokeValue[] {
   const player = result.players.find((entry) => entry.playerId === playerId);
-  if (!player) return [];
-  return [player.holes.find((entry) => entry.number === holeNumber)?.strokesReceived ?? null];
+  if (!player) return unavailableFor(game, playerId);
+  return [{ strokes: player.holes.find((entry) => entry.number === holeNumber)?.strokesReceived ?? null }];
 }
 
-/** One strokes value per game, or per match where a golfer's matches differ. Empty when the golfer is not in it. */
-function gameStrokes(round: HoleStrokeRound, game: RoundGameDefinition, playerId: string, holeNumber: number) {
+/**
+ * One strokes value per game, or per match. Empty when the golfer is not in it. A game with no saved result (for
+ * example one this API no longer calculates) leaves its golfers unavailable rather than silently agreeing.
+ */
+function gameStrokes(round: HoleStrokeRound, game: RoundGameDefinition, playerId: string,
+  holeNumber: number): readonly StrokeValue[] {
   const result = round.games?.results.find((entry) => entry.gameId === game.id);
-  if (!result) return [];
+  if (!result) return unavailableFor(game, playerId);
   if (game.kind === 'wolf') return wolfStrokes(round, game, result, playerId, holeNumber);
   if (game.kind === 'nassau' || game.kind === 'match-play') return matchStrokes(round, game, result, playerId, holeNumber);
-  return transmittedStrokes(result, playerId, holeNumber);
+  return transmittedStrokes(game, result, playerId, holeNumber);
+}
+
+/** Names the opposing side so a golfer in several matches can tell them apart. */
+function matchLabel(gameName: string, value: StrokeValue): string {
+  if (value.opponent === undefined) return gameName;
+  return `${gameName} vs ${value.opponent}`;
 }
 
 /**
@@ -101,12 +135,12 @@ export function holeStrokeGames(round: HoleStrokeRound, playerId: string, holeNu
     if (!usesHandicapStrokes(game)) continue;
     const name = gameDisplayName(game);
     const values = gameStrokes(round, game, playerId, holeNumber);
-    const distinct = new Set(values);
+    const distinct = new Set(values.map((value) => value.strokes));
     if (distinct.size === 1) {
-      games.push({ name, strokes: values[0] ?? null });
+      games.push({ name, strokes: values[0]?.strokes ?? null });
       continue;
     }
-    values.forEach((strokes, index) => { games.push({ name: `${name} match ${String(index + 1)}`, strokes }); });
+    for (const value of values) games.push({ name: matchLabel(name, value), strokes: value.strokes });
   }
   return games;
 }

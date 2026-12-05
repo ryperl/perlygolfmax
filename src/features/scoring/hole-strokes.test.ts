@@ -31,6 +31,11 @@ function withHalfAllowanceGame(round: RoundScores): RoundScores {
     results: [...round.games.results, { ...full, gameId: half.id, players }] } };
 }
 
+/** The first three fictional golfers, one per three-way Nassau side. */
+function ids3(ids: readonly string[]): readonly string[] {
+  return ids.slice(0, 3);
+}
+
 function withoutGames(round: RoundScores): RoundScores {
   if (!round.games) return round;
   return { ...round, games: { configuration: { ...round.games.configuration, games: [] }, results: [] } };
@@ -132,6 +137,25 @@ describe('per-hole strokes for games that send no per-hole allocation', () => {
     const games = holeStrokeGames(stale, other, 1);
     expect(games).toEqual([{ name: 'Fictional Wolf', strokes: null }, { name: 'Fictional Nassau', strokes: 0 }]);
     expect(holeStrokeSummary(games)).toEqual({ kind: 'per-game', games });
+  });
+  it('names the opposing side for each three-way Nassau match whose strokes differ', () => {
+    const { round, ids } = matchRound((f) => [{ ...f.nassau, basis: 'net', variant: 'three-way' as const,
+      playerIds: ids3(f.ids), sides: ids3(f.ids).map((id, index) => ({ id: fictionalId(980 + index), name: `Fictional side ${String(index + 1)}`,
+        playerIds: [id] })) }]);
+    const third = ids[2];
+    if (!third) throw new Error('Missing fictional golfer.');
+    // Golfer 3 (CH 8) is low against golfer 1 (CH 11) but gets 4 strokes from golfer 2 (CH 4).
+    expect(holeStrokeGames(round, third, 1)).toEqual([
+      { name: 'Fictional Nassau vs Fictional side 1', strokes: 0 },
+      { name: 'Fictional Nassau vs Fictional side 2', strokes: 1 },
+    ]);
+  });
+  it('keeps a golfer unavailable when their net game sent no saved result', () => {
+    const { round, ids } = matchRound((f) => [{ ...f.wolf, basis: 'net' }]);
+    const [high] = ids;
+    if (!high || !round.games) throw new Error('Missing fictional Wolf round.');
+    const unsaved = { ...round, games: { ...round.games, results: [] } };
+    expect(holeStrokeGames(unsaved, high, 1)).toEqual([{ name: 'Fictional Wolf', strokes: null }]);
   });
   it('skips Wolf and Nassau golfers who are not in the game', () => {
     const { round, ids } = matchRound((f) => [{ ...f.nassau, basis: 'net' }]);
