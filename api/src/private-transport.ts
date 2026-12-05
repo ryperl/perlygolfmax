@@ -31,16 +31,23 @@ function uploadBinding(eventId: string, target: string, identity: ScoreActor, ex
 }
 
 /**
- * True when a staged body is an upload this actor already reserved for this target, precondition and request, so
- * receiving it again stores nothing new. A body that is not staged is not an upload and returns false.
+ * True when receiving a staged body again stores nothing new: its manifest is already reserved for this actor,
+ * target, precondition and request, and a part is already stored with identical content. A commit only reads
+ * stored parts, so the manifest suffices. A body that is not staged returns false.
  */
 export async function isReservedPrivateUpload(table: TableClient, identity: ScoreActor, eventId: string, target: string,
   expected: string | null, requestId: string, body: unknown): Promise<boolean> {
   if (!isRecord(body) || Object.keys(body).length !== 1) return false;
   const upload = body.privateUpload ?? body.privateCommit;
   if (!isPrivateUpload(upload)) return false;
-  const saved = await optionalRow(table, eventId, `private-upload:${upload.id}:manifest`);
-  return saved?.binding === uploadBinding(eventId, target, identity, expected, requestId, upload);
+  const prefix = `private-upload:${upload.id}:`;
+  const binding = uploadBinding(eventId, target, identity, expected, requestId, upload);
+  const manifest = await optionalRow(table, eventId, `${prefix}manifest`);
+  if (manifest?.binding !== binding) return false;
+  if (body.privateUpload === undefined) return true;
+  if (!isPrivateUploadPart(upload)) return false;
+  const part = await optionalRow(table, eventId, `${prefix}${String(upload.index).padStart(6, '0')}`);
+  return part?.binding === binding && part.content === upload.content;
 }
 
 /** True when the body is a staged upload part or commit rather than the value itself. */

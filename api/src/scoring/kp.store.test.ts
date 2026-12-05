@@ -5,6 +5,7 @@ import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event, member } from '../../test/fixtures.js';
 import { calculateKp, calculateKpPayout, kpContext } from '../../../src/domain/kp.js';
 import { isKpSelection } from '../../../src/contracts/kp.js';
+import { privateWritePartBytes } from '../../../src/contracts/private-values.js';
 import { isRoundScores, isScoreWriteResult } from '../../../src/contracts/scoring.js';
 import { canonical } from '../catalog/entities.js';
 
@@ -15,6 +16,17 @@ function kpUpload(value: unknown, uploadId = identifier(943)) {
     sha256: createHash('sha256').update(bytes).digest('hex') };
   const part = { privateUpload: { ...manifest, index: 0, content: bytes.toString('base64') } };
   return { part, commit: { privateCommit: manifest } };
+}
+
+/** A value padded past one part, staged as its first and second parts. */
+function twoPartKpUpload(value: object, uploadId: string) {
+  const padded = { ...value, padding: 'x'.repeat(privateWritePartBytes) };
+  const bytes = Buffer.from(JSON.stringify(padded));
+  const manifest = { id: uploadId, bytes: bytes.length, parts: 2,
+    sha256: createHash('sha256').update(bytes).digest('hex') };
+  const part = (index: number) => ({ privateUpload: { ...manifest, index,
+    content: bytes.subarray(index * privateWritePartBytes, (index + 1) * privateWritePartBytes).toString('base64') } });
+  return { first: part(0), second: part(1) };
 }
 
 const entry = { kind: 'measured', inches: 0, onGreen: true, measurementId: identifier(900) } as const;
@@ -164,6 +176,22 @@ describe('KP atomic lifecycle, authority, history and canonical purse integratio
     const retry = await stage();
     expect(retry.requestId).toBe(requestId);
     expect(retry.round.kp?.etag).toBe(first.round.kp?.etag);
+  });
+  it('refuses a missing upload part after its request committed a plain close, staging nothing', async () => {
+    const f = await kpStoreFixture();
+    const etag = f.configured.round.kp?.etag ?? null;
+    const requestId = identifier(970);
+    // Part 0 of a two-part upload is staged, then the same request commits a plain close instead.
+    const twoParts = twoPartKpUpload(f.selection, identifier(971));
+    expect((await f.scores.receiveKp(f.actor, event.id, f.roundId, twoParts.first, etag, requestId)).kind).toBe('part');
+    await f.scores.saveKp(f.actor, event.id, f.roundId, { ...f.selection, status: 'closed' }, etag, requestId);
+    const rowsBefore = [...f.rows.keys()];
+    await expect(f.scores.receiveKp(f.actor, event.id, f.roundId, twoParts.second, etag, requestId))
+      .rejects.toMatchObject({ status: 409, code: 'KP_CHANGED' });
+    expect([...f.rows.keys()]).toEqual(rowsBefore);
+    // Resending the part that is already stored stores nothing new, so it may still replay.
+    expect((await f.scores.receiveKp(f.actor, event.id, f.roundId, twoParts.first, etag, requestId)).kind).toBe('part');
+    expect([...f.rows.keys()]).toEqual(rowsBefore);
   });
   it('refuses a fresh upload that reuses a committed public KP request id, staging nothing', async () => {
     const f = await kpStoreFixture();
