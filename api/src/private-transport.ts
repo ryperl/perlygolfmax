@@ -22,6 +22,33 @@ function hash(value: string | Buffer): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+/** Reserves an upload ID for exactly one actor, target, revision, request and byte sequence. */
+function uploadBinding(eventId: string, target: string, identity: ScoreActor, expected: string | null,
+  requestId: string | null, upload: { readonly id: string; readonly bytes: number; readonly parts: number;
+    readonly sha256: string }): string {
+  return canonical({ eventId, target, identity, expected, requestId, id: upload.id, bytes: upload.bytes,
+    parts: upload.parts, sha256: upload.sha256 });
+}
+
+/**
+ * True when a staged body is an upload this actor already reserved for this target, precondition and request, so
+ * receiving it again stores nothing new. A body that is not staged is not an upload and returns false.
+ */
+export async function isReservedPrivateUpload(table: TableClient, identity: ScoreActor, eventId: string, target: string,
+  expected: string | null, requestId: string, body: unknown): Promise<boolean> {
+  if (!isRecord(body) || Object.keys(body).length !== 1) return false;
+  const upload = body.privateUpload ?? body.privateCommit;
+  if (!isPrivateUpload(upload)) return false;
+  const saved = await optionalRow(table, eventId, `private-upload:${upload.id}:manifest`);
+  return saved?.binding === uploadBinding(eventId, target, identity, expected, requestId, upload);
+}
+
+/** True when the body is a staged upload part or commit rather than the value itself. */
+export function isStagedPrivateWrite(body: unknown): boolean {
+  if (!isRecord(body)) return false;
+  return Object.hasOwn(body, 'privateUpload') || Object.hasOwn(body, 'privateCommit');
+}
+
 /** Call only after checking current event/grant authority. Each request still consumes its ordinary write quota. */
 export async function receivePrivateWrite(table: TableClient, identity: ScoreActor, eventId: string, target: string,
   expected: string | null, requestId: string | null, body: unknown): Promise<
@@ -32,7 +59,7 @@ export async function receivePrivateWrite(table: TableClient, identity: ScoreAct
   if (Object.keys(body).length !== 1) throw new ApiError(400, 'INVALID_PRIVATE_UPLOAD');
   const upload = body.privateUpload ?? body.privateCommit;
   if (!isPrivateUpload(upload)) throw new ApiError(400, 'INVALID_PRIVATE_UPLOAD');
-  const binding = canonical({ eventId, target, identity, expected, requestId, id: upload.id, bytes: upload.bytes, parts: upload.parts, sha256: upload.sha256 });
+  const binding = uploadBinding(eventId, target, identity, expected, requestId, upload);
   const prefix = `private-upload:${upload.id}:`;
   // The manifest reserves this operation ID for exactly one actor, target, revision and byte sequence.
   const manifest = { partitionKey: eventId, rowKey: `${prefix}manifest`, binding };

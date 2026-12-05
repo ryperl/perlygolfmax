@@ -36,7 +36,7 @@ import { configuredGameRounds, gameChangeKey, gameConfigurationContent, gameConf
 import type { EventLeaderboardView } from '../../../src/domain/event-leaderboard.js';
 import { calculateEventStandings } from '../../../src/domain/event-leaderboard.js';
 import { privateContent, stagePrivateContent } from '../private-values.js';
-import { receivePrivateWrite } from '../private-transport.js';
+import { isReservedPrivateUpload, isStagedPrivateWrite, receivePrivateWrite } from '../private-transport.js';
 import { assertEventAccessUnchanged, readEventAccess } from '../event-access.js';
 import type { EventAccess } from '../event-access.js';
 import { publishedCourseHandicaps, publishedPlayingHandicaps } from '../../../src/domain/playing-handicaps.js';
@@ -251,24 +251,31 @@ async receiveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string
   requireGameHandicapRules(state.games?.games ?? [], gameHandicaps);
   await this.requireDotsCalls(eventId, state, dotsCalls);
   if (isPublicKpActor(identity)) {
-    await this.requirePublicKpToggleTarget(eventId, roundId, state.event.kpRoundIds, expected, requestId);
+    await this.requirePublicKpToggleTarget(identity, eventId, roundId, state.event.kpRoundIds, expected, requestId, body);
   }
   return receivePrivateWrite(this.table, identity, eventId, `round-kp:${roundId}`, expected, requestId, body);
 }
 
 /**
  * A public link may only close or reopen KP that is already set up, so it never stages parts for setup it cannot
- * save. New parts must also target the current saved KP, the same precondition saveKp checks. A request that
- * already committed skips the revision check, because its own change moved the revision: saveKp then replays its
- * receipt, which verifies the actor, selection and original precondition.
+ * save. New parts must also target the current saved KP, the same precondition saveKp checks. A retry after a
+ * committed change cannot meet that check, because its own change moved the revision, so it may pass only with the
+ * exact upload already reserved for this round, actor, precondition and request: that stores nothing new, and
+ * saveKp's replay then verifies the receipt. A plain retry body stores nothing and goes straight to that replay.
  */
-private async requirePublicKpToggleTarget(eventId: string, roundId: string, configured: unknown, expected: string | null,
-  requestId: string) {
+private async requirePublicKpToggleTarget(identity: PublicScoreIdentity, eventId: string, roundId: string,
+  configured: unknown, expected: string | null, requestId: string, body: unknown) {
   const committed = await optionalRow(this.table, eventId, `kp-change:${requestId}`);
-  if (committed) return;
+  if (committed && await this.isPublicKpReplay(identity, eventId, roundId, expected, requestId, body)) return;
   const saved = await this.kpProjection(eventId, roundId, configured);
   if (!saved.kp || expected === null) throw new ApiError(403, 'KP_OWNER_REQUIRED');
   if (saved.kp.etag !== expected) throw new ApiError(409, 'KP_CHANGED');
+}
+
+private async isPublicKpReplay(identity: PublicScoreIdentity, eventId: string, roundId: string, expected: string | null,
+  requestId: string, body: unknown): Promise<boolean> {
+  if (!isStagedPrivateWrite(body)) return true;
+  return isReservedPrivateUpload(this.table, identity, eventId, `round-kp:${roundId}`, expected, requestId, body);
 }
 
 async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, roundId: string, selection: KpSelection,

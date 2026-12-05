@@ -9,9 +9,9 @@ import { isRoundScores, isScoreWriteResult } from '../../../src/contracts/scorin
 import { canonical } from '../catalog/entities.js';
 
 /** A KP selection staged as one part plus its commit, as the client sends a body too large for one request. */
-function kpUpload(value: unknown) {
+function kpUpload(value: unknown, uploadId = identifier(943)) {
   const bytes = Buffer.from(JSON.stringify(value));
-  const manifest = { id: identifier(943), bytes: bytes.length, parts: 1,
+  const manifest = { id: uploadId, bytes: bytes.length, parts: 1,
     sha256: createHash('sha256').update(bytes).digest('hex') };
   const part = { privateUpload: { ...manifest, index: 0, content: bytes.toString('base64') } };
   return { part, commit: { privateCommit: manifest } };
@@ -164,6 +164,20 @@ describe('KP atomic lifecycle, authority, history and canonical purse integratio
     const retry = await stage();
     expect(retry.requestId).toBe(requestId);
     expect(retry.round.kp?.etag).toBe(first.round.kp?.etag);
+  });
+  it('refuses a fresh upload that reuses a committed public KP request id, staging nothing', async () => {
+    const f = await kpStoreFixture();
+    const etag = f.configured.round.kp?.etag ?? null;
+    const requestId = identifier(960);
+    await f.scores.saveKp(f.actor, event.id, f.roundId, { ...f.selection, status: 'closed' }, etag, requestId);
+    const rowsBefore = [...f.rows.keys()];
+    // Same request id, but a new upload ID and a setup-style precondition: not the upload this request reserved.
+    const { part } = kpUpload(f.selection, identifier(961));
+    await expect(f.scores.receiveKp(f.actor, event.id, f.roundId, part, null, requestId))
+      .rejects.toMatchObject({ status: 403, code: 'KP_OWNER_REQUIRED' });
+    await expect(f.scores.receiveKp(f.actor, event.id, f.roundId, part, etag, requestId))
+      .rejects.toMatchObject({ status: 409, code: 'KP_CHANGED' });
+    expect([...f.rows.keys()]).toEqual(rowsBefore);
   });
   it('keeps closed KP intact when a valid Churchie special is edited through an older raw-plus-dots client', async () => {
     const f = await kpStoreFixture();
