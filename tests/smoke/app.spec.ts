@@ -11,7 +11,10 @@ test('production shell supports navigation, history, and keyboard access', async
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
-  await page.getByRole('link', { name: 'Preview', exact: true }).click();
+  await expect(page.getByRole('contentinfo')).toContainText('We deliver happy!');
+  await expect(page.getByRole('link', { name: 'Preview', exact: true })).toHaveCount(0);
+  // The demo stays reachable by URL after its footer link was removed.
+  await page.goto('/#preview');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Coastal Classic');
   await page.getByRole('link', { name: 'Explore the rounds' }).click();
   await expect(page.getByRole('listitem')).toHaveCount(5);

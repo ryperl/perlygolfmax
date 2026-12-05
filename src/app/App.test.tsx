@@ -106,6 +106,14 @@ describe('public app and organizer boundary', () => {
     expect(screen.getByRole('link', { name: 'Organizer tools' })).toHaveAttribute('href', '#organizer');
     expect(screen.queryByText('The Coastal Classic')).not.toBeInTheDocument();
   });
+  it('shows the brand tagline in the footer without a Preview link', async () => {
+    render(<App publicServices={fakePublicServices()} />);
+    const footer = within(screen.getByRole('contentinfo'));
+    expect(footer.getByText('PERLY GOLF MAX')).toBeVisible();
+    expect(footer.getByText('We deliver happy!')).toBeVisible();
+    expect(footer.queryByRole('link', { name: 'Preview' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: `Open ${fictionalEvent.name}` })).toBeVisible();
+  });
 
   it('treats a shared event URL as public rather than an organizer sign-in link', async () => {
     const services = fakePublicServices();
