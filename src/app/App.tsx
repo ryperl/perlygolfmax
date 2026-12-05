@@ -123,7 +123,13 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
           {previewTab === 'group' && <GroupView golfers={demoTrip.golfers} />}
         </>}
       </main>
-      <footer className="site-footer"><span>PERLY GOLF MAX</span><p>Built for the trip. Still finding its swing. <BuildVersion /></p><a href="#preview">Preview</a></footer>
+      <footer className="site-footer">
+        <div className="site-footer-brand">
+          <span>PERLY GOLF MAX</span>
+          <span className="site-footer-tagline">We deliver happy!</span>
+        </div>
+        <p>Built for the trip. Still finding its swing. <BuildVersion /></p>
+      </footer>
     </div>
   );
 }
