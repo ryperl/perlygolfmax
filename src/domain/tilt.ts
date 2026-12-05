@@ -52,7 +52,7 @@ export type TiltHole =
   | { readonly status: 'unavailable'; readonly number: number };
 
 export type TiltRoundStatus = 'not-started' | 'in-progress' | 'complete' | 'waiting' | 'unavailable';
-export type TiltRoundReason = 'missing-handicap' | 'missing-stroke-index' | 'invalid-score';
+export type TiltRoundReason = 'missing-handicap' | 'missing-stroke-index' | 'invalid-par' | 'invalid-score';
 
 export interface TiltPlayerRound {
   readonly roundId: string;
@@ -160,6 +160,12 @@ function hasInvalidScore(player: TiltPlayerRoundInput): boolean {
   return player.holes.some((hole) => hole.score.kind === 'strokes' && !isValidStrokes(hole.score.strokes));
 }
 
+/** A saved hole needs a whole, positive par; otherwise its result would be guessed. */
+function hasInvalidPar(player: TiltPlayerRoundInput): boolean {
+  return player.holes.some((hole) => hole.score.kind !== 'unplayed'
+    && !(Number.isSafeInteger(hole.par) && hole.par >= 1));
+}
+
 function hasSavedHole(player: TiltPlayerRoundInput): boolean {
   return player.holes.some((hole) => hole.score.kind !== 'unplayed');
 }
@@ -232,6 +238,7 @@ function roundStatus(holes: readonly TiltHole[], startingMultiplier: number | nu
 export function scoreTiltRound(settings: TiltSettings, roundId: string, player: TiltPlayerRoundInput,
   startingMultiplier: number | null): TiltPlayerRound {
   if (hasInvalidScore(player)) return unavailableRound(roundId, player, startingMultiplier, 'invalid-score');
+  if (hasInvalidPar(player)) return unavailableRound(roundId, player, startingMultiplier, 'invalid-par');
   const isNet = settings.scoreBasis === 'net';
   // Missing net inputs only matter once the golfer has a score to net. Plus (negative) handicaps are valid.
   if (isNet && !isUsableCourseHandicap(player.courseHandicap) && hasSavedHole(player)) {

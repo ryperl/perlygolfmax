@@ -196,6 +196,15 @@ describe('Tilt handicaps', () => {
     expect(counted(round)[0]).toMatchObject({ result: 'par', points: 2, nextMultiplier: 1 });
   });
 
+  it('marks a saved hole with an invalid par unavailable instead of scoring it', () => {
+    for (const par of [Number.NaN, 0, 4.5]) {
+      const input = { playerId: 'golfer-1', courseHandicap: 0,
+        holes: [{ number: 1, par, strokeIndex: 1, score: { kind: 'strokes' as const, strokes: 4 } }] };
+      expect(scoreTiltRound(grossSettings(), 'round-1', input, 1)).toMatchObject({ status: 'unavailable',
+        reason: 'invalid-par', points: null });
+    }
+  });
+
   it('marks an impossible stroke count unavailable', () => {
     const input = { playerId: 'golfer-1', courseHandicap: 0,
       holes: [{ number: 1, par: 4, strokeIndex: 1, score: { kind: 'strokes' as const, strokes: 0 } }] };
