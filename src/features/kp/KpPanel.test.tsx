@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { KpPanel } from './KpPanel';
 import { fictionalKpRound } from './kp.test-support';
 import type { RoundScores } from '../../domain/scoring';
-import { calculateKp } from '../../domain/kp';
+import { calculateKp, kpContext } from '../../domain/kp';
 import { fictionalId } from '../../client/catalog.test-support';
 import type { ComponentProps } from 'react';
 
@@ -11,6 +11,13 @@ function panel(round: RoundScores, manage = vi.fn().mockResolvedValue(undefined)
   return render(<KpPanel round={round} busy={false} dirty={false} groupNumber={groupNumber} holeNumber={1}
     onGroup={vi.fn()} onHole={vi.fn()} onEdit={vi.fn()} draftFor={() => ({ value: undefined, savedValue: undefined, dirty: false, conflict: false, canReview: false })}
     onSave={vi.fn()} onDiscard={vi.fn()} onManage={manage} onPendingChange={vi.fn()} onReview={vi.fn()} onUseSaved={vi.fn()} {...props} />);
+}
+/** KP was set up on an earlier course: the saved round's first par 3 is now a different length. */
+function staleKpRound(apiSupportsReplacement = true): RoundScores {
+  const source = fictionalKpRound();
+  const layout = source.layout.map((hole) => hole.number === 1 ? { ...hole, length: hole.length + 12 } : hole);
+  if (!apiSupportsReplacement) return { ...source, layout };
+  return { ...source, layout, kpStaleReplacement: true };
 }
 describe('round KP review', () => {
   it('keeps only compact closure state without routine rule or round-pot paragraphs', () => {
@@ -134,6 +141,29 @@ describe('round KP review', () => {
       kind: 'split', holeAmountMinor: 3333, extraCentPlayerIds: [first.playerId],
       proof: calculateKp({ ...round, kp: round.kp }).holes.find((entry) => entry.number === 2)?.proof,
     })] }), 'kp-current', expect.any(String));
+  });
+  it('lets the owner set up KP again for the saved course when the old setup is stale and empty', () => {
+    const manage = vi.fn().mockResolvedValue(undefined);
+    const round = staleKpRound();
+    panel(round, manage);
+    expect(screen.getByText(/No KP entries are currently saved\./)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Set up KP again for the saved course' }));
+    const currentContext = kpContext(round.layout, round.cards.map((card) => card.playerId), round.kpCaptureIdentity);
+    expect(manage).toHaveBeenCalledWith({ version: 1, context: currentContext, status: 'open', decisions: [] },
+      'kp-current', expect.any(String));
+  });
+  it('keeps a stale KP read-only once an entry exists, for non-owners, and for an API without the capability', () => {
+    const stale = staleKpRound();
+    const withEntry = { ...stale, cards: stale.cards.map((card, index) => index > 0 ? card : { ...card,
+      holes: card.holes.map((hole) => hole.number === 1 ? { ...hole, score: { ...hole.score, kp: { kind: 'no-measurement' as const } } } : hole) }) };
+    const publicViewer = { ...stale, permissions: { role: 'public' as const, writePlayerIds: [], canManageGames: false } };
+    const olderApi = staleKpRound(false);
+    for (const round of [withEntry, publicViewer, olderApi]) {
+      const view = panel(round);
+      expect(screen.getByText(/Saved KP layout or roster is stale/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Set up KP again for the saved course' })).toBeNull();
+      view.unmount();
+    }
   });
   it('shows no-par3 unavailability rather than inventing holes', () => {
     const source = fictionalKpRound();

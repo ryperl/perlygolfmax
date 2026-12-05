@@ -44,7 +44,7 @@ import { activeTesterLink, testerLinkKey } from '../test-access/authority.js';
 import { churchieSpecialsMatchGame, countedChurchieSpecials, keepsUncountedChurchieClaims, sameChurchieSpecials, churchyV3Records,
   churchyV3RecordsMatchGame } from '../../../src/domain/churchie.js';
 import type { KpSelection, KpWriteResult } from '../../../src/domain/kp.js';
-import { calculateKp, calculateKpPayout, kpContext, sameKpEntry } from '../../../src/domain/kp.js';
+import { calculateKp, calculateKpPayout, canReplaceStaleKp, kpContext, sameKpEntry } from '../../../src/domain/kp.js';
 import { isKpSelection } from '../../../src/contracts/kp.js';
 import { configuredKpRounds, readKpPot } from './kp.js';
 import { GameDeclarationConflictError, dotsRecordsFor, gameAnchorPlayerId, nassauRecordsFor, sameDotsRecords, sameNassauRecords,
@@ -283,9 +283,12 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     || selection.context !== roundKpContext(state.round)) {
     throw new ApiError(409, 'KP_CONTEXT_CHANGED');
   }
-  // Never rebind measurements to a changed saved layout/roster.
-  if (before && before.context !== selection.context) throw new ApiError(409, 'KP_CONTEXT_CHANGED');
   const cards = await this.cards(eventId, state.round, state.lock);
+  // Never rebind measurements to a changed saved layout or roster. A stale KP that never collected an
+  // entry or tie decision has nothing to rebind, so the owner may set it up again for the saved course.
+  if (before && before.context !== selection.context && !canReplaceStaleKp(before, cards)) {
+    throw new ApiError(409, 'KP_CONTEXT_CHANGED');
+  }
   const result = calculateKp({ layout: state.round.teeProfile.holes, cards, kpCaptureIdentity: kpCaptureIdentity(state.round), kp: { ...selection, etag: 'validation' } });
   const pot = await readKpPot(this.table, eventId, roundId, state.event.purseConfigured);
   const payout = pot ? calculateKpPayout({ layout: state.round.teeProfile.holes, cards, kpCaptureIdentity: kpCaptureIdentity(state.round),
@@ -557,6 +560,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       ...(hasCategorySweeps(visibleGames ?? []) ? { dotsCategorySweepsVersion: 1 as const } : {}),
       ...(access.event.quickRound === true ? { quickRound: true as const } : {}),
       kpEnabled: true,
+      kpStaleReplacement: true,
       kpCaptureIdentity: kpCaptureIdentity(capturedRound),
       ...(access.testerLink && kpProjection.kp ? { kp: { ...kpProjection.kp, decisions: [] } } : kpProjection),
       ...(kpPot ? { kpPot } : {}),

@@ -71,6 +71,16 @@ export function kpContext(layout: readonly CourseHole[], playerIds: readonly str
   });
 }
 
+/**
+ * A KP whose saved layout or roster went stale may be set up again only while nothing binds to the old holes:
+ * no card holds a KP entry (a "No measurement" counts) and no tie decision is recorded.
+ */
+export function canReplaceStaleKp(kp: Pick<KpSelection, 'decisions'>, cards: readonly Scorecard[]): boolean {
+  if (kp.decisions.length > 0) return false;
+  const hasKpEntry = cards.some((card) => card.holes.some((hole) => hole.score.kp !== undefined && hole.score.kp !== null));
+  return !hasKpEntry;
+}
+
 export function calculateKp(round: Pick<RoundScores, 'layout' | 'cards' | 'kp' | 'kpCaptureIdentity'>): KpResults {
   const config = round.kp;
   const eligible = round.layout.filter((hole) => hole.par === 3);

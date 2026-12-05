@@ -2,11 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { kpStoreFixture } from '../../test/kp-fixtures.js';
 import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event, member } from '../../test/fixtures.js';
-import { calculateKp, calculateKpPayout } from '../../../src/domain/kp.js';
+import { calculateKp, calculateKpPayout, kpContext } from '../../../src/domain/kp.js';
 import { isRoundScores, isScoreWriteResult } from '../../../src/contracts/scoring.js';
 import { canonical } from '../catalog/entities.js';
 
 const entry = { kind: 'measured', inches: 0, onGreen: true, measurementId: identifier(900) } as const;
+
+/** Re-saves the unscored round with one golfer fewer, so the KP set up earlier no longer matches it. */
+async function makeKpStale(f: Awaited<ReturnType<typeof kpStoreFixture>>) {
+  const current = await f.workspace.get(creator, event.id);
+  const [round] = f.input.rounds;
+  if (!round) throw new Error('Missing fixture');
+  const playerIds = f.playerIds.slice(0, 3);
+  const groups = [{ number: 1, playerIds }];
+  await f.workspace.save(creator, event.id, { ...f.input, playerIds, rounds: [{ ...round, groups }] }, current.etag);
+  const stale = await f.scores.get(creator, event.id, f.roundId);
+  const context = kpContext(stale.layout, stale.cards.map((card) => card.playerId), stale.kpCaptureIdentity);
+  return { stale, selection: { ...f.selection, context } };
+}
 describe('KP atomic lifecycle, authority, history and canonical purse integration', () => {
   it('adds KP to an already-scored round without changing its capture/card and fails closed on a missing configuration', async () => {
     const f = await kpStoreFixture(4, true);
@@ -47,6 +60,19 @@ describe('KP atomic lifecycle, authority, history and canonical purse integratio
     expect(f.rows.has(`${event.id}|score-change:${identifier(906)}`)).toBe(false);
     await expect(f.scores.write(f.actor, event.id, f.roundId, f.playerId, 5,
       { kind: 'unplayed', kp: entry }, cleared.round.cards[0]?.etag ?? null, identifier(905))).rejects.toMatchObject({ code: 'KP_CONTEXT_CHANGED' });
+  });
+  it('lets the owner set up a stale KP again for the saved round while it holds no entries or decisions', async () => {
+    const f = await kpStoreFixture();
+    const { stale, selection } = await makeKpStale(f);
+    expect(stale.kpStaleReplacement).toBe(true);
+    expect(calculateKp(stale).status).toBe('unavailable');
+    const replaced = await f.scores.saveKp(creator, event.id, f.roundId, selection, stale.kp?.etag ?? null, identifier(910));
+    expect(replaced.round.kp?.context).toBe(selection.context);
+    expect(calculateKp(replaced.round).status).toBe('provisional');
+    // The audit receipt keeps the stale setup it replaced.
+    expect(f.rows.has(`${event.id}|kp-change:${identifier(910)}`)).toBe(true);
+    await expect(f.scores.saveKp(member, event.id, f.roundId, selection, replaced.round.kp?.etag ?? null, identifier(911)))
+      .rejects.toMatchObject({ status: 404 });
   });
   it('closes separately from ordinary scoring, preserves metadata on raw-only clients, and reopens without unlocking captures', async () => {
     const f = await kpStoreFixture();
