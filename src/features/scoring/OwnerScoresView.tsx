@@ -28,6 +28,7 @@ import type { ChurchieCountTexts } from '../churchie';
 import { savedGrossProgress } from './saved-gross-progress';
 import type { KpEntry, KpSelection } from '../../domain/kp';
 import { calculateKp, isKpEntriesToggle } from '../../domain/kp';
+import { holeStrokeGames, holeStrokeSummary } from './hole-strokes';
 import { KpPanel } from '../kp';
 import { parseScoreEntry, scoreEntryText } from '../../contracts/scoring';
 import { EventReviewBanner } from '../event-review';
@@ -529,6 +530,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
               handicap: entry.courseHandicap ?? entry.unavailableReason ?? null })) ?? [], round.groups) : null;
           return {
             playerId, displayName: card.displayName, saved: savedHole(card, hole.number),
+            holeStrokes: holeStrokeSummary(holeStrokeGames(round, playerId, hole.number)),
             netGames: (round.games?.configuration.games ?? []).filter((game) =>
               game.kind === 'dots' && game.highLow !== undefined && game.groupNumber === group.number
               && game.playerIds.includes(playerId)).map((game) => ({ name: game.name,

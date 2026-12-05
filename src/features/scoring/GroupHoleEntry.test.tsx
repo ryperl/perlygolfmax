@@ -520,3 +520,21 @@ describe('pure mobile group hole entry', () => {
     expect(row.getByText(/Saved: 8 strokes · Intended: X7/)).toBeVisible();
   });
 });
+
+describe('per-hole stroke indicator in group entry', () => {
+  it('marks each golfer getting strokes on the hole beside their name, and lists games that disagree', () => {
+    const input = props();
+    const [first, second, ...rest] = input.rows;
+    if (!first || !second) throw new Error('Missing fictional rows');
+    render(<GroupHoleEntry {...input} rows={[
+      { ...first, holeStrokes: { kind: 'same', strokes: 1 } },
+      { ...second, holeStrokes: { kind: 'per-game', games: [{ name: 'Fictional Skins', strokes: 1 }, { name: 'Fictional Nines', strokes: 0 }] } },
+      ...rest,
+    ]} />);
+    const firstCard = screen.getByRole('article', { name: `${first.displayName} scorecard` });
+    expect(within(within(firstCard).getByRole('heading')).getByRole('img', { name: 'Receives 1 stroke on this hole' })).toHaveTextContent('●');
+    const secondCard = screen.getByRole('article', { name: `${second.displayName} scorecard` });
+    expect(within(secondCard).getByText('Strokes this hole: Fictional Skins 1 · Fictional Nines 0')).toBeVisible();
+    expect(within(secondCard).queryByRole('img', { name: /on this hole/ })).toBeNull();
+  });
+});
