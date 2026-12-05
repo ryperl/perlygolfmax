@@ -13,6 +13,7 @@ const EventsPage = lazy(async () => {
   return { default: module.ConfiguredEventsPage };
 });
 const PublicEventsPage = lazy(async () => ({ default: (await import('./PublicEventsPage')).PublicEventsPage }));
+const TiltPreviewPage = lazy(async () => ({ default: (await import('./TiltPreviewPage')).TiltPreviewPage }));
 
 function subscribeToNavigation(onChange: () => void) {
   window.addEventListener('hashchange', onChange);
@@ -117,10 +118,14 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
             <a href="#preview" aria-current={previewTab === 'overview' ? 'page' : undefined}>Demo overview</a>
             <a href="#preview?view=rounds" aria-current={previewTab === 'rounds' ? 'page' : undefined}>Demo rounds</a>
             <a href="#preview?view=group" aria-current={previewTab === 'group' ? 'page' : undefined}>Demo group</a>
+            <a href="#preview?view=tilt" aria-current={previewTab === 'tilt' ? 'page' : undefined}>Demo Tilt</a>
           </nav>
           {previewTab === 'overview' && <TripOverview trip={demoTrip} />}
           {previewTab === 'rounds' && <RoundsView rounds={demoTrip.rounds} />}
           {previewTab === 'group' && <GroupView golfers={demoTrip.golfers} />}
+          {previewTab === 'tilt' && <Suspense fallback={<p role="status">Loading Tilt demo...</p>}>
+            <TiltPreviewPage />
+          </Suspense>}
         </>}
       </main>
       <footer className="site-footer">

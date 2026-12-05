@@ -35,7 +35,8 @@ test('production shell supports navigation, history, and keyboard access', async
 
 test('every page fits a narrow viewport and enlarged text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  for (const hash of ['events', 'overview', 'rounds', 'group', 'preview', 'preview?view=rounds', 'preview?view=group']) {
+  for (const hash of ['events', 'overview', 'rounds', 'group', 'preview', 'preview?view=rounds', 'preview?view=group',
+    'preview?view=tilt']) {
     await page.goto(`/#${hash}`);
     await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

@@ -129,6 +129,7 @@ describe('readPage', () => {
     expect(readPreviewTab('#preview')).toBe('overview');
     expect(readPreviewTab('#preview?view=rounds')).toBe('rounds');
     expect(readPreviewTab('#preview?view=group')).toBe('group');
+    expect(readPreviewTab('#preview?view=tilt')).toBe('tilt');
     expect(readPreviewTab('#preview?view=unsupported')).toBe('overview');
   });
 });
