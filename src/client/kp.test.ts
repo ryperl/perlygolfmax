@@ -87,6 +87,13 @@ describe('public KP entries toggle transport', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBeNull();
     expect(new Headers(init?.headers).get('If-Match')).toBe(savedEtag);
   });
+  it('accepts a replayed close whose round was reopened by someone else before the retry', async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(acknowledgement('public', 'open'))));
+    const { scores } = createPublicServices('https://fictional.example.test/api', send);
+    const round = await scores.saveKp?.(fictionalRoundScores.eventId, fictionalRoundScores.roundId, closing, savedEtag,
+      requestId, new AbortController().signal);
+    expect(round?.kp?.status).toBe('open');
+  });
   it('treats an organizer acknowledgement on the public link as uncertain', async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(acknowledgement('owner', 'closed'))));
     const { scores } = createPublicServices('https://fictional.example.test/api', send);

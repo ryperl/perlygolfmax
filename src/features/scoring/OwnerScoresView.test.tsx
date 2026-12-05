@@ -10,6 +10,8 @@ import { maximumExactHoleStrokes } from '../../domain/scoring';
 import { OwnerScoresView } from './OwnerScoresView';
 import { deferred, memoryScores } from './scoring.test-support';
 import { mixedTeeRound } from './tees.test-support';
+import { fictionalKpRound } from '../kp/kp.test-support';
+import type { KpSelection } from '../../domain/kp';
 
 function row(number = 1) {
   return within(screen.getByRole('article', { name: `Fictional Player ${String(number)} scorecard` }));
@@ -739,5 +741,36 @@ describe('hole-first owner scoring', () => {
     await screen.findByRole('alert');
     expect(expired.onSessionExpired).toHaveBeenCalledWith('Sign in again.');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+});
+
+describe('public KP close and reopen through the scoring controller', () => {
+  /** A public round whose API lets the public link toggle KP; the fictional server echoes each saved selection. */
+  function publicKpStore() {
+    const source = fictionalKpRound();
+    let round: RoundScores = { ...source, kpPublicEntryToggle: true, permissions: {
+      role: 'public', writePlayerIds: source.cards.map((card) => card.playerId), canManageGames: false } };
+    const store = memoryScores(round);
+    const saveKp = vi.fn((_eventId: string, _roundId: string, selection: KpSelection) => {
+      round = { ...round, kp: { ...selection, etag: `kp-${selection.status}` } };
+      return Promise.resolve(round);
+    });
+    store.client = { ...store.client, load: () => Promise.resolve(round), saveKp };
+    return { store, saveKp };
+  }
+
+  it('sends a public close, then a reopen, and shows each saved state', async () => {
+    const user = userEvent.setup();
+    const { store, saveKp } = publicKpStore();
+    mount(store);
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'KP Competition' }));
+    await user.click(await screen.findByRole('button', { name: 'Close KP entries' }));
+    expect(await screen.findByText('Entries closed')).toBeVisible();
+    expect(saveKp).toHaveBeenLastCalledWith(fictionalRoundScores.eventId, fictionalRoundScores.roundId,
+      expect.objectContaining({ status: 'closed', decisions: [] }), 'kp-current', expect.any(String), expect.any(AbortSignal));
+    await user.click(screen.getByRole('button', { name: 'Reopen KP entries' }));
+    expect(await screen.findByText('Entries open')).toBeVisible();
+    expect(saveKp).toHaveBeenCalledTimes(2);
   });
 });

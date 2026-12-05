@@ -67,11 +67,11 @@ export function createPublicServices(apiUrl: string, send: typeof fetch = fetch)
     },
     history: denied,
     async saveKp(eventId, roundId, selection, etag, requestId, signal) {
-      const value = await rawScores.saveKp?.(eventId, roundId, selection, etag, requestId, signal);
-      if (!value || value.kp?.status !== selection.status) {
-        throw new Error('KP outcome uncertain. Refresh saved data before retrying.');
-      }
-      return value;
+      // The shared client already checks the exact request, selection and public role. The returned round may
+      // be newer than this change (another golfer reopened KP before a lost response was retried), so its
+      // status is not compared with the request.
+      if (!rawScores.saveKp) throw new Error('KP management unavailable.');
+      return rawScores.saveKp(eventId, roundId, selection, etag, requestId, signal);
     },
     async saveGames(eventId, roundId, games, etag, requestId, signal) {
       const value = await rawScores.saveGames(eventId, roundId, games, etag, requestId, signal);
