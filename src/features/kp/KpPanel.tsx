@@ -3,7 +3,8 @@ import type { KpDecision, KpEntry, KpSelection } from '../../domain/kp';
 import { calculateKp, calculateKpPayout, canReplaceStaleKp, kpContext } from '../../domain/kp';
 import type { RoundScores } from '../../domain/scoring';
 import { scorePermissions } from '../../domain/scoring';
-import { KpEntryButton } from './KpEntryButton';
+import { KpGroupEntry } from './KpGroupEntry';
+import type { KpSheetGolfer } from './kp-sheet-state';
 import { kpEntryLabel } from './kp-presentation';
 import { KpHoleCard } from './KpHoleCard';
 
@@ -54,6 +55,10 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
   }
   const locked = busy || pending || dirty || attempt.current !== null;
   const group = round.groups.find((entry) => entry.number === groupNumber);
+  function canEnter(playerId: string): boolean {
+    return round.kp?.status === 'open' && permission.writePlayerIds.includes(playerId);
+  }
+  const golfers = sheetGolfers(round, group?.playerIds ?? [], draftFor, canEnter);
   return <section className="kp-panel" aria-label="KP Competition">
     <h2>KP Competition</h2>
     {round.kpEnabled !== true ? <p role="status">KP entry is temporarily unavailable in this app version.</p> : !eligible.length
@@ -90,27 +95,21 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
                 <div><h3>Hole {holeNumber} · Group {groupNumber}</h3>
                   <p>{group?.playerIds.length ?? 0} {group?.playerIds.length === 1 ? 'golfer' : 'golfers'}</p></div>
               </header>
-              <table className="kp-entry-roster">
-                <caption>Hole {holeNumber}, Group {groupNumber} KP entries</caption>
-                <thead><tr><th scope="col">Golfer</th><th scope="col">Measurement</th></tr></thead>
-                <tbody>{group?.playerIds.map((playerId) => {
-                  const card = round.cards.find((entry) => entry.playerId === playerId);
-                  const draft = draftFor(playerId);
-                  return card && <tr key={playerId}>
-                    <th scope="row">{card.displayName}</th><td>
-                      <KpEntryButton name={card.displayName} value={draft.value} draft={draft.dirty} compact
-                        readOnly={round.kp?.status !== 'open' || !permission.writePlayerIds.includes(playerId)}
-                        disabled={busy || round.kp?.status !== 'open' || !permission.writePlayerIds.includes(playerId)}
-                        onChange={(value) => { onEdit(playerId, value); }} />
-                      {draft.conflict && <div className="kp-entry-conflict">
-                        <p role="alert">Hole changed. Saved KP: {kpEntryLabel(draft.savedValue)} · Intended KP: {kpEntryLabel(draft.value)}.
-                          Refresh saved round before reviewing. A distance-only review preserves the current saved strokes.</p>
-                        <button disabled={busy || !draft.canReview} onClick={() => { onReview(playerId); }}>Review KP for {card.displayName}</button>
-                        <button disabled={busy} onClick={() => { onUseSaved(playerId); }}>Use saved hole for {card.displayName}</button>
-                      </div>}
-                    </td>
-                  </tr>;
-                })}</tbody></table>
+              <div className="kp-group-entry-row">
+                <KpGroupEntry holeNumber={holeNumber} golfers={golfers} disabled={busy}
+                  readOnly={!golfers.some((golfer) => golfer.editable)} onChange={onEdit} />
+              </div>
+              {group?.playerIds.map((playerId) => {
+                const card = round.cards.find((entry) => entry.playerId === playerId);
+                const draft = draftFor(playerId);
+                if (!card || !draft.conflict) return null;
+                return <div key={playerId} className="kp-entry-conflict">
+                  <p role="alert">{card.displayName}'s hole changed. Saved KP: {kpEntryLabel(draft.savedValue)} · Intended KP: {kpEntryLabel(draft.value)}.
+                    Refresh saved round before reviewing. A distance-only review preserves the current saved strokes.</p>
+                  <button disabled={busy || !draft.canReview} onClick={() => { onReview(playerId); }}>Review KP for {card.displayName}</button>
+                  <button disabled={busy} onClick={() => { onUseSaved(playerId); }}>Use saved hole for {card.displayName}</button>
+                </div>;
+              })}
               {dirty && <div className="kp-entry-footer"><div className="kp-actions">
                 <button className="kp-save-entries" disabled={busy || round.kp.status !== 'open'} onClick={onSave}>Save KP entries</button>
                 <button disabled={busy} onClick={onDiscard}>Discard all round drafts</button>
@@ -137,6 +136,20 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
       <button disabled={pending || busy || dirty} onClick={() => { void manage(); }}>Retry same KP request</button>
       <button disabled={pending || busy} onClick={() => { attempt.current = null; setError(''); onPendingChange(false); }}>Discard unconfirmed KP management intent</button></>}
   </section>;
+}
+
+/** The group's golfers for the KP sheet, each with their staged draft or saved entry. */
+function sheetGolfers(round: RoundScores, playerIds: readonly string[],
+  draftFor: (playerId: string) => { readonly value: KpEntry | null | undefined; readonly dirty: boolean },
+  canEnter: (playerId: string) => boolean): readonly KpSheetGolfer[] {
+  const golfers: KpSheetGolfer[] = [];
+  for (const playerId of playerIds) {
+    const card = round.cards.find((entry) => entry.playerId === playerId);
+    if (!card) continue;
+    const draft = draftFor(playerId);
+    golfers.push({ playerId, name: card.displayName, value: draft.value, unsaved: draft.dirty, editable: canEnter(playerId) });
+  }
+  return golfers;
 }
 
 /**

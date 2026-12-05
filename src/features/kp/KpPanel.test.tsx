@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { KpPanel } from './KpPanel';
 import { fictionalKpRound } from './kp.test-support';
 import type { RoundScores } from '../../domain/scoring';
@@ -19,6 +19,16 @@ function staleKpRound(apiSupportsReplacement = true): RoundScores {
   if (!apiSupportsReplacement) return { ...source, layout };
   return { ...source, layout, kpStaleReplacement: true };
 }
+beforeAll(() => {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.setAttribute('open', ''); } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute('open'); } },
+  });
+});
+afterAll(() => {
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
+});
 describe('round KP review', () => {
   it('keeps only compact closure state without routine rule or round-pot paragraphs', () => {
     const round = fictionalKpRound();
@@ -29,10 +39,10 @@ describe('round KP review', () => {
     expect(screen.getByRole('button', { name: 'Reopen KP entries' })).toBeVisible();
     const entry = within(screen.getByRole('article', { name: 'KP entry group' }));
     expect(entry.queryByRole('button')).not.toBeInTheDocument();
-    expect(entry.getAllByText('Not entered')).toHaveLength(round.cards.length);
+    expect(entry.getByText('Not entered')).toBeVisible();
     expect(entry.queryByText(/Save KP entries|Discard all round drafts/)).not.toBeInTheDocument();
   });
-  it.each([1, 2])('visibly identifies each entry for group %s using golfer IDs, not card order', (groupNumber) => {
+  it.each([1, 2])('offers one KP for group %s, choosing among its golfers by ID, not card order', (groupNumber) => {
     const source = fictionalKpRound();
     const groups = [
       { number: 1, playerIds: source.cards.slice(0, 2).map((card) => card.playerId) },
@@ -43,18 +53,12 @@ describe('round KP review', () => {
     const selected = groups.find((group) => group.number === groupNumber);
     if (!selected) throw new Error('Missing fictional group.');
     const names = selected.playerIds.map((id) => source.cards.find((card) => card.playerId === id)?.displayName);
-    expect(entry.getAllByRole('rowheader').map((heading) => heading.textContent)).toEqual(names);
-    for (const card of source.cards) {
-      if (selected.playerIds.includes(card.playerId)) {
-        const row = within(entry.getByRole('row', { name: new RegExp(card.displayName) }));
-        expect(row.getByRole('rowheader', { name: card.displayName })).toBeVisible();
-        expect(row.getByRole('button', { name: `KP for ${card.displayName}` })).toBeVisible();
-      } else {
-        expect(entry.queryByRole('rowheader', { name: card.displayName })).not.toBeInTheDocument();
-      }
-    }
+    expect(entry.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(entry.getByRole('button', { name: 'KP · Not entered' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'KP · hole 1' }));
+    expect(sheet.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)).toEqual(names);
   });
-  it('distinguishes a saved ace, explicit no measurement and unknown values in a read-only roster', () => {
+  it('shows a saved ace as the group KP when entry is read-only, without an edit button', () => {
     const round = fictionalKpRound();
     if (!round.kp) throw new Error('Missing fixture');
     panel({ ...round, kp: { ...round.kp, status: 'closed' } }, undefined, 1, {
@@ -64,9 +68,7 @@ describe('round KP review', () => {
       savedValue: undefined, dirty: false, conflict: false, canReview: false }),
     });
     const entry = within(screen.getByRole('article', { name: 'KP entry group' }));
-    expect(entry.getByText('Hole-in-one · 0 ft 0 in')).toBeVisible();
-    expect(entry.getByText('No measurement')).toBeVisible();
-    expect(entry.getAllByText('Not entered')).toHaveLength(round.cards.length - 2);
+    expect(entry.getByText('Hole-in-one · 0 ft 0 in').closest('p')).toHaveTextContent(`KP · ${round.cards[0]?.displayName ?? ''} · `);
     expect(entry.queryByRole('button')).not.toBeInTheDocument();
   });
   it('keeps unauthorized rows read-only and shows round save/discard only while drafts exist', () => {
@@ -76,8 +78,11 @@ describe('round KP review', () => {
     const round = { ...source, permissions: { role: 'public' as const, writePlayerIds: [writable.playerId], canManageGames: false } };
     const view = panel(round);
     const entry = within(screen.getByRole('article', { name: 'KP entry group' }));
-    expect(entry.getAllByRole('button')).toHaveLength(1);
-    expect(entry.getByRole('button', { name: `KP for ${writable.displayName}` })).toBeEnabled();
+    fireEvent.click(entry.getByRole('button', { name: 'KP · Not entered' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'KP · hole 1' }));
+    const enabled = sheet.getAllByRole('radio').filter((radio) => radio instanceof HTMLInputElement && !radio.disabled);
+    expect(enabled.map((radio) => radio.closest('label')?.textContent)).toEqual([writable.displayName]);
+    fireEvent.click(sheet.getByRole('button', { name: 'Cancel' }));
     expect(entry.queryByRole('button', { name: 'Save KP entries' })).not.toBeInTheDocument();
     view.unmount();
     const save = vi.fn(), discard = vi.fn();
@@ -99,7 +104,7 @@ describe('round KP review', () => {
     const first = round.cards[0];
     if (!first) throw new Error('Missing golfer');
     expect(screen.getByRole('button', { name: 'Save KP entries' })).toBeDisabled();
-    expect(screen.getAllByText('unsaved')).toHaveLength(round.cards.length);
+    expect(screen.getByText('unsaved')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: `Review KP for ${first.displayName}` }));
     fireEvent.click(screen.getByRole('button', { name: `Use saved hole for ${first.displayName}` }));
     fireEvent.click(screen.getByRole('button', { name: 'Discard all round drafts' }));

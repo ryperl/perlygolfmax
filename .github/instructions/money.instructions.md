@@ -58,10 +58,14 @@ paths:
 
 - One separate competition per saved round, on the saved default-tee par 3
   holes, lengths and stroke indexes, never personal tees or current catalogs.
-- Entries are whole feet and inches with on-green confirmation; explicit zero is
-  a hole-in-one. Sparse contenders are enough. Absent or "No measurement" is
-  unknown, not zero or a missed green.
-- Stage measured, cleared and "No measurement" entries in the existing
+- Each playing group enters one KP per hole: the sheet chooses the closest
+  golfer, and saving it removes other entries in that group. Sparse contenders
+  are enough.
+- Entries are whole feet and inches; saving a distance confirms the ball is on
+  the green, and off-green balls stay blank. Explicit zero is a hole-in-one.
+  Absent or an older "No measurement" is unknown, not zero or a missed green;
+  the app keeps "No measurement" readable but no longer creates it.
+- Stage measured and removed entries in the existing
   conditional score write. Keep KP through raw-only saves and acknowledge before
   advancing. Never persist KP drafts in the browser.
 - The owner closes or reopens KP, and so may a public event link when the API
