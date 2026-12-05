@@ -250,15 +250,22 @@ async receiveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string
   requireSweepRules(state.games?.games ?? [], sweepRules);
   requireGameHandicapRules(state.games?.games ?? [], gameHandicaps);
   await this.requireDotsCalls(eventId, state, dotsCalls);
-  if (isPublicKpActor(identity)) await this.requirePublicKpToggleTarget(eventId, roundId, state.event.kpRoundIds, expected);
+  if (isPublicKpActor(identity)) {
+    await this.requirePublicKpToggleTarget(eventId, roundId, state.event.kpRoundIds, expected, requestId);
+  }
   return receivePrivateWrite(this.table, identity, eventId, `round-kp:${roundId}`, expected, requestId, body);
 }
 
 /**
  * A public link may only close or reopen KP that is already set up, so it never stages parts for setup it cannot
- * save. The staged parts must also target the current saved KP, the same precondition saveKp checks.
+ * save. New parts must also target the current saved KP, the same precondition saveKp checks. A request that
+ * already committed skips the revision check, because its own change moved the revision: saveKp then replays its
+ * receipt, which verifies the actor, selection and original precondition.
  */
-private async requirePublicKpToggleTarget(eventId: string, roundId: string, configured: unknown, expected: string | null) {
+private async requirePublicKpToggleTarget(eventId: string, roundId: string, configured: unknown, expected: string | null,
+  requestId: string) {
+  const committed = await optionalRow(this.table, eventId, `kp-change:${requestId}`);
+  if (committed) return;
   const saved = await this.kpProjection(eventId, roundId, configured);
   if (!saved.kp || expected === null) throw new ApiError(403, 'KP_OWNER_REQUIRED');
   if (saved.kp.etag !== expected) throw new ApiError(409, 'KP_CHANGED');
