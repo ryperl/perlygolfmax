@@ -6,6 +6,7 @@ import { nassauContextFromScores } from '../../domain/game-declarations';
 import type { RoundGameScoringContext } from '../../domain/game-declarations';
 import { nassauMatchHandicaps, selectedTee } from '../../domain/nassau';
 import type { PressMatchGameDefinition } from '../../domain/nassau';
+import type { WolfGameDefinition } from '../../domain/wolf';
 import { gameDisplayName } from '../games';
 
 /** One saved handicap game's strokes for a golfer on one hole. */
@@ -41,10 +42,17 @@ function playerHoles(round: HoleStrokeRound, playerId: string): readonly CourseH
   return round.playerTees?.find((entry) => entry.playerId === playerId)?.profile.holes ?? round.layout;
 }
 
-/** Wolf sends each golfer's game handicap rather than per-hole strokes, so allocate it on their tee. */
-function wolfStrokes(round: HoleStrokeRound, result: RoundGameResult, playerId: string, holeNumber: number) {
+/**
+ * Wolf sends each golfer's game handicap rather than per-hole strokes, so allocate it on their tee. An unavailable
+ * Wolf (for example a stale saved group) sends no ledger, so a configured golfer stays unavailable, never skipped.
+ */
+function wolfStrokes(round: HoleStrokeRound, game: WolfGameDefinition, result: RoundGameResult, playerId: string,
+  holeNumber: number) {
   const player = result.wolf?.players.find((entry) => entry.playerId === playerId);
-  if (!player) return [];
+  if (!player) {
+    if (game.playerIds.includes(playerId)) return [null];
+    return [];
+  }
   return [strokesOnHole(player.playingHandicap, playerHoles(round, playerId), holeNumber)];
 }
 
@@ -78,7 +86,7 @@ function transmittedStrokes(result: RoundGameResult, playerId: string, holeNumbe
 function gameStrokes(round: HoleStrokeRound, game: RoundGameDefinition, playerId: string, holeNumber: number) {
   const result = round.games?.results.find((entry) => entry.gameId === game.id);
   if (!result) return [];
-  if (game.kind === 'wolf') return wolfStrokes(round, result, playerId, holeNumber);
+  if (game.kind === 'wolf') return wolfStrokes(round, game, result, playerId, holeNumber);
   if (game.kind === 'nassau' || game.kind === 'match-play') return matchStrokes(round, game, result, playerId, holeNumber);
   return transmittedStrokes(result, playerId, holeNumber);
 }

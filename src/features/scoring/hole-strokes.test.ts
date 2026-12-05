@@ -119,6 +119,20 @@ describe('per-hole strokes for games that send no per-hole allocation', () => {
       { name: 'Fictional Wolf', strokes: 1 }, { name: 'Fictional Nassau', strokes: 0 },
     ] });
   });
+  it('keeps a Wolf golfer unavailable when an unavailable Wolf sends no ledger', () => {
+    const { round, ids } = matchRound((f) => [{ ...f.wolf, basis: 'net' }, { ...f.nassau, basis: 'net' }]);
+    const [, other] = ids;
+    if (!other || !round.games) throw new Error('Missing fictional Wolf round.');
+    // A stale Wolf group is unavailable with an empty ledger; the agreeing Nassau must not hide it.
+    const results = round.games.results.map((result) => {
+      if (!result.wolf) return result;
+      return { ...result, wolf: { ...result.wolf, players: [] } };
+    });
+    const stale = { ...round, games: { ...round.games, results } };
+    const games = holeStrokeGames(stale, other, 1);
+    expect(games).toEqual([{ name: 'Fictional Wolf', strokes: null }, { name: 'Fictional Nassau', strokes: 0 }]);
+    expect(holeStrokeSummary(games)).toEqual({ kind: 'per-game', games });
+  });
   it('skips Wolf and Nassau golfers who are not in the game', () => {
     const { round, ids } = matchRound((f) => [{ ...f.nassau, basis: 'net' }]);
     const outsider = ids[3];
