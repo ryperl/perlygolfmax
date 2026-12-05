@@ -11,6 +11,8 @@ export interface KpSheetGolfer {
   readonly value: KpEntry | null | undefined;
   /** True while the value is a draft that no score save has acknowledged yet. */
   readonly unsaved: boolean;
+  /** The acknowledged saved entry, ignoring drafts. */
+  readonly saved: KpEntry | null | undefined;
   readonly editable: boolean;
 }
 
@@ -57,6 +59,14 @@ export function groupKpHolder(golfers: readonly KpSheetGolfer[]): KpSheetGolfer 
 export function extraMeasuredGolfers(golfers: readonly KpSheetGolfer[]): readonly KpSheetGolfer[] {
   const holder = groupKpHolder(golfers);
   return golfers.filter((golfer) => golfer !== holder && golfer.value?.kind === 'measured');
+}
+
+/**
+ * How many measured KPs the group has saved on the hole, from acknowledged entries only: a draft
+ * that would remove one does not hide it until the removal is saved.
+ */
+export function savedMeasuredCount(golfers: readonly KpSheetGolfer[]): number {
+  return golfers.filter((golfer) => golfer.saved?.kind === 'measured').length;
 }
 
 export function initialGroupDraft(golfers: readonly KpSheetGolfer[]): KpGroupDraft {

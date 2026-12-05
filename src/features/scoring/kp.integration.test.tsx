@@ -19,6 +19,14 @@ afterAll(() => {
 });
 const sixFeet = { kind: 'measured', inches: 72, onGreen: true, measurementId: expect.any(String) as unknown };
 
+/** Another scorer's phone saves a golfer's KP straight to the fictional store. */
+async function saveOtherScorersKp(store: ReturnType<typeof memoryScores>, playerId: string, etag: string | null, inches: number) {
+  const kp = { kind: 'measured' as const, inches, onGreen: true as const, measurementId: crypto.randomUUID() };
+  const round = store.read();
+  await store.client.save(round.eventId, round.roundId, playerId, 1, { kind: 'unplayed', kp }, etag,
+    crypto.randomUUID(), new AbortController().signal, round.inputRevision ?? null);
+}
+
 /** Opens the group's KP sheet, chooses the closest golfer, types whole feet and stages them with Save. */
 async function stageFeet(user: ReturnType<typeof userEvent.setup>, name: string, feet: string) {
   await user.click(screen.getByRole('button', { name: /^KP · / }));
@@ -101,5 +109,98 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     expect(screen.getByRole('heading', { name: 'Hole 1 · Group 1' })).toBeVisible();
     fireEvent.change(screen.getByLabelText('KP hole'), { target: { value: '2' } });
     expect(screen.getByRole('heading', { name: 'Hole 2 · Group 1' })).toBeVisible();
+  });
+  it('the later KP save wins: it removes another scorer\'s KP in the group and warns about it', async () => {
+    const round = fictionalKpRound();
+    const store = memoryScores(round);
+    render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'KP Competition' }));
+    const [first, second] = round.cards;
+    if (!first || !second) throw new Error('Missing fixture');
+    await stageFeet(user, first.displayName, '6');
+    // Another scorer's phone saves the second golfer's KP before this one saves.
+    const otherKp = { kind: 'measured' as const, inches: 96, onGreen: true as const, measurementId: '50000000-0000-4000-8000-000000000001' };
+    await store.client.save(round.eventId, round.roundId, second.playerId, 1, { kind: 'unplayed', kp: otherKp },
+      second.etag, '60000000-0000-4000-8000-000000000001', new AbortController().signal, round.inputRevision ?? null);
+    await user.click(screen.getByRole('button', { name: 'Save KP entries' }));
+    expect(await screen.findByText(/Your later save replaced it/)).toHaveTextContent(`${second.displayName} (8 ft 0 in)`);
+    expect(store.read().cards[0]?.holes[0]?.score.kp).toEqual(sixFeet);
+    expect(store.read().cards[1]?.holes[0]?.score.kp ?? null).toBeNull();
+    expect(screen.getByRole('button', { name: /^KP · / })).toHaveTextContent(`KP · ${first.displayName} · 6 ft 0 in`);
+  });
+  it('keeps the replaced KP flagged while its removal fails, then finishes it and warns on retry', async () => {
+    const round = fictionalKpRound();
+    const store = memoryScores(round);
+    render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'KP Competition' }));
+    const [first, second] = round.cards;
+    if (!first || !second) throw new Error('Missing fixture');
+    await stageFeet(user, first.displayName, '6');
+    await saveOtherScorersKp(store, second.playerId, second.etag, 96);
+    // The follow-up removal of the other scorer's KP fails once.
+    const normal = vi.mocked(store.client.save).getMockImplementation();
+    if (!normal) throw new Error('Missing fixture saver');
+    vi.mocked(store.client.save).mockImplementationOnce((...args) => normal(...args)).mockImplementationOnce(
+      () => Promise.reject(new Error('Fictional network failure')));
+    await user.click(screen.getByRole('button', { name: 'Save KP entries' }));
+    expect(await screen.findByText(/remaining not confirmed/)).toBeVisible();
+    expect(screen.getByRole('button', { name: /^KP · / })).toHaveTextContent('2 KPs saved');
+    await user.click(screen.getByRole('button', { name: 'Save KP entries' }));
+    expect(await screen.findByText(/Your later save replaced it/)).toHaveTextContent(`${second.displayName} (8 ft 0 in)`);
+    expect(store.read().cards[1]?.holes[0]?.score.kp ?? null).toBeNull();
+    expect(screen.getByRole('button', { name: /^KP · / })).not.toHaveTextContent('KPs saved');
+  });
+  it('never takes the KP from another golfer when only strokes are edited', async () => {
+    const round = fictionalKpRound();
+    const store = memoryScores(round);
+    const [first, second] = round.cards;
+    if (!first || !second) throw new Error('Missing fixture');
+    // Two other phones each saved a KP for this group before this scorer edits strokes.
+    await saveOtherScorersKp(store, first.playerId, first.etag, 60);
+    await saveOtherScorersKp(store, second.playerId, second.etag, 96);
+    render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+    await user.type(screen.getByRole('textbox', { name: `${first.displayName} score` }), '3');
+    await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
+    expect(await screen.findByRole('heading', { name: 'Hole 2' })).toBeVisible();
+    expect(store.read().cards[0]?.holes[0]?.score).toMatchObject({ kind: 'strokes', strokes: 3, kp: { inches: 60 } });
+    expect(store.read().cards[1]?.holes[0]?.score.kp).toMatchObject({ inches: 96 });
+    expect(screen.queryByText(/Your later save replaced it/)).toBeNull();
+  });
+  it('finishes the KP cleanup on retry even after another hole is saved in between', async () => {
+    const round = fictionalKpRound();
+    const store = memoryScores(round);
+    const [first, second, , fourth] = round.cards;
+    if (!first || !second || !fourth) throw new Error('Missing fixture');
+    render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+    await stageFeet(user, first.displayName, '6');
+    await user.type(screen.getByRole('textbox', { name: `${fourth.displayName} score` }), '4');
+    await saveOtherScorersKp(store, second.playerId, second.etag, 96);
+    // The KP write succeeds, then the fourth golfer's stroke write fails.
+    const normal = vi.mocked(store.client.save).getMockImplementation();
+    if (!normal) throw new Error('Missing fixture saver');
+    vi.mocked(store.client.save).mockImplementationOnce((...args) => normal(...args)).mockImplementationOnce(
+      () => Promise.reject(new Error('Fictional network failure')));
+    await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
+    expect(await screen.findByText(/remaining not confirmed/)).toBeVisible();
+    // Save a score on hole 2 before coming back to retry hole 1.
+    await user.click(screen.getByRole('button', { name: 'Next hole' }));
+    await user.type(screen.getByRole('textbox', { name: `${second.displayName} score` }), '5');
+    await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
+    expect(await screen.findByRole('heading', { name: 'Hole 3' })).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Jump to hole'), { target: { value: '1' } });
+    await user.click(await screen.findByRole('button', { name: 'Save & Next Hole' }));
+    expect(await screen.findByText(/Your later save replaced it/)).toHaveTextContent(`${second.displayName} (8 ft 0 in)`);
+    expect(store.read().cards[1]?.holes[0]?.score.kp ?? null).toBeNull();
+    expect(store.read().cards[0]?.holes[0]?.score.kp).toMatchObject({ inches: 72 });
   });
 });

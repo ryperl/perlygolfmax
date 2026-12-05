@@ -297,6 +297,6 @@ function kpGolfers(rows: readonly GroupHoleEntryRow[], editable: boolean): reado
     const draftKp = row.draft?.kp;
     const unsaved = draftKp !== undefined;
     const value = unsaved ? draftKp : row.saved.kp;
-    return { playerId: row.playerId, name: row.displayName, value, unsaved, editable };
+    return { playerId: row.playerId, name: row.displayName, value, unsaved, saved: row.saved.kp, editable };
   });
 }

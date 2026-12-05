@@ -197,11 +197,15 @@ export async function saveGroupEntries({ client, round, holeNumber, plan, signal
       if (queued.some((write) => write.playerId === playerId) && !acknowledged.has(playerId)) continue;
       const card = cardFor(latest, playerId);
       const expected = acknowledged.get(playerId)?.after ?? intended;
-      if (!sameHoleScore(savedHole(card, holeNumber), expected)) {
-        onDraft(entryKey(playerId, holeNumber), conflictedDraft(intended, card, refreshVersion,
-          queued.find((write) => write.playerId === playerId)?.draft, acknowledged.get(playerId)));
-        changed = true;
-      }
+      const saved = savedHole(card, holeNumber);
+      if (sameHoleScore(saved, expected)) continue;
+      const written = queued.some((write) => write.playerId === playerId);
+      // Another scorer saving a KP for a golfer this save did not touch is not a conflict:
+      // each group keeps one KP and the last save wins (see kp-last-save.ts).
+      if (!written && sameHoleScore(withoutKp(saved), withoutKp(expected))) continue;
+      onDraft(entryKey(playerId, holeNumber), conflictedDraft(intended, card, refreshVersion,
+        queued.find((write) => write.playerId === playerId)?.draft, acknowledged.get(playerId)));
+      changed = true;
     }
     return changed;
   };
@@ -240,4 +244,10 @@ export async function saveGroupEntries({ client, round, holeNumber, plan, signal
   }
   if (detectLaterChanges()) throw new EventChangedError('Saves were acknowledged, but later saved values differ. Refresh and review before continuing.');
   return latest;
+}
+
+function withoutKp(score: HoleScore): HoleScore {
+  const { kp, ...rest } = score;
+  void kp;
+  return rest;
 }

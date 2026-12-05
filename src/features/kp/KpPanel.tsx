@@ -140,14 +140,19 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
 
 /** The group's golfers for the KP sheet, each with their staged draft or saved entry. */
 function sheetGolfers(round: RoundScores, playerIds: readonly string[],
-  draftFor: (playerId: string) => { readonly value: KpEntry | null | undefined; readonly dirty: boolean },
+  draftFor: (playerId: string) => {
+    readonly value: KpEntry | null | undefined;
+    readonly savedValue: KpEntry | null | undefined;
+    readonly dirty: boolean;
+  },
   canEnter: (playerId: string) => boolean): readonly KpSheetGolfer[] {
   const golfers: KpSheetGolfer[] = [];
   for (const playerId of playerIds) {
     const card = round.cards.find((entry) => entry.playerId === playerId);
     if (!card) continue;
     const draft = draftFor(playerId);
-    golfers.push({ playerId, name: card.displayName, value: draft.value, unsaved: draft.dirty, editable: canEnter(playerId) });
+    golfers.push({ playerId, name: card.displayName, value: draft.value, unsaved: draft.dirty, saved: draft.savedValue,
+      editable: canEnter(playerId) });
   }
   return golfers;
 }

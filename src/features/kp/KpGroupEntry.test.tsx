@@ -21,7 +21,7 @@ const measured = (inches: number): KpEntry => ({ kind: 'measured', inches, onGre
 /** A fictional group of three on hole 7, with optional saved KP values in playing order. */
 function group(values: readonly (KpEntry | null | undefined)[] = [], editable = true): readonly KpSheetGolfer[] {
   return ['Fictional golfer 1', 'Fictional golfer 2', 'Fictional golfer 3'].map((name, index) => ({
-    playerId: `p${String(index + 1)}`, name, value: values[index], unsaved: false, editable,
+    playerId: `p${String(index + 1)}`, name, value: values[index], unsaved: false, saved: values[index], editable,
   }));
 }
 
@@ -96,6 +96,18 @@ describe('group KP entry', () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
     expect(change).toHaveBeenCalledExactlyOnceWith('p2', null);
   });
+  it('offers Remove for an older No measurement entry and removes it on Save', () => {
+    const { change } = renderEntry(group([undefined, { kind: 'no-measurement' }]));
+    const sheet = openSheet();
+    fireEvent.click(sheet.getByRole('button', { name: 'Remove' }));
+    expect(sheet.queryByRole('button', { name: 'Remove' })).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
+    expect(change).toHaveBeenCalledExactlyOnceWith('p2', null);
+  });
+  it('hides Remove when the group has nothing to remove', () => {
+    renderEntry(group());
+    expect(openSheet().queryByRole('button', { name: 'Remove' })).toBeNull();
+  });
   it('keeps the sheet open and explains what is missing instead of guessing', async () => {
     const { change } = renderEntry(group());
     const sheet = openSheet();
@@ -117,6 +129,10 @@ describe('group KP entry', () => {
     expect(sheet.getByText(/Also entered: Fictional golfer 1 \(16 ft 8 in\)/)).toBeVisible();
     fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
     expect(change).not.toHaveBeenCalled();
+  });
+  it('warns on the KP button when another scorer left a second KP saved for the group', () => {
+    renderEntry(group([measured(200), measured(90)]));
+    expect(screen.getByRole('button', { name: /^KP · / })).toHaveTextContent('KP · Fictional golfer 2 · 7 ft 6 in · 2 KPs saved');
   });
   it('shows the group KP as text when entry is read-only', () => {
     renderEntry(group([measured(0)]), true);

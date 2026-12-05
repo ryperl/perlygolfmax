@@ -521,6 +521,29 @@ describe('serialized group save protocol', () => {
     expect(draftB?.attempt?.etag).toBeNull();
     expect(draftB?.attempt?.sent).toBe(false);
   });
+  it('accepts another scorer\'s KP for an untouched golfer, but still flags their stroke changes for review', async () => {
+    const otherKp = { kind: 'measured' as const, inches: 96, onGreen: true as const, measurementId: fictionalId(9200) };
+    for (const after of [{ kind: 'unplayed' as const, kp: otherKp }, { kind: 'strokes' as const, strokes: 8 }]) {
+      // Only the first golfer has a draft; the save response shows the second golfer changed by another phone.
+      const test = harness(fictionalKpRound());
+      test.drafts.clear();
+      test.drafts.set(entryKey(fictionalId(1), 1), { ...editedDraft('', cardFor(fictionalKpRound(), fictionalId(1)), undefined, false),
+        kp: { ...otherKp, inches: 60, measurementId: fictionalId(9201) } });
+      const normal = vi.mocked(test.client.save).getMockImplementation();
+      if (!normal) throw new Error('Missing fictional save');
+      vi.mocked(test.client.save).mockImplementation(async (...args) => {
+        const saved = await normal(...args);
+        return { ...saved, round: scoreResult({ ...fictionalChange, playerId: fictionalId(2), after }, saved.round).round };
+      });
+      if (after.kind === 'unplayed') {
+        await expect(test.save()).resolves.toBeDefined();
+        expect(test.drafts.size).toBe(0);
+      } else {
+        await expect(test.save()).rejects.toThrow('later saved values differ');
+        expect(test.drafts.get(entryKey(fictionalId(2), 1))).toMatchObject({ status: 'conflict' });
+      }
+    }
+  });
   it('treats a definitive X7 acknowledgement separately from a later X8 projection and preserves review intent', async () => {
     const test = harness();
     test.drafts.set(entryKey(fictionalId(1), 1), editedDraft('X7', cardFor(fictionalRoundScores, fictionalId(1))));

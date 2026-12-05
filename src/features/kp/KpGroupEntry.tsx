@@ -3,7 +3,7 @@ import type { KpEntry } from '../../domain/kp';
 import { KpGroupSheet } from './KpGroupSheet';
 import { kpEntryLabel } from './kp-presentation';
 import type { KpSheetGolfer } from './kp-sheet-state';
-import { groupKpHolder } from './kp-sheet-state';
+import { groupKpHolder, savedMeasuredCount } from './kp-sheet-state';
 import './kp.css';
 
 /**
@@ -24,6 +24,8 @@ export function KpGroupEntry({ holeNumber, golfers, disabled, readOnly = false, 
   const readonlyValue = useRef<HTMLParagraphElement>(null);
   const holder = groupKpHolder(golfers);
   const unsaved = golfers.some((golfer) => golfer.unsaved);
+  // Two scorers can save different golfers at once; flag it until someone keeps one.
+  const savedKps = savedMeasuredCount(golfers);
   const locked = disabled || readOnly;
 
   function close() {
@@ -37,6 +39,7 @@ export function KpGroupEntry({ holeNumber, golfers, disabled, readOnly = false, 
     KP · {holder ? `${holder.name} · ` : ''}
     <span className="kp-entry-value" data-measured={holder !== null || undefined}>{kpEntryLabel(holder?.value)}</span>
     {unsaved && <small className="kp-entry-draft"> unsaved</small>}
+    {savedKps > 1 && <small className="kp-group-warning"> · {savedKps} KPs saved</small>}
   </>;
   return <div className="kp-entry kp-group-entry">
     {readOnly

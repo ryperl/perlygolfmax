@@ -21,6 +21,9 @@ import { SavedScorecards } from './SavedScorecards';
 import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole, withoutDeletedGameRecords } from './entry-state';
 import type { HoleDraft } from './entry-state';
 import { planGroup, saveGroupEntries } from './save-group';
+import type { ReplacedKp } from './kp-last-save';
+import type { KpCleanup, KpCleanups } from './kp-last-save';
+import { kpRemovalDraft, nextKpCleanup, replacedGroupKps, replacedKpMessage, winnerSaved, withReplaced } from './kp-last-save';
 import './scoring.css';
 import type { ChurchieSpecials } from '../../domain/churchie';
 import { churchieSpecialsMatchGame, countedChurchieSpecials } from '../../domain/churchie';
@@ -108,6 +111,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
   const [notice, setNotice] = useState<{ readonly kind: 'attention'; readonly message: string } | { readonly kind: 'saved' } | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const saving = useRef(false);
+  const kpCleanups = useRef<KpCleanups>(new Map());
   const alive = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const { round, busy, error, stale, run, refresh, accept, pauseForEdit, currentRound } = useOwnerScores(
@@ -338,13 +342,40 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     const currentHole = hole.number;
     const following = adjacentHole(round.layout, currentHole, 1);
     const next = following?.number === groupStartingHole(group, round.layout) ? undefined : following;
+    let replacedKps: readonly ReplacedKp[] = [];
+    /**
+     * Last save wins: once this scorer's KP is saved, remove any other measured KP in the group,
+     * such as one another scorer saved meanwhile. Unfinished cleanup is kept for a retry.
+     */
+    async function finishKpCleanup(saved: RoundScores, playerIds: readonly string[], holeNumber: number,
+      signal: AbortSignal, onProjection: (value: RoundScores) => void): Promise<RoundScores> {
+      const pending = kpCleanups.current.get(holeNumber);
+      // Wait until this scorer's own measurement is the one saved; a retry finishes it.
+      if (!pending || !playerIds.includes(pending.winnerId) || !winnerSaved(saved, pending)) return saved;
+      const found = replacedGroupKps(saved, playerIds, pending);
+      const cleanup = withReplaced(pending, found);
+      setKpCleanup(holeNumber, cleanup);
+      let final = saved;
+      if (found.length > 0) {
+        for (const entry of found) update(entryKey(entry.playerId, holeNumber), kpRemovalDraft(saved, entry.playerId, holeNumber));
+        const removals = planGroup(saved, playerIds, holeNumber, currentDrafts.current);
+        final = await saveGroupEntries({
+          client, round: saved, holeNumber, plan: removals, signal, refreshVersion, onDraft: update, onProjection,
+        });
+      }
+      setKpCleanup(holeNumber, null);
+      replacedKps = cleanup.replaced;
+      return final;
+    }
     function complete(writes: number) {
-      setNotice(writes > 0 ? { kind: 'saved' } : null);
+      if (replacedKps.length > 0) setNotice({ kind: 'attention', message: replacedKpMessage(replacedKps, currentHole) });
+      else setNotice(writes > 0 ? { kind: 'saved' } : null);
       if (screen === 'kp') return;
       if (next) { setHoleNumber(next.number); setFocusHole(next.number); }
       else setScreen('cards');
     }
     if (plan.writes.length === 0) { complete(0); return; }
+    setKpCleanup(currentHole, nextKpCleanup(kpCleanups.current.get(currentHole), currentHole, plan.writes));
     saving.current = true;
     setNotice(null);
     let latest: RoundScores = round;
@@ -356,10 +387,11 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
         if (!current || scoreAccessKey(current) !== scoreAccessKey(round)) {
           throw new EventChangedError('Score permissions or playing groups changed. Refresh and review before saving.');
         }
-        return saveGroupEntries({
-          client, round, holeNumber: currentHole, plan, signal, refreshVersion, onDraft: update,
-          onProjection: (value) => { latest = value; accept(value); },
+        const onProjection = (value: RoundScores) => { latest = value; accept(value); };
+        const saved = await saveGroupEntries({
+          client, round, holeNumber: currentHole, plan, signal, refreshVersion, onDraft: update, onProjection,
         });
+        return finishKpCleanup(saved, group.playerIds, currentHole, signal, onProjection);
       });
       if (result && alive.current) complete(plan.writes.length);
       else if (alive.current) setNotice({ kind: 'attention', message: 'No new requests sent. Wait for the active operation or service retry delay, then retry; entries are kept on this page.' });
@@ -375,10 +407,21 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       saving.current = false;
     }
   }
+  function setKpCleanup(holeNumber: number, cleanup: KpCleanup | null) {
+    const next = new Map(kpCleanups.current);
+    if (cleanup) next.set(holeNumber, cleanup);
+    else next.delete(holeNumber);
+    kpCleanups.current = next;
+  }
+  /** Dropping a golfer's draft also drops any KP cleanup that golfer's staged KP started. */
+  function dropKpCleanupFor(playerId: string, holeNumber: number) {
+    if (kpCleanups.current.get(holeNumber)?.winnerId === playerId) setKpCleanup(holeNumber, null);
+  }
   function discardAll() {
     if (busy) return;
     currentDrafts.current = new Map();
     draftAccess.current = null;
+    kpCleanups.current = new Map();
     setDrafts(new Map());
     setNotice(null);
   }
@@ -558,7 +601,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           }
           else { setHoleNumber(number); setNotice(null); }
         }} onEdit={edit} onReview={review}
-        onDiscard={(playerId) => { update(entryKey(playerId, hole.number), null); }}
+        onDiscard={(playerId) => { dropKpCleanupFor(playerId, hole.number); update(entryKey(playerId, hole.number), null); }}
         onDiscardAll={discardAll}
         onRefresh={() => { void refreshSavedRound().catch(() => undefined); }}
         onSave={() => { void save(); }} />}
@@ -574,7 +617,11 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           const savedValue = savedHole(cardFor(round, playerId), hole.number).kp;
           return { value: draft?.kp !== undefined ? draft.kp : savedValue, savedValue, dirty: draft?.kp !== undefined,
             conflict: draft?.status === 'conflict', canReview: draft?.status === 'conflict' && draft.conflictAt !== undefined && refreshVersion > draft.conflictAt };
-        }} onReview={review} onUseSaved={(playerId) => { if (!busy) update(entryKey(playerId, hole.number), null); }}
+        }} onReview={review} onUseSaved={(playerId) => {
+          if (busy) return;
+          dropKpCleanupFor(playerId, hole.number);
+          update(entryKey(playerId, hole.number), null);
+        }}
         onPendingChange={setKpDirty} /></div>}
       <div hidden={screen !== 'games'}>
         <RoundGamesPanel round={round} defaultGroupNumber={group?.number} busy={busy} onDirtyChange={gameDirtyChanged} presetStore={presetStore}
