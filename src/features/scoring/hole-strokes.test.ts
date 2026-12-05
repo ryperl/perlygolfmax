@@ -5,6 +5,11 @@ import { stablefordPoints } from '../../domain/stableford';
 import { fictionalId } from '../../client/catalog.test-support';
 import { scorecardGamesFixture } from './scorecard-games.test-support';
 import { holeStrokeGames, holeStrokeSummary } from './hole-strokes';
+import { matchGamesFixture } from '../../domain/match-games.test-support';
+import { strokeGamesRound } from '../../domain/stroke-games.test-support';
+import { calculateGameResults } from '../../domain/stableford';
+import { roundGameKinds } from '../../domain/games';
+import type { RoundGameDefinition } from '../../domain/games';
 
 /** The fixture's golfers: a high handicapper, a scratch golfer and one with no captured index. */
 function golfers(round: RoundScores) {
@@ -26,6 +31,28 @@ function withHalfAllowanceGame(round: RoundScores): RoundScores {
     results: [...round.games.results, { ...full, gameId: half.id, players }] } };
 }
 
+function withoutGames(round: RoundScores): RoundScores {
+  if (!round.games) return round;
+  return { ...round, games: { configuration: { ...round.games.configuration, games: [] }, results: [] } };
+}
+
+/**
+ * Wolf, Nassau and Match Play send no per-hole strokes. Golfers 1-4 have Course Handicaps 11, 4, 8 and 3 on a
+ * course whose stroke index equals the hole number, so strokes off the low (3) are 8, 1, 5 and 0.
+ */
+function matchRound(games: (f: ReturnType<typeof matchGamesFixture>) => readonly RoundGameDefinition[]) {
+  const f = matchGamesFixture();
+  const snapshot = { ...f.snapshot, players: f.snapshot.players.map((player, index) => ({ ...player,
+    handicapIndex: { ...player.handicapIndex, value: ['11', '4', '8', '3'][index] ?? '0' } })) };
+  const saved = games(f);
+  const base = strokeGamesRound({ ...f, snapshot });
+  const round: RoundScores = { ...base, supportedGameKinds: roundGameKinds, teeStrokeAllocation: true,
+    gameInputContext: { courseVersionId: snapshot.courseVersionId, teeProfileId: snapshot.teeProfile.id },
+    games: { configuration: { eventId: base.eventId, roundId: base.roundId, games: saved, etag: 'fictional-games' },
+      results: calculateGameResults(saved, snapshot, f.cards) } };
+  return { round, ids: f.ids };
+}
+
 describe('per-hole strokes from saved net games', () => {
   it('reads only net games, so gross games never add a stroke', () => {
     const { round } = scorecardGamesFixture();
@@ -39,7 +66,7 @@ describe('per-hole strokes from saved net games', () => {
   it('shows nothing for a golfer playing the hole at scratch or when no net game applies', () => {
     const { round } = scorecardGamesFixture();
     expect(holeStrokeSummary(holeStrokeGames(round, golfers(round).scratch, 1))).toBeNull();
-    expect(holeStrokeSummary(holeStrokeGames({}, golfers(round).high, 1))).toBeNull();
+    expect(holeStrokeSummary(holeStrokeGames(withoutGames(round), golfers(round).high, 1))).toBeNull();
     expect(holeStrokeSummary([])).toBeNull();
   });
   it('keeps a missing handicap input unavailable rather than scratch', () => {
@@ -56,5 +83,46 @@ describe('per-hole strokes from saved net games', () => {
   });
   it('reports a plus golfer giving strokes as a negative count', () => {
     expect(holeStrokeSummary([{ name: 'Fictional net', strokes: -1 }])).toEqual({ kind: 'same', strokes: -1 });
+  });
+});
+
+describe('per-hole strokes for games that send no per-hole allocation', () => {
+  it('allocates net Wolf strokes from its transmitted game handicaps', () => {
+    const { round, ids } = matchRound((f) => [{ ...f.wolf, basis: 'net' }]);
+    const [high, , , low] = ids;
+    if (!high || !low) throw new Error('Missing fictional golfers.');
+    // Legacy Wolf plays off the low golfer: 8 strokes reach stroke index 8 but not 9.
+    expect(holeStrokeGames(round, high, 8)).toEqual([{ name: 'Fictional Wolf', strokes: 1 }]);
+    expect(holeStrokeGames(round, high, 9)).toEqual([{ name: 'Fictional Wolf', strokes: 0 }]);
+    expect(holeStrokeGames(round, low, 1)).toEqual([{ name: 'Fictional Wolf', strokes: 0 }]);
+  });
+  it('allocates net Nassau strokes from the match handicaps the results use', () => {
+    const { round, ids } = matchRound((f) => [{ ...f.nassau, basis: 'net' }]);
+    const [high, other] = ids;
+    if (!high || !other) throw new Error('Missing fictional golfers.');
+    // The singles match is golfers 1 and 2 (CH 11 and 4), so golfer 1 gets 7 strokes.
+    expect(holeStrokeGames(round, high, 7)).toEqual([{ name: 'Fictional Nassau', strokes: 1 }]);
+    expect(holeStrokeGames(round, high, 8)).toEqual([{ name: 'Fictional Nassau', strokes: 0 }]);
+    expect(holeStrokeGames(round, other, 1)).toEqual([{ name: 'Fictional Nassau', strokes: 0 }]);
+  });
+  it('treats net Match Play like Nassau', () => {
+    const { round, ids } = matchRound((f) => [{ ...f.nassau, kind: 'match-play', name: 'Fictional Match', basis: 'net' }]);
+    const [high] = ids;
+    if (!high) throw new Error('Missing fictional golfer.');
+    expect(holeStrokeGames(round, high, 7)).toEqual([{ name: 'Fictional Match', strokes: 1 }]);
+  });
+  it('lists Wolf and Nassau separately when their handicap rules disagree on the hole', () => {
+    const { round, ids } = matchRound((f) => [{ ...f.wolf, basis: 'net' }, { ...f.nassau, basis: 'net' }]);
+    const [high] = ids;
+    if (!high) throw new Error('Missing fictional golfer.');
+    expect(holeStrokeSummary(holeStrokeGames(round, high, 8))).toEqual({ kind: 'per-game', games: [
+      { name: 'Fictional Wolf', strokes: 1 }, { name: 'Fictional Nassau', strokes: 0 },
+    ] });
+  });
+  it('skips Wolf and Nassau golfers who are not in the game', () => {
+    const { round, ids } = matchRound((f) => [{ ...f.nassau, basis: 'net' }]);
+    const outsider = ids[3];
+    if (!outsider) throw new Error('Missing fictional golfer.');
+    expect(holeStrokeGames(round, outsider, 1)).toEqual([]);
   });
 });

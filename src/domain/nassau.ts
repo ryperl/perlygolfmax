@@ -276,7 +276,7 @@ export function nassauManualBetId(gameId: string, pressId: string): string {
   return `${gameId}:manual:${pressId}`;
 }
 
-function selectedTee(round: NassauRoundContext, playerId: string): NassauRoundContext['teeProfile'] {
+export function selectedTee(round: NassauRoundContext, playerId: string): NassauRoundContext['teeProfile'] {
   return round.playerTees?.find((entry) => entry.playerId === playerId)?.profile ?? round.teeProfile;
 }
 
@@ -350,12 +350,13 @@ function settleBet(
       Number(payable / BigInt(side.playerIds.length)) * (winner === (index === 0 ? 'a' : 'b') ? 1 : -1)))) };
 }
 
-function holeResults(
-  game: PressMatchGameDefinition, round: NassauRoundContext, cards: readonly Scorecard[],
-  records: readonly NassauHoleRecord[], matchId: string, a: NassauSide, b: NassauSide, invalid: boolean,
-  published: NassauHandicapInputs,
-): readonly NassauHoleResult[] {
-  const ids = [...a.playerIds, ...b.playerIds];
+/**
+ * Each match golfer's net handicap: the game's handicap rule, or, for older games without one, strokes off the
+ * lowest Course Handicap in the match. Shared by match results and the score entry stroke marks.
+ */
+export function nassauMatchHandicaps(
+  game: PressMatchGameDefinition, round: NassauRoundContext, published: NassauHandicapInputs, ids: readonly string[],
+): { readonly relative: ReadonlyMap<string, ReturnType<typeof gameHandicap> | null>; readonly relativeValid: boolean } {
   const handicaps = published.courseHandicaps;
   const values = ids.map((id) => {
     const entries = handicaps.filter((entry) => entry.playerId === id);
@@ -373,6 +374,16 @@ function holeResults(
       return typeof handicap === 'number' && lowest !== null ? exact(BigInt(handicap) - BigInt(lowest)) : null;
     })()]));
   const relativeValid = netValid && [...relative.values()].every((value) => typeof value === 'number');
+  return { relative, relativeValid };
+}
+
+function holeResults(
+  game: PressMatchGameDefinition, round: NassauRoundContext, cards: readonly Scorecard[],
+  records: readonly NassauHoleRecord[], matchId: string, a: NassauSide, b: NassauSide, invalid: boolean,
+  published: NassauHandicapInputs,
+): readonly NassauHoleResult[] {
+  const ids = [...a.playerIds, ...b.playerIds];
+  const { relative, relativeValid } = nassauMatchHandicaps(game, round, published, ids);
   return playingNumbers(game, round).map((number): NassauHoleResult => {
     const matching = records.filter((record) => record.number === number);
     const overrides = matching.flatMap((record) => record.outcomes.filter((entry) => entry.matchId === matchId));
