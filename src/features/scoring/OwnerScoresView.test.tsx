@@ -11,7 +11,7 @@ import { OwnerScoresView } from './OwnerScoresView';
 import { deferred, memoryScores } from './scoring.test-support';
 import { mixedTeeRound } from './tees.test-support';
 import { fictionalKpRound } from '../kp/kp.test-support';
-import type { KpSelection } from '../../domain/kp';
+import type { ScoresClient } from '../../client/scoring';
 
 function row(number = 1) {
   return within(screen.getByRole('article', { name: `Fictional Player ${String(number)} scorecard` }));
@@ -746,12 +746,14 @@ describe('hole-first owner scoring', () => {
 
 describe('public KP close and reopen through the scoring controller', () => {
   /** A public round whose API lets the public link toggle KP; the fictional server echoes each saved selection. */
+  type KpSaver = NonNullable<ScoresClient['saveKp']>;
+
   function publicKpStore() {
     const source = fictionalKpRound();
     let round: RoundScores = { ...source, kpPublicEntryToggle: true, permissions: {
       role: 'public', writePlayerIds: source.cards.map((card) => card.playerId), canManageGames: false } };
     const store = memoryScores(round);
-    const saveKp = vi.fn((_eventId: string, _roundId: string, selection: KpSelection) => {
+    const saveKp = vi.fn<KpSaver>((_eventId, _roundId, selection) => {
       round = { ...round, kp: { ...selection, etag: `kp-${selection.status}` } };
       return Promise.resolve(round);
     });
@@ -772,5 +774,34 @@ describe('public KP close and reopen through the scoring controller', () => {
     await user.click(screen.getByRole('button', { name: 'Reopen KP entries' }));
     expect(await screen.findByText('Entries open')).toBeVisible();
     expect(saveKp).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a public close whose response was lost, after a refresh already shows it closed', async () => {
+    const user = userEvent.setup();
+    const { store, saveKp } = publicKpStore();
+    const receipts = new Map<string, RoundScores>();
+    const commit = saveKp.getMockImplementation();
+    if (!commit) throw new Error('Missing fictional KP server');
+    // The first close commits on the fictional server, but its response never arrives.
+    saveKp.mockImplementation((eventId, roundId, selection, etag, requestId, signal) => {
+      const replay = receipts.get(requestId);
+      if (replay) return Promise.resolve(replay);
+      return commit(eventId, roundId, selection, etag, requestId, signal).then((saved) => {
+        receipts.set(requestId, saved);
+        return Promise.reject(new Error('Fictional lost KP response.'));
+      });
+    });
+    mount(store);
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'KP Competition' }));
+    await user.click(await screen.findByRole('button', { name: 'Close KP entries' }));
+    expect(await screen.findByText('Fictional lost KP response.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    expect(await screen.findByText('Entries closed')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Retry same KP request' }));
+    await waitFor(() => { expect(screen.queryByText('Fictional lost KP response.')).toBeNull(); });
+    expect(screen.queryByText('KP organizer permission required.')).toBeNull();
+    const [first, second] = saveKp.mock.calls;
+    expect(second?.[4]).toBe(first?.[4]);
   });
 });

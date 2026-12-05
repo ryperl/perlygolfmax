@@ -67,7 +67,21 @@ function canSendKpSelection(round: RoundScores, selection: KpSelection): boolean
   const role = round.permissions?.role;
   if (role === 'owner') return true;
   if (role !== 'public' || round.kpPublicEntryToggle !== true) return false;
-  return isKpEntriesToggle(round.kp ?? null, selection);
+  const saved = round.kp ?? null;
+  if (isKpEntriesToggle(saved, selection)) return true;
+  return isAppliedKpStatus(saved, selection);
+}
+
+/**
+ * A public retry after a lost response: refreshing already shows the requested status, so the retry is no longer
+ * a toggle from the current round. Sending it lets the server replay its receipt; the server still checks the
+ * change against the KP revision the request was made from.
+ */
+function isAppliedKpStatus(saved: KpSelection | null, selection: KpSelection): boolean {
+  if (saved === null) return false;
+  if (selection.context !== saved.context) return false;
+  if (selection.status !== saved.status) return false;
+  return selection.decisions.length === 0;
 }
 
 export function OwnerScoresView(props: OwnerScoresViewProps) {
