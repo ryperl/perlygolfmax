@@ -17,6 +17,17 @@ afterAll(() => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
 });
+const sixFeet = { kind: 'measured', inches: 72, onGreen: true, measurementId: expect.any(String) as unknown };
+
+/** Opens the group's KP sheet, chooses the closest golfer, types whole feet and stages them with Save. */
+async function stageFeet(user: ReturnType<typeof userEvent.setup>, name: string, feet: string) {
+  await user.click(screen.getByRole('button', { name: /^KP · / }));
+  const sheet = within(screen.getByRole('dialog'));
+  await user.click(sheet.getByRole('radio', { name }));
+  await user.type(sheet.getByLabelText('Feet'), feet);
+  await user.click(sheet.getByRole('button', { name: 'Save' }));
+}
+
 describe('atomic KP + raw score drafts and after-round entry', () => {
   it('distance-only conflict review preserves a concurrent saved stroke correction instead of rewriting it', async () => {
     const round = fictionalKpRound();
@@ -27,17 +38,16 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     await user.click(screen.getByRole('button', { name: 'KP Competition' }));
     const first = round.cards[0];
     if (!first) throw new Error('Missing fixture');
-    await user.click(screen.getByRole('button', { name: `KP for ${first.displayName}` }));
-    await user.click(screen.getByRole('button', { name: 'No measurement' }));
+    await stageFeet(user, first.displayName, '6');
     store.replace(scoreResult({ ...fictionalChange, playerId: first.playerId, after: { kind: 'strokes', strokes: 6 } }, round).round);
     await user.click(screen.getByRole('button', { name: 'Save KP entries' }));
-    expect(await screen.findByText(/Hole changed. Saved KP/)).toBeVisible();
+    expect(await screen.findByText(/hole changed. Saved KP/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
     await user.click(screen.getByRole('button', { name: `Review KP for ${first.displayName}` }));
     await user.click(screen.getByRole('button', { name: 'Save KP entries' }));
-    await user.click(await within(screen.getByRole('article', { name: 'KP hole 1 results' })).findByText('No measurement (1)'));
-    expect(await screen.findByText(`${first.displayName}: No measurement`)).toBeVisible();
-    expect(store.read().cards[0]?.holes[0]?.score).toEqual({ kind: 'strokes', strokes: 6, kp: { kind: 'no-measurement' } });
+    const results = within(screen.getByRole('article', { name: 'KP hole 1 results' }));
+    expect(await results.findByLabelText('6 feet 0 inches')).toBeVisible();
+    expect(store.read().cards[0]?.holes[0]?.score).toEqual({ kind: 'strokes', strokes: 6, kp: sixFeet });
   });
   it('guards distance-only drafts and advances only after their same score-write acknowledgement', async () => {
     const round = fictionalKpRound();
@@ -49,9 +59,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     const first = round.cards[0];
     if (!first) throw new Error('Missing fixture');
-    await user.click(screen.getByRole('button', { name: `KP for ${first.displayName}` }));
-    const dialog = within(screen.getByRole('dialog'));
-    await user.click(dialog.getByRole('button', { name: 'No measurement' }));
+    await stageFeet(user, first.displayName, '6');
     expect(blocked).toHaveBeenLastCalledWith(true);
     await user.click(screen.getByRole('button', { name: 'Next hole' }));
     expect(screen.getByRole('heading', { name: 'Hole 1' })).toBeVisible();
@@ -63,7 +71,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     expect(screen.getByRole('heading', { name: 'Hole 1' })).toBeVisible();
     const call = vi.mocked(store.client.save).mock.calls[0];
     if (!call) throw new Error('Missing save');
-    expect(call[4]).toEqual({ kind: 'unplayed', kp: { kind: 'no-measurement' } });
+    expect(call[4]).toEqual({ kind: 'unplayed', kp: sixFeet });
     await act(async () => { pending.resolve(await original(...call)); });
     expect(await screen.findByRole('heading', { name: 'Hole 2' })).toBeVisible();
     expect(store.client.save).toHaveBeenCalledOnce();
@@ -78,20 +86,18 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     await user.click(screen.getByRole('button', { name: 'KP Competition' }));
     const first = round.cards[0];
     if (!first) throw new Error('Missing fixture');
-    await user.click(screen.getByRole('button', { name: `KP for ${first.displayName}` }));
-    await user.click(screen.getByRole('button', { name: 'No measurement' }));
+    await stageFeet(user, first.displayName, '6');
     vi.mocked(store.client.save).mockRejectedValueOnce(new EventChangedError('Fictional conflict'));
     await user.click(screen.getByRole('button', { name: 'Save KP entries' }));
     expect(await screen.findByText(/remaining not confirmed/)).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Hole 1 · Group 1' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'KP for ' + first.displayName })).toHaveTextContent('unsaved');
+    expect(screen.getByRole('button', { name: /^KP · / })).toHaveTextContent('unsaved');
     await user.click(screen.getByRole('button', { name: 'Discard all round drafts' }));
     expect(store.read().cards[0]?.holes[0]?.score.kp).toBeUndefined();
-    await user.click(screen.getByRole('button', { name: `KP for ${first.displayName}` }));
-    await user.click(screen.getByRole('button', { name: 'No measurement' }));
+    await stageFeet(user, first.displayName, '6');
     await user.click(screen.getByRole('button', { name: 'Save KP entries' }));
-    await user.click(await within(screen.getByRole('article', { name: 'KP hole 1 results' })).findByText('No measurement (1)'));
-    expect(await screen.findByText(`${first.displayName}: No measurement`)).toBeVisible();
+    const results = within(screen.getByRole('article', { name: 'KP hole 1 results' }));
+    expect(await results.findByLabelText('6 feet 0 inches')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Hole 1 · Group 1' })).toBeVisible();
     fireEvent.change(screen.getByLabelText('KP hole'), { target: { value: '2' } });
     expect(screen.getByRole('heading', { name: 'Hole 2 · Group 1' })).toBeVisible();

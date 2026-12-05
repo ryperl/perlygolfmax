@@ -22,7 +22,13 @@ const layout = original.layout.map((hole) => ({
 }));
 const snapshot = { ...savedSnapshot, teeProfile: { ...savedSnapshot.teeProfile, holes: layout } };
 const workspace = { ...f.workspace, rounds: [snapshot] };
-const initial: RoundScores = { ...original, layout, kpEnabled: true,
+const playerIds = original.cards.map((card) => card.playerId);
+// Two groups of two: each group enters one KP, so the hole 2 tie comes from two groups.
+const groups = [
+  { number: 1, playerIds: playerIds.filter((_, index) => index % 2 === 0) },
+  { number: 2, playerIds: playerIds.filter((_, index) => index % 2 === 1) },
+];
+const initial: RoundScores = { ...original, layout, groups, kpEnabled: true,
   permissions: { role: 'owner', writePlayerIds: original.cards.map((card) => card.playerId), canManageGames: true } };
 
 export function Fixture() {

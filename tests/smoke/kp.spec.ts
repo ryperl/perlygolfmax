@@ -46,31 +46,27 @@ test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% 
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
     const entryGroup = page.getByRole('article', { name: 'KP entry group', exact: true });
-    const roster = entryGroup.getByRole('table', { name: 'Hole 1, Group 1 KP entries', exact: true });
-    await expect(roster.getByRole('columnheader')).toHaveText(['Golfer', 'Measurement']);
+    const groupKp = entryGroup.getByRole('button', { name: /^KP · / });
+    await expect(groupKp).toHaveText('KP · Not entered');
     await expect(entryGroup.getByRole('button', { name: 'Save KP entries', exact: true })).toHaveCount(0);
-    for (const name of ['Fictional golfer 1', 'Fictional golfer 2', 'Fictional golfer 3', 'Fictional golfer 4']) {
-      const row = entryGroup.getByRole('row', { name: new RegExp(`^${name} `) });
-      await expect(row.getByRole('rowheader', { name, exact: true })).toBeVisible();
-      await expect(row.getByRole('button', { name: `KP for ${name}`, exact: true })).toBeVisible();
-    }
     await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
     await page.getByRole('textbox', { name: 'Fictional golfer 1 score', exact: true }).fill('3');
 
+    /** Opens the visible group KP, chooses the closest golfer and saves their distance into the drafts. */
     async function measure(name: string, feet = '1', inches = '0') {
-      const trigger = page.getByRole('button', { name: `KP for ${name}`, exact: true });
+      const trigger = page.getByRole('button', { name: /^KP · / });
       await trigger.click();
-      const dialog = page.getByRole('dialog', { name: `KP · ${name}`, exact: true });
+      const dialog = page.getByRole('dialog', { name: /^KP · hole \d+$/ });
       await expect(dialog.getByRole('heading')).toBeFocused();
-      await expect(dialog.getByRole('button', { name: 'Stage measurement' })).toBeDisabled();
+      await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+      await dialog.getByRole('radio', { name, exact: true }).check();
       await dialog.getByLabel('Feet', { exact: true }).fill(feet);
-      await dialog.getByLabel('Inches (0–11)').fill(inches);
-      await dialog.getByLabel('Ball finished on the green').check();
+      await dialog.getByLabel('Inches', { exact: true }).fill(inches);
       expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-      for (const target of await dialog.locator('button, label').all()) {
+      for (const target of await dialog.locator('button, input:not([type=radio]), label:has(input[type=radio])').all()) {
         expect(await target.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
       }
-      await dialog.getByRole('button', { name: 'Stage measurement' }).click();
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(trigger).toBeFocused();
       await expect(trigger).toContainText('unsaved');
     }
@@ -81,27 +77,19 @@ test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% 
     await expect(page.getByRole('heading', { name: 'Hole 2', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'KP Competition', exact: true }).click();
     await measure('Fictional golfer 1');
-    await measure('Fictional golfer 2');
-    await page.getByRole('button', { name: 'KP for Fictional golfer 3', exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'No measurement', exact: true }).click();
     await expect(entryGroup.getByRole('button', { name: 'Save KP entries', exact: true })).toBeEnabled();
     await expect(page.getByRole('combobox', { name: 'KP hole', exact: true })).toBeDisabled();
-    const measuredLabel = entryGroup.getByRole('button', { name: 'KP for Fictional golfer 1', exact: true }).locator('.kp-entry-value');
+    await expect(page.getByRole('combobox', { name: 'KP group', exact: true })).toBeDisabled();
+    const measuredLabel = groupKp.locator('.kp-entry-value');
     expect(await measuredLabel.evaluate((element) => element.getBoundingClientRect().height <= Number.parseFloat(getComputedStyle(element).lineHeight) + 1)).toBe(true);
-    for (const [name, word] of [['Fictional golfer 3', 'measurement'], ['Fictional golfer 4', 'entered']] as const) {
-      const label = entryGroup.getByRole('button', { name: `KP for ${name}`, exact: true }).locator('.kp-entry-value');
-      expect(await label.evaluate((element, word) => {
-        const text = element.firstChild;
-        if (!(text instanceof Text)) throw new Error('Missing unknown measurement label');
-        const start = text.data.indexOf(word);
-        if (start < 0) throw new Error('Missing measurement status word');
-        const range = document.createRange();
-        range.setStart(text, start); range.setEnd(text, start + word.length);
-        return range.getClientRects().length;
-      }, word)).toBe(1);
-    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await entryGroup.screenshot({ path: testInfo.outputPath('kp-entry-open-roster.png') });
+    await entryGroup.screenshot({ path: testInfo.outputPath('kp-entry-open-group.png') });
+    await page.getByRole('button', { name: 'Save KP entries' }).click();
+    await expect(entryGroup.getByRole('button', { name: 'Save KP entries', exact: true })).toHaveCount(0);
+    // Changing group returns to that group's starting hole.
+    await page.getByRole('combobox', { name: 'KP group', exact: true }).selectOption('2');
+    await page.getByRole('combobox', { name: 'KP hole', exact: true }).selectOption('2');
+    await measure('Fictional golfer 2');
     await page.getByRole('button', { name: 'Save KP entries' }).click();
     await expect(entryGroup.getByRole('button', { name: 'Save KP entries', exact: true })).toHaveCount(0);
     const second = page.getByRole('article', { name: 'KP hole 2 results' });
@@ -119,7 +107,7 @@ test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% 
     await page.keyboard.press('Enter');
     await expect(expand).toContainText('View contenders');
     await page.getByRole('combobox', { name: 'KP hole', exact: true }).selectOption('3');
-    await measure('Fictional golfer 1');
+    await measure('Fictional golfer 2');
     await page.getByRole('button', { name: 'Save KP entries' }).click();
     await expect(page.getByRole('article', { name: 'KP hole 3 results' })).toContainText('1 ft 0 in');
     await page.getByRole('button', { name: 'Fictional purse' }).click();
@@ -144,23 +132,23 @@ test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% 
     await page.getByRole('button', { name: 'Close KP entries' }).click();
     await expect(page.getByRole('status').filter({ hasText: /^Entries closed$/ })).toBeVisible();
     await expect(entryGroup.getByRole('button')).toHaveCount(0);
+    await page.getByRole('combobox', { name: 'KP group', exact: true }).selectOption('1');
     await page.getByRole('combobox', { name: 'KP hole', exact: true }).selectOption('1');
-    await expect(entryGroup).toContainText('Hole-in-one · 0 ft 0 in');
+    await expect(entryGroup).toContainText('KP · Fictional golfer 1 · Hole-in-one · 0 ft 0 in');
     await page.getByRole('combobox', { name: 'KP hole', exact: true }).selectOption('2');
     for (const theme of ['light', 'dark']) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
       const colors = await entryGroup.evaluate((element) => {
-        const name = element.querySelector('tbody th');
+        const summary = element.querySelector('.kp-entry-readonly');
         const distance = element.querySelector('.kp-entry-value[data-measured]');
-        if (!name || !distance) throw new Error('Missing selected KP roster values');
-        return { background: getComputedStyle(element).backgroundColor, name: getComputedStyle(name).color, distance: getComputedStyle(distance).color };
+        if (!summary || !distance) throw new Error('Missing selected group KP values');
+        return { background: getComputedStyle(element).backgroundColor, name: getComputedStyle(summary).color, distance: getComputedStyle(distance).color };
       });
       expect(contrastRatio(colors.name, colors.background)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(colors.distance, colors.background)).toBeGreaterThanOrEqual(4.5);
       expect(await entryGroup.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     }
-    expect(await entryGroup.locator('caption').evaluate((element) => getComputedStyle(element).clipPath)).toBe('inset(50%)');
-    await entryGroup.screenshot({ path: testInfo.outputPath('kp-entry-closed-roster.png') });
+    await entryGroup.screenshot({ path: testInfo.outputPath('kp-entry-closed-group.png') });
     await expect(page.getByText(/Closest on-green ball on each|ordinary golf scoring remains open|Round pot:/)).toHaveCount(0);
     await expect(page.getByRole('article', { name: 'KP hole 1 results' })).toContainText('$33.34');
     await expect(page.getByRole('article', { name: 'KP hole 4 results' })).toContainText('No qualifying measurement');
@@ -205,18 +193,19 @@ test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% 
     await expect(page.getByText('Total pot: $100.00.', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Fictional round' }).click();
     await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'KP for Fictional golfer 1', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /^KP · / })).toBeDisabled();
     await page.getByRole('textbox', { name: 'Fictional golfer 1 score', exact: true }).fill('4');
     await page.getByRole('button', { name: 'Save & Next Hole' }).click();
     await expect(page.getByRole('heading', { name: 'Hole 2', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'KP Competition', exact: true }).click();
     await page.getByRole('button', { name: 'Reopen KP entries' }).click();
     await expect(page.getByText(/Entries open/)).toBeVisible();
-    await page.getByRole('button', { name: 'KP for Fictional golfer 1', exact: true }).click();
+    await page.getByRole('button', { name: /^KP · / }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Clear KP entry' }).click();
+    await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('button', { name: 'Save KP entries' }).click();
-    await expect(page.getByRole('button', { name: 'KP for Fictional golfer 1', exact: true })).toContainText('Not entered');
+    await expect(page.getByRole('button', { name: /^KP · / })).toHaveText('KP · Not entered');
     await page.getByRole('button', { name: 'Games', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Round games', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Fictional game', exact: true })).toBeVisible();

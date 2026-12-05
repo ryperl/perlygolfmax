@@ -21,7 +21,8 @@ import { savedGrossProgressLabel } from './saved-gross-progress';
 import { CourseHandicap } from './CourseHandicap';
 import { HoleStrokes } from './HoleStrokes';
 import type { HoleStrokeSummary } from './hole-strokes';
-import { KpEntryButton } from '../kp';
+import { KpGroupEntry } from '../kp';
+import type { KpSheetGolfer } from '../kp';
 import type { KpEntry } from '../../domain/kp';
 import type { ReactNode } from 'react';
 
@@ -238,9 +239,6 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
             </p>;
           })}
           <div className="entry-player-actions" onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>
-          {kpEligible && onKpEdit && <KpEntryButton name={row.displayName} disabled={disabled || kpClosed === true}
-            value={row.draft?.kp !== undefined ? row.draft.kp : row.saved.kp} draft={row.draft?.kp !== undefined}
-            onOpen={cancelMovement} onChange={(value) => { cancelMovement(); onKpEdit(row.playerId, value); }} />}
           {playerGameControls?.(row.playerId)}
           </div>
           {churchie?.kind === 'churchy' && churchie.version !== 3 && churchie.playerIds.includes(row.playerId) && gameEtag && onDotsEdit && <>
@@ -265,6 +263,11 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
           </div>}
         </article>;
       })}</div>
+      {kpEligible && onKpEdit && <div onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>
+        <KpGroupEntry holeNumber={hole.number} golfers={kpGolfers(rows, !disabled && kpClosed !== true)}
+          disabled={disabled || kpClosed === true} onOpen={cancelMovement}
+          onChange={(playerId, value) => { cancelMovement(); onKpEdit(playerId, value); }} />
+      </div>}
       {gameControls && <div onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>{gameControls}</div>}
       <div className="group-save-actions">
         <div className="group-save-primary-actions">
@@ -286,4 +289,14 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
       </div>
     </form>
   </section>;
+}
+
+/** The group's golfers for the KP sheet, showing each staged draft until a save acknowledges it. */
+function kpGolfers(rows: readonly GroupHoleEntryRow[], editable: boolean): readonly KpSheetGolfer[] {
+  return rows.slice(0, 4).map((row) => {
+    const draftKp = row.draft?.kp;
+    const unsaved = draftKp !== undefined;
+    const value = unsaved ? draftKp : row.saved.kp;
+    return { playerId: row.playerId, name: row.displayName, value, unsaved, editable };
+  });
 }
