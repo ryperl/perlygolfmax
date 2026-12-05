@@ -1223,12 +1223,18 @@ No round finalization, real-time polling or offline score storage is added.
 ### KP competition lifecycle and planned awards
 
 `PUT /api/events/<event-id>/rounds/<round-id>/kp` is JWT/event-owner-only,
-independent of global catalog authority. There is deliberately no public or
-tester manager route. It uses `scores-write` budgets, UUID idempotency,
-`If-Match`/`If-None-Match`, and conditional event/owner/configuration publication
-with immutable `kp-change:` receipts. The 12 KiB game transport and existing
-owner-bound staged protocol handle larger configurations; ordinary score writes
-remain 4 KiB and the Functions host ceiling remains 12288 bytes. No infrastructure
+independent of global catalog authority. There is deliberately no tester manager
+route. The one public write is
+`PUT /api/public/events/<event-id>/rounds/<round-id>/kp`, advertised by
+`kpPublicEntryToggle: true`: on an active event it only flips saved KP between
+open and closed with no decisions, and anything else is refused with
+`KP_OWNER_REQUIRED` before any write. Both routes use `scores-write` budgets,
+UUID idempotency, `If-Match`/`If-None-Match`, and conditional
+event/configuration publication with immutable `kp-change:` receipts; owner
+writes also check the owner grant revision, and public receipts record the
+public link instead of a person. The 12 KiB game transport and existing staged
+protocol handle larger configurations; ordinary score writes remain 4 KiB and
+the Functions host ceiling remains 12288 bytes. No infrastructure
 or environment flag is required. `kpEnabled: true` is the authoritative API
 capability; older API omission means unsupported.
 
