@@ -19,34 +19,50 @@ export interface ReplacedKp {
 export interface KpCleanup {
   readonly holeNumber: number;
   readonly winnerId: string;
+  /** The staged measurement; cleanup runs only once exactly this one is saved. */
+  readonly measurementId: string;
   /** KPs already found and staged for removal, kept so the warning can name them after a retry. */
   readonly replaced: readonly ReplacedKp[];
 }
 
+/** Unfinished cleanups by hole number, so saving another hole meanwhile keeps them. */
+export type KpCleanups = ReadonlyMap<number, KpCleanup>;
+
 /**
- * The golfer whose measured KP this save explicitly stages. Saved KPs that a stroke-only write
- * carries along never count, so editing strokes can't take the KP from someone else.
+ * The explicitly staged measured KP in this save. Saved KPs that a stroke-only write carries
+ * along never count, so editing strokes can't take the KP from someone else.
  */
-export function stagedKpWinner(writes: readonly GroupWrite[]): string | null {
-  const winner = writes.find((write) => write.draft.kp?.kind === 'measured');
-  return winner?.playerId ?? null;
+export function stagedKpWinner(writes: readonly GroupWrite[]): { readonly playerId: string; readonly measurementId: string } | null {
+  for (const write of writes) {
+    const kp = write.draft.kp;
+    if (kp?.kind === 'measured') return { playerId: write.playerId, measurementId: kp.measurementId };
+  }
+  return null;
 }
 
-/** Starts cleanup for a newly staged KP, or keeps an unfinished one for the same hole. */
-export function nextKpCleanup(previous: KpCleanup | null, holeNumber: number, writes: readonly GroupWrite[]): KpCleanup | null {
-  const winnerId = stagedKpWinner(writes);
-  const unfinished = previous && previous.holeNumber === holeNumber ? previous : null;
-  if (winnerId === null) return unfinished;
-  return { holeNumber, winnerId, replaced: unfinished ? unfinished.replaced : [] };
+/**
+ * Starts cleanup for a newly staged KP, or keeps an unfinished one for the same hole.
+ * Replacements found for an earlier winner are kept only while the winner is the same golfer.
+ */
+export function nextKpCleanup(previous: KpCleanup | undefined, holeNumber: number, writes: readonly GroupWrite[]): KpCleanup | null {
+  const staged = stagedKpWinner(writes);
+  if (staged === null) return previous ?? null;
+  const replaced = previous && previous.winnerId === staged.playerId ? previous.replaced : [];
+  return { holeNumber, winnerId: staged.playerId, measurementId: staged.measurementId, replaced };
+}
+
+/** Whether the scorer's chosen measurement is the one now saved for the winner. */
+export function winnerSaved(round: RoundScores, cleanup: KpCleanup): boolean {
+  const kp = savedHole(cardFor(round, cleanup.winnerId), cleanup.holeNumber).kp;
+  return kp?.kind === 'measured' && kp.measurementId === cleanup.measurementId;
 }
 
 /**
  * Each group keeps one KP per hole, and the last save wins. Returns the other measured KPs still
- * saved in the group, or nothing when the winner's own measured KP is not saved (yet).
+ * saved in the group, or nothing unless the scorer's own measurement is the one saved.
  */
 export function replacedGroupKps(round: RoundScores, playerIds: readonly string[], cleanup: KpCleanup): readonly ReplacedKp[] {
-  const winnerKp = savedHole(cardFor(round, cleanup.winnerId), cleanup.holeNumber).kp;
-  if (winnerKp?.kind !== 'measured') return [];
+  if (!winnerSaved(round, cleanup)) return [];
   const replaced: ReplacedKp[] = [];
   for (const playerId of playerIds) {
     if (playerId === cleanup.winnerId) continue;

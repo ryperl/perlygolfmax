@@ -173,4 +173,34 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     expect(store.read().cards[1]?.holes[0]?.score.kp).toMatchObject({ inches: 96 });
     expect(screen.queryByText(/Your later save replaced it/)).toBeNull();
   });
+  it('finishes the KP cleanup on retry even after another hole is saved in between', async () => {
+    const round = fictionalKpRound();
+    const store = memoryScores(round);
+    const [first, second, , fourth] = round.cards;
+    if (!first || !second || !fourth) throw new Error('Missing fixture');
+    render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+    await stageFeet(user, first.displayName, '6');
+    await user.type(screen.getByRole('textbox', { name: `${fourth.displayName} score` }), '4');
+    await saveOtherScorersKp(store, second.playerId, second.etag, 96);
+    // The KP write succeeds, then the fourth golfer's stroke write fails.
+    const normal = vi.mocked(store.client.save).getMockImplementation();
+    if (!normal) throw new Error('Missing fixture saver');
+    vi.mocked(store.client.save).mockImplementationOnce((...args) => normal(...args)).mockImplementationOnce(
+      () => Promise.reject(new Error('Fictional network failure')));
+    await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
+    expect(await screen.findByText(/remaining not confirmed/)).toBeVisible();
+    // Save a score on hole 2 before coming back to retry hole 1.
+    await user.click(screen.getByRole('button', { name: 'Next hole' }));
+    await user.type(screen.getByRole('textbox', { name: `${second.displayName} score` }), '5');
+    await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
+    expect(await screen.findByRole('heading', { name: 'Hole 3' })).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Jump to hole'), { target: { value: '1' } });
+    await user.click(await screen.findByRole('button', { name: 'Save & Next Hole' }));
+    expect(await screen.findByText(/Your later save replaced it/)).toHaveTextContent(`${second.displayName} (8 ft 0 in)`);
+    expect(store.read().cards[1]?.holes[0]?.score.kp ?? null).toBeNull();
+    expect(store.read().cards[0]?.holes[0]?.score.kp).toMatchObject({ inches: 72 });
+  });
 });

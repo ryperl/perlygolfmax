@@ -30,19 +30,31 @@ function ids(round: RoundScores): readonly [string, string, readonly string[]] {
   return [first.playerId, second.playerId, round.groups[0]?.playerIds ?? []];
 }
 
+const measurementId = '40000000-0000-4000-8000-000000000001';
+
+function cleanup(winnerId: string, replaced: KpCleanup['replaced'] = []): KpCleanup {
+  return { holeNumber: 1, winnerId, measurementId, replaced };
+}
+
 describe('choosing the KP winner', () => {
   it('uses only an explicitly staged measured KP, never a saved KP carried by a stroke-only write', () => {
     const carried = write('p1', { kind: 'strokes', strokes: 4, kp: measured(100) });
     expect(stagedKpWinner([carried])).toBeNull();
-    expect(stagedKpWinner([carried, write('p2', { kind: 'unplayed', kp: measured(90) }, measured(90))])).toBe('p2');
+    expect(stagedKpWinner([carried, write('p2', { kind: 'unplayed', kp: measured(90) }, measured(90))]))
+      .toEqual({ playerId: 'p2', measurementId });
     expect(stagedKpWinner([write('p3', { kind: 'unplayed' }, null)])).toBeNull();
   });
-  it('starts cleanup for a staged KP and keeps unfinished cleanup on the same hole for a retry', () => {
-    const pending: KpCleanup = { holeNumber: 1, winnerId: 'p1', replaced: [{ playerId: 'p2', displayName: 'Fictional 2', label: '8 ft 0 in' }] };
-    expect(nextKpCleanup(null, 1, [write('p1', { kind: 'unplayed', kp: measured(60) }, measured(60))]))
-      .toEqual({ holeNumber: 1, winnerId: 'p1', replaced: [] });
+  it('starts cleanup for a staged KP and keeps unfinished cleanup when nothing new is staged', () => {
+    const pending = cleanup('p1', [{ playerId: 'p2', displayName: 'Fictional 2', label: '8 ft 0 in' }]);
+    expect(nextKpCleanup(undefined, 1, [write('p1', { kind: 'unplayed', kp: measured(60) }, measured(60))])).toEqual(cleanup('p1'));
     expect(nextKpCleanup(pending, 1, [write('p2', { kind: 'unplayed' }, null)])).toBe(pending);
-    expect(nextKpCleanup(pending, 2, [write('p2', { kind: 'strokes', strokes: 3 })])).toBeNull();
+    expect(nextKpCleanup(undefined, 2, [write('p2', { kind: 'strokes', strokes: 3 })])).toBeNull();
+  });
+  it('keeps remembered replacements for the same winner but resets them when the winner changes', () => {
+    const pending = cleanup('p1', [{ playerId: 'p2', displayName: 'Fictional 2', label: '8 ft 0 in' }]);
+    expect(nextKpCleanup(pending, 1, [write('p1', { kind: 'unplayed', kp: measured(50) }, measured(50))])?.replaced)
+      .toEqual(pending.replaced);
+    expect(nextKpCleanup(pending, 1, [write('p2', { kind: 'unplayed', kp: measured(40) }, measured(40))])?.replaced).toEqual([]);
   });
 });
 
@@ -51,7 +63,7 @@ describe('last KP save wins within a group', () => {
     const round = roundWithHoleOne([{ kind: 'unplayed', kp: measured(100) }, { kind: 'strokes', strokes: 3, kp: measured(80) }]);
     const [first, second, playerIds] = ids(round);
     const secondName = round.cards[1]?.displayName ?? '';
-    const replaced = replacedGroupKps(round, playerIds, { holeNumber: 1, winnerId: first, replaced: [] });
+    const replaced = replacedGroupKps(round, playerIds, cleanup(first));
     expect(replaced).toEqual([{ playerId: second, displayName: secondName, label: '6 ft 8 in' }]);
     expect(replacedKpMessage(replaced, 1)).toBe(
       `Another scorer also saved a KP for this group on hole 1: ${secondName} (6 ft 8 in). Your later save replaced it.`);
@@ -59,17 +71,22 @@ describe('last KP save wins within a group', () => {
   it('replaces nothing until the winner\'s own measured KP is saved', () => {
     const round = roundWithHoleOne([undefined, { kind: 'unplayed', kp: measured(80) }]);
     const [first, , playerIds] = ids(round);
-    expect(replacedGroupKps(round, playerIds, { holeNumber: 1, winnerId: first, replaced: [] })).toEqual([]);
+    expect(replacedGroupKps(round, playerIds, cleanup(first))).toEqual([]);
+  });
+  it('replaces nothing when the winner\'s saved KP is not the measurement this scorer staged', () => {
+    const older = { ...measured(100), measurementId: '40000000-0000-4000-8000-000000000099' };
+    const round = roundWithHoleOne([{ kind: 'unplayed', kp: older }, { kind: 'unplayed', kp: measured(80) }]);
+    const [first, , playerIds] = ids(round);
+    expect(replacedGroupKps(round, playerIds, cleanup(first))).toEqual([]);
   });
   it('ignores an older No measurement, which is not a competing KP', () => {
     const round = roundWithHoleOne([{ kind: 'unplayed', kp: measured(100) }, { kind: 'unplayed', kp: { kind: 'no-measurement' } }]);
     const [first, , playerIds] = ids(round);
-    expect(replacedGroupKps(round, playerIds, { holeNumber: 1, winnerId: first, replaced: [] })).toEqual([]);
+    expect(replacedGroupKps(round, playerIds, cleanup(first))).toEqual([]);
   });
   it('remembers each replaced golfer once across retries', () => {
     const entry = { playerId: 'p2', displayName: 'Fictional 2', label: '8 ft 0 in' };
-    const cleanup = withReplaced({ holeNumber: 1, winnerId: 'p1', replaced: [entry] }, [entry]);
-    expect(cleanup.replaced).toEqual([entry]);
+    expect(withReplaced(cleanup('p1', [entry]), [entry]).replaced).toEqual([entry]);
   });
   it('removes the replaced KP while keeping that golfer\'s saved strokes', () => {
     const round = roundWithHoleOne([undefined, { kind: 'strokes', strokes: 3, kp: measured(80) }]);
