@@ -42,6 +42,8 @@ test('shared starts and explicit SO remain accessible, compact and distinct from
       await expect(page.getByRole('article', { name: `Fictional golfer ${String(index + 1)} scorecard`, exact: true })
         .getByRole('heading')).toContainText(label);
     }
+    // Hole 10 has stroke index 10, so no golfer's SO of at most 8 gives a stroke there.
+    await expect(page.getByRole('img', { name: /on this hole$/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('button', { name: 'Edit Stableford', exact: true }).click();
     await editor.getByRole('combobox', { name: 'Net handicap rule', exact: true }).selectOption('full-course-v1');
@@ -50,6 +52,10 @@ test('shared starts and explicit SO remain accessible, compact and distinct from
     await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
     await expect(page.getByLabel('Strokes off the low player: 8', { exact: true })).toHaveCount(0);
+    // With 95% of full CH, only golfer 1 (CH 11) reaches stroke index 10.
+    await expect(page.getByRole('article', { name: 'Fictional golfer 1 scorecard', exact: true }).getByRole('heading')
+      .getByRole('img', { name: 'Receives 1 stroke on this hole', exact: true })).toHaveText('●');
+    await expect(page.getByRole('img', { name: /on this hole$/ })).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   } finally {
     await server.close();
