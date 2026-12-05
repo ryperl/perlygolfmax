@@ -1223,12 +1223,18 @@ No round finalization, real-time polling or offline score storage is added.
 ### KP competition lifecycle and planned awards
 
 `PUT /api/events/<event-id>/rounds/<round-id>/kp` is JWT/event-owner-only,
-independent of global catalog authority. There is deliberately no public or
-tester manager route. It uses `scores-write` budgets, UUID idempotency,
-`If-Match`/`If-None-Match`, and conditional event/owner/configuration publication
-with immutable `kp-change:` receipts. The 12 KiB game transport and existing
-owner-bound staged protocol handle larger configurations; ordinary score writes
-remain 4 KiB and the Functions host ceiling remains 12288 bytes. No infrastructure
+independent of global catalog authority. There is deliberately no tester manager
+route. The one public write is
+`PUT /api/public/events/<event-id>/rounds/<round-id>/kp`, advertised by
+`kpPublicEntryToggle: true`: on an active event it only flips saved KP between
+open and closed with no decisions, and anything else is refused with
+`KP_OWNER_REQUIRED` before any write. Both routes use `scores-write` budgets,
+UUID idempotency, `If-Match`/`If-None-Match`, and conditional
+event/configuration publication with immutable `kp-change:` receipts; owner
+writes also check the owner grant revision, and public receipts record the
+public link instead of a person. The 12 KiB game transport and existing staged
+protocol handle larger configurations; ordinary score writes remain 4 KiB and
+the Functions host ceiling remains 12288 bytes. No infrastructure
 or environment flag is required. `kpEnabled: true` is the authoritative API
 capability; older API omission means unsupported.
 
@@ -1258,7 +1264,10 @@ locks/captures ordinary setup inputs. Entry/closure races conflict on the shared
 event revision. Closure rejects changed KP authoritatively while allowing
 unchanged/preserved KP with ordinary score or Churchie edits.
 
-Only the organizer closes/reopens KP. Closure does not finalize ordinary golf.
+The organizer, or anyone with a public event link, closes and reopens KP.
+Public links may only flip the saved KP between open and closed; setup and tie
+decisions stay organizer-only. A public receipt records the public link, not a
+person. Closure does not finalize ordinary golf.
 Only closed KP can fully allocate its purse source. Its single canonical amount
 is the KP pool in the existing event purse plan; no amount is copied into KP
 configuration. The editor offers an unsaved 100.00 default in the plan currency,

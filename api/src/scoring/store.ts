@@ -36,7 +36,7 @@ import { configuredGameRounds, gameChangeKey, gameConfigurationContent, gameConf
 import type { EventLeaderboardView } from '../../../src/domain/event-leaderboard.js';
 import { calculateEventStandings } from '../../../src/domain/event-leaderboard.js';
 import { privateContent, stagePrivateContent } from '../private-values.js';
-import { receivePrivateWrite } from '../private-transport.js';
+import { isReservedPrivateUpload, isStagedPrivateWrite, receivePrivateWrite } from '../private-transport.js';
 import { assertEventAccessUnchanged, readEventAccess } from '../event-access.js';
 import type { EventAccess } from '../event-access.js';
 import { publishedCourseHandicaps, publishedPlayingHandicaps } from '../../../src/domain/playing-handicaps.js';
@@ -44,7 +44,7 @@ import { activeTesterLink, testerLinkKey } from '../test-access/authority.js';
 import { churchieSpecialsMatchGame, countedChurchieSpecials, keepsUncountedChurchieClaims, sameChurchieSpecials, churchyV3Records,
   churchyV3RecordsMatchGame } from '../../../src/domain/churchie.js';
 import type { KpSelection, KpWriteResult } from '../../../src/domain/kp.js';
-import { calculateKp, calculateKpPayout, canReplaceStaleKp, kpContext, sameKpEntry } from '../../../src/domain/kp.js';
+import { calculateKp, calculateKpPayout, canReplaceStaleKp, isKpEntriesToggle, kpContext, sameKpEntry } from '../../../src/domain/kp.js';
 import { isKpSelection } from '../../../src/contracts/kp.js';
 import { configuredKpRounds, readKpPot } from './kp.js';
 import { GameDeclarationConflictError, dotsRecordsFor, gameAnchorPlayerId, nassauRecordsFor, sameDotsRecords, sameNassauRecords,
@@ -204,6 +204,16 @@ function requireExpectedSidesVersion(previous: RoundGameDefinition | undefined, 
   if (game.sidesVersion !== expected) throw new ApiError(400, 'INVALID_MATCH_SIDES_VERSION');
 }
 
+function isPublicKpActor(identity: AccountIdentity | PublicScoreIdentity): identity is PublicScoreIdentity {
+  return 'kind' in identity;
+}
+
+/** KP receipts record who changed KP: the organizer account, or the public event link that has no identity. */
+function kpActor(identity: AccountIdentity | PublicScoreIdentity) {
+  if (isPublicKpActor(identity)) return { kind: 'public-score' as const, eventId: identity.eventId };
+  return { tenantId: identity.tenantId, objectId: identity.objectId };
+}
+
 export class TableScoreStore {
   constructor(private readonly table: TableClient, private readonly workspace: TableWorkspaceStore,
     private readonly churchieEnabled: () => boolean = () => true) {}
@@ -222,9 +232,9 @@ private async kpProjection(eventId: string, roundId: string, configured: unknown
   return row ? { kp: { ...decode(await privateContent(this.table, eventId, `round-kp:${roundId}`, row.content), isKpSelection), etag: revision(row) } } : {};
 }
 
-async receiveKp(identity: AccountIdentity, eventId: string, roundId: string, body: unknown, expected: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchieNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true) {
+async receiveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, roundId: string, body: unknown, expected: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchieNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true) {
   await this.requireCalculationWriter(identity, eventId, roundId, gameCalculations);
-  const state = await this.snapshot(identity, eventId, roundId, true);
+  const state = await this.snapshot(identity, eventId, roundId, !isPublicKpActor(identity));
   requireWolfOrders(state.games?.games ?? [], wolfOrders);
   requireWolfOrdersInValue(body, wolfOrders);
   requireDotsRulesV3(state.games?.games ?? [], dotsRulesV3);
@@ -240,15 +250,41 @@ async receiveKp(identity: AccountIdentity, eventId: string, roundId: string, bod
   requireSweepRules(state.games?.games ?? [], sweepRules);
   requireGameHandicapRules(state.games?.games ?? [], gameHandicaps);
   await this.requireDotsCalls(eventId, state, dotsCalls);
+  if (isPublicKpActor(identity)) {
+    await this.requirePublicKpToggleTarget(identity, eventId, roundId, state.event.kpRoundIds, expected, requestId, body);
+  }
   return receivePrivateWrite(this.table, identity, eventId, `round-kp:${roundId}`, expected, requestId, body);
 }
 
-async saveKp(identity: AccountIdentity, eventId: string, roundId: string, selection: KpSelection,
+/**
+ * A public link may only close or reopen KP that is already set up, so it never stages parts for setup it cannot
+ * save. New parts must also target the current saved KP, the same precondition saveKp checks. A retry after a
+ * committed change cannot meet that check, because its own change moved the revision, so it may pass only with the
+ * exact upload already reserved for this round, actor, precondition and request: that stores nothing new, and
+ * saveKp's replay then verifies the receipt. A plain retry body stores nothing and goes straight to that replay.
+ */
+private async requirePublicKpToggleTarget(identity: PublicScoreIdentity, eventId: string, roundId: string,
+  configured: unknown, expected: string | null, requestId: string, body: unknown) {
+  const committed = await optionalRow(this.table, eventId, `kp-change:${requestId}`);
+  if (committed && await this.isPublicKpReplay(identity, eventId, roundId, expected, requestId, body)) return;
+  const saved = await this.kpProjection(eventId, roundId, configured);
+  if (!saved.kp || expected === null) throw new ApiError(403, 'KP_OWNER_REQUIRED');
+  if (saved.kp.etag !== expected) throw new ApiError(409, 'KP_CHANGED');
+}
+
+private async isPublicKpReplay(identity: PublicScoreIdentity, eventId: string, roundId: string, expected: string | null,
+  requestId: string, body: unknown): Promise<boolean> {
+  if (!isStagedPrivateWrite(body)) return true;
+  return isReservedPrivateUpload(this.table, identity, eventId, `round-kp:${roundId}`, expected, requestId, body);
+}
+
+async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, roundId: string, selection: KpSelection,
   expectedEtag: string | null, requestId: string, stringRules = true, dotsCalls = true, categorySweeps = true, churchieNames = true, sweepRules = true, gameHandicaps = true, gameCalculations = true, wolfOrders = true, dotsHighLow = true, dotsRulesV3 = true): Promise<KpWriteResult> {
   await this.requireCalculationWriter(identity, eventId, roundId, gameCalculations);
   if (!isUuid(requestId) || !isKpSelection(selection)
     || expectedEtag !== null && !isEventRevision(expectedEtag)) throw new ApiError(400, 'INVALID_KP_SETUP');
-  const state = await this.snapshot(identity, eventId, roundId, true);
+  const publicActor = isPublicKpActor(identity);
+  const state = await this.snapshot(identity, eventId, roundId, !publicActor);
   requireWolfOrders(state.games?.games ?? [], wolfOrders);
   requireDotsRulesV3(state.games?.games ?? [], dotsRulesV3);
   requireGameSupport(state.games?.games ?? []);
@@ -260,10 +296,11 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   requireSweepRules(state.games?.games ?? [], sweepRules);
   requireGameHandicapRules(state.games?.games ?? [], gameHandicaps);
   await this.requireDotsCalls(eventId, state, dotsCalls);
-  const grant = this.writer(state);
+  // A public link has no scoring grant row; the event revision below still guards the write.
+  const grant = publicActor ? null : this.writer(state);
   if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
   const receiptKey = `kp-change:${requestId}`;
-  const actor = { tenantId: identity.tenantId, objectId: identity.objectId };
+  const actor = kpActor(identity);
   const request = canonical({ roundId, selection, expectedEtag, actor });
   const replay = async () => {
     const receipt = await optionalRow(this.table, eventId, receiptKey);
@@ -279,6 +316,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
   if (Boolean(row) !== configuredRounds.includes(roundId)) throw new ApiError(503, 'INVALID_STORED_KP');
   const before = row ? decode(await privateContent(this.table, eventId, `round-kp:${roundId}`, row.content), isKpSelection) : null;
   if ((row ? revision(row) : null) !== expectedEtag) throw new ApiError(409, 'KP_CHANGED');
+  if (publicActor && !isKpEntriesToggle(before, selection)) throw new ApiError(403, 'KP_OWNER_REQUIRED');
   if (!state.round.teeProfile.holes.some((hole) => hole.par === 3)
     || selection.context !== roundKpContext(state.round)) {
     throw new ApiError(409, 'KP_CONTEXT_CHANGED');
@@ -312,7 +350,10 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
     await this.table.submitTransaction([
       ['update', { partitionKey: eventId, rowKey: 'event', kpUpdatedAt: recordedAt,
         kpRoundIds: canonical(configuredRounds.includes(roundId) ? configuredRounds : [...configuredRounds, roundId]) }, 'Merge', { etag: state.summary.etag }],
-      ['update', { partitionKey: eventId, rowKey: `member:${identity.objectId}`, ...actor, role: 'owner' }, 'Merge', { etag: grant.etag }],
+      ...(grant && !isPublicKpActor(identity) ? [[
+        'update', { partitionKey: eventId, rowKey: `member:${identity.objectId}`, ...actor, role: 'owner' },
+        'Merge', { etag: grant.etag },
+      ] satisfies TransactionAction] : []),
       row ? ['update', entity, 'Replace', { etag: revision(row) }] : ['create', entity],
       ['create', { partitionKey: eventId, rowKey: receiptKey, content: receiptContent }],
     ]);
@@ -561,6 +602,7 @@ async saveKp(identity: AccountIdentity, eventId: string, roundId: string, select
       ...(access.event.quickRound === true ? { quickRound: true as const } : {}),
       kpEnabled: true,
       kpStaleReplacement: true,
+      kpPublicEntryToggle: true,
       kpCaptureIdentity: kpCaptureIdentity(capturedRound),
       ...(access.testerLink && kpProjection.kp ? { kp: { ...kpProjection.kp, decisions: [] } } : kpProjection),
       ...(kpPot ? { kpPot } : {}),

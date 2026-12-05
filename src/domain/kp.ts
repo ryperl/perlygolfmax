@@ -81,6 +81,18 @@ export function canReplaceStaleKp(kp: Pick<KpSelection, 'decisions'>, cards: rea
   return !hasKpEntry;
 }
 
+/**
+ * The only KP change a public event link may make: close or reopen the saved KP for the same course and roster.
+ * Setting up KP and settling distance ties stay organizer-only, because ties decide money. Reopening clears saved
+ * tie decisions, exactly as the organizer's reopen does, since entries may change before the next closure.
+ */
+export function isKpEntriesToggle(before: KpSelection | null, selection: KpSelection): boolean {
+  if (before === null) return false;
+  if (selection.context !== before.context) return false;
+  if (selection.status === before.status) return false;
+  return selection.decisions.length === 0;
+}
+
 export function calculateKp(round: Pick<RoundScores, 'layout' | 'cards' | 'kp' | 'kpCaptureIdentity'>): KpResults {
   const config = round.kp;
   const eligible = round.layout.filter((hole) => hole.par === 3);

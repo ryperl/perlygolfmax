@@ -27,7 +27,7 @@ import { churchieSpecialsMatchGame, countedChurchieSpecials } from '../../domain
 import type { ChurchieCountTexts } from '../churchie';
 import { savedGrossProgress } from './saved-gross-progress';
 import type { KpEntry, KpSelection } from '../../domain/kp';
-import { calculateKp } from '../../domain/kp';
+import { calculateKp, isKpEntriesToggle } from '../../domain/kp';
 import { holeStrokeGames, holeStrokeSummary } from './hole-strokes';
 import { KpPanel } from '../kp';
 import { parseScoreEntry, scoreEntryText } from '../../contracts/scoring';
@@ -57,6 +57,32 @@ function patchedGameKind(patch: Pick<HoleDraft, 'nassau' | 'wolf' | 'dots' | 'si
   if (patch.dots !== undefined) return 'dots';
   if (patch.sixes !== undefined) return 'sixes';
   return 'wolf';
+}
+
+/**
+ * The organizer manages KP. A public event link may only close or reopen the saved KP, and only when the API
+ * advertises it; setup and tie decisions stay organizer-only.
+ */
+function canSendKpSelection(round: RoundScores, selection: KpSelection): boolean {
+  if (round.eventStatus !== 'active') return false;
+  const role = round.permissions?.role;
+  if (role === 'owner') return true;
+  if (role !== 'public' || round.kpPublicEntryToggle !== true) return false;
+  const saved = round.kp ?? null;
+  if (isKpEntriesToggle(saved, selection)) return true;
+  return isAppliedKpStatus(saved, selection);
+}
+
+/**
+ * A public retry after a lost response: refreshing already shows the requested status, so the retry is no longer
+ * a toggle from the current round. Sending it lets the server replay its receipt; the server still checks the
+ * change against the KP revision the request was made from.
+ */
+function isAppliedKpStatus(saved: KpSelection | null, selection: KpSelection): boolean {
+  if (saved === null) return false;
+  if (selection.context !== saved.context) return false;
+  if (selection.status !== saved.status) return false;
+  return selection.decisions.length === 0;
 }
 
 export function OwnerScoresView(props: OwnerScoresViewProps) {
@@ -219,7 +245,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     const result = await run(async (signal) => {
       if (!client.saveKp) throw new Error('KP management unavailable.');
       const current = currentRound();
-      if (!current || current.permissions?.role !== 'owner' || current.eventStatus !== 'active') throw new Error('KP organizer permission required.');
+      if (!current || !canSendKpSelection(current, selection)) throw new Error('KP organizer permission required.');
       const value = await client.saveKp(eventId, roundId, selection, etag, requestId, signal);
       signal.throwIfAborted();
       accept(value);

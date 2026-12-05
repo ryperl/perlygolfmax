@@ -64,7 +64,9 @@ paths:
 - Stage measured, cleared and "No measurement" entries in the existing
   conditional score write. Keep KP through raw-only saves and acknowledge before
   advancing. Never persist KP drafts in the browser.
-- Only the owner closes or reopens KP; that does not finalize ordinary golf.
+- The owner closes or reopens KP, and so may a public event link when the API
+  advertises `kpPublicEntryToggle`. Public links never set up KP or record tie
+  decisions. Closing does not finalize ordinary golf.
   Closed KP refuses changed entries but keeps raw scoring open.
 - A tie choice binds to the exact measured contenders, single-use identities and
   hole amounts: one tied winner, or split among all with extra-cent recipients

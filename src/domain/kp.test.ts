@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calculateKp, calculateKpPayout, canReplaceStaleKp, kpContext, kpDistance, sameKpEntry } from './kp';
-import type { KpDecision, KpEntry } from './kp';
+import { calculateKp, calculateKpPayout, canReplaceStaleKp, isKpEntriesToggle, kpContext, kpDistance, sameKpEntry } from './kp';
+import type { KpDecision, KpEntry, KpSelection } from './kp';
 import type { RoundScores } from './scoring';
 
 const ids = ['10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002'];
@@ -106,5 +106,35 @@ describe('setting up a stale KP again', () => {
     const decision: KpDecision = { holeNumber: 1, proof: 'fictional', kind: 'winner', playerIds: [ids[0] ?? ''],
       holeAmountMinor: 2500, extraCentPlayerIds: [] };
     expect(canReplaceStaleKp({ decisions: [decision] }, cardsWithKp(undefined))).toBe(false);
+  });
+});
+
+describe('public KP entries toggle', () => {
+  const saved = kpFixture('open').kp;
+  const selection = (change: Partial<KpSelection>): KpSelection => ({
+    version: 1, context: saved.context, status: 'closed', decisions: [], ...change,
+  });
+  const tie: KpDecision = { holeNumber: 1, proof: 'fictional', kind: 'winner', playerIds: [ids[0] ?? ''],
+    holeAmountMinor: 2500, extraCentPlayerIds: [] };
+
+  it('allows closing and reopening the saved KP', () => {
+    expect(isKpEntriesToggle(saved, selection({ status: 'closed' }))).toBe(true);
+    expect(isKpEntriesToggle({ ...saved, status: 'closed' }, selection({ status: 'open' }))).toBe(true);
+  });
+  it('allows a reopen that clears organizer tie decisions, as the organizer reopen does', () => {
+    expect(isKpEntriesToggle({ ...saved, status: 'closed', decisions: [tie] }, selection({ status: 'open' }))).toBe(true);
+  });
+  it('refuses setting up KP, which has no saved selection', () => {
+    expect(isKpEntriesToggle(null, selection({ status: 'open' }))).toBe(false);
+  });
+  it('refuses a status that does not change', () => {
+    expect(isKpEntriesToggle(saved, selection({ status: 'open' }))).toBe(false);
+  });
+  it('refuses a different course or roster context', () => {
+    expect(isKpEntriesToggle(saved, selection({ context: kpContext([], ids) }))).toBe(false);
+  });
+  it('refuses recording tie decisions', () => {
+    expect(isKpEntriesToggle({ ...saved, status: 'closed' }, selection({ status: 'open', decisions: [tie] }))).toBe(false);
+    expect(isKpEntriesToggle(saved, selection({ status: 'closed', decisions: [tie] }))).toBe(false);
   });
 });

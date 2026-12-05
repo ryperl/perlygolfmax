@@ -17,6 +17,7 @@ import { playerWinningsBreakdown } from '../../../src/domain/winnings-breakdown.
 import { compactSkinsDetails, compactSkinsSummary } from '../../../src/contracts/compact-event-skins.js';
 import type { TableQuickRoundStore } from '../quick-round/store.js';
 import { maximumGameConfigurationBytes } from '../../../src/domain/games.js';
+import { isKpSelection } from '../../../src/contracts/kp.js';
 import { isRoundGameDefinitions } from '../../../src/contracts/games.js';
 import { leanRoundScores, leanScoreWriteResult } from '../../../src/contracts/lean-round-scores.js';
 import { murphyTransport, supportsMurphyTargets, supportsPareeTargets, supportsStringRules, supportsDotsCalls, supportsCategorySweeps, supportsChurchieNames, supportsSweepRules, supportsDotCoexistence } from '../scoring/murphy-transport.js';
@@ -34,7 +35,7 @@ import { DotsHighLowClientUpdateRequired, requireDotsHighLowInValue } from '../.
 import { PullyMurphyClientUpdateRequired } from '../../../src/contracts/pully-murphy.js';
 import { supportsGameCalculations } from '../scoring/murphy-transport.js';
 
-export type PublicAction = 'events' | 'workspace' | 'scores' | 'score-hole' | 'score-game-hole' | 'event-leaderboard' | 'purse' | 'games';
+export type PublicAction = 'events' | 'workspace' | 'scores' | 'score-hole' | 'score-game-hole' | 'event-leaderboard' | 'purse' | 'games' | 'kp';
 export interface PublicApi {
   readonly quickRounds?: TableQuickRoundStore;
   readonly publicEvents: TablePublicEventStore;
@@ -71,6 +72,10 @@ function continuationToken(request: HttpRequest): string | undefined {
   return token;
 }
 
+function isPublicWrite(action: PublicAction): boolean {
+  return action === 'score-hole' || action === 'score-game-hole' || action === 'games' || action === 'kp';
+}
+
 export function createPublicHandler(resolveApi: () => PublicApi, action: PublicAction) {
   return async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
     const negotiated = supportsMurphyTargets(request);
@@ -90,7 +95,7 @@ export function createPublicHandler(resolveApi: () => PublicApi, action: PublicA
       const send = (value: unknown) => response(200, murphyTransport(value, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3));
       const read = (value: unknown) => privateReadResponse(request, murphyTransport(value, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3));
       const api = resolveApi();
-      if (request.method !== (action === 'score-hole' || action === 'score-game-hole' || action === 'games' ? 'PUT' : 'GET')) return response(405, { code: 'METHOD_NOT_ALLOWED' });
+      if (request.method !== (isPublicWrite(action) ? 'PUT' : 'GET')) return response(405, { code: 'METHOD_NOT_ALLOWED' });
       if (action === 'events') {
         const identity = { kind: 'public-browse' as const };
         await api.limiter.check(identity, 'events-read');
@@ -100,7 +105,7 @@ export function createPublicHandler(resolveApi: () => PublicApi, action: PublicA
       const eventId = request.params.id;
       const identity: PublicScoreIdentity = { kind: 'public-score', eventId };
       if (action === 'games') await api.limiter.check({ kind: 'public-browse' }, 'setup-write');
-      await api.limiter.check(identity, action === 'score-hole' || action === 'score-game-hole' || action === 'games' ? 'scores-write' : action === 'workspace' ? 'setup-read' : 'scores-read');
+      await api.limiter.check(identity, isPublicWrite(action) ? 'scores-write' : action === 'workspace' ? 'setup-read' : 'scores-read');
       if (action === 'workspace') return response(200, privateReadResponse(request, await api.workspace.get(identity, eventId)));
       const chargeRead = (units: number) => api.limiter.check(identity, 'scores-read', units);
       if (action === 'event-leaderboard') {
@@ -138,6 +143,20 @@ export function createPublicHandler(resolveApi: () => PublicApi, action: PublicA
         requireWolfOrdersInValue(round, wolfOrders);
         requireDotsHighLowInValue(round, dotsHighLow);
         return response(200, lean ? privateReadResponse(request, leanRoundScores(round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)) : read(round));
+      }
+      if (action === 'kp') {
+        // The store allows a public link only to close or reopen the saved KP.
+        const requestId = uuid(request.headers.get('Idempotency-Key'));
+        const expectedEtag = scoreRevision(request);
+        let body = await readJson(request, maximumGameConfigurationBytes);
+        if (isRecord(body) && (Object.hasOwn(body, 'privateUpload') || Object.hasOwn(body, 'privateCommit'))) {
+          const received = await api.scores.receiveKp(identity, eventId, roundId, body, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+          if (received.kind === 'part') return response(200, { privateStaged: { id: received.id, index: received.index } });
+          body = received.value;
+        }
+        if (!isKpSelection(body)) throw new ApiError(400, 'INVALID_KP_SETUP');
+        const result = await api.scores.saveKp(identity, eventId, roundId, body, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+        return lean ? response(200, { ...result, round: leanRoundScores(result.round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3) }) : send(result);
       }
       if (action === 'games') {
         const requestId = uuid(request.headers.get('Idempotency-Key'));

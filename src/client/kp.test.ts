@@ -6,6 +6,7 @@ import { kpContext } from '../domain/kp';
 import { isRecord } from '../contracts/events';
 import { maximumGameConfigurationBytes } from '../domain/games';
 import { leanRoundScores } from '../contracts/lean-round-scores';
+import { createPublicServices } from './public-events';
 
 describe('typed KP organizer transport', () => {
   it('accepts KP preserved on legacy raw writes but refuses a changed explicit-clear acknowledgement', async () => {
@@ -57,5 +58,46 @@ describe('typed KP organizer transport', () => {
     expect(init).toMatchObject({ method: 'PUT', cache: 'no-store', credentials: 'omit', body: JSON.stringify(selection) });
     send.mockResolvedValueOnce(new Response(JSON.stringify({ round, selection, expectedEtag: null, requestId: fictionalId(992) })));
     await expect(client.saveKp(round.eventId, round.roundId, selection, null, requestId, signal)).rejects.toThrow('uncertain');
+  });
+});
+
+describe('public KP entries toggle transport', () => {
+  const context = kpContext(fictionalRoundScores.layout, fictionalRoundScores.cards.map((card) => card.playerId));
+  const closing = { version: 1 as const, context, status: 'closed' as const, decisions: [] };
+  const requestId = fictionalId(993);
+  const savedEtag = `W/"datetime'2026-01-01T00%3A00%3A00Z'"`;
+  /** A saved KP acknowledgement as the server returns it to the given viewer role. */
+  function acknowledgement(role: 'public' | 'owner', status: 'open' | 'closed') {
+    const round = { ...fictionalRoundScores, kpEnabled: true, kp: { ...closing, status, etag: 'kp-next' },
+      permissions: { ...fictionalRoundScores.permissions, role, canManageGames: role === 'owner' } };
+    return { round, selection: closing, expectedEtag: savedEtag, requestId };
+  }
+
+  it('sends an unsigned public KP change and accepts the public acknowledgement', async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(acknowledgement('public', 'closed'))));
+    const { scores } = createPublicServices('https://fictional.example.test/api', send);
+    if (!scores.saveKp) throw new Error('Missing public KP client');
+    const round = await scores.saveKp(fictionalRoundScores.eventId, fictionalRoundScores.roundId, closing, savedEtag,
+      requestId, new AbortController().signal);
+    expect(round.kp?.status).toBe('closed');
+    const [url, init] = send.mock.calls[0] ?? [];
+    expect(typeof url).toBe('string');
+    expect(url).toEqual(expect.stringContaining('/api/public/events/'));
+    expect(url).toEqual(expect.stringContaining('/kp?format=lean'));
+    expect(new Headers(init?.headers).get('Authorization')).toBeNull();
+    expect(new Headers(init?.headers).get('If-Match')).toBe(savedEtag);
+  });
+  it('accepts a replayed close whose round was reopened by someone else before the retry', async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(acknowledgement('public', 'open'))));
+    const { scores } = createPublicServices('https://fictional.example.test/api', send);
+    const round = await scores.saveKp?.(fictionalRoundScores.eventId, fictionalRoundScores.roundId, closing, savedEtag,
+      requestId, new AbortController().signal);
+    expect(round?.kp?.status).toBe('open');
+  });
+  it('treats an organizer acknowledgement on the public link as uncertain', async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(acknowledgement('owner', 'closed'))));
+    const { scores } = createPublicServices('https://fictional.example.test/api', send);
+    await expect(scores.saveKp?.(fictionalRoundScores.eventId, fictionalRoundScores.roundId, closing, savedEtag,
+      requestId, new AbortController().signal)).rejects.toThrow('uncertain');
   });
 });
