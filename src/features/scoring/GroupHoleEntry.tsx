@@ -21,7 +21,7 @@ import { savedGrossProgressLabel } from './saved-gross-progress';
 import { CourseHandicap } from './CourseHandicap';
 import { HoleStrokes } from './HoleStrokes';
 import type { HoleStrokeSummary } from './hole-strokes';
-import { KpGroupEntry } from '../kp';
+import { KpClosedNotice, KpGroupEntry } from '../kp';
 import type { KpSheetGolfer } from '../kp';
 import type { KpEntry } from '../../domain/kp';
 import type { ReactNode } from 'react';
@@ -50,6 +50,8 @@ export interface GroupHoleEntryProps {
   readonly playerGameControls?: (playerId: string) => ReactNode;
   readonly kpEligible?: boolean;
   readonly kpClosed?: boolean;
+  /** Whether this viewer may reopen closed KP entries, to say where to do it. */
+  readonly kpReopenable?: boolean;
   readonly onKpEdit?: (playerId: string, value: KpEntry | null) => void;
   readonly churchie?: RoundGameDefinition | undefined;
   readonly gameEtag?: string | null;
@@ -77,7 +79,7 @@ export interface GroupHoleEntryProps {
 
 export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, readOnly, unsavedCount, focusHole, feedbackState,
   onGroupChange, onHoleChange, onEdit, onReview, onDiscard, onDiscardAll, onSave, onRefresh, churchie, gameEtag, onDotsEdit,
-  kpEligible, kpClosed, onKpEdit, gameControls, playerGameControls, beforeScores, churchieV2Supported = false }: GroupHoleEntryProps) {
+  kpEligible, kpClosed, kpReopenable = false, onKpEdit, gameControls, playerGameControls, beforeScores, churchieV2Supported = false }: GroupHoleEntryProps) {
   const previous = adjacentHole(layout, hole.number, -1);
   const next = adjacentHole(layout, hole.number, 1);
   const last = next?.number === groupStartingHole(groups.find((group) => group.number === groupNumber), layout);
@@ -267,6 +269,7 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
         <KpGroupEntry holeNumber={hole.number} golfers={kpGolfers(rows, !disabled && kpClosed !== true)}
           disabled={disabled || kpClosed === true} onOpen={cancelMovement}
           onChange={(playerId, value) => { cancelMovement(); onKpEdit(playerId, value); }} />
+        {kpClosed === true && <KpClosedNotice canReopen={kpReopenable} />}
       </div>}
       {gameControls && <div onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>{gameControls}</div>}
       <div className="group-save-actions">

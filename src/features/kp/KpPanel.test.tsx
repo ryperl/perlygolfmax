@@ -19,6 +19,22 @@ function staleKpRound(apiSupportsReplacement = true): RoundScores {
   if (!apiSupportsReplacement) return { ...source, layout };
   return { ...source, layout, kpStaleReplacement: true };
 }
+/** Taps "Close KP entries", then confirms in the inline confirmation. */
+function confirmClose() {
+  fireEvent.click(screen.getByRole('button', { name: 'Close KP entries' }));
+  confirmCloseFromOpenConfirmation();
+}
+/** Confirms closing once the inline confirmation is already showing. */
+function confirmCloseFromOpenConfirmation() {
+  const confirmation = within(screen.getByRole('group', { name: 'Close KP for every group?' }));
+  fireEvent.click(confirmation.getByRole('button', { name: 'Close KP for every group' }));
+}
+/** Saves strokes on every hole for every golfer, so no group has a par 3 left to play. */
+function everyHoleScored(round: RoundScores): RoundScores {
+  const cards = round.cards.map((card) => ({ ...card,
+    holes: card.holes.map((hole) => ({ ...hole, score: { kind: 'strokes' as const, strokes: 3 } })) }));
+  return { ...round, cards };
+}
 beforeAll(() => {
   Object.defineProperties(HTMLDialogElement.prototype, {
     showModal: { configurable: true, value(this: HTMLDialogElement) { this.setAttribute('open', ''); } },
@@ -116,7 +132,7 @@ describe('round KP review', () => {
     const round = fictionalKpRound();
     const manage = vi.fn().mockResolvedValue(undefined);
     const view = panel(round, manage);
-    fireEvent.click(screen.getByRole('button', { name: 'Close KP entries' }));
+    confirmClose();
     expect(manage).toHaveBeenCalledWith(expect.objectContaining({ status: 'closed', decisions: [] }), 'kp-current', expect.any(String));
     view.unmount();
     panel({ ...round, permissions: { role: 'public', writePlayerIds: round.cards.map((card) => card.playerId), canManageGames: false } });
@@ -131,7 +147,7 @@ describe('round KP review', () => {
     const open = { ...source, permissions, kpPublicEntryToggle: true as const };
     const manage = vi.fn().mockResolvedValue(undefined);
     const view = panel(open, manage);
-    fireEvent.click(screen.getByRole('button', { name: 'Close KP entries' }));
+    confirmClose();
     expect(manage).toHaveBeenCalledWith(expect.objectContaining({ status: 'closed', decisions: [] }), 'kp-current', expect.any(String));
     view.unmount();
     // Closed with a closest-distance tie on hole 1: reopening is offered, settling the tie is not.
@@ -201,5 +217,78 @@ describe('round KP review', () => {
     panel({ ...source, layout: source.layout.map((hole) => ({ ...hole, par: 4 })) });
     expect(screen.getByText(/No par 3 holes/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Configure KP Competition' })).toBeNull();
+  });
+});
+
+describe('closing KP entries during a round', () => {
+  it('asks before closing, with keeping KP open focused and the unscored par 3s named', () => {
+    const manage = vi.fn().mockResolvedValue(undefined);
+    panel(fictionalKpRound(), manage);
+    fireEvent.click(screen.getByRole('button', { name: 'Close KP entries' }));
+    expect(manage).not.toHaveBeenCalled();
+    const confirmation = within(screen.getByRole('group', { name: 'Close KP for every group?' }));
+    expect(confirmation.getByRole('button', { name: 'Keep KP open' })).toHaveFocus();
+    expect(confirmation.getByText(/No group can enter KP on any par 3 until it is reopened here\./)).toBeVisible();
+    expect(confirmation.getByText('Holes 1, 2, 3 and 4 not scored by every group yet.')).toBeVisible();
+  });
+  it('keeps KP open and returns focus to the trigger when the organizer backs out', () => {
+    const manage = vi.fn().mockResolvedValue(undefined);
+    panel(fictionalKpRound(), manage);
+    fireEvent.click(screen.getByRole('button', { name: 'Close KP entries' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep KP open' }));
+    expect(manage).not.toHaveBeenCalled();
+    expect(screen.queryByRole('group', { name: 'Close KP for every group?' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Close KP entries' })).toHaveFocus();
+  });
+  it('backs out with Escape', () => {
+    const manage = vi.fn().mockResolvedValue(undefined);
+    panel(fictionalKpRound(), manage);
+    fireEvent.click(screen.getByRole('button', { name: 'Close KP entries' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Keep KP open' }), { key: 'Escape' });
+    expect(manage).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Close KP entries' })).toHaveFocus();
+  });
+  it('omits the unscored warning once every group has scored every par 3', () => {
+    panel(everyHoleScored(fictionalKpRound()));
+    fireEvent.click(screen.getByRole('button', { name: 'Close KP entries' }));
+    expect(screen.getByRole('group', { name: 'Close KP for every group?' })).toBeVisible();
+    expect(screen.queryByText(/not scored by every group yet/)).toBeNull();
+  });
+  it('reads only saved scores: a group\'s unsaved draft does not mark its par 3 played', () => {
+    const round = fictionalKpRound();
+    panel(round, undefined, 1, { dirty: false, draftFor: () => ({ value: { kind: 'no-measurement' }, savedValue: undefined,
+      dirty: true, conflict: false, canReview: false }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Close KP entries' }));
+    expect(screen.getByText('Holes 1, 2, 3 and 4 not scored by every group yet.')).toBeVisible();
+  });
+  it('asks the public event link to confirm too, when the API allows it to close KP', () => {
+    const source = fictionalKpRound();
+    const permissions = { role: 'public' as const, writePlayerIds: source.cards.map((card) => card.playerId), canManageGames: false };
+    const manage = vi.fn().mockResolvedValue(undefined);
+    panel({ ...source, permissions, kpPublicEntryToggle: true }, manage);
+    fireEvent.click(screen.getByRole('button', { name: 'Close KP entries' }));
+    expect(manage).not.toHaveBeenCalled();
+    confirmCloseFromOpenConfirmation();
+    expect(manage).toHaveBeenCalledWith(expect.objectContaining({ status: 'closed', decisions: [] }), 'kp-current', expect.any(String));
+  });
+  it.each([
+    ['busy', { busy: true }],
+    ['holding unsaved drafts', { dirty: true }],
+  ])('disables closing and reopening while %s', (_state, props) => {
+    const round = fictionalKpRound();
+    if (!round.kp) throw new Error('Missing fixture');
+    const view = panel(round, undefined, 1, props);
+    expect(screen.getByRole('button', { name: 'Close KP entries' })).toBeDisabled();
+    view.unmount();
+    panel({ ...round, kp: { ...round.kp, status: 'closed' } }, undefined, 1, props);
+    expect(screen.getByRole('button', { name: 'Reopen KP entries' })).toBeDisabled();
+  });
+  it('reopens in one step, since reopening loses no entry', () => {
+    const round = fictionalKpRound();
+    if (!round.kp) throw new Error('Missing fixture');
+    const manage = vi.fn().mockResolvedValue(undefined);
+    panel({ ...round, kp: { ...round.kp, status: 'closed' } }, manage);
+    fireEvent.click(screen.getByRole('button', { name: 'Reopen KP entries' }));
+    expect(manage).toHaveBeenCalledWith(expect.objectContaining({ status: 'open', decisions: [] }), 'kp-current', expect.any(String));
   });
 });

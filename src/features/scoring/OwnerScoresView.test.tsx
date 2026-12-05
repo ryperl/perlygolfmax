@@ -768,6 +768,7 @@ describe('public KP close and reopen through the scoring controller', () => {
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'KP Competition' }));
     await user.click(await screen.findByRole('button', { name: 'Close KP entries' }));
+    await user.click(screen.getByRole('button', { name: 'Close KP for every group' }));
     expect(await screen.findByText('Entries closed')).toBeVisible();
     expect(saveKp).toHaveBeenLastCalledWith(fictionalRoundScores.eventId, fictionalRoundScores.roundId,
       expect.objectContaining({ status: 'closed', decisions: [] }), 'kp-current', expect.any(String), expect.any(AbortSignal));
@@ -795,6 +796,7 @@ describe('public KP close and reopen through the scoring controller', () => {
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'KP Competition' }));
     await user.click(await screen.findByRole('button', { name: 'Close KP entries' }));
+    await user.click(screen.getByRole('button', { name: 'Close KP for every group' }));
     expect(await screen.findByText('Fictional lost KP response.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
     expect(await screen.findByText('Entries closed')).toBeVisible();
