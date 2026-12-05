@@ -31,9 +31,14 @@ export function readPage(hash: string, search = ''): Page {
     ? id : navigation.find((page) => page.id === id)?.id ?? 'events';
 }
 
-export function readPreviewTab(hash: string): EventTab {
+/** Demo clubhouse views: the event tabs plus the fictional Tilt game. */
+export type PreviewTab = EventTab | 'tilt';
+
+export function readPreviewTab(hash: string): PreviewTab {
   const view = new URLSearchParams(hash.split('?')[1] ?? '').get('view') ?? undefined;
-  return isEventTab(view) ? view : 'overview';
+  if (view === 'tilt') return 'tilt';
+  if (isEventTab(view)) return view;
+  return 'overview';
 }
 
 export function readSelectedEvent(hash: string): string | null {

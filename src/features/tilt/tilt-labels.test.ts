@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { holeDescription, multiplierBadge, ordinal, placeLabel, pointsText } from './tilt-labels';
+
+describe('Tilt labels', () => {
+  it('shows a TILT badge only above 1x and says when the multiplier is unknown', () => {
+    expect(multiplierBadge(1)).toBe('1x');
+    expect(multiplierBadge(3)).toBe('3x TILT');
+    expect(multiplierBadge(null)).toBe('Waiting');
+  });
+
+  it('signs points and marks tied places', () => {
+    expect([pointsText(8), pointsText(0), pointsText(-12)]).toEqual(['+8', '0', '-12']);
+    expect(placeLabel({ place: 2, tied: true })).toBe('T2');
+    expect(placeLabel({ place: null })).toBe('–');
+    expect([1, 2, 3, 4, 10].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '10th']);
+  });
+
+  it('describes a pickup and a waiting hole for screen readers', () => {
+    expect(holeDescription({ status: 'scored', number: 5, result: 'double', unfinished: true, multiplier: 2,
+      basePoints: -4, points: -8, nextMultiplier: 1 })).toBe('Hole 5: double bogey or worse (pickup) at 2x, -8 points');
+    expect(holeDescription({ status: 'waiting', number: 6, result: 'birdie' }))
+      .toBe('Hole 6: birdie, waiting for an earlier hole');
+  });
+});

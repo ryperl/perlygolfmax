@@ -336,6 +336,59 @@ All qualifications use personal gross score and par.
   side of a 2-v-2 match. An Assassin won on Long Drive shows as **Big Dick**;
   it is the same award with the same dots, and saved rounds show the new name.
 
+### Tilt (event-wide, demo only)
+
+Tilt is an event-wide points competition, like event-wide Skins, not a round
+game. Phase 1 is the scoring engine (`src/domain/tilt*.ts`) and a demo in the
+fictional clubhouse (`#preview?view=tilt`). Nothing is saved, synchronized or
+offered to real events yet.
+
+Each hole scores on net (default) or gross score relative to the golfer's
+personal par: double bogey or worse -4 (0 with negative points off), bogey 0,
+par 2, birdie 4, eagle 8, albatross or better 16. Hole points are those base
+points times the golfer's multiplier entering the hole, so negative points are
+multiplied too. A net birdie raises the next hole's multiplier by 1, an eagle
+by 2 and an albatross by 3; par or worse resets it to 1x. An optional cap of
+3x, 4x or 5x limits the multiplier.
+
+- Pickup, `X7` and DNF count as a net double bogey: -4 times the multiplier,
+  then 1x. There is no separate pickup score.
+- Net uses the allowance (default 100%) of captured Course Handicap, exact
+  halves rounded up, with strokes by personal-tee stroke index. A missing net
+  input makes the golfer's round unavailable, never scratch.
+- The multiplier follows the group's actual playing order. An unplayed hole
+  stops the chain: later saved holes wait, never guessed.
+- Between rounds the multiplier resets or carries over; carry over is the
+  default in a multi-round event. It follows configured round order. A round
+  the golfer did not play passes the carry through; an unfinished round makes
+  the next round's start unknown, so it waits.
+- Rounds counted are all (default) or the best N. A round without saved scores
+  counts as 0, or with Best N may be excluded so it can never be one of the N.
+- The payout pool (default $500) pays places by whole percentages that total
+  100 (default 50/30/20). Golfers tied for a place split the combined money of
+  the places they occupy, in whole cents; leftover cents stay unallocated.
+  With tiebreakers, equal totals compare most birdies or better across the
+  event, then the best final-round score, then the final round's points on
+  holes 10 to 18; golfers still level split. This is the one leaderboard that
+  breaks ties, because the organizer chose it.
+- An optional daily prize pays the best single-round score; ties split it.
+- Scoring settings lock at the first saved score. Payout stays editable.
+- Payouts are projected until every golfer completes every round. Nothing
+  finalizes an event or moves money.
+
+#### Tilt alongside or instead of event-wide Skins
+
+Tilt and event-wide Skins are independent event competitions, each chosen per
+event. Running both means two purse pots. Replacing Skins means turning
+event-wide Skins off and removing its pot; saved scores are unaffected and
+either competition can be switched back on. Neither changes round games, KP or
+the overall competition.
+
+Saving Tilt (phase 2) adds a versioned event configuration with revision-checked
+writes and audit receipts, a `tilt` purse source with its own tie policy so the
+pool pays through the existing purse, older-client negotiation (426 before any
+change), and a scorecard adapter from saved rounds.
+
 ## Settings after scoring
 
 After the first saved score, golfers, partner order, rotation and playing group

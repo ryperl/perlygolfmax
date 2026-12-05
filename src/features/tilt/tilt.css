@@ -1,0 +1,189 @@
+.tilt-event {
+  display: grid;
+  gap: 2rem;
+  min-width: 0;
+}
+
+.tilt-event section {
+  min-width: 0;
+}
+
+.tilt-table,
+.tilt-scorecard table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.tilt-table {
+  width: 100%;
+}
+
+.tilt-table caption,
+.tilt-scorecard caption {
+  text-align: left;
+  font-weight: 650;
+  padding-bottom: 0.5rem;
+}
+
+.tilt-table th,
+.tilt-table td,
+.tilt-scorecard th,
+.tilt-scorecard td {
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--cp-border);
+  text-align: left;
+}
+
+.tilt-scorecard,
+.tilt-table-scroll {
+  overflow-x: auto;
+  margin-block: 1rem;
+}
+
+.tilt-scorecard:focus-visible,
+.tilt-table-scroll:focus-visible {
+  outline: 3px solid var(--cp-accent);
+  outline-offset: 3px;
+}
+
+.tilt-scorecard td {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tilt-scorecard th[scope="row"] {
+  white-space: nowrap;
+}
+
+.tilt-cell-multiplied {
+  background: var(--cp-surface-soft);
+}
+
+.tilt-cell-multiplier {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--cp-text-muted);
+}
+
+.tilt-badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--cp-border-strong);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.tilt-badge-on {
+  border-width: 2px;
+  font-weight: 700;
+}
+
+.tilt-total {
+  font-weight: 650;
+}
+
+.tilt-payout ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.tilt-payout li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.tilt-payout-place {
+  min-width: 2.5rem;
+  font-weight: 650;
+}
+
+.tilt-payout-note,
+.tilt-hint {
+  color: var(--cp-text-muted);
+  font-size: 0.85rem;
+}
+
+.tilt-settings-panel summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.tilt-settings {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.tilt-settings-group,
+.tilt-choice {
+  min-width: 0;
+  border: 1px solid var(--cp-border);
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+}
+
+.tilt-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-block: 0.75rem;
+}
+
+.tilt-choice label,
+.tilt-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+
+.tilt-field {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.75rem;
+  max-width: 16rem;
+}
+
+.tilt-field input,
+.tilt-field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.tilt-percents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+
+.tilt-percents .tilt-field {
+  max-width: 6rem;
+}
+
+.tilt-problems {
+  border: 1px solid var(--cp-danger);
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+}
+
+@media (max-width: 480px) {
+  .tilt-table {
+    font-size: 0.9rem;
+  }
+
+  .tilt-table th,
+  .tilt-table td,
+  .tilt-scorecard th,
+  .tilt-scorecard td {
+    padding: 0.4rem 0.25rem;
+  }
+}
