@@ -149,6 +149,14 @@ describe('Tilt handicaps', () => {
     expect(round).toMatchObject({ status: 'unavailable', reason: 'missing-handicap', points: null });
   });
 
+  it('is unavailable when the Course Handicap is not a whole number', () => {
+    for (const courseHandicap of [Number.NaN, Number.POSITIVE_INFINITY, 4.5]) {
+      const round = scoreTiltRound(grossSettings({ scoreBasis: 'net' }), 'round-1',
+        playerRound('golfer-1', [par], courseHandicap), 1);
+      expect(round).toMatchObject({ status: 'unavailable', reason: 'missing-handicap', points: null });
+    }
+  });
+
   it('does not need a Course Handicap on the Gross basis', () => {
     const round = scoreTiltRound(grossSettings(), 'round-1', playerRound('golfer-1', [birdie], null), 1);
     expect(round.points).toBe(4);

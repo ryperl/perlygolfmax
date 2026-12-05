@@ -134,6 +134,10 @@ function holeResult(hole: TiltHoleInput, handicap: number | null, holeCount: num
   return tiltResult(hole.score.strokes - received - hole.par);
 }
 
+function isUsableCourseHandicap(courseHandicap: number | null): boolean {
+  return courseHandicap !== null && Number.isSafeInteger(courseHandicap);
+}
+
 /** The playing handicap for net rounds; `null` for gross rounds or a missing Course Handicap. */
 function roundHandicap(settings: TiltSettings, player: TiltPlayerRoundInput): number | null {
   if (settings.scoreBasis === 'gross') return null;
@@ -229,8 +233,8 @@ export function scoreTiltRound(settings: TiltSettings, roundId: string, player: 
   startingMultiplier: number | null): TiltPlayerRound {
   if (hasInvalidScore(player)) return unavailableRound(roundId, player, startingMultiplier, 'invalid-score');
   const isNet = settings.scoreBasis === 'net';
-  // Missing net inputs only matter once the golfer has a score to net.
-  if (isNet && player.courseHandicap === null && hasSavedHole(player)) {
+  // Missing net inputs only matter once the golfer has a score to net. Plus (negative) handicaps are valid.
+  if (isNet && !isUsableCourseHandicap(player.courseHandicap) && hasSavedHole(player)) {
     return unavailableRound(roundId, player, startingMultiplier, 'missing-handicap');
   }
   if (isNet && hasSavedHole(player) && !hasCompleteStrokeAllocation(player)) {
