@@ -6,15 +6,19 @@ import { holeListLabel } from './kp-close-guard';
  * "Keep KP open" as the default choice and names the par 3s some group has not scored yet.
  * Reopening is one step: it never loses an entry.
  */
-export function KpEntriesToggle({ status, unfinishedHoles, disabled, onToggle }: {
+export function KpEntriesToggle({ status, unfinishedHoles, disabled, focusWhenSaved = null, onFocused, onToggle }: {
   readonly status: 'open' | 'closed';
   /** Par 3s that some group has not scored yet, from saved scores only. */
   readonly unfinishedHoles: readonly number[];
   readonly disabled: boolean;
+  /** After a close or reopen, focus this control once the saved status reaches this value. */
+  readonly focusWhenSaved?: 'open' | 'closed' | null;
+  readonly onFocused?: () => void;
   readonly onToggle: (status: 'open' | 'closed') => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const reopen = useRef<HTMLButtonElement>(null);
   const keepOpen = useRef<HTMLButtonElement>(null);
   // Set on cancel, so focus goes back to the trigger once it renders again.
   const returnFocus = useRef(false);
@@ -31,8 +35,17 @@ export function KpEntriesToggle({ status, unfinishedHoles, disabled, onToggle }:
     }
   }, [confirming]);
 
+  useEffect(() => {
+    if (focusWhenSaved !== status || disabled) return;
+    const target = status === 'closed' ? reopen.current : trigger.current;
+    target?.focus();
+    onFocused?.();
+  }, [focusWhenSaved, status, disabled, onFocused]);
+
   if (status === 'closed') {
-    return <button type="button" disabled={disabled} onClick={() => { onToggle('open'); }}>Reopen KP entries</button>;
+    return <button ref={reopen} type="button" disabled={disabled} onClick={() => { onToggle('open'); }}>
+      Reopen KP entries
+    </button>;
   }
 
   function cancel() {

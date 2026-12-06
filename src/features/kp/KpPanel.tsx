@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KpDecision, KpEntry, KpSelection } from '../../domain/kp';
 import { calculateKp, calculateKpPayout, canReplaceStaleKp, kpContext } from '../../domain/kp';
 import type { RoundScores } from '../../domain/scoring';
@@ -37,6 +37,16 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const attempt = useRef<{ readonly selection: KpSelection; readonly etag: string | null; readonly id: string } | null>(null);
+  // Closing or reopening removes the focused button. Focus waits on the status line, then moves to the
+  // toggle once the saved status matches, or to Retry if the request fails.
+  const [toggleFocusFor, setToggleFocusFor] = useState<'open' | 'closed' | null>(null);
+  const stateLine = useRef<HTMLParagraphElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!error || toggleFocusFor === null) return;
+    retryButton.current?.focus();
+    setToggleFocusFor(null);
+  }, [error, toggleFocusFor]);
   const permission = scorePermissions(round);
   const owner = permission.role === 'owner' && round.eventStatus === 'active';
   const canToggleEntries = canToggleKpEntries(round);
@@ -72,12 +82,16 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
           void manage(selection);
         }} />
           : <>
-            <p role="status" className="kp-panel-state">{round.kp.status === 'open' ? 'Entries open' : 'Entries closed'}</p>
+            <p ref={stateLine} tabIndex={-1} role="status" className="kp-panel-state">{round.kp.status === 'open' ? 'Entries open' : 'Entries closed'}</p>
             {!round.kpPot && owner && <p>No KP pot configured.</p>}
             {/* Keyed by saved status: a refresh that closes or reopens KP starts the confirmation over. */}
             {canToggleEntries && <KpEntriesToggle key={round.kp.status} status={round.kp.status} unfinishedHoles={unfinishedParThrees(round)}
-              disabled={locked} onToggle={(status) => {
-                if (round.kp) void manage({ version: 1, context: round.kp.context, status, decisions: [] });
+              disabled={locked} focusWhenSaved={toggleFocusFor} onFocused={() => { setToggleFocusFor(null); }}
+              onToggle={(status) => {
+                if (!round.kp) return;
+                setToggleFocusFor(status);
+                stateLine.current?.focus();
+                void manage({ version: 1, context: round.kp.context, status, decisions: [] });
               }} />}
             <div className="kp-actions">
               <label>KP group<select disabled={busy || dirty} value={groupNumber} onChange={(event) => { onGroup(Number(event.target.value)); }}>
@@ -136,7 +150,7 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
             })}
           </>}
     {error && <><p role="alert">{error}</p><p>Discarding intent does not undo a request that may already have committed. Refresh to review saved state.</p>
-      <button disabled={pending || busy || dirty} onClick={() => { void manage(); }}>Retry same KP request</button>
+      <button ref={retryButton} disabled={pending || busy || dirty} onClick={() => { void manage(); }}>Retry same KP request</button>
       <button disabled={pending || busy} onClick={() => { attempt.current = null; setError(''); onPendingChange(false); }}>Discard unconfirmed KP management intent</button></>}
   </section>;
 }

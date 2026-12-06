@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { KpPanel } from './KpPanel';
 import { fictionalKpRound } from './kp.test-support';
@@ -297,6 +297,36 @@ describe('closing KP entries during a round', () => {
     view.rerender(panelElement(round));
     expect(screen.queryByRole('group', { name: 'Close KP for every group?' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Close KP entries' })).toBeEnabled();
+  });
+  it('keeps focus on the KP state while closing, then moves it to Reopen once the close is saved', async () => {
+    const round = fictionalKpRound();
+    if (!round.kp) throw new Error('Missing fixture');
+    let acknowledge: (value: undefined) => void = () => undefined;
+    const manage = vi.fn(() => new Promise<undefined>((resolve) => { acknowledge = resolve; }));
+    const view = panel(round, manage);
+    confirmClose();
+    expect(screen.getByRole('status')).toHaveFocus();
+    // The server acknowledges and the saved round now reads closed.
+    await act(async () => { acknowledge(undefined); await Promise.resolve(); });
+    view.rerender(panelElement({ ...round, kp: { ...round.kp, status: 'closed' } }, manage));
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Reopen KP entries' })).toHaveFocus(); });
+  });
+  it('moves focus to Retry when a close is not confirmed', async () => {
+    const manage = vi.fn().mockRejectedValue(new Error('Fictional lost KP response.'));
+    panel(fictionalKpRound(), manage);
+    confirmClose();
+    expect(await screen.findByText('Fictional lost KP response.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Retry same KP request' })).toHaveFocus();
+  });
+  it('moves focus to Close once a reopen is saved', async () => {
+    const round = fictionalKpRound();
+    if (!round.kp) throw new Error('Missing fixture');
+    const manage = vi.fn().mockResolvedValue(undefined);
+    const view = panel({ ...round, kp: { ...round.kp, status: 'closed' } }, manage);
+    fireEvent.click(screen.getByRole('button', { name: 'Reopen KP entries' }));
+    await act(async () => { await Promise.resolve(); });
+    view.rerender(panelElement(round, manage));
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Close KP entries' })).toHaveFocus(); });
   });
   it('reopens in one step, since reopening loses no entry', () => {
     const round = fictionalKpRound();
