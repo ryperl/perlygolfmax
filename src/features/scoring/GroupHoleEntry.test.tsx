@@ -538,3 +538,26 @@ describe('per-hole stroke indicator in group entry', () => {
     expect(within(secondCard).queryByRole('img', { name: /on this hole/ })).toBeNull();
   });
 });
+
+describe('closed KP in score entry', () => {
+  /** A par 3 with KP enabled for the round; only the closed flag and reopen right vary. */
+  function kpHole(kpClosed: boolean, kpReopenable?: boolean) {
+    const optional = kpReopenable === undefined ? {} : { kpReopenable };
+    return render(<GroupHoleEntry {...props()} kpEligible kpClosed={kpClosed} onKpEdit={vi.fn()} {...optional} />);
+  }
+  it('says KP is closed and where to reopen it, for someone who may', () => {
+    kpHole(true, true);
+    expect(screen.getByRole('button', { name: /^KP · / })).toBeDisabled();
+    expect(screen.getByText('KP entries are closed. Reopen them on the KP screen.')).toBeVisible();
+  });
+  it('points other scorers to the organizer', () => {
+    kpHole(true);
+    expect(screen.getByText('KP entries are closed. Ask the organizer to reopen them.')).toBeVisible();
+  });
+  it('shows no closed notice while KP is open', () => {
+    kpHole(false, true);
+    expect(screen.getByRole('button', { name: /^KP · / })).toBeEnabled();
+    expect(screen.queryByText(/KP entries are closed/)).toBeNull();
+  });
+});
+

@@ -37,6 +37,17 @@ async function stageFeet(user: ReturnType<typeof userEvent.setup>, name: string,
 }
 
 describe('atomic KP + raw score drafts and after-round entry', () => {
+  it('tells the organizer on a par 3 that KP is closed and where to reopen it', async () => {
+    const source = fictionalKpRound();
+    if (!source.kp) throw new Error('Missing fixture');
+    const store = memoryScores({ ...source, kp: { ...source.kp, status: 'closed' } });
+    render(<OwnerScoresView client={store.client} eventId={source.eventId} roundId={source.roundId} onSessionExpired={vi.fn()} />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+    expect(screen.getByRole('button', { name: /^KP · / })).toBeDisabled();
+    expect(screen.getByText('KP entries are closed. Reopen them on the KP screen.')).toBeVisible();
+  });
   it('distance-only conflict review preserves a concurrent saved stroke correction instead of rewriting it', async () => {
     const round = fictionalKpRound();
     const store = memoryScores(round);

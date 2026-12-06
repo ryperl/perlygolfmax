@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KpDecision, KpEntry, KpSelection } from '../../domain/kp';
 import { calculateKp, calculateKpPayout, canReplaceStaleKp, kpContext } from '../../domain/kp';
 import type { RoundScores } from '../../domain/scoring';
@@ -7,6 +7,8 @@ import { KpGroupEntry } from './KpGroupEntry';
 import type { KpSheetGolfer } from './kp-sheet-state';
 import { kpEntryLabel } from './kp-presentation';
 import { KpHoleCard } from './KpHoleCard';
+import { KpEntriesToggle } from './KpEntriesToggle';
+import { canToggleKpEntries, unfinishedParThrees } from './kp-close-guard';
 
 export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, onHole, onEdit, draftFor,
   onSave, onDiscard, onManage, onPendingChange, onReview, onUseSaved }: {
@@ -35,9 +37,19 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const attempt = useRef<{ readonly selection: KpSelection; readonly etag: string | null; readonly id: string } | null>(null);
+  // Closing or reopening removes the focused button. Focus waits on the status line, then moves to the
+  // toggle once the saved status matches, or to Retry if the request fails.
+  const [toggleFocusFor, setToggleFocusFor] = useState<'open' | 'closed' | null>(null);
+  const stateLine = useRef<HTMLParagraphElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!error || toggleFocusFor === null) return;
+    retryButton.current?.focus();
+    setToggleFocusFor(null);
+  }, [error, toggleFocusFor]);
   const permission = scorePermissions(round);
   const owner = permission.role === 'owner' && round.eventStatus === 'active';
-  const canToggleEntries = canCloseAndReopen(round, owner);
+  const canToggleEntries = canToggleKpEntries(round);
   const results = calculateKp(round);
   const eligible = round.layout.filter((hole) => hole.par === 3);
   const payout = round.kpPot ? calculateKpPayout(round, round.kpPot.amountMinor) : null;
@@ -70,12 +82,17 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
           void manage(selection);
         }} />
           : <>
-            <p role="status" className="kp-panel-state">{round.kp.status === 'open' ? 'Entries open' : 'Entries closed'}</p>
+            <p ref={stateLine} tabIndex={-1} role="status" className="kp-panel-state">{round.kp.status === 'open' ? 'Entries open' : 'Entries closed'}</p>
             {!round.kpPot && owner && <p>No KP pot configured.</p>}
-            {canToggleEntries && <button disabled={locked} onClick={() => { if (round.kp) void manage({
-              version: 1, context: round.kp.context, status: round.kp.status === 'open' ? 'closed' : 'open',
-              decisions: [],
-            }); }}>{round.kp.status === 'open' ? 'Close KP entries' : 'Reopen KP entries'}</button>}
+            {/* Keyed by saved status: a refresh that closes or reopens KP starts the confirmation over. */}
+            {canToggleEntries && <KpEntriesToggle key={round.kp.status} status={round.kp.status} unfinishedHoles={unfinishedParThrees(round)}
+              disabled={locked} focusWhenSaved={toggleFocusFor} onFocused={() => { setToggleFocusFor(null); }}
+              onToggle={(status) => {
+                if (!round.kp) return;
+                setToggleFocusFor(status);
+                stateLine.current?.focus();
+                void manage({ version: 1, context: round.kp.context, status, decisions: [] });
+              }} />}
             <div className="kp-actions">
               <label>KP group<select disabled={busy || dirty} value={groupNumber} onChange={(event) => { onGroup(Number(event.target.value)); }}>
                 {round.groups.map((entry) => <option key={entry.number} value={entry.number}>Group {entry.number}</option>)}
@@ -133,7 +150,7 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
             })}
           </>}
     {error && <><p role="alert">{error}</p><p>Discarding intent does not undo a request that may already have committed. Refresh to review saved state.</p>
-      <button disabled={pending || busy || dirty} onClick={() => { void manage(); }}>Retry same KP request</button>
+      <button ref={retryButton} disabled={pending || busy || dirty} onClick={() => { void manage(); }}>Retry same KP request</button>
       <button disabled={pending || busy} onClick={() => { attempt.current = null; setError(''); onPendingChange(false); }}>Discard unconfirmed KP management intent</button></>}
   </section>;
 }
@@ -155,16 +172,6 @@ function sheetGolfers(round: RoundScores, playerIds: readonly string[],
       editable: canEnter(playerId) });
   }
   return golfers;
-}
-
-/**
- * The organizer closes and reopens KP. A public event link may too, when the API advertises it;
- * setup and tie decisions stay organizer-only.
- */
-function canCloseAndReopen(round: RoundScores, owner: boolean): boolean {
-  if (owner) return true;
-  if (round.eventStatus !== 'active') return false;
-  return scorePermissions(round).role === 'public' && round.kpPublicEntryToggle === true;
 }
 
 /** The current saved round's KP context: the default tee's holes and the roster. */

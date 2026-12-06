@@ -130,6 +130,9 @@ test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% 
     await page.getByRole('button', { name: 'Fictional round' }).click();
     await page.getByRole('button', { name: 'KP Competition', exact: true }).click();
     await page.getByRole('button', { name: 'Close KP entries' }).click();
+    const confirmation = page.getByRole('group', { name: 'Close KP for every group?' });
+    await expect(confirmation.getByRole('button', { name: 'Keep KP open' })).toBeFocused();
+    await confirmation.getByRole('button', { name: 'Close KP for every group' }).click();
     await expect(page.getByRole('status').filter({ hasText: /^Entries closed$/ })).toBeVisible();
     await expect(entryGroup.getByRole('button')).toHaveCount(0);
     await page.getByRole('combobox', { name: 'KP group', exact: true }).selectOption('1');

@@ -32,7 +32,7 @@ import { savedGrossProgress } from './saved-gross-progress';
 import type { KpEntry, KpSelection } from '../../domain/kp';
 import { calculateKp, isKpEntriesToggle } from '../../domain/kp';
 import { holeStrokeGames, holeStrokeSummary } from './hole-strokes';
-import { KpPanel } from '../kp';
+import { canToggleKpEntries, KpPanel } from '../kp';
 import { parseScoreEntry, scoreEntryText } from '../../contracts/scoring';
 import { EventReviewBanner } from '../event-review';
 import { roundReviewNotices } from '../../domain/event-review';
@@ -546,6 +546,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           onWolfChange={(records) => { editMatch({ wolf: records }); }} />}
         kpEligible={round.kpEnabled === true && calculateKp(round).status !== 'unavailable' && hole.par === 3}
         kpClosed={round.kp?.status === 'closed'}
+        kpReopenable={canToggleKpEntries(round)}
         onKpEdit={editKp}
         churchie={round.churchyEnabled === true ? round.games?.configuration.games.find((game) =>
           game.kind === 'churchy' && game.groupNumber === group.number && group.playerIds.length === 4
