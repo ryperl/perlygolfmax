@@ -8,7 +8,11 @@ import { fictionalId } from '../../client/catalog.test-support';
 import type { ComponentProps } from 'react';
 
 function panel(round: RoundScores, manage = vi.fn().mockResolvedValue(undefined), groupNumber = 1, props: Partial<ComponentProps<typeof KpPanel>> = {}) {
-  return render(<KpPanel round={round} busy={false} dirty={false} groupNumber={groupNumber} holeNumber={1}
+  return render(panelElement(round, manage, groupNumber, props));
+}
+function panelElement(round: RoundScores, manage = vi.fn().mockResolvedValue(undefined), groupNumber = 1,
+  props: Partial<ComponentProps<typeof KpPanel>> = {}) {
+  return (<KpPanel round={round} busy={false} dirty={false} groupNumber={groupNumber} holeNumber={1}
     onGroup={vi.fn()} onHole={vi.fn()} onEdit={vi.fn()} draftFor={() => ({ value: undefined, savedValue: undefined, dirty: false, conflict: false, canReview: false })}
     onSave={vi.fn()} onDiscard={vi.fn()} onManage={manage} onPendingChange={vi.fn()} onReview={vi.fn()} onUseSaved={vi.fn()} {...props} />);
 }
@@ -282,6 +286,17 @@ describe('closing KP entries during a round', () => {
     view.unmount();
     panel({ ...round, kp: { ...round.kp, status: 'closed' } }, undefined, 1, props);
     expect(screen.getByRole('button', { name: 'Reopen KP entries' })).toBeDisabled();
+  });
+  it('starts the confirmation over when a refresh closes and then reopens KP', () => {
+    const round = fictionalKpRound();
+    if (!round.kp) throw new Error('Missing fixture');
+    const view = panel(round);
+    fireEvent.click(screen.getByRole('button', { name: 'Close KP entries' }));
+    // Another scorer closes KP, then reopens it, while this confirmation is still showing.
+    view.rerender(panelElement({ ...round, kp: { ...round.kp, status: 'closed' } }));
+    view.rerender(panelElement(round));
+    expect(screen.queryByRole('group', { name: 'Close KP for every group?' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Close KP entries' })).toBeEnabled();
   });
   it('reopens in one step, since reopening loses no entry', () => {
     const round = fictionalKpRound();

@@ -74,7 +74,8 @@ export function KpPanel({ round, busy, dirty, groupNumber, holeNumber, onGroup, 
           : <>
             <p role="status" className="kp-panel-state">{round.kp.status === 'open' ? 'Entries open' : 'Entries closed'}</p>
             {!round.kpPot && owner && <p>No KP pot configured.</p>}
-            {canToggleEntries && <KpEntriesToggle status={round.kp.status} unfinishedHoles={unfinishedParThrees(round)}
+            {/* Keyed by saved status: a refresh that closes or reopens KP starts the confirmation over. */}
+            {canToggleEntries && <KpEntriesToggle key={round.kp.status} status={round.kp.status} unfinishedHoles={unfinishedParThrees(round)}
               disabled={locked} onToggle={(status) => {
                 if (round.kp) void manage({ version: 1, context: round.kp.context, status, decisions: [] });
               }} />}
