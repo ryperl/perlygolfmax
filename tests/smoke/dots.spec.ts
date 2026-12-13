@@ -921,6 +921,38 @@ test('the specials value sheet works from the keyboard at 320px and 125% text', 
   } finally { await fixture.close(); }
 });
 
+test('the specials value sheet keeps the value and "dots" on one line inside the box at 320px and 125% text', async ({ page }, testInfo) => {
+  const fixture = await openDotsFixture(page, testInfo);
+  try {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+    await page.getByRole('button', { name: 'Games', exact: true }).click();
+    await page.getByRole('button', { name: 'Add game', exact: true }).click();
+    const editor = page.getByRole('form', { name: 'Game settings', exact: true });
+    await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
+    await editor.getByLabel('Birdie · Automatic', { exact: true }).check();
+    await specialUnitsButton(editor, 'Birdie').click();
+    const sheet = page.getByRole('dialog', { name: 'Birdie pays', exact: true });
+    await expect(sheet).toBeVisible();
+    // Squeezed, "dots" once wrapped onto two lines as "dot" and "s".
+    for (const value of ['5', '10']) {
+      await sheet.getByRole('button', { name: value, exact: true }).click();
+      const fit = await sheet.locator('.special-sheet-number').evaluate((label) => {
+        const box = label.getBoundingClientRect();
+        const unit = label.querySelector('span');
+        const input = label.querySelector('input');
+        return { unitRight: unit?.getBoundingClientRect().right ?? Infinity, inner: box.right - 3,
+          unitLines: unit ? Math.round(unit.getBoundingClientRect().height / parseFloat(getComputedStyle(unit).lineHeight)) : 0,
+          digitsFit: input ? input.scrollWidth <= input.clientWidth : false };
+      });
+      expect(fit.unitRight, value).toBeLessThanOrEqual(fit.inner);
+      expect(fit.unitLines, value).toBe(1);
+      expect(fit.digitsFit, value).toBe(true);
+    }
+    expect(fixture.counters().pageErrors).toEqual([]);
+  } finally { await fixture.close(); }
+});
+
 test('3s explicitly selects SO for net High/Low while keeping touch setup and gross specials', async ({ page }, testInfo) => {
   const fixture = await openDotsFixture(page, testInfo, 'setup-high-low');
   try {
