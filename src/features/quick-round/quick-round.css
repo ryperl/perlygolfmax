@@ -102,3 +102,20 @@
 .quick-setup-part { display: grid; gap: 1rem; min-width: 0; }
 .quick-round > .setup-steps { padding: 12px; border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-card);
   background: var(--cp-surface); box-shadow: var(--cp-card-shadow); }
+
+/* "Copy from a recent round": a picker of recent Quick rounds under the Golfers heading. */
+/* No grid gap: the status line stays rendered while empty, so a later message is announced, and takes no space. */
+.quick-copy-round { display: grid; min-width: 0; }
+.quick-copy-round > button { justify-self: start; min-height: 44px; margin: 0; }
+.quick-copy-round > p { margin: 0; overflow-wrap: anywhere; }
+.quick-copy-round > p:not(:empty), .quick-copy-round-panel { margin-top: .5rem; }
+.quick-copy-round-panel { display: grid; gap: .75rem; min-width: 0; padding: 1rem; border: 1px solid var(--cp-card-border);
+  border-radius: var(--cp-radius-card); background: var(--cp-surface); }
+.quick-copy-round-panel h4, .quick-copy-round-panel p { margin: 0; }
+.quick-copy-round-list { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.quick-copy-round-list .quick-copy-round-item { display: grid; justify-items: start; gap: 2px; width: 100%; min-height: 48px;
+  margin: 0; padding: .4rem .9rem; border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-card);
+  background: var(--cp-surface-soft); color: var(--cp-text); font-size: 1rem; text-align: start; }
+.quick-copy-round-name { min-width: 0; max-width: 100%; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.quick-copy-round-list small { color: var(--cp-text-muted); font-size: .8rem; font-weight: 600; }
+.quick-copy-round-panel .quick-actions button { min-height: 44px; margin: 0; }

@@ -18,6 +18,7 @@ import {
   clearScoreLocation, isResumeLink, loadScoreLocation, readScoreLocation, saveScoreLocation, scoreLocationHref,
 } from './score-resume';
 import { browserDotPresets } from './dot-presets';
+import { recentQuickRoundSource } from './recent-quick-round-source';
 const PublicPursePage = lazy(async () => ({ default: (await import('./PublicPursePage')).PublicPursePage }));
 const PublicGroupPage = lazy(async () => ({ default: (await import('./PublicGroupPage')).PublicGroupPage }));
 
@@ -53,13 +54,19 @@ export function PublicEventsPage({ services: override, restoreWarningShown }: Pu
       ? clearScoreLocation() : saved.error;
     setUnavailable({ route: current, message: warning ? `${message} ${warning}` : message });
   }, [current]);
+  // One source per services, so a directory read that stopped part way resumes from its checkpoint.
+  const recentRounds = useMemo(() => {
+    if (!services?.quickRounds) return undefined;
+    return recentQuickRoundSource(services.events, services.quickRounds);
+  }, [services]);
   if (!services) return <section><h1>Events</h1><h2>Event services are temporarily unavailable</h2>
     <p>Public scoring is not available in this build. Please try again later. The fictional Preview remains separate.</p></section>;
   if (unavailable?.route === current) return <section><p role="alert">{unavailable.message}</p><a href="#events?choose=1">Choose an active event</a></section>;
   const [kind, eventId, roundId] = current.split(':');
   if (kind === 'quick') return services.quickRounds
     ? <QuickRoundView key={current} client={services.quickRounds} scores={services.scores} eventId={eventId}
-      presetStore={browserDotPresets} openGames={eventId !== undefined && readQuickGamesStep(window.location.hash)} />
+      presetStore={browserDotPresets} openGames={eventId !== undefined && readQuickGamesStep(window.location.hash)}
+      recentRounds={recentRounds} />
     : <section><h1>Quick rounds unavailable</h1><p>This service does not support public Quick round setup.</p><a href="#events?choose=1">Choose an event</a></section>;
   if (kind === 'score' && eventId && roundId) return <PublicRoundPage key={`${eventId}:${roundId}`}
     services={services} eventId={eventId} roundId={roundId} onUnavailable={ended} />;
