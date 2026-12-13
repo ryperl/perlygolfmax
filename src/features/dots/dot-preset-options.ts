@@ -16,16 +16,19 @@ export const builtInDotPresets: readonly DotPreset[] = [
 export const dotSpecialModeCompatible = (kind: DotsSpecialKind, mode: DotsGameDefinition['mode'], manualSweep = false): boolean =>
   (kind !== 'sweep' || manualSweep || mode === 'linked') && (kind !== 'assassin' || mode !== 'individual');
 
-export function allDotSelections(
-  specials: readonly DotsSpecialSelection[], mode: DotsGameDefinition['mode'], supportedKinds: readonly DotsSpecialKind[],
-  context: 'dots' | 'churchie', manualSweep = false,
-): readonly DotsSpecialSelection[] {
-  const defaults = context === 'churchie' ? new Map(defaultChurchieSpecialSelections.map((special) => [special.kind, special.units])) : undefined;
-  return [...specials.map((special) => ({ ...special })), ...dotsSpecialCatalog.filter((special) =>
-    supportedKinds.includes(special.kind) && dotSpecialModeCompatible(special.kind, mode, manualSweep)
-      && !specials.some((entry) => entry.kind === special.kind)).map((special) => ({
-    kind: special.kind, units: defaults?.get(special.kind) ?? special.defaultUnits,
-  }))];
+const churchieDefaultUnits: ReadonlyMap<DotsSpecialKind, number> = new Map(defaultChurchieSpecialSelections
+  .map((special) => [special.kind, special.units]));
+
+/**
+ * The units a special starts with when it is switched on: Churchie's familiar units in Churchie, otherwise the
+ * catalog default. The value sheet's "Reset to" uses the same number.
+ */
+export function defaultSpecialUnits(kind: DotsSpecialKind, context: 'dots' | 'churchie'): number {
+  if (context === 'churchie') {
+    const churchieUnits = churchieDefaultUnits.get(kind);
+    if (churchieUnits !== undefined) return churchieUnits;
+  }
+  return dotsSpecialCatalog.find((special) => special.kind === kind)?.defaultUnits ?? 1;
 }
 
 export function dotSpecialLabel(kind: DotsSpecialKind, context: 'dots' | 'churchie'): string {
@@ -79,6 +82,25 @@ export function fitPresetSpecials(specials: readonly DotsSpecialSelection[], rul
   return { specials: fitted, leftOut };
 }
 
+/**
+ * Dots common, and Select all: adds every special the game can use at its starting units, keeps the specials
+ * already chosen with their custom units, and names each special it left out and why.
+ */
+export function fitDotsCommon(
+  specials: readonly DotsSpecialSelection[], rules: PresetFitRules, context: 'dots' | 'churchie',
+): PresetFit {
+  const chosen = new Set(specials.map((special) => special.kind));
+  const added: DotsSpecialSelection[] = [];
+  const leftOut: LeftOutSpecial[] = [];
+  for (const special of dotsSpecialCatalog) {
+    if (chosen.has(special.kind)) continue;
+    const reason = leftOutReason(special.kind, rules);
+    if (reason === null) added.push({ kind: special.kind, units: defaultSpecialUnits(special.kind, context) });
+    else leftOut.push({ kind: special.kind, reason });
+  }
+  return { specials: [...specials.map((special) => ({ ...special })), ...added], leftOut };
+}
+
 /** The "Dots common" preset: every catalog special at its own default units. */
 export function dotsCommonSpecials(): readonly DotsSpecialSelection[] {
   return dotsSpecialCatalog.map((special) => ({ kind: special.kind, units: special.defaultUnits }));
@@ -95,4 +117,11 @@ export function leftOutNote(leftOut: readonly LeftOutSpecial[], context: 'dots' 
   if (leftOut.length === 0) return null;
   const named = leftOut.map((entry) => `${dotSpecialLabel(entry.kind, context)} (${leftOutReasonText[entry.reason]})`);
   return `Left out: ${named.join(', ')}.`;
+}
+
+/** Whether two lists switch on the same specials with the same units, in any order. */
+export function sameSpecials(first: readonly DotsSpecialSelection[], second: readonly DotsSpecialSelection[]): boolean {
+  if (first.length !== second.length) return false;
+  const units = new Map(first.map((special) => [special.kind, special.units]));
+  return second.every((special) => units.get(special.kind) === special.units);
 }

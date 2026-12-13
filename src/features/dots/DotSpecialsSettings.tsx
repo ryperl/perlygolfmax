@@ -1,10 +1,15 @@
 import { useId, useState } from 'react';
 import { dotsSpecialCatalog } from '../../domain/dots';
-import { defaultChurchieSpecialSelections } from '../../domain/churchie';
 import type { DotsGameDefinition, DotsSpecialKind, DotsSpecialSelection } from '../../domain/dots';
 import type { DotPresetStore } from '../../client/dot-presets';
 import { DotPresetControls } from './DotPresetControls';
-import { allDotSelections, dotSpecialLabel, dotSpecialModeCompatible, legacyDotsSpecialKinds } from './dot-preset-options';
+import type { PresetFitRules } from './dot-preset-options';
+import {
+  defaultSpecialUnits, dotSpecialLabel, dotSpecialModeCompatible, fitDotsCommon, legacyDotsSpecialKinds,
+} from './dot-preset-options';
+import { SpecialChip } from './SpecialChip';
+import { SpecialValueSheet } from './SpecialValueSheet';
+import { specialGroups } from './special-groups';
 import './dots-settings.css';
 
 export interface DotSpecialsSettingsProps {
@@ -15,8 +20,16 @@ export interface DotSpecialsSettingsProps {
   readonly context?: 'dots' | 'churchie';
   readonly presetStore?: DotPresetStore;
   readonly manualSweep?: boolean;
-  /** The game's High/Low already adds an automatic Sweep, so presets leave Sweep out. */
+  /** The game's High/Low already adds an automatic Sweep, so presets and Select all leave Sweep out. */
   readonly highLowSweep?: boolean;
+}
+
+type CatalogSpecial = (typeof dotsSpecialCatalog)[number];
+
+/** The special whose value sheet is open, and the number button to return focus to. */
+interface OpenSheet {
+  readonly kind: DotsSpecialKind;
+  readonly opener: HTMLButtonElement;
 }
 
 // Churchie calls Dime "Sticky", but Super Dime keeps its own name, so only a standalone Dime is aliased.
@@ -27,74 +40,117 @@ function churchieDescription(description: string): string {
   return description.replace(standaloneDime, 'Sticky');
 }
 
-export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds = legacyDotsSpecialKinds,
-  context = 'dots', presetStore, manualSweep = false, highLowSweep = false }: DotSpecialsSettingsProps) {
-  const [expanded, setExpanded] = useState<DotsSpecialKind | null>(null);
-  const helpId = useId();
-  const defaults = context === 'churchie' ? builtInDefaultUnits : undefined;
-  const available = dotsSpecialCatalog.filter((special) => supportedKinds.includes(special.kind)
-    && dotSpecialModeCompatible(special.kind, mode, manualSweep));
-  const allSelected = available.every((special) => specials.some((entry) => entry.kind === special.kind));
-  return <fieldset className="dots-specials" aria-label="Enabled specials and whole-dot units">
-    <legend>Specials</legend>
-    {context === 'dots' && specials.some((special) => special.kind === 'long-drive')
-      && specials.some((special) => special.kind === 'blue-plate') && <p>
-        Category sweep: the same golfer winning Long Drive and Blue Plate on a hole earns 1 extra dot,
-        shared with current teammates. Carries do not increase this bonus. Separate from linked High/Low Sweep.
-      </p>}
-    <DotPresetControls specials={specials} mode={mode} supportedKinds={supportedKinds} context={context} manualSweep={manualSweep}
-      highLowSweep={highLowSweep} onChange={onChange} store={presetStore} />
-    <div className="dots-specials-toolbar">
-      <small>{specials.length} selected · Whole-dot values</small>
-      <button type="button" disabled={allSelected} onClick={() => {
-        onChange(allDotSelections(specials, mode, supportedKinds, context, manualSweep));
-      }}>Select all</button>
-    </div>
-    <div className="dots-specials-grid">{dotsSpecialCatalog.map((special) => {
-      const selected = specials.find((entry) => entry.kind === special.kind);
-      const unsupported = !supportedKinds.includes(special.kind);
-      const incompatible = unsupported || !dotSpecialModeCompatible(special.kind, mode, manualSweep);
-      const label = context === 'dots' && manualSweep && special.kind === 'sweep' ? 'Manual Sweep'
-        : dotSpecialLabel(special.kind, context);
-      const automatic = special.automatic && !(context === 'dots' && manualSweep && special.kind === 'sweep');
-      const descriptionId = `${helpId}-${special.kind}`;
-      return <div className="dots-special" key={special.kind}>
-        <div className="dots-special-row">
-          <label className="dots-special-toggle"><input type="checkbox" checked={selected !== undefined}
-            aria-label={`${label}${automatic ? ' · Automatic' : ''}`} disabled={incompatible}
-            onChange={(event) => { onChange(event.target.checked
-              ? [...specials, { kind: special.kind, units: defaults?.get(special.kind) ?? special.defaultUnits }]
-              : specials.filter((entry) => entry.kind !== special.kind)); }} />
-            <span>{label}{automatic && <span className="dots-special-auto" aria-hidden="true">Auto</span>}</span>
-          </label>
-          {selected && <input className="dots-special-units" aria-label={`${label} units`} type="number" min="1" step="1"
-            value={selected.units} disabled={incompatible} onChange={(event) => {
-              onChange(specials.map((entry) => entry.kind === special.kind
-                ? { ...entry, units: event.target.value === '' ? 0 : Number(event.target.value) } : entry));
-            }} />}
-          <button type="button" className="dots-special-info" aria-label={`About ${label}`}
-            aria-expanded={expanded === special.kind} aria-controls={descriptionId}
-            onClick={() => { setExpanded((current) => current === special.kind ? null : special.kind); }}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" /><path d="M12 11v6" />
-              <circle cx="12" cy="7" r=".8" fill="currentColor" stroke="none" />
-            </svg>
-          </button>
-        </div>
-        {expanded === special.kind && <p className="dots-special-description" id={descriptionId}>
-          {context === 'dots' && manualSweep && special.kind === 'sweep'
-            ? 'Scorer-declared Sweep. Shared with current teammates; independent of automatic category and High/Low sweeps.'
-            : context === 'churchie' ? churchieDescription(special.description) : special.description}
-        </p>}
-        {incompatible && <small className="dots-special-reason">{unsupported ? `${label} requires advertised API support.`
-          : special.kind === 'sweep' ? 'Sweep requires a linked game with actual High and Low results.'
-            : 'Assassin requires partnered 2-v-2 play, not individual mode.'}
-          {selected && (unsupported
-            ? ' This saved selection is retained for review and is temporarily unavailable in this app version.'
-            : ' This saved selection is retained for review; change mode before saving.')}</small>}
-      </div>;
-    })}</div>
-  </fieldset>;
+const manualSweepDescription =
+  'Scorer-declared Sweep. Shared with current teammates; independent of automatic category and High/Low sweeps.';
+
+function catalogEntry(kind: DotsSpecialKind): CatalogSpecial | undefined {
+  return dotsSpecialCatalog.find((special) => special.kind === kind);
 }
 
-const builtInDefaultUnits = new Map(defaultChurchieSpecialSelections.map((special) => [special.kind, special.units]));
+/** Why the game cannot use a special now, and what happens to a saved selection of it. */
+function unavailableReason(label: string, kind: DotsSpecialKind, unsupported: boolean, selected: boolean): string {
+  let reason = 'Assassin requires partnered 2-v-2 play, not individual mode.';
+  if (unsupported) reason = `${label} requires advertised API support.`;
+  else if (kind === 'sweep') reason = 'Sweep requires a linked game with actual High and Low results.';
+  if (!selected) return reason;
+  if (unsupported) {
+    return `${reason} This saved selection is retained for review and is temporarily unavailable in this app version.`;
+  }
+  return `${reason} This saved selection is retained for review; change mode before saving.`;
+}
+
+/**
+ * Enabled specials and their whole-dot units: a three-column grid of chips grouped by how each special is earned.
+ * Tapping a name switches it on or off; tapping its number opens the value sheet.
+ */
+export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds = legacyDotsSpecialKinds,
+  context = 'dots', presetStore, manualSweep = false, highLowSweep = false }: DotSpecialsSettingsProps) {
+  const [sheet, setSheet] = useState<OpenSheet | null>(null);
+  const id = useId();
+  const rules: PresetFitRules = { mode, supportedKinds, manualSweep, highLowSweep };
+  const nothingToAdd = fitDotsCommon(specials, rules, context).specials.length === specials.length;
+  const manualSweepShown = context === 'dots' && manualSweep;
+
+  function labelOf(kind: DotsSpecialKind): string {
+    if (manualSweepShown && kind === 'sweep') return 'Manual Sweep';
+    return dotSpecialLabel(kind, context);
+  }
+  function descriptionOf(special: CatalogSpecial): string {
+    if (manualSweepShown && special.kind === 'sweep') return manualSweepDescription;
+    if (context === 'churchie') return churchieDescription(special.description);
+    return special.description;
+  }
+  function unsupported(kind: DotsSpecialKind): boolean {
+    return !supportedKinds.includes(kind);
+  }
+  function unavailable(kind: DotsSpecialKind): boolean {
+    return unsupported(kind) || !dotSpecialModeCompatible(kind, mode, manualSweep);
+  }
+  function selectionOf(kind: DotsSpecialKind): DotsSpecialSelection | undefined {
+    return specials.find((entry) => entry.kind === kind);
+  }
+  function unitsOf(kind: DotsSpecialKind): number {
+    return selectionOf(kind)?.units ?? defaultSpecialUnits(kind, context);
+  }
+  function toggle(kind: DotsSpecialKind, on: boolean) {
+    if (on) onChange([...specials, { kind, units: defaultSpecialUnits(kind, context) }]);
+    else onChange(specials.filter((entry) => entry.kind !== kind));
+  }
+  /** Sets a special's units, switching it on when it was off. */
+  function setUnits(kind: DotsSpecialKind, units: number) {
+    if (selectionOf(kind) === undefined) onChange([...specials, { kind, units }]);
+    else onChange(specials.map((entry) => entry.kind === kind ? { ...entry, units } : entry));
+  }
+
+  const reasonId = (kind: DotsSpecialKind) => `${id}-reason-${kind}`;
+  const unavailableKinds = dotsSpecialCatalog.map((special) => special.kind).filter(unavailable);
+
+  return <fieldset className="dots-specials" aria-label="Enabled specials and whole-dot units">
+    <legend>Specials</legend>
+    {context === 'dots' && selectionOf('long-drive') && selectionOf('blue-plate') && <p>
+      Category sweep: the same golfer winning Long Drive and Blue Plate on a hole earns 1 extra dot,
+      shared with current teammates. Carries do not increase this bonus. Separate from linked High/Low Sweep.
+    </p>}
+    <DotPresetControls specials={specials} mode={mode} supportedKinds={supportedKinds} context={context}
+      manualSweep={manualSweep} highLowSweep={highLowSweep} onChange={onChange} store={presetStore} />
+    <div className="dots-specials-toolbar">
+      <small>{specials.length} selected · Tap a name for on or off, its number to change dots.</small>
+      <button type="button" disabled={nothingToAdd} onClick={() => {
+        onChange(fitDotsCommon(specials, rules, context).specials);
+      }}>Select all</button>
+    </div>
+    {specialGroups(manualSweep).map((group) => <div key={group.id} className="dots-special-group" role="group"
+      aria-labelledby={`${id}-${group.id}`}>
+      <p id={`${id}-${group.id}`} className="dots-special-group-heading">{group.heading}</p>
+      <div className="dots-specials-grid">{group.kinds.map((kind) => {
+        const special = catalogEntry(kind);
+        if (special === undefined) return null;
+        const blocked = unavailable(kind);
+        return <SpecialChip key={kind} label={labelOf(kind)} on={selectionOf(kind) !== undefined}
+          automatic={special.automatic && !(manualSweepShown && kind === 'sweep')} units={unitsOf(kind)}
+          unavailable={blocked} reasonId={blocked ? reasonId(kind) : undefined}
+          onToggle={(on) => { toggle(kind, on); }}
+          onOpenValue={(opener) => { setSheet({ kind, opener }); }} />;
+      })}</div>
+    </div>)}
+    {unavailableKinds.length > 0 && <ul className="dots-special-reasons">{unavailableKinds.map((kind) =>
+      <li key={kind} id={reasonId(kind)}>
+        {unavailableReason(labelOf(kind), kind, unsupported(kind), selectionOf(kind) !== undefined)}
+      </li>)}</ul>}
+    <details className="dots-special-meanings">
+      <summary>What each special means</summary>
+      <dl>{dotsSpecialCatalog.map((special) => <div key={special.kind}>
+        <dt>{labelOf(special.kind)}</dt>
+        <dd>{descriptionOf(special)}</dd>
+      </div>)}</dl>
+    </details>
+    {sheet !== null && <SpecialValueSheet key={sheet.kind} label={labelOf(sheet.kind)} units={unitsOf(sheet.kind)}
+      defaultUnits={defaultSpecialUnits(sheet.kind, context)} on={selectionOf(sheet.kind) !== undefined}
+      returnFocusTo={sheet.opener}
+      onApply={(units) => {
+        setUnits(sheet.kind, units);
+        setSheet(null);
+      }}
+      onClose={() => { setSheet(null); }} />}
+  </fieldset>;
+}

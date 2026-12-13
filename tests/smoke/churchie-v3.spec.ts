@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
 import { churchiePlayers, openChurchieV3Fixture } from './churchie-v3-fixture';
 import { dotsSpecialCatalog } from '../../src/domain/dots';
+import { expectSpecialUnits, setSpecialUnits } from './specials-support';
 
 async function order(page: Page) {
   await page.getByRole('combobox', { name: 'Closest approach', exact: true }).selectOption(churchiePlayers[1] ?? '');
@@ -338,7 +339,7 @@ test('Churchie tee creation copies device presets, preserves custom units after 
     await editor.getByRole('combobox', { name: 'Choose Churchie partners', exact: true }).selectOption('tee');
     await editor.getByRole('combobox', { name: 'Churchie P1', exact: true }).selectOption(churchiePlayers[1] ?? '');
     await editor.getByText(/^Specials and presets ·/).click();
-    await expect(editor.getByLabel('Eagle units', { exact: true })).toHaveValue('4');
+    await expectSpecialUnits(editor, 'Eagle', 4);
     await expect(editor.getByRole('checkbox', { name: 'Sticky', exact: true })).toBeChecked();
     for (const select of await editor.getByRole('combobox').all()) {
       expect(await select.evaluate((element) => element instanceof HTMLSelectElement
@@ -349,19 +350,19 @@ test('Churchie tee creation copies device presets, preserves custom units after 
       await editor.locator('.dots-specials').screenshot({ path: testInfo.outputPath('churcie-presets-phone.png') });
       await page.screenshot({ path: testInfo.outputPath('churcie-presets-viewport.png') });
     }
-    expect(await editor.locator('.dots-special-toggle').filter({ has: page.getByRole('checkbox', { name: 'Sticky', exact: true }) })
-      .locator('span').evaluate((element) => {
+    expect(await editor.locator('.dots-chip').filter({ has: page.getByRole('checkbox', { name: 'Sticky', exact: true }) })
+      .locator('.dots-chip-label').evaluate((element) => {
         const range = document.createRange();
         range.selectNodeContents(element);
         return range.getClientRects().length;
       })).toBe(1);
     await editor.getByRole('combobox', { name: 'Specials preset', exact: true }).selectOption('built-in:dots-common');
-    await expect(editor.getByLabel('Eagle units', { exact: true })).toHaveValue('4');
+    await expectSpecialUnits(editor, 'Eagle', 4);
     await editor.getByRole('button', { name: 'Apply preset', exact: true }).click();
-    await expect(editor.getByLabel('Eagle units', { exact: true })).toHaveValue('4');
-    await editor.getByLabel('Eagle units', { exact: true }).fill('7');
+    await expectSpecialUnits(editor, 'Eagle', 4);
+    await setSpecialUnits(page, editor, 'Eagle', '7');
     await expect(editor.getByRole('button', { name: 'Select all', exact: true })).toBeDisabled();
-    await expect(editor.getByLabel('Eagle units', { exact: true })).toHaveValue('7');
+    await expectSpecialUnits(editor, 'Eagle', 7);
     for (const name of ['Assassin · Automatic', 'Sweep · Automatic', 'Other']) {
       await expect(editor.getByRole('checkbox', { name, exact: true })).toBeChecked();
     }
@@ -369,7 +370,7 @@ test('Churchie tee creation copies device presets, preserves custom units after 
     await editor.getByLabel('Preset name', { exact: true }).fill('Fictional weekend specials');
     await editor.getByRole('button', { name: 'Save new preset', exact: true }).click();
     await expect(editor.getByText('Preset saved on this device.', { exact: true })).toBeVisible();
-    await editor.getByLabel('Eagle units', { exact: true }).fill('9');
+    await setSpecialUnits(page, editor, 'Eagle', '9');
     await editor.getByRole('button', { name: 'Save game', exact: true }).click();
     await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
     const first = fixture.read().games?.configuration.games.find((game) => game.kind === 'churchy');
@@ -384,9 +385,9 @@ test('Churchie tee creation copies device presets, preserves custom units after 
     await editor.getByRole('combobox', { name: 'Churchie playing group', exact: true }).selectOption('2');
     await editor.getByText(/^Specials and presets ·/).click();
     await editor.getByRole('combobox', { name: 'Specials preset', exact: true }).selectOption({ label: 'Fictional weekend specials' });
-    await expect(editor.getByLabel('Eagle units', { exact: true })).toHaveValue('4');
+    await expectSpecialUnits(editor, 'Eagle', 4);
     await editor.getByRole('button', { name: 'Apply preset', exact: true }).click();
-    await expect(editor.getByLabel('Eagle units', { exact: true })).toHaveValue('7');
+    await expectSpecialUnits(editor, 'Eagle', 7);
     await editor.getByRole('button', { name: 'Save game', exact: true }).click();
     await expect.poll(() => fixture.counters().configWrites).toBe(2);
     const saved = fixture.read().games?.configuration.games.filter((game) => game.kind === 'churchy' && game.version === 3);

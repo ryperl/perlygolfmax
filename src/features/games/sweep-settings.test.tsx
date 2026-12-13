@@ -11,6 +11,7 @@ import { buildGame, draftFromGame } from './game-draft';
 import type { GameDraft } from './game-draft';
 import { GameSettings } from './GameSettings';
 import { RoundGamesPanel } from './RoundGamesPanel';
+import { specialUnits } from '../dots/specials.test-support';
 
 function fixture() {
   const f = matchGamesFixture();
@@ -48,7 +49,7 @@ describe('independent Sweep setup and manual entry', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use manual Sweep' }));
     expect(changed).toHaveBeenLastCalledWith({ dotsSweepRule: 'manual-v1', dotsLegacySweep: false });
     expect(screen.getByLabelText('Manual Sweep')).toBeChecked();
-    expect(screen.getByLabelText('Manual Sweep units')).toHaveValue(2);
+    expect(specialUnits('Manual Sweep')).toBe(2);
     expect(screen.queryByLabelText('Sweep · Automatic')).not.toBeInTheDocument();
   });
 

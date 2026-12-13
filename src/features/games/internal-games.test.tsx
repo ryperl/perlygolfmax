@@ -13,6 +13,7 @@ import { RoundGamesPanel } from './RoundGamesPanel';
 import { RoundGameHoleControls } from './RoundGameHoleControls';
 import { matchGamesFixture } from '../../domain/match-games.test-support';
 import { wolfForHole } from '../../domain/wolf';
+import { specialUnits } from '../dots/specials.test-support';
 
 beforeAll(() => {
   Object.defineProperties(HTMLDialogElement.prototype, {
@@ -278,7 +279,7 @@ describe('separate internal game setup and capability boundaries', () => {
     expect(screen.queryByLabelText('Score basis')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Handicap allowance (%)')).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Eagle · Automatic'));
-    expect(screen.getByLabelText('Eagle units')).toHaveValue(5);
+    expect(specialUnits('Eagle')).toBe(5);
     fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'linked' } });
     fireEvent.change(screen.getByLabelText('Linked game'), { target: { value: wolf.id } });
     expect(screen.queryByLabelText('$ per dot difference')).not.toBeInTheDocument();
