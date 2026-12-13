@@ -418,7 +418,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
       && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play');
     // Legacy tester projections omit Dots and Churchie declarations, so their claims never reach a tester.
     const claimScan = !clientSupportsGameSettings() && !state.testerLink
-      && games.some((game) => game.kind === 'dots' || game.kind === 'churchy' && game.version !== 1);
+      && games.some((game) => game.kind === 'dots' || game.kind === 'churchy');
     // A deleted game's records, or a round with every game deleted. Tester projections omit versioned records.
     const removalScan = !clientSupportsGameRemoval() && !state.testerLink;
     // A deleted Wolf game can leave choices made under a changed order on the cards.
@@ -508,7 +508,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     state: Awaited<ReturnType<TableScoreStore['snapshot']>>, games: readonly RoundGameDefinition[]): Promise<void> {
     const changed = games.flatMap((game) => {
       const previous = state.games?.games.find((entry) => entry.id === game.id);
-      const specialsGame = game.kind === 'dots' || game.kind === 'churchy' && game.version === 3;
+      const specialsGame = game.kind === 'dots' || game.kind === 'churchy';
       return previous && specialsGame && !identicalGameDefinitions(previous, game) ? [{ previous, game }] : [];
     });
     if (changed.length === 0) return;
@@ -590,7 +590,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     const kpPot = access.testerLink || !kpProjection.kp ? undefined : await readKpPot(this.table, workspace.event.id, round.id, access.event.purseConfigured);
     const visibleGames = access.testerLink && games ? games.games.filter((game) =>
       game.kind !== 'wolf' && game.kind !== 'nassau' && game.kind !== 'match-play' && game.kind !== 'dots'
-      && game.kind !== 'nines' && game.kind !== 'sixes' && !(game.kind === 'churchy' && game.version !== 1)) : games?.games;
+      && game.kind !== 'nines' && game.kind !== 'sixes' && game.kind !== 'churchy') : games?.games;
     const projection: RoundScores = {
       gameHandicapRules: 1,
       gameCalculationsVersion: 2,
@@ -609,7 +609,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
       ...(access.testerLink && kpProjection.kp ? { kp: { ...kpProjection.kp, decisions: [] } } : kpProjection),
       ...(kpPot ? { kpPot } : {}),
       churchyEnabled: this.churchieEnabled(),
-      ...(!access.testerLink && this.churchieEnabled() ? { churchyRulesVersions: [1, 2, 3] as const } : {}),
+      ...(!access.testerLink && this.churchieEnabled() ? { churchyRulesVersions: [3] as const } : {}),
       ...(!access.testerLink ? { wolfRulesVersions: [1, 2] as const, dotsRulesVersions: [1, 2, 3] as const,
         wolfOrderVersion: 1 as const,
         dotsHighLowVersion: 2 as const,
@@ -848,7 +848,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     }
     for (const game of nextChurchie) {
       const previous = savedChurchie.find((entry) => entry.id === game.id);
-      if (state.round.scoringStarted && (game.version === 3 || previous?.version === 3)
+      if (state.round.scoringStarted
         && (!previous || !changeAllowedAfterScoring(previous, game))) throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       if (!previous && state.games?.games.some((saved) => saved.id === game.id)) {
         throw new ApiError(400, 'CHURCHY_REQUIRES_NEW_GAME');
@@ -858,7 +858,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
         if (!previous || !sameGameDefinitions([game], [previous])) throw new ApiError(400, 'INVALID_CHURCHY_GROUP');
       }
       // A version 3 order may change after scoring for clients that understand it; its history is checked below.
-      const orderEditable = previous?.version === 3 && game.version === 3 && clientSupportsRotationOrderChanges();
+      const orderEditable = previous !== undefined && clientSupportsRotationOrderChanges();
       const orderChanged = previous !== undefined && previous.playerIds.some((id, index) => id !== game.playerIds[index]);
       if (state.round.scoringStarted && previous
         && (previous.name !== game.name || previous.groupNumber !== game.groupNumber || orderChanged && !orderEditable)) {
@@ -866,7 +866,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
       }
       if (state.round.scoringStarted && previous && !clientSupportsRotationOrderChanges()
         && changesRotationOrder(previous, game)) throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
-      if (state.round.scoringStarted && !previous && game.version !== 1) {
+      if (state.round.scoringStarted && !previous) {
         throw new ApiError(409, 'CHURCHY_SETUP_LOCKED');
       }
     }
@@ -1041,10 +1041,10 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
     requireStringRules(state.games?.games ?? [], stringRules);
     requireCategorySweeps(state.games?.games ?? [], categorySweeps);
-    requireChurchieNames((state.games?.games ?? []).filter((game) =>
-      !state.testerLink || game.kind === 'churchy' && game.version === 1), churchieNames);
-    requireSweepRules((state.games?.games ?? []).filter((game) => !state.testerLink
-      || game.kind === 'churchy' && game.version === 1), sweepRules);
+    // Tester projections omit every Churchie game, so only other links need these client updates.
+    const projectedGames = state.testerLink ? [] : state.games?.games ?? [];
+    requireChurchieNames(projectedGames, churchieNames);
+    requireSweepRules(projectedGames, sweepRules);
     if (!sweepRules) requireSweepRulesInValue(score);
     if (!dotsCalls) requireLegacyDotsCalls([score]);
     await this.requireDotsCalls(eventId, state, dotsCalls);
@@ -1065,7 +1065,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     if (!before) throw new ApiError(503, 'INVALID_STORED_SCORECARD');
     score = retainMurphyTargets(score, before.score, dotRound(state.round, cards));
     // Legacy/raw-only clients never erase hidden specials.
-    if (state.testerLink && score.churchy && score.churchy.version !== undefined) throw new ApiError(403, 'MATCH_DECLARATIONS_NOT_ALLOWED');
+    if (state.testerLink && score.churchy) throw new ApiError(403, 'MATCH_DECLARATIONS_NOT_ALLOWED');
     let savedScore: HoleScore;
     try { savedScore = preserveScoreExtras(score, before.score); }
     catch (error) {
@@ -1252,43 +1252,41 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
       if (!group || group.playerIds.length !== 4 || !group.playerIds.every((id) => game.playerIds.includes(id))) {
         throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
       }
-      if (game.version === 3) {
-        if (extras.version !== 3 || extras.number !== holeNumber || group.playerIds[0] !== playerId) {
-          throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
-        }
-        const previous = before.score.churchy;
-        // Claims for a switched-off special are kept as saved but not counted, so only counted claims can conflict.
-        const countedPrevious = previous && countedChurchieSpecials(previous, game);
-        for (const declaration of countedChurchieSpecials(extras, game).players) {
-          const prior = countedPrevious?.version === 3
-            ? countedPrevious.players.find((entry) => entry.playerId === declaration.playerId) : undefined;
-          if (canonical(declaration) !== canonical(prior ?? null)
-            && dotsDeclarationWriteIssues(declaration, {
-              score: declaration.playerId === playerId ? savedScore
-                : cards.find((card) => card.playerId === declaration.playerId)?.holes.find((hole) => hole.number === holeNumber)?.score,
-              par: (state.round.playerTees?.find((entry) => entry.playerId === declaration.playerId)?.profile.holes ?? state.round.teeProfile.holes)
-                .find((hole) => hole.number === holeNumber)?.par,
-            }).conflicts.length) throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
-        }
-        const receipts = churchyV3Records(game, state.round.groups, cards);
-        const receipt = receipts.find((record) => record.rotation);
-        if (extras.rotation && receipt && receipt.number !== holeNumber) throw new ApiError(409, 'CHURCHY_ORDER_CONFLICT');
-        if (extras.rotation && !receipt) {
-          if (holeNumber !== groupStartingHole(group, state.round.teeProfile.holes)) throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
-          const late = game.playerIds.some((id) => cards.find((card) => card.playerId === id)?.holes.some((hole) => hole.score.kind !== 'unplayed'));
-          savedScore = { ...savedScore, churchy: { ...extras, rotation: { playerIds: extras.rotation.playerIds,
-            ...(late ? { recordedLate: true as const } : {}) } } };
-        } else if (previous?.version === 3 && previous.rotation && savedScore.churchy?.version === 3) {
-          savedScore = { ...savedScore, churchy: { ...savedScore.churchy, rotation: previous.rotation } };
-        }
-        const nextCards = cards.map((card) => card.playerId === playerId ? { ...card,
-          holes: card.holes.map((hole) => hole.number === holeNumber ? { ...hole, score: savedScore } : hole) } : card);
-        const countedRecords = (from: readonly Scorecard[]) => churchyV3Records(game, state.round.groups, from)
-          .map((record) => countedChurchieSpecials(record, game));
-        if (!churchyV3RecordsMatchGame(countedRecords(nextCards), game, dotRound(state.round, nextCards),
-          { records: countedRecords(cards), round: dotRound(state.round, cards) })) {
-          throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
-        }
+      if (extras.number !== holeNumber || group.playerIds[0] !== playerId) {
+        throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
+      }
+      const previous = before.score.churchy;
+      // Claims for a switched-off special are kept as saved but not counted, so only counted claims can conflict.
+      const countedPrevious = previous && countedChurchieSpecials(previous, game);
+      for (const declaration of countedChurchieSpecials(extras, game).players) {
+        const prior = countedPrevious?.version === 3
+          ? countedPrevious.players.find((entry) => entry.playerId === declaration.playerId) : undefined;
+        if (canonical(declaration) !== canonical(prior ?? null)
+          && dotsDeclarationWriteIssues(declaration, {
+            score: declaration.playerId === playerId ? savedScore
+              : cards.find((card) => card.playerId === declaration.playerId)?.holes.find((hole) => hole.number === holeNumber)?.score,
+            par: (state.round.playerTees?.find((entry) => entry.playerId === declaration.playerId)?.profile.holes ?? state.round.teeProfile.holes)
+              .find((hole) => hole.number === holeNumber)?.par,
+          }).conflicts.length) throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
+      }
+      const receipts = churchyV3Records(game, state.round.groups, cards);
+      const receipt = receipts.find((record) => record.rotation);
+      if (extras.rotation && receipt && receipt.number !== holeNumber) throw new ApiError(409, 'CHURCHY_ORDER_CONFLICT');
+      if (extras.rotation && !receipt) {
+        if (holeNumber !== groupStartingHole(group, state.round.teeProfile.holes)) throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
+        const late = game.playerIds.some((id) => cards.find((card) => card.playerId === id)?.holes.some((hole) => hole.score.kind !== 'unplayed'));
+        savedScore = { ...savedScore, churchy: { ...extras, rotation: { playerIds: extras.rotation.playerIds,
+          ...(late ? { recordedLate: true as const } : {}) } } };
+      } else if (previous?.rotation && savedScore.churchy) {
+        savedScore = { ...savedScore, churchy: { ...savedScore.churchy, rotation: previous.rotation } };
+      }
+      const nextCards = cards.map((card) => card.playerId === playerId ? { ...card,
+        holes: card.holes.map((hole) => hole.number === holeNumber ? { ...hole, score: savedScore } : hole) } : card);
+      const countedRecords = (from: readonly Scorecard[]) => churchyV3Records(game, state.round.groups, from)
+        .map((record) => countedChurchieSpecials(record, game));
+      if (!churchyV3RecordsMatchGame(countedRecords(nextCards), game, dotRound(state.round, nextCards),
+        { records: countedRecords(cards), round: dotRound(state.round, cards) })) {
+        throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
       }
     }
     const nextCards = cards.map((entry) => entry.playerId === playerId ? { ...entry,
@@ -1297,7 +1295,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
       murphyRoundScores(await this.projection(state.workspace, state.round, nextCards, state, state.games), true, true, false);
     }
     for (const game of state.games?.games ?? []) {
-      if (game.kind !== 'dots' && (game.kind !== 'churchy' || game.version !== 3)) continue;
+      if (game.kind !== 'dots' && game.kind !== 'churchy') continue;
       if (game.kind === 'churchy' && !this.churchieEnabled()) continue;
       const previous = game.kind === 'dots' ? dotsRecordsFor(game, state.round.groups, cards)
         : churchyV3Records(game, state.round.groups, cards);
@@ -1394,7 +1392,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     const next = cards.map((card) => card.playerId === playerId ? { ...card,
       holes: card.holes.map((hole) => hole.number === holeNumber ? { ...hole, score } : hole) } : card);
     for (const game of state.games?.games ?? []) {
-      if (game.kind !== 'dots' && (game.kind !== 'churchy' || game.version !== 3)) continue;
+      if (game.kind !== 'dots' && game.kind !== 'churchy') continue;
       if (game.kind === 'churchy' && !this.churchieEnabled()) continue;
       const previous = game.kind === 'dots' ? dotsRecordsFor(game, state.round.groups, cards)
         : churchyV3Records(game, state.round.groups, cards);

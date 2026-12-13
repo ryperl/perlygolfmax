@@ -14,7 +14,7 @@ export function specialsChangeRestoresConflict(previous: RoundGameDefinition, ne
   if (previous.kind === 'dots' && next.kind === 'dots') {
     return reenabledClaimsConflict(dotsRecordsFor(next, round.groups, round.cards), previous, next, round);
   }
-  if (previous.kind === 'churchy' && next.kind === 'churchy' && previous.version === 3 && next.version === 3) {
+  if (previous.kind === 'churchy' && next.kind === 'churchy') {
     return reenabledClaimsConflict(churchieV3Records(next, round.groups, round.cards), previous, next, round);
   }
   return false;

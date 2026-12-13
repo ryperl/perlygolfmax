@@ -39,9 +39,9 @@ function recordGameIds(score: Record<string, unknown>): unknown[] {
   if (Array.isArray(score.wolf)) {
     for (const record of score.wolf) if (isRecord(record) && isRecord(record.choice)) ids.push(record.choice.gameId);
   }
-  // Legacy Churchie version 1 extras were always ignored without their game, so only versions 2 and 3 count.
+  // Only version 3 extras exist; anything else is not a Churchie record and names no game.
   const churchie = score.churchy;
-  if (isRecord(churchie) && (churchie.version === 2 || churchie.version === 3)) ids.push(churchie.gameId);
+  if (isRecord(churchie) && churchie.version === 3) ids.push(churchie.gameId);
   return ids;
 }
 

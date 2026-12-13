@@ -286,29 +286,21 @@ captured CH; with one, it uses full CH or whole-group SO.
 
 ### Churchie
 
-**Version 3** ranks the golfers 1 (closest approach) to 4 (farthest), or uses
+Churchie has one rule version, version 3. Versions 1 and 2 were retired on
+2026-12-13; their saved games no longer load.
+
+Churchie ranks the golfers 1 (closest approach) to 4 (farthest), or uses
 tee order. Partners rotate in blocks of three played holes: 1+4 against 2+3,
 then 1+3 against 2+4, then 1+2 against 3+4, repeating after nine holes.
 
-**Version 2** named specials have fixed values: Birdie 2, Eagle 4 (without also
-earning Birdie), manual Sticky 1, Sandy on exact gross par (repeatable), and
-whole-number Other counts per hole, shared by the team.
-
-**Versions 1 and 2** gameplay:
-
-- An explicit P1–P4 order rotates partners in three-hole blocks. Stakes of 1, 2
-  and 3 repeat.
+- Stakes of 1, 2 and 3 follow the playing circuit.
 - Net compares each pair's highest and lowest numeric strokes on each golfer's
-  personal tee. Without a `handicapRule`, net is captured CH minus the
-  foursome's lowest CH; with one, it uses full CH or whole-group SO.
-- High and Low carry independently across the turn. Sweep is worth the current
-  stake only.
+  personal tee, using full CH or whole-group SO.
+- High and Low carry independently across the turn. Sweep is worth its units
+  times the current stake.
 - Earned dots credit both partners in full, never netted.
-- Called Paree and Murphy need gross par or better. Murphy presses are explicit
-  stages: initial 1, opposing 2, calling 3.
-- Sandy needs a confirmed exact par. Poley allows a confirmed par or birdie, in
-  either version.
-- The automatic Birdie is exactly one under par. Version 1 has no Eagle dots.
+- Specials use the Dots catalog and qualifications below; Murphy presses
+  multiply its configured units.
 - A pickup or DNF loses High to an all-numeric pair; the partner's numeric Low
   still competes.
 
@@ -418,10 +410,10 @@ scored with the new teams from the same first hole; the rotation length and the
 first-teams method stay locked. Nothing per hole needs review, since teams are
 never stored on a hole. Nines has no sides or order to change.
 
-Rotating Dots and Churchie version 3 may change their P1–P4 order too. Every
+Rotating Dots and Churchie may change their P1–P4 order too. Every
 played hole is paired with the new order and shared awards follow the new
-partners; claims stay with the golfer who earned them. Churchie versions 1 and 2,
-fixed-partner Dots and linked Dots keep their order locked.
+partners; claims stay with the golfer who earned them. Fixed-partner Dots and
+linked Dots keep their order locked.
 
 ## Protocol and legacy compatibility
 
@@ -481,9 +473,9 @@ publications fail before mutation. No general setup permission is added.
 
 Unmarked saved definitions retain their original rules: Stableford allowance,
 full-CH stroke games, off-low Churchie/Wolf, and match-participant-low
-Nassau/Match Play. Unmarked Nassau and Churchie versions 1/2 retain printed-order
-rules and original proofs. Churchie version 2 has its existing explicit
-unstarted upgrade to version 3; version 1 is not silently migrated.
+Nassau/Match Play. Unmarked Nassau retains printed-order rules and original
+proofs. Churchie versions 1 and 2 are the one exception: they were retired, not
+migrated, so a saved game of either fails closed instead of loading.
 
 Unmarked saved multi-group Skins carries remain readable and unchanged.
 An unchanged old echo or raw score save does not migrate them. A new or edited

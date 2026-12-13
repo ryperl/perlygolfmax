@@ -236,8 +236,8 @@ describe('persisted independent Dots and earned Wolf authority', () => {
     await expect(fresh.scores.saveGames(fresh.actor, event.id, fresh.roundId,
       [{ ...game, playerIds: fresh.input.playerIds.slice(1, 5) }], null, identifier(19203)))
       .rejects.toMatchObject({ code: 'INVALID_DOTS_GROUP' });
-    const churchie = { id: identifier(19204), name: 'Churchy Game', kind: 'churchy' as const, version: 1 as const,
-      basis: 'net' as const, groupNumber: 1, playerIds: game.playerIds, amountPerDotMinor: 100, currency: 'USD' as const };
+    const churchie = { id: identifier(19204), name: 'Churchie', kind: 'churchy' as const, version: 3 as const,
+      orderMode: 'tee' as const, specials: [], basis: 'net' as const, groupNumber: 1, playerIds: game.playerIds, amountPerDotMinor: 100, currency: 'USD' as const };
     await expect(fresh.scores.saveGames(fresh.actor, event.id, fresh.roundId, [churchie, game], null, identifier(19205)))
       .rejects.toMatchObject({ code: 'INVALID_GAME_SETUP' });
     const independent = await fresh.scores.saveGames(fresh.actor, event.id, fresh.roundId,

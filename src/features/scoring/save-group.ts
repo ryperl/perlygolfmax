@@ -7,7 +7,6 @@ import { cardFor, conflictedDraft, entryKey, entryScore, savedHole, withoutDelet
 import type { HoleDraft } from './entry-state';
 import { scoreAccessKey, writablePlayerIds } from './score-access';
 import { isHoleScore } from '../../contracts/scoring';
-import { validChurchieCounts } from '../churchie';
 import { churchieSpecialsMatchGame, churchyV3Records, countedChurchieSpecials, keepsUncountedChurchieClaims, sameChurchieSpecials }
   from '../../domain/churchie';
 import { dotsAutomaticWriteConflicts, dotsCoexistenceWriteConflicts, dotsDeclarationWriteIssues } from '../../domain/dots';
@@ -104,16 +103,15 @@ export function planGroup(round: RoundScores, playerIds: readonly string[], hole
     const draft = stored && draftForCurrentGames(stored, round);
     const draftChurchie = unlessEmptyAndUnsaved(draft?.churchie, saved);
     const draftDots = draft?.dots?.filter((record) => !emptyAndUnsaved(record, saved));
-    if (draft?.churchieCounts && !validChurchieCounts(draft.churchieCounts)) { invalid.push(playerId); continue; }
     if (draftChurchie && !sameChurchieSpecials(draftChurchie, saved.churchy)) {
       const specials = draftChurchie;
       const game = round.games?.configuration.games.find((game) => game.kind === 'churchy' && game.id === specials.gameId);
       if (round.churchyEnabled !== true || game?.kind !== 'churchy'
-        || game.version !== 1 && !round.churchyRulesVersions?.includes(game.version)
+        || !round.churchyRulesVersions?.includes(game.version)
         || !churchieSpecialsMatchGame(countedChurchieSpecials(specials, game), game)
         || !keepsUncountedChurchieClaims(specials, saved.churchy, game)
-        || specials.version === 3 && changedDeclarationConflicts(countedChurchieSpecials(specials, game).players,
-          saved.churchy?.version === 3 && saved.churchy.gameId === specials.gameId
+        || changedDeclarationConflicts(countedChurchieSpecials(specials, game).players,
+          saved.churchy?.gameId === specials.gameId
             && saved.churchy.number === specials.number ? countedChurchieSpecials(saved.churchy, game).players : undefined)) {
         invalid.push(playerId);
         continue;
@@ -158,7 +156,7 @@ export function planGroup(round: RoundScores, playerIds: readonly string[], hole
     dotsCategorySweepsVersion: round.dotsCategorySweepsVersion ?? 0,
     playerLayouts: round.playerTees?.map((entry) => ({ playerId: entry.playerId, layout: entry.profile.holes })) ?? [] };
   for (const game of round.games?.configuration.games ?? []) {
-    if (game.kind !== 'dots' && (game.kind !== 'churchy' || game.version !== 3)) continue;
+    if (game.kind !== 'dots' && game.kind !== 'churchy') continue;
     const previous = game.kind === 'dots' ? dotsRecordsFor(game, round.groups, round.cards) : churchyV3Records(game, round.groups, round.cards);
     const records = game.kind === 'dots' ? dotsRecordsFor(game, round.groups, nextCards) : churchyV3Records(game, round.groups, nextCards);
     if (round.dotsCoexistenceRulesVersion === 2) {

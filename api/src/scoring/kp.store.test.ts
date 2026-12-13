@@ -209,18 +209,20 @@ describe('KP atomic lifecycle, authority, history and canonical purse integratio
   });
   it('keeps closed KP intact when a valid Churchie special is edited through an older raw-plus-dots client', async () => {
     const f = await kpStoreFixture();
-    const game = { id: identifier(980), kind: 'churchy' as const, version: 1 as const, basis: 'net' as const,
-      name: 'Churchy Game', currency: 'USD' as const, amountPerDotMinor: 100, groupNumber: 1, playerIds: f.playerIds };
+    const game = { id: identifier(980), kind: 'churchy' as const, version: 3 as const, basis: 'net' as const,
+      name: 'Churchie', currency: 'USD' as const, amountPerDotMinor: 100, groupNumber: 1, playerIds: f.playerIds,
+      orderMode: 'tee' as const, specials: [{ kind: 'other' as const, units: 1 }] };
     const games = await f.scores.saveGames(creator, event.id, f.roundId, [game], null, identifier(981));
-    const churchie = { gameId: game.id, gameEtag: games.round.games?.configuration.etag ?? '',
-      paree: false, murphy: false, murphyPresses: 0 as const, sandy: false, pully: false };
+    const churchie = { version: 3 as const, gameId: game.id, gameEtag: games.round.games?.configuration.etag ?? '',
+      number: 1, contests: [], players: [{ playerId: f.playerId, counts: {}, calls: [] }] };
+    const other = { ...churchie, players: [{ playerId: f.playerId, counts: { other: 1 }, calls: [] }] };
     const first = await f.scores.write(f.actor, event.id, f.roundId, f.playerId, 1,
       { kind: 'strokes', strokes: 3, kp: entry, churchy: churchie }, null, identifier(982));
     await f.scores.saveKp(creator, event.id, f.roundId, { ...f.selection, status: 'closed' },
       first.round.kp?.etag ?? null, identifier(983));
     const changed = await f.scores.write(f.actor, event.id, f.roundId, f.playerId, 1,
-      { kind: 'strokes', strokes: 3, churchy: { ...churchie, murphy: true } }, first.round.cards[0]?.etag ?? null, identifier(984));
-    expect(changed.change.after).toMatchObject({ kp: entry, churchy: { murphy: true } });
+      { kind: 'strokes', strokes: 3, churchy: other }, first.round.cards[0]?.etag ?? null, identifier(984));
+    expect(changed.change.after).toMatchObject({ kp: entry, churchy: other });
     expect(changed.round.kp?.status).toBe('closed');
     expect(isScoreWriteResult(changed)).toBe(true);
   });

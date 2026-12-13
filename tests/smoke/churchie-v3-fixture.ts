@@ -163,7 +163,7 @@ export async function openChurchieV3Fixture(page: Page, testInfo: TestInfo,
       const declaration = after.churchy;
       if (declaration?.version === 3) {
         const game = stored.games?.configuration.games.find((entry): entry is ChurchieGameDefinitionV3 =>
-          entry.kind === 'churchy' && entry.version === 3 && entry.id === declaration.gameId);
+          entry.kind === 'churchy' && entry.id === declaration.gameId);
         if (!game) throw new Error('Unknown fictional Churchie game.');
         expect(game.groupNumber).toBe(stored.groups.find((group) => group.playerIds[0] === playerId)?.number);
         expect(declaration.gameEtag).toBe(stored.games?.configuration.etag);
@@ -186,7 +186,7 @@ export async function openChurchieV3Fixture(page: Page, testInfo: TestInfo,
           holes: entry.holes.map((hole) => hole.number === holeNumber ? { ...hole, score: after } : hole),
         } : entry) });
       for (const game of stored.games?.configuration.games ?? []) {
-        if (game.kind === 'churchy' && game.version === 3) expect(churchyV3RecordsMatchGame(
+        if (game.kind === 'churchy') expect(churchyV3RecordsMatchGame(
           churchyV3Records(game, stored.groups, stored.cards), game, stored)).toBe(true);
       }
       const result: ScoreWriteResult = { round: stored, change: { id, eventId: stored.eventId, roundId: stored.roundId,

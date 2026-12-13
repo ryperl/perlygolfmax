@@ -324,12 +324,9 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       setMessage('These Dots specials are temporarily unavailable in this app version. Your draft is retained.');
       return;
     }
-    const explicitChurchieUpgrade = previousGame?.kind === 'churchy' && previousGame.version === 2
-      && game?.kind === 'churchy' && game.version === 3 && !round.setupLocked && !editingRound.setupLocked;
-    if (game?.kind === 'churchy' && (previousGame?.kind === 'churchy' && previousGame.version !== game.version && !explicitChurchieUpgrade
-      || previousGame === undefined && (game.version !== 3 || round.setupLocked || editingRound.setupLocked)
-      || game.version !== 1 && (!round.churchyRulesVersions?.includes(game.version) || !editingRound.churchyRulesVersions?.includes(game.version)))) {
-      setMessage('Churchie rules support is required before creating or editing this game. Saved rules versions cannot be converted.');
+    if (game?.kind === 'churchy' && (previousGame === undefined && (round.setupLocked || editingRound.setupLocked)
+      || !round.churchyRulesVersions?.includes(3) || !editingRound.churchyRulesVersions?.includes(3))) {
+      setMessage('Churchie rules support is required before creating or editing this game.');
       return;
     }
     if (game?.kind === 'churchy') {
@@ -628,7 +625,6 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
             && supportsDotsSpecials(editingRound, [{ kind, units: 1 }])).map((special) => special.kind)}
           dotsIndividualPlayerCounts={([1, 2, 3, 4] as const).filter((count) =>
             supportsIndividualDotsPlayerCount(round, count) && supportsIndividualDotsPlayerCount(editingRound, count))}
-          churchieV2Supported={round.churchyRulesVersions?.includes(2) === true && editingRound.churchyRulesVersions?.includes(2) === true}
           churchieV3Supported={round.churchyRulesVersions?.includes(3) === true && editingRound.churchyRulesVersions?.includes(3) === true}
           churchieCustomNamesSupported={round.churchyCustomNames === true && editingRound.churchyCustomNames === true}
           holeNumbers={editingRound.layout.map((hole) => hole.number)}

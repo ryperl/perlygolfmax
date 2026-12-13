@@ -4,8 +4,6 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { RoundGameKind } from '../../domain/games';
 import { churchieFixture } from '../../domain/churchie.test-support';
-import type { ChurchieGameDefinitionV2, ChurchieSpecialKey } from '../../domain/churchie';
-import { defaultChurchieSpecials } from '../../domain/churchie';
 import type { GameDraft } from './game-draft';
 import { draftFromGame, newGameDraft, setGameKind } from './game-draft';
 import { GameSettings } from './GameSettings';
@@ -32,7 +30,7 @@ function Harness({ initial, existing = false, setupLocked = false, onDraft, defa
     {...(defaultGroupNumber === undefined ? {} : { defaultGroupNumber })}
     roster={f.cards} groups={f.snapshot.groups} supportedGameKinds={supported} gameHandicapsSupported
     wolfV2Supported wolfOrderSupported ballDropThreeNetSupported
-    churchieEnabled churchieV2Supported churchieV3Supported allowChurchieCreation={!existing}
+    churchieEnabled churchieV3Supported allowChurchieCreation={!existing}
     dotsV2Supported dotsV3Supported dotsHighLowSupported dotsManualSweepSupported
     disabled={false} saveDisabled={false} cancelDisabled={false} retry={false} />;
 }
@@ -201,14 +199,6 @@ describe('GameSettings templates and Advanced for Wolf, Sixes and Nines', () => 
   });
 });
 
-/** A saved Churchie game on legacy version 2 rules, with Sweep switched off. */
-function savedChurchieVersion2(): GameDraft {
-  const f = churchieFixture();
-  const enabledSpecials: readonly ChurchieSpecialKey[] = defaultChurchieSpecials.filter((key) => key !== 'sweep');
-  const game: ChurchieGameDefinitionV2 = { ...f.game, version: 2, enabledSpecials };
-  return draftFromGame(game);
-}
-
 /** A saved 3s Dots game on version 2 rules. */
 function savedDotsVersion2(): GameDraft {
   const f = churchieFixture();
@@ -273,23 +263,6 @@ describe('GameSettings templates and Advanced for Dots and Churchie', () => {
     await user.selectOptions(screen.getByLabelText('Churchie playing group'), '2');
     await user.click(within(common).getByRole('button', { name: /^Churchie/ }));
     expect(screen.getByLabelText('Churchie playing group')).toHaveValue('2');
-  });
-
-  it('keeps a saved version 2 Churchie readable and editable under an open Advanced section', async () => {
-    const user = setupUser();
-    const onDraft = vi.fn<(draft: GameDraft) => void>();
-    render(<Harness initial={savedChurchieVersion2()} existing onDraft={onDraft} />);
-    expect(advancedSection()).toHaveAttribute('open');
-    expect(screen.getByText('In use: Churchie version 2 rules')).toBeInTheDocument();
-    // The fixture also saved no explicit handicap rule, which the Net or gross card keeps.
-    expect(chosenBasis()).toBe('Saved net rule');
-    const legacy = within(advancedSection()).getByRole('region', { name: 'Legacy Churchie rules' });
-    expect(within(legacy).getByLabelText(/^Sweep/)).not.toBeChecked();
-    await user.click(within(legacy).getByLabelText(/^Sweep/));
-    expect(onDraft.mock.lastCall?.[0]).toMatchObject({ churchieVersion: 2 });
-    expect(onDraft.mock.lastCall?.[0].churchieSpecials).toContain('sweep');
-    // Saved games are never converted: the upgrade waits for an explicit choice.
-    expect(within(legacy).getByRole('button', { name: 'Use updated Churchie rules' })).toBeEnabled();
   });
 
   it('offers the version 3 Dots upgrade only under Advanced for a saved version 2 game', () => {

@@ -284,7 +284,7 @@ describe('Churchie v3 authoritative public conditional transactions', () => {
     const f = await fixture(start);
     const score = { kind: 'strokes' as const, strokes: 4, churchy: f.declaration(start, f.game.playerIds) };
     const saved = await f.scores.write(f.actor, event.id, f.roundId, f.playerId, start, score, null, identifier(24002));
-    expect(saved.round.churchyRulesVersions).toEqual([1, 2, 3]);
+    expect(saved.round.churchyRulesVersions).toEqual([3]);
     expect(saved.round.dotsSpecialKinds).toContain('other');
     expect(saved.round.setupLocked).toBe(true);
     expect(saved.change.after).toEqual(score);
@@ -431,32 +431,6 @@ describe('Churchie v3 authoritative public conditional transactions', () => {
     expect(after.setupLocked).toBe(false);
     expect(after.games?.results[0]?.churchy?.order).toBeUndefined();
     expect(etagFor(after, race.playerId)).toBeNull();
-  });
-
-  it('supports only intentional unstarted v2→v3 upgrades and retains conditional setup locks and original v1', async () => {
-    const f = await publicFixture();
-    const v2 = { id: identifier(24050), name: 'Churchy Game', kind: 'churchy' as const, version: 2 as const,
-      basis: 'net' as const, groupNumber: 1, playerIds: f.input.playerIds.slice(0, 4), amountPerDotMinor: 50,
-      currency: 'USD' as const, enabledSpecials: ['birdie' as const] };
-    const first = await f.scores.saveGames(f.actor, event.id, f.roundId, [v2], null, identifier(24051));
-    const common = { id: v2.id, name: v2.name, kind: v2.kind, version: v2.version, basis: v2.basis,
-      groupNumber: v2.groupNumber, playerIds: v2.playerIds, amountPerDotMinor: v2.amountPerDotMinor, currency: v2.currency };
-    const v3: ChurchieGameDefinitionV3 = { ...common, name: 'Churchie', version: 3, orderMode: 'approach',
-      specials: defaultChurchieSpecialSelections };
-    await expect(f.scores.saveGames(f.actor, event.id, f.roundId, [v3], 'fictional-stale', identifier(24052)))
-      .rejects.toMatchObject({ code: 'GAMES_CHANGED' });
-    const upgraded = await f.scores.saveGames(f.actor, event.id, f.roundId, [v3],
-      first.round.games?.configuration.etag ?? null, identifier(24053));
-    expect(upgraded.round.games?.configuration.games).toEqual([v3]);
-    const started = await f.scores.write(f.actor, event.id, f.roundId, f.playerId, 1,
-      { kind: 'strokes', strokes: 4 }, null, identifier(24054));
-    await expect(f.scores.saveGames(f.actor, event.id, f.roundId, [{ ...v3, orderMode: 'tee' as const }],
-      started.round.games?.configuration.etag ?? null, identifier(24055))).rejects.toMatchObject({ code: 'MATCH_SETUP_LOCKED' });
-    const fresh = await publicFixture();
-    const old = await fresh.scores.saveGames(creator, event.id, fresh.roundId,
-      [{ ...common, version: 1 as const }], null, identifier(24056));
-    await expect(fresh.scores.saveGames(creator, event.id, fresh.roundId, [v3],
-      old.round.games?.configuration.etag ?? null, identifier(24057))).rejects.toMatchObject({ code: 'CHURCHY_REQUIRES_NEW_GAME' });
   });
 
   it('keeps hidden v3 extras through a kill switch raw save, denies new edits, and strips tester data/capabilities', async () => {

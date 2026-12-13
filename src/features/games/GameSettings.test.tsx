@@ -9,7 +9,6 @@ import { draftFromGame } from './game-draft';
 import { teamLeaderboardGame, teamLeaderboardRound } from '../../client/leaderboard.test-support';
 import { fictionalId } from '../../client/catalog.test-support';
 import { churchieFixture } from '../../domain/churchie.test-support';
-import { defaultChurchieSpecials } from '../../domain/churchie';
 
 function SettingsHarness({ team = false }: { readonly team?: boolean }) {
   const [draft, setDraft] = useState(() => team ? draftFromGame(teamLeaderboardGame) : newGameDraft());
@@ -34,14 +33,13 @@ describe('GameSettings', () => {
       ]);
     });
 
-  it.each([1, 2, 3] as const)('edits the actual version-%i Churchie name only with capability, without changing its rules', (version) => {
+  it('edits a saved Churchie name only with capability, without changing its rules', () => {
     const f = churchieFixture();
-    const game = version === 1 ? f.game : version === 2 ? { ...f.game, version, enabledSpecials: defaultChurchieSpecials }
-      : { ...f.game, version, name: 'Churchie', orderMode: 'approach' as const, specials: [] };
+    const game = { ...f.game, orderMode: 'approach' as const, specials: [] };
     const draft = draftFromGame(game);
     const onChange = vi.fn();
     const props = { draft, disabled: false, saveDisabled: false, cancelDisabled: false, retry: false,
-      onChange, onSave: vi.fn(), onCancel: vi.fn(), churchieEnabled: true, churchieV2Supported: true, churchieV3Supported: true };
+      onChange, onSave: vi.fn(), onCancel: vi.fn(), churchieEnabled: true, churchieV3Supported: true };
     const view = render(<GameSettings {...props} />);
     expect(screen.getByLabelText('Game name')).toHaveValue(game.name);
     expect(screen.getByLabelText('Game name')).toBeDisabled();
@@ -86,23 +84,17 @@ describe('GameSettings', () => {
     expect(screen.getByLabelText('Opponent')).toHaveValue('');
   });
 
-  it('uses fixed named v2 toggles and locks group, order and specials after scoring while retaining stake editing', () => {
+  it('locks the Churchie group and order after scoring while keeping the stake editable', () => {
     const f = churchieFixture();
-    const draft = draftFromGame({ ...f.game, version: 2 as const, enabledSpecials: defaultChurchieSpecials });
-    const onChange = vi.fn();
+    const draft = draftFromGame(f.game);
     const props = { draft, disabled: false, saveDisabled: false, cancelDisabled: false, retry: false,
-      onChange, onSave: vi.fn(), onCancel: vi.fn(), groups: f.snapshot.groups, roster: f.cards,
-      churchieEnabled: true, churchieV2Supported: true };
+      onChange: vi.fn(), onSave: vi.fn(), onCancel: vi.fn(), groups: f.snapshot.groups, roster: f.cards,
+      churchieEnabled: true, churchieV3Supported: true, setupLocked: true };
     const view = render(<GameSettings {...props} />);
-    fireEvent.click(screen.getByLabelText('Eagle · 4'));
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ churchieSpecials: defaultChurchieSpecials.filter((key) => key !== 'eagle') }));
-    expect(screen.queryByLabelText(/custom|reason/i)).toBeNull();
-    view.rerender(<GameSettings {...props} setupLocked />);
     expect(screen.getByLabelText('Churchie playing group')).toBeDisabled();
-    expect(screen.getByLabelText('P1')).toBeDisabled();
-    expect(screen.getByLabelText('Eagle · 4')).toBeDisabled();
+    expect(screen.getByLabelText('Choose Churchie partners')).toBeDisabled();
     expect(screen.getByLabelText('$ per dot')).toBeEnabled();
-    view.rerender(<GameSettings {...props} churchieV2Supported={false} />);
+    view.rerender(<GameSettings {...props} churchieV3Supported={false} />);
     expect(screen.getByLabelText('$ per dot')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save game' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel editing' })).toBeEnabled();

@@ -610,9 +610,8 @@ export class TableWorkspaceStore {
     const churchieGames = state.games?.games.filter((game) => game.kind === 'churchy') ?? [];
     for (const churchie of churchieGames) {
       const group = updatedRound.groups.find((entry) => entry.number === churchie.groupNumber);
-      if (!group || group.playerIds.length !== 4 || (churchie.version === 3
-        ? !group.playerIds.every((id) => churchie.playerIds.includes(id))
-        : group.playerIds.some((id, index) => id !== churchie.playerIds[index]))) {
+      // Churchie keeps its own P1-P4 order, so a correction may reorder the group but not change its golfers.
+      if (!group || group.playerIds.length !== 4 || !group.playerIds.every((id) => churchie.playerIds.includes(id))) {
         throw new ApiError(409, 'CHURCHY_SETUP_CHANGED');
       }
     }

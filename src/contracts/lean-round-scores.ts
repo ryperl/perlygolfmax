@@ -127,9 +127,9 @@ export function restoreLeanRoundGames(value: unknown, context: RoundGameScoringC
         if (!isRecord(hole) || Object.hasOwn(hole, 'specials')) return null;
         holes.push({ ...hole, specials: expected.churchy?.holes.find((entry) => entry.number === hole.number)?.specials });
       }
-      if (game.version === 3 && Object.hasOwn(result.churchy, 'awards')) return null;
+      if (Object.hasOwn(result.churchy, 'awards')) return null;
       results.push({ ...result, churchy: { ...result.churchy, holes,
-        ...(game.version === 3 ? { awards: expected.churchy?.awards } : {}) } });
+        awards: expected.churchy?.awards } });
     } else results.push(result);
   }
   return { ...value, results };

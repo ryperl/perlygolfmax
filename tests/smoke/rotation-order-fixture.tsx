@@ -46,7 +46,7 @@ const initial = withGames({ ...base, setupLocked: true, supportedGameKinds: roun
 /** The saved Churchie game's order history, so the test can see what the save sent. */
 function earlierOrders(round: RoundScores): readonly (readonly string[])[] {
   const game = round.games?.configuration.games[0];
-  return game?.kind === 'churchy' && game.version === 3 ? game.earlierOrders ?? [] : [];
+  return game?.kind === 'churchy' ? game.earlierOrders ?? [] : [];
 }
 
 export function Fixture() {

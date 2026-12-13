@@ -7,8 +7,7 @@ import { teamSize } from '../domain/games.js';
 import { aggregateTeamGameResults } from '../domain/team-games.js';
 import { stablefordPoints } from '../domain/stableford.js';
 import { isRoundGamesView } from './games.js';
-import type { ChurchieGameDefinitionV2, ChurchieSpecials } from '../domain/churchie.js';
-import { calculateChurchieResults, defaultChurchieSpecials, emptyChurchieSpecials } from '../domain/churchie.js';
+import { churchieV3Fixture } from '../domain/churchie-v3.test-support.js';
 
 const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 function round(): RoundScores {
@@ -67,74 +66,35 @@ describe('owner gross scoring network contracts', () => {
     for (const version of [0, 3, '2', null]) expect(isRoundScores({ ...round(), dotsHighLowVersion: version })).toBe(false);
   });
   describe('Churchie rules-version and saved declaration contracts', () => {
-    function churchieRound(edit?: (specials: ChurchieSpecials) => ChurchieSpecials): RoundScores {
-      const base = round();
-      const game: ChurchieGameDefinitionV2 = { id: id(810), name: 'Churchy Game', kind: 'churchy',
-        version: 2, basis: 'net', groupNumber: 1, playerIds: base.cards.map((card) => card.playerId),
-        currency: 'USD', amountPerDotMinor: 50, enabledSpecials: defaultChurchieSpecials };
-      const specials = emptyChurchieSpecials(game, 'fictional-game-v1');
-      const cards: readonly Scorecard[] = base.cards.map((card, index) => ({ ...card, etag: 'fictional-card-v1',
-        updatedAt: '2026-01-01T00:00:00Z', holes: card.holes.map((hole) => ({ ...hole,
-          score: { kind: 'strokes', strokes: 4, ...(index === 0 && hole.number === 1
-            ? { churchy: edit ? edit(specials) : specials } : {}) } })) }));
-      return { ...base, churchyEnabled: true, churchyRulesVersions: [1, 2], teeStrokeAllocation: true,
-        courseHandicaps: cards.map((card) => ({ playerId: card.playerId, courseHandicap: 0 })),
-        setupLocked: true, lastUpdatedAt: '2026-01-01T00:00:00Z', cards,
-        games: { configuration: { eventId: base.eventId, roundId: base.roundId, etag: 'fictional-game-v1', games: [game] },
-          results: [calculateChurchieResults(game, cards.map((card) => ({
-            playerId: card.playerId, displayName: card.displayName, layout: base.layout, handicap: 0,
-          })), cards)] } };
-    }
-    it('validates explicit versions but retains omission and disabled reads of saved v2 data', () => {
-      const value = churchieRound();
+    it('validates the advertised rules versions and keeps omission readable', () => {
+      const value = churchieV3Fixture().round();
       expect(isRoundScores(value)).toBe(true);
       const { churchyRulesVersions: omitted, ...legacyCapability } = value;
-      expect(omitted).toEqual([1, 2]);
+      expect(omitted).toEqual([3]);
       expect(isRoundScores(legacyCapability)).toBe(true);
-      expect(isRoundScores({ ...legacyCapability, churchyEnabled: false })).toBe(true);
-      expect(isRoundScores({ ...legacyCapability, churchyEnabled: false, churchyRulesVersions: [] })).toBe(true);
-      expect(isRoundScores({ ...value, churchyRulesVersions: [1, 2, 3] })).toBe(true);
-      for (const versions of [null, true, [2, 2], [1, 4], ['2'], 2]) {
+      for (const versions of [null, true, [3, 3], [4], ['3'], 3]) {
         expect(isRoundScores({ ...value, churchyRulesVersions: versions })).toBe(false);
       }
       expect(isRoundScores({ ...value, churchyEnabled: false })).toBe(false);
     });
-    it('rejects result-version drift and cross-group score bindings, ignoring a deleted game’s declarations', () => {
-      const value = churchieRound();
+    // Versions 1 and 2 were retired on 2026-12-13; a saved game of either fails closed instead of converting.
+    it('refuses retired version 1 and 2 definitions and their score extras', () => {
+      const value = churchieV3Fixture().round();
       const games = value.games;
-      if (!games) throw new Error('Expected fictional Churchie games');
-      expect(isRoundScores({ ...value, games: { ...games,
-        results: games.results.map((result) => ({ ...result, version: 1 })) } })).toBe(false);
-      const { games: omitted, ...missingConfiguration } = value;
-      expect(omitted).toBe(games);
-      expect(isRoundScores(missingConfiguration)).toBe(false);
-      // Declarations of a game no longer configured were left by a deletion: stored, and ignored.
-      expect(isRoundScores(churchieRound((specials) => ({ ...specials, gameId: id(899) })))).toBe(true);
-      expect(isRoundScores({ ...value, groups: [
-        { number: 1, playerIds: value.cards.slice(0, 3).map((card) => card.playerId) },
-        { number: 2, playerIds: value.cards.slice(3).map((card) => card.playerId) },
-      ] })).toBe(false);
-      expect(isRoundScores(churchieRound((specials) => ({
-        gameId: specials.gameId, gameEtag: specials.gameEtag, paree: false, murphy: false,
-        murphyPresses: 0, sandy: false, pully: false,
-      })))).toBe(false);
-    });
-    // A special switched off after scoring keeps its saved claims on the card; they are simply not counted.
-    it('accepts saved claims for a switched-off special only with results that leave them out', () => {
-      const value = churchieRound((specials) => specials.version === 2 ? { ...specials, sticky: true } : specials);
-      const games = value.games;
-      const definition = games?.configuration.games[0];
-      if (!games || definition?.kind !== 'churchy' || definition.version !== 2) throw new Error('Expected fictional v2 definition');
-      const disabled = { ...definition, enabledSpecials: [] };
-      const inputs = value.cards.map((card) => ({
-        playerId: card.playerId, displayName: card.displayName, layout: value.layout, handicap: 0,
-      }));
-      const counted = [calculateChurchieResults(disabled, inputs, value.cards)];
-      const stillCountingSticky = [calculateChurchieResults(definition, inputs, value.cards)];
-      const configuration = { ...games.configuration, games: [disabled] };
-      expect(isRoundScores({ ...value, games: { configuration, results: counted } })).toBe(true);
-      expect(isRoundScores({ ...value, games: { configuration, results: stillCountingSticky } })).toBe(false);
-      expect(isRoundScores(value)).toBe(true);
+      const game = games?.configuration.games[0];
+      if (!games || game?.kind !== 'churchy') throw new Error('Expected a fictional Churchie game');
+      const { orderMode, specials, ...common } = game;
+      void orderMode;
+      void specials;
+      for (const retired of [{ ...common, version: 1 }, { ...common, version: 2, enabledSpecials: ['birdie'] }]) {
+        expect(isRoundScores({ ...value, games: { ...games, configuration: { ...games.configuration, games: [retired] } } }))
+          .toBe(false);
+      }
+      const legacyExtras = { gameId: game.id, gameEtag: 'fictional-games-v3', paree: false, murphy: false,
+        murphyPresses: 0, sandy: false, pully: false };
+      const cards = value.cards.map((card, index) => index > 0 ? card : { ...card, holes: card.holes.map((hole) =>
+        hole.number === 2 ? { ...hole, score: { kind: 'strokes', strokes: 4, churchy: legacyExtras } } : hole) });
+      expect(isRoundScores({ ...value, cards })).toBe(false);
     });
   });
   it('accepts public game management only with explicit Quick-round capability, never tester promotion', () => {

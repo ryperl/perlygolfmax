@@ -11,11 +11,6 @@ import { ScoreActionIcon } from './ScoreActionIcon';
 import { ScoreSaveIndicator } from './ScoreSaveIndicator';
 import type { ScoreFeedbackState } from './ScoreSaveIndicator';
 import './scoring.css';
-import type { RoundGameDefinition } from '../../domain/games';
-import type { ChurchieSpecials } from '../../domain/churchie';
-import { ChurchieDots } from '../churchie';
-import type { ChurchieCountTexts } from '../churchie';
-import { emptyChurchieSpecials } from '../../domain/churchie';
 import type { SavedGrossProgress } from './saved-gross-progress';
 import { savedGrossProgressLabel } from './saved-gross-progress';
 import { CourseHandicap } from './CourseHandicap';
@@ -63,10 +58,6 @@ export interface GroupHoleEntryProps {
   /** Whether this viewer may reopen closed KP entries, to say where to do it. */
   readonly kpReopenable?: boolean;
   readonly onKpEdit?: (playerId: string, value: KpEntry | null) => void;
-  readonly churchie?: RoundGameDefinition | undefined;
-  readonly gameEtag?: string | null;
-  readonly onDotsEdit?: (playerId: string, value: ChurchieSpecials, counts?: ChurchieCountTexts) => void;
-  readonly churchieV2Supported?: boolean;
   readonly groups: readonly RoundGroup[];
   readonly groupNumber: number;
   readonly layout: readonly CourseHole[];
@@ -88,8 +79,8 @@ export interface GroupHoleEntryProps {
 }
 
 export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, readOnly, unsavedCount, focusHole, feedbackState,
-  onGroupChange, onHoleChange, onEdit, onReview, onDiscard, onDiscardAll, onSave, onRefresh, churchie, gameEtag, onDotsEdit,
-  kpEligible, kpClosed, kpReopenable = false, onKpEdit, gameControls, playerGameControls, beforeScores, churchieV2Supported = false,
+  onGroupChange, onHoleChange, onEdit, onReview, onDiscard, onDiscardAll, onSave, onRefresh,
+  kpEligible, kpClosed, kpReopenable = false, onKpEdit, gameControls, playerGameControls, beforeScores,
   afterHole, scoresPreview }: GroupHoleEntryProps) {
   const previous = adjacentHole(layout, hole.number, -1);
   const next = adjacentHole(layout, hole.number, 1);
@@ -183,21 +174,8 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
   function selectGolfer(playerId: string) {
     setStepState({ place, step: 'specials', golferId: playerId });
   }
-  function churchieControls(row: GroupHoleEntryRow) {
-    if (churchie?.kind !== 'churchy' || churchie.version === 3 || !churchie.playerIds.includes(row.playerId)) return null;
-    if (!gameEtag || !onDotsEdit) return null;
-    const unsupported = churchie.version === 2 && !churchieV2Supported;
-    const value = row.draft?.churchie ?? row.saved.churchy ?? emptyChurchieSpecials(churchie, gameEtag);
-    return <>
-      <ChurchieDots name={row.displayName} number={hole.number} game={churchie}
-        disabled={disabled || unsupported} counts={row.draft?.churchieCounts} value={value}
-        onChange={(next, counts) => { cancelMovement(); onDotsEdit(row.playerId, { ...next, gameId: churchie.id, gameEtag }, counts); }} />
-      {unsupported && <p className="entry-error">Churchie special edits are temporarily unavailable in this app version. Your changes are kept.</p>}
-    </>;
-  }
   const stepTitle = afterHole?.title.toLowerCase() ?? '';
   const opensSpecials = afterHole != null && !specialsShown;
-  const chosenRow = rows.find((row) => row.playerId === chosenGolfer);
   const tabGolfers = rows.filter((row) => golferIds.includes(row.playerId)).map((row) => ({
     playerId: row.playerId, name: row.displayName, scoreText: row.draft?.text ?? scoreEntryText(row.saved),
     specialsHeld: row.specialsHeld,
@@ -321,7 +299,6 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
           {!afterHole && <div className="entry-player-actions" onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>
           {playerGameControls?.(row.playerId)}
           </div>}
-          {!afterHole && churchieControls(row)}
           {!score && <p className="entry-error" role="alert">Enter a valid whole-number score above zero, X or X with a number, or leave this blank.</p>}
           {row.draft?.status === 'conflict' && <div className="entry-conflict">
             <p>Saved: {scoreLabel(row.saved)} · Intended: {score ? scoreEntryText(score) || 'unplayed' : row.draft.text}</p>
@@ -337,7 +314,6 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
           <div className="entry-player-actions" onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>
             {playerGameControls?.(chosenGolfer)}
           </div>
-          {chosenRow && churchieControls(chosenRow)}
         </GolferSpecialsTabs>}
       </InlineDotsEntry>}
       {(!afterHole || specialsShown) && groupChoices}

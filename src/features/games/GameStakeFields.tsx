@@ -45,18 +45,11 @@ function WolfStakeField({ draft, onChange }: Omit<GameStakeFieldsProps, 'groups'
   </>;
 }
 
-/** How each Churchie version settles its rate per dot. */
-function churchieStakeHint(version: GameDraft['churchieVersion']): string {
-  if (version === 3) return 'Per-opponent planned settlement; blank or 0 is points-only. Nothing paid.';
-  if (version === 2) return 'Per-opponent planned settlement; 0 is points-only. Nothing paid.';
-  return 'Dollars and cents: 1.00 = $1 per dot; 0 = no planned money. Planned shared pot only, no payments.';
-}
-
 function ChurchieStakeField({ draft, onChange }: Omit<GameStakeFieldsProps, 'groups'>) {
   return <>
     <label>$ per dot<input aria-label="$ per dot" inputMode="decimal" value={draft.amountPerDotMinor ?? ''}
       onChange={(event) => { onChange({ ...draft, amountPerDotMinor: event.target.value }); }} /></label>
-    <small>{churchieStakeHint(draft.churchieVersion)}</small>
+    <small>Per-opponent planned settlement; blank or 0 is points-only. Nothing paid.</small>
   </>;
 }
 

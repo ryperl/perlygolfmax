@@ -2,22 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { fictionalId } from '../../client/catalog.test-support';
 import { maximumExactGamePoints, teamSize } from '../../domain/games';
 import { teamLeaderboardGame, teamLeaderboardRound } from '../../client/leaderboard.test-support';
-import { addBand, buildGame, defaultGameGroup, draftFromGame, newGameDraft, replaceGame, resetTeamAssignments, setFormat, setGameKind, setPreset, teamDraftFeedback, upgradeChurchieDraft } from './game-draft';
+import { addBand, buildGame, defaultGameGroup, draftFromGame, newGameDraft, replaceGame, resetTeamAssignments, setFormat, setGameKind, setPreset, teamDraftFeedback } from './game-draft';
 import { churchieFixture } from '../../domain/churchie.test-support';
-import { churchiePairs, defaultChurchieSpecials, defaultChurchieSpecialSelections } from '../../domain/churchie';
+import { defaultChurchieSpecialSelections } from '../../domain/churchie';
 
 describe('game drafts', () => {
-  it('round-trips custom Churchie names without changing any saved version, and retains them on explicit upgrades', () => {
+  it('round-trips custom Churchie names', () => {
     const f = churchieFixture();
-    const v2 = { ...f.game, version: 2 as const, enabledSpecials: defaultChurchieSpecials };
-    const v3 = buildGame({ ...setGameKind(newGameDraft(), 'churchy', 4),
+    const created = buildGame({ ...setGameKind(newGameDraft(), 'churchy', 4),
       churchieGroup: f.game.groupNumber, churchiePlayers: f.game.playerIds }, f.game.playerIds);
-    if (v3?.kind !== 'churchy') throw new Error('Missing fictional game.');
-    for (const game of [f.game, v2, v3]) {
+    if (created?.kind !== 'churchy') throw new Error('Missing fictional game.');
+    for (const game of [f.game, created]) {
       const custom = { ...game, name: 'Fictional group game' };
       expect(buildGame(draftFromGame(custom), f.game.playerIds)).toEqual(custom);
     }
-    expect(upgradeChurchieDraft(draftFromGame({ ...v2, name: 'Fictional legacy challenge' })).name).toBe('Fictional legacy challenge');
   });
 
   it('defaults names to game types while retaining typed and saved names across kind and preset changes', () => {
@@ -75,24 +73,11 @@ describe('game drafts', () => {
     expect(defaultGameGroup(wolf, groups, [4], 2)).toMatchObject({ groupNumber: 2, wolfPlayers: groups[2]?.playerIds });
   });
 
-  it.each([1, 4, 7, 10, 13, 16])('explicitly upgrades an unstarted legacy order while preserving its first partnership at hole %i', (startingHole) => {
+  it('creates Churchie v3 defaults, round-trips saved games and retains independent groups', () => {
     const f = churchieFixture();
-    const legacy = { ...f.game, version: 2 as const, enabledSpecials: defaultChurchieSpecials };
-    const draft = draftFromGame(legacy);
-    const upgraded = buildGame(upgradeChurchieDraft(draft, startingHole), legacy.playerIds);
-    const originalPairs = churchiePairs(legacy.playerIds, startingHole);
-    if (upgraded?.kind !== 'churchy' || !originalPairs) throw new Error('Missing fictional game');
-    expect(new Set([upgraded.playerIds[0], upgraded.playerIds[3]])).toEqual(new Set(originalPairs[0]));
-    expect(draft.churchieVersion).toBe(2);
-    expect(upgraded).toMatchObject({ version: 3, orderMode: 'tee' });
-  });
-
-  it('creates Churchie v3 defaults without converting saved legacy games, and retains independent groups', () => {
-    const f = churchieFixture();
-    const legacy = draftFromGame(f.game);
-    expect(legacy.churchieVersion).toBe(1);
-    expect(buildGame(legacy, f.game.playerIds)).toEqual(f.game);
-    expect(buildGame(legacy, f.game.playerIds)).not.toHaveProperty('enabledSpecials');
+    const saved = draftFromGame(f.game);
+    expect(saved.churchieVersion).toBe(3);
+    expect(buildGame(saved, f.game.playerIds)).toEqual(f.game);
     const draft = { ...setGameKind(newGameDraft(), 'churchy', f.cards.length),
       churchieGroup: 2, churchiePlayers: f.cards.slice(4).map((card) => card.playerId), amountPerDotMinor: '.50' };
     const built = buildGame(draft, f.cards.map((card) => card.playerId));
@@ -104,14 +89,6 @@ describe('game drafts', () => {
     expect(buildGame(draftFromGame(previousSpelling), f.cards.map((card) => card.playerId))).toEqual(previousSpelling);
     expect(replaceGame([f.game], built)).toEqual([f.game, built]);
     expect(replaceGame([f.game], { ...built, groupNumber: 1, playerIds: f.game.playerIds })).toBeNull();
-    const v2 = { ...f.game, version: 2 as const, enabledSpecials: defaultChurchieSpecials };
-    expect(buildGame(draftFromGame(v2), f.game.playerIds)).toEqual(v2);
-    const upgraded = buildGame(upgradeChurchieDraft(draftFromGame(v2)), f.game.playerIds);
-    expect(upgraded).toMatchObject({ version: 3, name: v2.name, orderMode: 'tee',
-      specials: defaultChurchieSpecialSelections.filter((special) => special.kind !== 'kp' && special.kind !== 'blue-plate') });
-    expect(upgraded?.kind === 'churchy' && upgraded.playerIds).toEqual([
-      f.game.playerIds[0], f.game.playerIds[3], f.game.playerIds[2], f.game.playerIds[1],
-    ]);
   });
   it.each([2, 12, 40])('builds exact two-person teams for a %i-golfer full roster without an arbitrary cap', (count) => {
     const ids = Array.from({ length: count }, (_, index) => fictionalId(index + 1));

@@ -44,7 +44,7 @@ export async function correctionAuditCards(
 }
 
 export function supportsDotAwardAudit(game: RoundGameDefinition): game is Extract<RoundGameDefinition, { readonly kind: 'dots' | 'wolf' | 'churchy' }> {
-  return game.kind === 'dots' || game.kind === 'wolf' && game.version === 2 || game.kind === 'churchy' && game.version === 3;
+  return game.kind === 'dots' || game.kind === 'wolf' && game.version === 2 || game.kind === 'churchy';
 }
 
 export function buildDotAwardAudit(

@@ -121,8 +121,8 @@ describe('deleting a saved game from a round', () => {
 
   it('deletes a Churchie game but never converts it to another kind under the same ID', async () => {
     const f = await fixture();
-    const churchie: RoundGameDefinition = { id: identifier(34060), name: 'Churchy Game', kind: 'churchy', version: 1,
-      basis: 'net', groupNumber: 1, playerIds: f.ids, amountPerDotMinor: 0, currency: 'USD' };
+    const churchie: RoundGameDefinition = { id: identifier(34060), name: 'Churchie', kind: 'churchy', version: 3,
+      orderMode: 'tee', specials: [], basis: 'net', groupNumber: 1, playerIds: f.ids, amountPerDotMinor: 0, currency: 'USD' };
     await f.saveGames([f.points, churchie], null, 34061);
     const etag = await f.gamesEtag();
     const before = new Map(f.rows);

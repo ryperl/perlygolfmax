@@ -324,14 +324,9 @@ export function sameGameDefinitions(left: readonly RoundGameDefinition[], right:
     if (game.kind === 'churchy' || other.kind === 'churchy') {
       return game.kind === 'churchy' && other.kind === 'churchy' && game.id === other.id
         && game.name === other.name && game.groupNumber === other.groupNumber
-        && game.version === other.version
-        && (game.version === 1 || game.version === 3 && other.version === 3
-          && game.orderMode === other.orderMode && sameOrderHistory(game.earlierOrders, other.earlierOrders)
-          && game.specials.length === other.specials.length
-          && game.specials.every((special) => other.specials.some((entry) => entry.kind === special.kind && entry.units === special.units))
-          || game.version === 2 && other.version === 2
-          && game.enabledSpecials.length === other.enabledSpecials.length
-          && game.enabledSpecials.every((special) => other.enabledSpecials.includes(special)))
+        && game.orderMode === other.orderMode && sameOrderHistory(game.earlierOrders, other.earlierOrders)
+        && game.specials.length === other.specials.length
+        && game.specials.every((special) => other.specials.some((entry) => entry.kind === special.kind && entry.units === special.units))
         && game.amountPerDotMinor === other.amountPerDotMinor
         && game.playerIds.length === other.playerIds.length && game.playerIds.every((id, i) => id === other.playerIds[i]);
     }
