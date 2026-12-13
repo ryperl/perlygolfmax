@@ -11,6 +11,7 @@ import {
 import type { CourseCatalogPage, CourseVersion, IndexObservation, PlayerCatalogPage, PlayerProfile } from '../../domain/catalog';
 import type { EventSetupInput, EventWorkspace } from '../../domain/setup';
 import { EventWorkspaceView } from './EventWorkspaceView';
+import { boardGroupOf, golferOnBoard, placeOnBoard } from './groups-board.test-support';
 import type { LoadPreviousEventRoster } from './SameAsLastEvent';
 
 const oldIndex: IndexObservation = {
@@ -67,9 +68,10 @@ async function configureRound(user: ReturnType<typeof userEvent.setup>, number: 
   await waitFor(() => { expect(tee).toBeEnabled(); });
   expect(tee).toHaveValue('');
   await user.selectOptions(tee, '905');
-  for (const [index, player] of fictionalPlayers.entries()) {
-    await user.selectOptions(screen.getByLabelText(`${player.displayName} — round ${String(number)} group`), String(index + 1));
-  }
+  // Each golfer starts their own group, so the saved setup has one group per golfer.
+  await user.click(stepButton('Groups'));
+  for (const player of fictionalPlayers) await placeOnBoard(user, player.displayName, 'new');
+  await user.click(stepButton('Event'));
 }
 
 /** Waits for the editable form and opens the collapsed saved-inputs review. */
@@ -247,7 +249,7 @@ describe('setup steps', () => {
     await user.click(screen.getByRole('button', { name: 'Next: Groups' }));
     expect(stepButton('Groups')).toHaveAttribute('aria-current', 'step');
     expect(screen.getByRole('heading', { name: 'Playing groups' })).toHaveFocus();
-    expect(screen.getByLabelText('Fictional Player 1 — round 1 group')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Fictional Player 1' })).toBeVisible();
     expect(screen.getByLabelText('Selected round')).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Next:/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add Round' })).not.toBeInTheDocument();
@@ -265,7 +267,7 @@ describe('setup steps', () => {
     await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
     expect(stepButton('Players')).toHaveTextContent(`${String(fictionalWorkspace.roster.length)} selected`);
     await user.click(stepButton('Groups'));
-    await user.selectOptions(screen.getByLabelText('Fictional Player 1 — round 1 group'), '');
+    await placeOnBoard(user, 'Fictional Player 1', 'none');
     expect(stepButton('Groups')).toHaveTextContent('1 need a group');
   });
 
@@ -804,7 +806,8 @@ describe('saved event workspace', () => {
     await user.clear(screen.getByLabelText('Round 1 name'));
     await user.type(screen.getByLabelText('Round 1 name'), 'Unsaved fictional round name');
     await user.selectOptions(screen.getByLabelText('Round 1 tee profile'), '905');
-    await user.selectOptions(screen.getByLabelText('Fictional Player 1 — round 1 group'), '2');
+    await user.click(stepButton('Groups'));
+    await placeOnBoard(user, 'Fictional Player 1', 'new');
     await user.click(stepButton('Players'));
     const roster = within(screen.getByRole('group', { name: /Saved player roster/ }));
     await user.click(roster.getByRole('button', { name: /^(Add|Remove) Fictional Player 4/ }));
@@ -909,7 +912,9 @@ describe('saved event workspace', () => {
     await user.clear(name);
     await user.type(name, 'Fictional unsaved workspace title');
     await user.selectOptions(screen.getByLabelText('Round 1 tee profile'), '905');
-    await user.selectOptions(screen.getByLabelText('Fictional Player 1 — round 1 group'), '2');
+    await user.click(stepButton('Groups'));
+    await placeOnBoard(user, 'Fictional Player 1', 'new');
+    await user.click(stepButton('Event'));
     let finish: ((page: PlayerCatalogPage) => void) | undefined;
     const load = new Promise<PlayerCatalogPage>((resolve) => { finish = resolve; });
     vi.mocked(catalog.players).mockReturnValueOnce(load);
@@ -924,7 +929,7 @@ describe('saved event workspace', () => {
     expect(screen.getByLabelText('Round 1 course')).toHaveValue(fictionalVersion.courseId);
     expect(screen.getByLabelText('Round 1 course version')).toHaveValue(fictionalVersion.id);
     expect(screen.getByLabelText('Round 1 tee profile')).toHaveValue('905');
-    expect(screen.getByLabelText('Fictional Player 1 — round 1 group')).toHaveValue('2');
+    expect(boardGroupOf('Fictional Player 1', true)).toBe('Group 2');
     expect(indexRow('Fictional Player 1').getByText('10.2 — effective 2026-01-01; Fictional manual report')).toBeVisible();
     expect(indexRow('Fictional Player 1').getByText('+1.2 — effective 2026-02-01; Fictional manual report')).toBeVisible();
     expect(setup.save).not.toHaveBeenCalled();
@@ -947,7 +952,9 @@ describe('saved event workspace', () => {
     await user.clear(name);
     await user.type(name, 'Fictional draft title');
     await user.selectOptions(screen.getByLabelText('Round 1 tee profile'), '905');
-    await user.selectOptions(screen.getByLabelText('Fictional Player 1 — round 1 group'), '2');
+    await user.click(stepButton('Groups'));
+    await placeOnBoard(user, 'Fictional Player 1', 'new');
+    await user.click(stepButton('Event'));
     const button = screen.getByRole('button', { name: 'Refresh captured setup HI for Fictional opening round' });
     const confirmation = screen.getByRole('checkbox', { name: /I confirm replacing captured setup HI/ });
     expect(button).toBeDisabled();
@@ -970,7 +977,7 @@ describe('saved event workspace', () => {
     expect(button).toBeDisabled();
     expect(name).toHaveValue('Fictional draft title');
     expect(screen.getByLabelText('Round 1 tee profile')).toHaveValue('905');
-    expect(screen.getByLabelText('Fictional Player 1 — round 1 group')).toHaveValue('2');
+    expect(boardGroupOf('Fictional Player 1', true)).toBe('Group 2');
     expect(indexRow('Fictional Player 1').getAllByText('+1.2 — effective 2026-02-01; Fictional manual report')).toHaveLength(2);
     expect(screen.getByText('Group 1: Fictional Player 1, Fictional Player 2, Fictional Player 3, Fictional Player 4')).toBeVisible();
     expect(screen.getByText('Tee: Fictional Teal / Fictional A / 9 holes')).toBeVisible();
@@ -1103,21 +1110,23 @@ describe('saved event workspace', () => {
     await waitFor(() => { expect(screen.getByLabelText('Round 1 tee profile')).toBeEnabled(); });
     await user.selectOptions(screen.getByLabelText('Round 1 tee profile'), '901');
     await user.click(stepButton('Groups'));
-    for (const [index, player] of players.slice(0, 8).entries()) {
-      const group = screen.getByLabelText(`${player.displayName} — round 1 group`);
-      expect(group).toHaveValue('');
-      if (index === 4) {
-        expect(within(group).getByRole('option', { name: 'Group 1 (4/4, full)' })).toBeDisabled();
-        await user.selectOptions(group, '1');
-        expect(group).toHaveValue('');
-      } else await user.selectOptions(group, index < 4 ? '1' : '2');
-    }
+    // Four golfers fill Group 1; a fifth finds no place there and starts Group 2 instead.
+    for (const player of players.slice(0, 8)) expect(boardGroupOf(player.displayName)).toBe('none');
+    await placeOnBoard(user, 'Fictional Player 1', 'new');
+    for (const player of players.slice(1, 4)) await placeOnBoard(user, player.displayName, 1);
+    await user.click(golferOnBoard('Fictional Player 5'));
+    expect(screen.queryByRole('button', { name: 'Place Fictional Player 5 in Group 1' })).not.toBeInTheDocument();
+    await user.click(golferOnBoard('Fictional Player 5'));
+    await placeOnBoard(user, 'Fictional Player 6', 'new');
+    await placeOnBoard(user, 'Fictional Player 7', 2);
+    await placeOnBoard(user, 'Fictional Player 8', 2);
     expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeDisabled();
-    await user.selectOptions(screen.getByLabelText('Fictional Player 5 — round 1 group'), '2');
+    await placeOnBoard(user, 'Fictional Player 5', 2);
     expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeEnabled();
     await user.click(await golferToggle('Fictional Player 8'));
     await user.click(await golferToggle('Fictional Player 8'));
-    expect(screen.getByLabelText('Fictional Player 8 — round 1 group')).toHaveValue('');
+    await user.click(stepButton('Groups'));
+    expect(boardGroupOf('Fictional Player 8')).toBe('none');
     expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeDisabled();
   });
 

@@ -3,14 +3,14 @@ import type { CatalogClient } from '../../client/catalog';
 import { SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
 import type { CourseCatalogEntry, CourseVersion, PlayerProfile, TeeProfile } from '../../domain/catalog';
-import type { RoundSetupInput, RoundSnapshot } from '../../domain/setup';
+import type { RoundGroup, RoundSetupInput, RoundSnapshot } from '../../domain/setup';
 import { compatibleTeeLayouts } from '../../domain/tees';
 import { groupStartingHole } from '../../domain/round-navigation';
 import { roundTee } from '../../domain/round-tee';
 import { HowThisWorks } from '../how-this-works';
+import { GroupsBoard } from './GroupsBoard';
+import { sortedGroups } from './group-board';
 import { SetupPager } from './SetupPager';
-
-const groupCapacity = 4;
 
 /**
  * Which half of a round the editor shows. Event setup shows the course on its Event step and golfers on its Groups
@@ -19,7 +19,7 @@ const groupCapacity = 4;
 export type RoundEditorPart = 'course' | 'golfers';
 
 export function RoundEditor({ round, number, saved, courses, players, rosterIds, client, onChange, onPending,
-  allowPerGolferTees = false, onDenied, show }: {
+  allowPerGolferTees = false, onDenied, show, firstRoundGroups }: {
   readonly round: RoundSetupInput;
   readonly number: number;
   readonly saved: RoundSnapshot | undefined;
@@ -33,12 +33,13 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
   readonly onDenied?: (failure: Error, expired: boolean) => void;
   /** Show only one half of the round; both when omitted. */
   readonly show?: RoundEditorPart;
+  /** Round 1's draft groups, for "Copy from round 1" on later rounds. */
+  readonly firstRoundGroups?: readonly RoundGroup[] | undefined;
 }) {
   const [loaded, setLoaded] = useState<CourseVersion | null>(null);
   const [failure, setFailure] = useState<{ readonly courseId: string; readonly versionId: string; readonly message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState('');
-  const [assignmentError, setAssignmentError] = useState('');
   const [teeNotice, setTeeNotice] = useState('');
   const [playerQuery, setPlayerQuery] = useState('');
   const [playerPage, setPlayerPage] = useState(0);
@@ -78,11 +79,6 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
     return selected ? [selected] : [];
   }) : profiles;
   const totalRating = tee?.ratings.find((rating) => rating.type === 'Total');
-  const unassigned = rosterIds.filter((id) => !round.groups.some((group) => group.playerIds.includes(id)));
-  const groupNumbers = new Set(round.groups.map((group) => group.number));
-  let nextGroup = 1;
-  while (groupNumbers.has(nextGroup)) nextGroup++;
-  const groupChoices = [...groupNumbers, nextGroup].sort((a, b) => a - b);
   const visiblePlayers = rosterIds.filter((id) => (players.find((player) => player.id === id)?.displayName ?? 'Saved player')
     .toLowerCase().includes(playerQuery.trim().toLowerCase()));
   const pageSize = 12;
@@ -177,22 +173,47 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
     </fieldset>
     </div>
     <div className="setup-round-part" hidden={show === 'course'}>
-    {/* Search and paging only browse, so they stay usable after scoring locks the assignments below. */}
-    <label>Find round golfers<input type="search" value={playerQuery} onChange={(event) => {
-      setPlayerQuery(event.target.value); setPlayerPage(0);
-    }} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} /></label>
-    <SetupPager page={page} count={visiblePlayers.length} size={pageSize} label="round golfers" onChange={setPlayerPage} />
     <fieldset className="setup-round" disabled={locked}>
     <legend>Round {number} golfers and groups</legend>
     {locked && <p>Locked after scoring. Saved players and groups cannot be changed.</p>}
-    <p>{rosterIds.length} {rosterIds.length === 1 ? 'golfer' : 'golfers'} · {round.groups.length} playing {round.groups.length === 1 ? 'group' : 'groups'} · {rosterIds.length - unassigned.length} assigned. Search and paging retain all selections.</p>
-    {visiblePlayers.length === 0 && rosterIds.length > 0 && <p>No golfers match your search. Existing assignments are retained.</p>}
-    {allowPerGolferTees && <fieldset><legend>Personal tees · round {number}</legend>
+    <GroupsBoard roundNumber={number} groups={round.groups} rosterIds={rosterIds} players={players} locked={locked}
+      firstRoundGroups={firstRoundGroups} firstHole={tee?.holes[0]?.number}
+      onChange={(groups) => { onChange({ ...round, groups }); }} />
+    <HowThisWorks summary="Up to four golfers per group; every golfer in exactly one.">
+      <p>Playing groups are not competition teams. Tap a golfer, then choose their group. Fill in order places
+        everyone not in a group; Shuffle deals everyone into even groups.</p>
+    </HowThisWorks>
+    {round.groups.length > 0 && <details className="setup-shotgun">
+      <summary>Shotgun start · starting holes</summary>
+      <p>Choose each group's first hole. It is shared by all its games. New Skins carryovers require the entire round
+        to be one foursome.</p>
+      {sortedGroups(round.groups).map((group) => <label key={group.number}>
+        Round {number} Group {group.number} starting hole
+        <select value={groupStartingHole(group, tee?.holes ?? []) ?? ''} disabled={!tee} onChange={(event) => {
+          onChange({ ...round, groups: round.groups.map((item) => item.number === group.number
+            ? { ...item, startingHole: Number(event.target.value) } : item) });
+        }}>
+          {!tee && <option value="">Choose a tee first</option>}
+          {tee && group.startingHole !== undefined && !tee.holes.some((hole) => hole.number === group.startingHole)
+            && <option value={group.startingHole}>Hole {group.startingHole} unavailable — choose again</option>}
+          {tee?.holes.map((hole) => <option key={hole.number} value={hole.number}>Hole {hole.number}</option>)}
+        </select>
+      </label>)}
+    </details>}
+    </fieldset>
+    {allowPerGolferTees && <fieldset className="setup-round"><legend>Personal tees · round {number}</legend>
       <HowThisWorks>
         <p>The organizer assigns tees separately for each round. The common tee is the default. Only tees with
           matching hole numbers and hole count are available.</p>
       </HowThisWorks>
       {!tee && <p>Choose the default tee before assigning personal tees.</p>}
+      {/* Search and paging only browse, so they stay outside the locked fields and usable after scoring. */}
+      <label>Find round golfers<input type="search" value={playerQuery} onChange={(event) => {
+        setPlayerQuery(event.target.value); setPlayerPage(0);
+      }} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} /></label>
+      {visiblePlayers.length === 0 && rosterIds.length > 0
+        && <p>No golfers match your search. Personal tees are retained.</p>}
+      <fieldset className="setup-fields" disabled={locked}>
       {pagePlayers.map((id) => {
         const selection = round.playerTeeSelections?.find((entry) => entry.playerId === id);
         const selected = playingProfiles.find((profile) => profile.id === selection?.teeProfileId);
@@ -210,55 +231,9 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
           </select>
         </label>;
       })}
+      </fieldset>
+      <SetupPager page={page} count={visiblePlayers.length} size={pageSize} label="round golfers"
+        onChange={setPlayerPage} />
     </fieldset>}
-    <fieldset><legend>Playing groups</legend>
-      <HowThisWorks summary="Up to four golfers per group; every golfer in exactly one.">
-        <p>Playing groups are not competition teams.</p>
-        <p>Shotgun start: choose each group's first hole. It is shared by all its games. New Skins carryovers require
-          the entire round to be one foursome.</p>
-      </HowThisWorks>
-      {round.groups.map((group) => <label key={group.number}>Round {number} Group {group.number} starting hole
-        <select value={groupStartingHole(group, tee?.holes ?? []) ?? ''} disabled={!tee} onChange={(event) => {
-          onChange({ ...round, groups: round.groups.map((item) => item.number === group.number
-            ? { ...item, startingHole: Number(event.target.value) } : item) });
-        }}>
-          {!tee && <option value="">Choose a tee first</option>}
-          {tee && group.startingHole !== undefined && !tee.holes.some((hole) => hole.number === group.startingHole)
-            && <option value={group.startingHole}>Hole {group.startingHole} unavailable — choose again</option>}
-          {tee?.holes.map((hole) => <option key={hole.number} value={hole.number}>Hole {hole.number}</option>)}
-        </select>
-      </label>)}
-      {assignmentError && <p role="alert">{assignmentError}</p>}
-      {rosterIds.length === 0 && <p>Select the event players first.</p>}
-      {unassigned.length > 0 && <p>{unassigned.length} {unassigned.length === 1 ? 'player needs' : 'players need'} a group.</p>}
-      {round.groups.filter((group) => group.playerIds.length > groupCapacity).map((group) => <p key={group.number}>
-        Group {group.number} has {group.playerIds.length} players; maximum four.
-      </p>)}
-      {pagePlayers.map((id) => <label key={id}>{players.find((player) => player.id === id)?.displayName ?? 'Saved player'} — round {number} group
-        <select required value={round.groups.find((group) => group.playerIds.includes(id))?.number ?? ''} onChange={(event) => {
-          const number = Number(event.target.value);
-          const target = round.groups.find((group) => group.number === number);
-          if (target && target.playerIds.length >= groupCapacity && !target.playerIds.includes(id)) {
-            setAssignmentError(`Group ${String(number)} is full. Choose a group with fewer than four players.`);
-            return;
-          }
-          setAssignmentError('');
-          const groups = round.groups.map((group) => ({ ...group, playerIds: group.playerIds.filter((playerId) => playerId !== id) })).filter((group) => group.playerIds.length > 0);
-          if (number) {
-            const existing = groups.find((group) => group.number === number);
-            if (existing) onChange({ ...round, groups: groups.map((group) => group.number === number ? { ...group, playerIds: [...group.playerIds, id] } : group) });
-            else onChange({ ...round, groups: [...groups, { number, playerIds: [id],
-              ...(target?.startingHole !== undefined ? { startingHole: target.startingHole } : {}) }] });
-          } else onChange({ ...round, groups });
-        }}><option value="">Assign manually</option>{groupChoices.map((number) => {
-          const members = round.groups.find((group) => group.number === number)?.playerIds ?? [];
-          const full = members.length >= groupCapacity;
-          return <option key={number} value={number} disabled={full && !members.includes(id)}>
-            {groupNumbers.has(number) ? `Group ${String(number)} (${String(members.length)}/${String(groupCapacity)}${full ? ', full' : ''})` : `Create Group ${String(number)}`}
-          </option>;
-        })}</select>
-      </label>)}
-    </fieldset>
-  </fieldset>
   </div></section>;
 }

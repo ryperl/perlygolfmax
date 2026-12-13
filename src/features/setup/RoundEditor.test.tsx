@@ -8,6 +8,7 @@ import {
 import type { CourseCatalogEntry, CourseVersion } from '../../domain/catalog';
 import type { RoundGroup, RoundSetupInput } from '../../domain/setup';
 import { RoundEditor } from './RoundEditor';
+import { boardGroupOf, placeOnBoard } from './groups-board.test-support';
 import { roundInput } from './setup-draft';
 
 const otherCourse: CourseCatalogEntry = {
@@ -115,7 +116,7 @@ describe('round setup editor', () => {
     expect(screen.getByLabelText('Round 1 Group 2 starting hole')).toHaveValue('7');
     await userEvent.selectOptions(start, '5');
     expect(changed.mock.lastCall?.[0].groups.map((group) => group.startingHole)).toEqual([5, 7]);
-    await userEvent.selectOptions(screen.getByLabelText('Fictional Player 1 — round 1 group'), '3');
+    await placeOnBoard(userEvent.setup(), 'Fictional Player 1', 'new');
     expect(changed.mock.lastCall?.[0].groups.find((group) => group.number === 1)?.startingHole).toBe(5);
     expect(screen.getByLabelText('Round 1 Group 3 starting hole')).toHaveValue('1');
     expect(within(start).queryByRole('option', { name: 'Hole 10' })).not.toBeInTheDocument();
@@ -130,15 +131,17 @@ describe('round setup editor', () => {
     expect(screen.getByLabelText('Round 1 Group 1 starting hole')).toBeDisabled();
     expect(screen.getByLabelText('Round 1 tee time')).toBeEnabled();
   });
-  it('keeps golfer search usable after scoring locks the group assignments', async () => {
+  it('keeps golfer search usable after scoring locks the groups and personal tees', async () => {
     const round = fictionalWorkspace.rounds[0];
     if (!round) throw new Error('Missing fictional round.');
     render(<RoundEditor round={roundInput(round)} saved={{ ...round, scoringStarted: true }} number={1}
       courses={[fictionalEntry]} players={fictionalPlayers} rosterIds={fictionalSetup.playerIds}
-      client={fakeCatalog()} onPending={vi.fn()} onChange={vi.fn()} show="golfers" />);
+      client={fakeCatalog()} onPending={vi.fn()} onChange={vi.fn()} allowPerGolferTees show="golfers" />);
     await screen.findByText('Locked after scoring. Saved players and groups cannot be changed.');
     expect(screen.getByLabelText('Find round golfers')).toBeEnabled();
-    expect(screen.getByLabelText('Fictional Player 1 — round 1 group')).toBeDisabled();
+    expect(screen.getByLabelText('Fictional Player 1 — round 1 tee')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Fictional Player 1' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Group 1' })).toHaveTextContent('Fictional Player 1');
   });
   it('shows a failed version read and its retry on the golfers half too', async () => {
     const round = fictionalWorkspace.rounds[0];
@@ -151,24 +154,19 @@ describe('round setup editor', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Fictional version read failed.');
     expect(screen.getByRole('button', { name: 'Retry round 1 version' })).toBeVisible();
   });
-  it('distinguishes an optional new group from the one existing foursome without creating empty groups', async () => {
+  it('starts an optional new group from the one existing foursome without creating empty groups', async () => {
     const f = renderEditor();
     const user = userEvent.setup();
     await waitFor(() => { expect(screen.getByLabelText('Round 1 tee profile')).toBeEnabled(); });
-    expect(screen.getByText(/4 golfers · 1 playing group · 4 assigned/)).toBeVisible();
-    const first = screen.getByLabelText('Fictional Player 1 — round 1 group');
-    expect(within(first).getByRole('option', { name: 'Group 1 (4/4, full)', selected: true })).toBeVisible();
-    expect(within(first).getByRole('option', { name: 'Create Group 2' })).toBeEnabled();
-    expect(within(first).queryByRole('option', { name: 'Group 2 (0/4)' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Group 1' })).toHaveTextContent('4 of 4');
+    expect(screen.queryByRole('region', { name: 'Group 2' })).not.toBeInTheDocument();
     expect(f.changed).not.toHaveBeenCalled();
-    await user.selectOptions(first, '2');
-    expect(screen.getByText(/4 golfers · 2 playing groups · 4 assigned/)).toBeVisible();
-    expect(within(first).getByRole('option', { name: 'Group 2 (1/4)', selected: true })).toBeVisible();
+    await placeOnBoard(user, 'Fictional Player 1', 'new');
+    expect(boardGroupOf('Fictional Player 1')).toBe('Group 2');
     expect(f.changed.mock.lastCall?.[0].groups).toHaveLength(2);
-    await user.selectOptions(first, '1');
-    expect(screen.getByText(/4 golfers · 1 playing group · 4 assigned/)).toBeVisible();
+    await placeOnBoard(user, 'Fictional Player 1', 1);
+    expect(boardGroupOf('Fictional Player 1')).toBe('Group 1');
     expect(f.changed.mock.lastCall?.[0].groups).toHaveLength(1);
-    expect(within(first).getByRole('option', { name: 'Create Group 2' })).toBeEnabled();
   });
   it('aborts stale version reads without replacing the newly selected immutable version or its personal choices', async () => {
     const round = fictionalSetup.rounds[0];
@@ -219,18 +217,14 @@ describe('round setup editor', () => {
     render(<Fixture />);
     const user = userEvent.setup();
     await waitFor(() => { expect(screen.getByLabelText('Round 1 tee profile')).toBeEnabled(); });
-    expect(screen.getByText(/40 golfers · 10 playing groups · 40 assigned/)).toBeVisible();
-    expect(within(screen.getByLabelText('Fictional golfer 01 — round 1 group')).getAllByRole('option')).toHaveLength(12);
-    await user.click(screen.getByRole('button', { name: 'Next round golfers' }));
-    expect(screen.getByLabelText('Fictional golfer 13 — round 1 group')).toHaveValue('4');
-    await user.type(screen.getByLabelText('Find round golfers'), '40');
-    const field = screen.getByLabelText('Fictional golfer 40 — round 1 group');
-    expect(field).toHaveValue('900000');
-    await user.selectOptions(field, '10');
+    // Every golfer and every group is on the board at once; nothing is paged away.
+    expect(screen.getAllByRole('region', { name: /^Group \d+$/ })).toHaveLength(10);
+    expect(boardGroupOf('Fictional golfer 13')).toBe('Group 4');
+    expect(boardGroupOf('Fictional golfer 40')).toBe('Group 900000');
+    await placeOnBoard(user, 'Fictional golfer 40', 'new');
     expect(changed.mock.lastCall?.[0].groups).toContainEqual({ number: 10, playerIds: [fictionalId(40)] });
-    await user.clear(screen.getByLabelText('Find round golfers'));
-    await user.type(screen.getByLabelText('Find round golfers'), '40');
-    expect(screen.getByLabelText('Fictional golfer 40 — round 1 group')).toHaveValue('10');
+    expect(boardGroupOf('Fictional golfer 40')).toBe('Group 10');
+    expect(boardGroupOf('Fictional golfer 37')).toBe('Group 900000');
   });
 
   it('offers compatible personal tees from the exact selected version only and clears them explicitly on course or layout changes', async () => {
@@ -265,13 +259,13 @@ describe('round setup editor', () => {
     expect(tee).toHaveValue('990');
     await user.selectOptions(screen.getByLabelText('Round 1 tee profile'), '991');
     expect(tee).toHaveValue('');
-    expect(screen.getByRole('status')).toHaveTextContent('incompatible with');
+    expect(screen.getByText(/incompatible with/)).toBeVisible();
     await user.selectOptions(screen.getByLabelText('Round 1 tee profile'), '901');
     await user.selectOptions(tee, '990');
     await user.clear(screen.getByLabelText('Find courses for round 1'));
     await user.selectOptions(screen.getByLabelText('Round 1 course'), otherCourse.id);
     expect(changed.mock.lastCall?.[0].playerTeeSelections).toEqual([]);
-    expect(screen.getByRole('status')).toHaveTextContent('course or version changed');
+    expect(screen.getByText(/course or version changed/)).toBeVisible();
     expect(tee).toBeDisabled();
     expect(client.version).toHaveBeenCalledWith(initial.courseId, initial.courseVersionId, expect.any(AbortSignal));
     expect(screen.getByRole('group', { name: 'Personal tees · round 1' })).not.toHaveTextContent(/990|991/);
@@ -298,66 +292,27 @@ describe('round setup editor', () => {
     renderEditor();
     expect(screen.queryByRole('group', { name: 'Personal tees · round 1' })).not.toBeInTheDocument();
   });
-  it('disables a full group for additional players without disabling the selected group for its members', async () => {
+  it('offers no place in a full group and lets a fifth golfer start Group 2', async () => {
     const changed = renderGroups([{ number: 1, playerIds: groupPlayers.slice(0, 4).map((player) => player.id) }]);
     const user = userEvent.setup();
-    const fifth = screen.getByLabelText('Fictional Player 5 — round 1 group');
-    expect(within(fifth).getByRole('option', { name: 'Group 1 (4/4, full)' })).toBeDisabled();
-    expect(within(fifth).getByRole('option', { name: 'Create Group 2' })).toBeEnabled();
-    expect(within(screen.getByLabelText('Fictional Player 1 — round 1 group'))
-      .getByRole('option', { name: 'Group 1 (4/4, full)', selected: true })).toBeEnabled();
-    for (const player of groupPlayers.slice(4)) {
-      const field = screen.getByLabelText(`${player.displayName} — round 1 group`);
-      await user.selectOptions(field, '1');
-      expect(field).toHaveValue('');
-    }
+    await user.click(screen.getByRole('button', { name: 'Fictional Player 5' }));
+    expect(screen.queryByRole('button', { name: 'Place Fictional Player 5 in Group 1' })).not.toBeInTheDocument();
     expect(changed).not.toHaveBeenCalled();
-    await user.selectOptions(fifth, '2');
-    expect(fifth).toHaveValue('2');
-    expect(within(fifth).getByRole('option', { name: 'Group 2 (1/4)', selected: true })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Place Fictional Player 5 in new Group 2' }));
+    expect(boardGroupOf('Fictional Player 5')).toBe('Group 2');
   });
 
-  it('rejects a stale change to a full group, preserves the original assignment and reopens places when someone moves out', async () => {
-    const changed = renderGroups([
+  it('reopens a place in a full group when someone moves out', async () => {
+    renderGroups([
       { number: 1, playerIds: groupPlayers.slice(0, 4).map((player) => player.id) },
       { number: 2, playerIds: groupPlayers.slice(4).map((player) => player.id) },
     ]);
     const user = userEvent.setup();
-    const eighth = screen.getByLabelText('Fictional Player 8 — round 1 group');
-    fireEvent.change(eighth, { target: { value: '1' } });
-    expect(screen.getByRole('alert')).toHaveTextContent('Group 1 is full. Choose a group with fewer than four players.');
-    expect(eighth).toHaveValue('2');
-    expect(changed).not.toHaveBeenCalled();
-    await user.selectOptions(screen.getByLabelText('Fictional Player 4 — round 1 group'), '');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(within(eighth).getByRole('option', { name: 'Group 1 (3/4)' })).toBeEnabled();
-    await user.selectOptions(eighth, '1');
-    expect(eighth).toHaveValue('1');
-    const first = screen.getByLabelText('Fictional Player 1 — round 1 group');
-    expect(within(first).getByRole('option', { name: 'Group 2 (3/4)' })).toBeEnabled();
-    await user.selectOptions(first, '2');
-    expect(within(eighth).getByRole('option', { name: 'Group 2 (4/4, full)' })).toBeDisabled();
-    expect(screen.getByLabelText('Fictional Player 2 — round 1 group')).toHaveValue('1');
-    expect(screen.getByLabelText('Fictional Player 5 — round 1 group')).toHaveValue('2');
-    expect(screen.getByLabelText('Fictional Player 4 — round 1 group')).toHaveValue('');
-  });
-
-  it('keeps an existing over-capacity draft visible for correction without silently removing golfers', async () => {
-    const changed = renderGroups([
-      { number: 1, playerIds: groupPlayers.slice(0, 5).map((player) => player.id) },
-      { number: 2, playerIds: groupPlayers.slice(5).map((player) => player.id) },
-    ]);
-    expect(screen.getByText('Group 1 has 5 players; maximum four.')).toBeVisible();
-    expect(changed).not.toHaveBeenCalled();
-    const fifth = screen.getByLabelText('Fictional Player 5 — round 1 group');
-    expect(within(fifth).getByRole('option', { name: 'Group 1 (5/4, full)', selected: true })).toBeEnabled();
-    const user = userEvent.setup();
-    await user.selectOptions(fifth, '2');
-    expect(screen.queryByText('Group 1 has 5 players; maximum four.')).not.toBeInTheDocument();
-    for (const player of groupPlayers) {
-      const field = screen.getByLabelText(`${player.displayName} — round 1 group`);
-      expect(within(field).getByRole('option', { selected: true })).toHaveTextContent('(4/4, full)');
-    }
+    await placeOnBoard(user, 'Fictional Player 4', 'none');
+    await placeOnBoard(user, 'Fictional Player 8', 1);
+    expect(boardGroupOf('Fictional Player 8')).toBe('Group 1');
+    expect(boardGroupOf('Fictional Player 4')).toBe('none');
+    expect(screen.getByRole('region', { name: 'Group 2' })).toHaveTextContent('3 of 4');
   });
 
   it('retains an explicit unsaved version when a catalog refresh publishes a different current version', async () => {

@@ -99,21 +99,77 @@ test('real setup controls preserve drafts and fit narrow, enlarged and dark layo
     await add.click();
     await expect(chosen.getByRole('button', { name: 'Remove Fictional Player 5' })).toBeVisible();
     await page.getByRole('button', { name: 'Next: Groups' }).click();
-    const fifthGroup = page.getByRole('combobox', { name: 'Fictional Player 5 — round 2 group', exact: true });
-    await expect(fifthGroup.getByRole('option', { name: 'Group 1 (4/4, full)', exact: true })).toHaveJSProperty('disabled', true);
-    const firstGroup = page.getByRole('combobox', { name: 'Fictional Player 1 — round 2 group', exact: true });
-    await expect(firstGroup.getByRole('option', { name: 'Group 1 (4/4, full)', exact: true })).toHaveJSProperty('disabled', false);
-    await fifthGroup.focus();
-    await expect(fifthGroup).toBeFocused();
-    await fifthGroup.selectOption('1');
-    await expect(fifthGroup).toHaveValue('');
-    await expect(page.getByRole('alert')).toContainText('Group 1 is full.');
-    await firstGroup.selectOption('2');
-    await expect(fifthGroup.getByRole('option', { name: 'Group 1 (3/4)', exact: true })).toHaveJSProperty('disabled', false);
-    await fifthGroup.selectOption('1');
-    await expect(fifthGroup).toHaveValue('1');
-    await expect(firstGroup).toHaveValue('2');
-    await expect(firstGroup.getByRole('option', { name: 'Group 1 (4/4, full)', exact: true })).toHaveJSProperty('disabled', true);
+    // Groups board, round 2: tap a golfer, then a group. The added fifth golfer waits outside the full foursome.
+    const waiting = page.getByRole('region', { name: 'Round 2 golfers not in a group' });
+    await expect(waiting.getByRole('heading', { name: 'Not in a group · 1' })).toBeVisible();
+    const fifth = page.getByRole('button', { name: 'Fictional Player 5', exact: true });
+    // Keyboard only: Enter picks the golfer, and Enter on a place button moves them.
+    await fifth.focus();
+    await page.keyboard.press('Enter');
+    await expect(fifth).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Place Fictional Player 5 in Group 1' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Place Fictional Player 5 in new Group 2' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(fifth).toBeFocused();
+    const groupTwo = page.getByRole('region', { name: 'Group 2', exact: true });
+    await expect(groupTwo).toContainText('1 of 4');
+    await page.getByRole('button', { name: 'Fictional Player 1', exact: true }).click();
+    const placeFirst = page.getByRole('button', { name: 'Place Fictional Player 1 in Group 2' });
+    for (const control of [fifth, placeFirst, page.getByRole('button', { name: 'Fill in order' }),
+      page.getByRole('button', { name: 'Shuffle' }), page.getByRole('button', { name: 'Copy from round 1' })]) {
+      const box = await control.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    await placeFirst.click();
+    await expect(groupTwo).toContainText('2 of 4');
+    await expect(page.getByRole('region', { name: 'Group 1', exact: true })).toContainText('3 of 4');
+    // A random source that keeps every golfer in place deals 3 and 2 in roster order, which differs from this board,
+    // so the shuffle always changes it and offers Undo. The browser's own random source comes back right after.
+    const random = await page.evaluateHandle(() => {
+      const original = Math.random;
+      Math.random = () => 0.999;
+      return original;
+    });
+    await page.getByRole('button', { name: 'Shuffle' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Shuffled 5 golfers into 2 groups.' })).toBeVisible();
+    await random.evaluate((original) => { Math.random = original; });
+    await page.getByRole('button', { name: 'Undo shuffle' }).click();
+    await expect(groupTwo).toContainText('2 of 4');
+    // Round 1's saved foursome comes across; the fifth golfer, not placed in round 1, waits here too.
+    await page.getByRole('button', { name: 'Copy from round 1' }).click();
+    await expect(page.getByRole('region', { name: 'Group 1', exact: true })).toContainText('4 of 4');
+    await expect(waiting.getByRole('heading', { name: 'Not in a group · 1' })).toBeVisible();
+    await page.getByRole('button', { name: 'Fill in order' }).click();
+    await expect(groupTwo).toContainText('1 of 4');
+    // A long unbroken name, with a golfer picked so every board part shows, stays inside 320px at enlarged text.
+    await fifth.click();
+    await page.setViewportSize({ width: 320, height: 844 });
+    // Compared with the fixed 320px: a mobile layout viewport widens to fit overflowing content, so innerWidth can't.
+    const boardFits = await page.evaluate((narrow) => {
+      document.documentElement.style.fontSize = '125%';
+      // Other rounds' boards stay mounted but hidden; measure the one on screen.
+      const label = Array.from(document.querySelectorAll<HTMLElement>('.group-card .group-golfer-name'))
+        .find((element) => element.offsetParent !== null);
+      const name = label?.firstChild;
+      if (!label || !name) return false;
+      // The status line names a moved golfer in full, so it gets the long name too.
+      const status = Array.from(document.querySelectorAll<HTMLElement>('.group-board-status'))
+        .find((element) => element.closest('[hidden]') === null);
+      if (!status) return false;
+      const long = 'FictionalPlayerWithAnUnbrokenDisplayNameForNarrowScreens';
+      const original = name.nodeValue;
+      const originalStatus = status.textContent;
+      name.nodeValue = long;
+      status.textContent = `${long} is in Group 2.`;
+      const fits = label.getBoundingClientRect().right <= narrow && status.getBoundingClientRect().right <= narrow
+        && document.documentElement.scrollWidth <= narrow;
+      name.nodeValue = original;
+      status.textContent = originalStatus;
+      document.documentElement.style.fontSize = '';
+      return fits;
+    }, 320);
+    expect(boardFits).toBe(true);
+    await fifth.click();
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
