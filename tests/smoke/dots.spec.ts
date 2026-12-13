@@ -791,7 +791,7 @@ for (const count of [1, 2, 3] as const) {
         await expect(settlement.getByText('Rate and settlement method', { exact: true })).toHaveCount(0);
       } else {
         await expect(settlement.locator('.internal-settlement-list > li').first().locator('summary'))
-          .toContainText(count === 2 ? 'Due $0.50' : 'Due $1.00');
+          .toContainText(count === 2 ? '+$0.50' : '+$1.00');
       }
       for (const theme of ['light', 'dark']) {
         await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.style.fontSize = '125%'; }, theme);
@@ -1196,7 +1196,7 @@ for (const [theme, mode] of [['light', 'individual'], ['dark', 'fixed']] as cons
       const settlement = page.getByRole('region', { name: `Group 1 ${modeName} internal settlement`, exact: true });
       await expect(settlement).toContainText('Provisional settlement · Not paid');
       await expect(settlement.locator('.internal-settlement-list > li').filter({ has: page.getByText('Fictional golfer 1', { exact: true }) }).locator('summary'))
-        .toContainText(mode === 'individual' ? 'Due $6.50' : 'Due $3.00');
+        .toContainText(mode === 'individual' ? '+$6.50' : '+$3.00');
       await expect(settlement.getByText('Rate and settlement method').locator('..')).not.toHaveAttribute('open', '');
       await settlement.getByText('Rate and settlement method').click();
       await expect(settlement).toContainText(mode === 'individual' ? 'Total to settle: $6.50' : 'Total to settle: $6.00');
@@ -1243,7 +1243,7 @@ test('linked earned Wolf and Dots retain separate ledgers and one individual set
     const settlement = page.getByRole('region', { name: 'Group 1 Fictional earned Wolf + Fictional linked specials internal settlement', exact: true });
     await expect(settlement).toHaveCount(1);
     await expect(settlement.locator('.internal-settlement-list > li').filter({ has: page.getByText('Fictional golfer 1', { exact: true }) }).locator('summary'))
-      .toContainText('Due $22.50');
+      .toContainText('+$22.50');
     expect(fixture.read().internalSettlements).toHaveLength(1);
     expect(fixture.read().internalSettlements?.[0]?.gameIds).toHaveLength(2);
     await page.getByRole('button', { name: 'Leaderboard', exact: true }).click();
@@ -1253,7 +1253,7 @@ test('linked earned Wolf and Dots retain separate ledgers and one individual set
     await expect(leaderboardGame).toHaveValue(/^combined:/);
     const combined = leaderboard.getByRole('list', { name: 'Combined standings', exact: true });
     await expect(combined.locator(':scope > li')).toHaveCount(4);
-    await expect(combined.locator(':scope > li').first()).toContainText('Due $22.50');
+    await expect(combined.locator(':scope > li').first()).toContainText('+$22.50');
     await narrowControls(page, leaderboard);
     if (testInfo.project.name === 'iphone-16-pro-webkit') await leaderboard.screenshot({ path: 'coverage/mobile-combined-leaderboard.png' });
     expect(fixture.counters().pageErrors).toEqual([]);

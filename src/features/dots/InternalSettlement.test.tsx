@@ -52,20 +52,20 @@ describe('internal settlement money wording', () => {
   it('says who owes whom in each head-to-head comparison, using dollar signs', () => {
     render(<InternalSettlement settlement={pairSettlement()} />);
     const rory = within(playerRow('Rory Pine'));
-    expect(rory.getByText('Owes $2.00', { selector: 'strong' })).toBeInTheDocument();
+    expect(rory.getByText('−$2.00', { selector: 'strong' })).toBeInTheDocument();
     expect(rory.getByText('Owes Alex Quill $2.00')).toBeInTheDocument();
     const alex = within(playerRow('Alex Quill'));
-    expect(alex.getByText('Due $2.00', { selector: 'strong' })).toBeInTheDocument();
+    expect(alex.getByText('+$2.00', { selector: 'strong' })).toBeInTheDocument();
     expect(alex.getByText('Due $2.00 from Rory Pine')).toBeInTheDocument();
   });
 
   it('marks paying amounts as owes and collecting ones as due, so pages color them red and green', () => {
     render(<InternalSettlement settlement={pairSettlement()} />);
     const rory = within(playerRow('Rory Pine'));
-    expect(rory.getByText('Owes $2.00', { selector: 'strong' })).toHaveAttribute('data-money', 'owes');
+    expect(rory.getByText('−$2.00', { selector: 'strong' })).toHaveAttribute('data-money', 'owes');
     expect(rory.getByText('Owes Alex Quill $2.00')).toHaveAttribute('data-money', 'owes');
     const alex = within(playerRow('Alex Quill'));
-    expect(alex.getByText('Due $2.00', { selector: 'strong' })).toHaveAttribute('data-money', 'due');
+    expect(alex.getByText('+$2.00', { selector: 'strong' })).toHaveAttribute('data-money', 'due');
     expect(alex.getByText('Due $2.00 from Rory Pine')).toHaveAttribute('data-money', 'due');
   });
 

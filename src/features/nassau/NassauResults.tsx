@@ -1,6 +1,6 @@
 import type { NassauBetResult, PressMatchGameDefinition, NassauResults as Results } from '../../domain/nassau';
 import { matchSideName } from './match-side-name';
-import { moneyDirection } from '../../domain/money';
+import { moneyDirection, signedMoney } from '../../domain/money';
 import { blockingStalePressCount, earlierSidesReview } from './earlier-sides-review';
 
 function money(value: number | null, pending = false): string {
@@ -25,7 +25,7 @@ export function NassauResults({ game, result, players = [] }: {
   }
   function netMoney(value: number | null, pending: boolean): string {
     if (value === null) return pending ? 'Pending' : 'Unavailable';
-    return value > 0 ? `Due ${money(value)}` : value < 0 ? `Owes ${money(-value)}` : money(0);
+    return signedMoney(value);
   }
   return <section className="game-results" aria-label={`${game.name} matchboard`}>
     <h3>{game.name}</h3>

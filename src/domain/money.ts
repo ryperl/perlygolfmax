@@ -41,3 +41,13 @@ export function moneyDirection(minor: number | null): 'due' | 'owes' | undefined
   if (minor === null || minor === 0) return undefined;
   return minor > 0 ? 'due' : 'owes';
 }
+
+/**
+ * A golfer's net amount with its sign in front of the dollar sign: "+$24.00" when collecting, "−$25.50" (a true
+ * minus, as wide as the plus) when paying, and "$0.00" when even.
+ */
+export function signedMoney(minor: number): string {
+  if (minor > 0) return `+${formatMoney(minor, 'USD')}`;
+  if (minor < 0) return `\u2212${formatMoney(-minor, 'USD')}`;
+  return formatMoney(0, 'USD');
+}

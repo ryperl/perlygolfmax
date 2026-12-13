@@ -47,8 +47,8 @@ test('Dots can be linked to Nines through the form and settle once with it on a 
     const settlement = games.getByRole('region', { name: 'Group 2 Nines + Dots internal settlement' });
     await expect(settlement).toContainText('Nines 56 + Dots 1');
     await expect(settlement).toContainText('57 points');
-    await expect(settlement).toContainText('Due $2.00');
-    await expect(settlement).toContainText('Owes $25.75');
+    await expect(settlement).toContainText('+$2.00');
+    await expect(settlement).toContainText('−$25.75');
     await expect(games.getByRole('region', { name: /internal settlement/u })).toHaveCount(1);
 
     // The leaderboard opens on the combined standings.

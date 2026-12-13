@@ -1,17 +1,14 @@
 import type { InternalGameSettlement } from '../../domain/dot-settlement';
-import { formatMoney, moneyDirection } from '../../domain/money';
+import { formatMoney, moneyDirection, signedMoney } from '../../domain/money';
 import { PlayerName } from '../player-names';
 import { playerInitials } from '../../domain/player-initials';
 import './internal-settlement.css';
 
 type Pairwise = InternalGameSettlement['pairwise'][number];
 
-/** A golfer's net planned amount: "Due $x" when collecting, "Owes $x" when paying, "$0.00" when even. */
+/** A golfer's net planned amount: "+$x" when collecting, "−$x" when paying, "$0.00" when even. */
 function netMoneyLabel(minor: number | null): string {
-  if (minor === null) return 'Unavailable';
-  if (minor > 0) return `Due ${formatMoney(minor, 'USD')}`;
-  if (minor < 0) return `Owes ${formatMoney(-minor, 'USD')}`;
-  return formatMoney(0, 'USD');
+  return minor === null ? 'Unavailable' : signedMoney(minor);
 }
 
 /**

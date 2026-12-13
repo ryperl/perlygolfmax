@@ -52,8 +52,8 @@ test('3s can be set up, scored, ranked and settled on a narrow phone screen', as
     // Money in points, not dots: (4 x 42 - 96) x $0.25 = $18.00 due.
     const settlement = page.getByRole('region', { name: /internal settlement/ });
     await expect(settlement).toContainText('42 points');
-    await expect(settlement).toContainText('Due $18.00');
-    await expect(settlement).toContainText('Owes $18.00');
+    await expect(settlement).toContainText('+$18.00');
+    await expect(settlement).toContainText('−$18.00');
     await expect(settlement).not.toContainText('dots');
 
     // Leaderboard ranks by points, highest first, for the foursome only.
