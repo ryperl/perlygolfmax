@@ -9,6 +9,7 @@ import { buildGame, draftFromGame, newGameDraft, setGameKind } from '../games/ga
 import { matchGamesFixture } from '../../domain/match-games.test-support';
 import { dotsRotationContext } from '../../domain/dots';
 import type { DotsGameDefinition, DotsHoleRecord } from '../../domain/dots';
+import { chooseDotsMode } from '../../test/dots-mode';
 
 describe('updated rotating Dots setup and first teams', () => {
   it('previews actual off-low net comparisons and never awards a sweep on a pushed High lane', () => {
@@ -42,19 +43,19 @@ describe('updated rotating Dots setup and first teams', () => {
         onChange={(patch) => { setDraft({ ...draft, ...patch }); }} />;
     }
     render(<Editor />);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Dots mode' }), { target: { value: `rotating-${String(length)}` } });
+    chooseDotsMode(`rotating-${String(length)}`);
     expect(screen.getByRole('combobox', { name: 'Choose first teams by' })).toHaveValue('tee-flip');
     fireEvent.change(screen.getByRole('combobox', { name: 'Choose first teams by' }), { target: { value: 'approach' } });
     expect(screen.getByText(/Closest \+ farthest play the middle two/)).toBeVisible();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Net High/Low' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'High/Low net strokes' }), { target: { value: 'group-low-v1' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Strokes off low' }));
     expect(screen.getByText(/High 1 \+ Low 1 \+ Sweep 1 = 3 each/)).toBeVisible();
     expect(screen.getByRole('region', { name: 'Review Dots setup' })).toHaveTextContent('Off lowest golfer');
     expect(screen.getByRole('region', { name: 'Review Dots setup' })).toHaveTextContent(`every ${String(length)} played holes`);
     expect(screen.queryByRole('combobox', { name: 'Closest approach' })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Dots mode' }), { target: { value: 'individual' } });
+    chooseDotsMode('individual');
     expect(screen.queryByRole('combobox', { name: 'Choose first teams by' })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Dots mode' }), { target: { value: 'rotating-3' } });
+    chooseDotsMode('rotating-3');
     expect(screen.getByRole('combobox', { name: 'Choose first teams by' })).toHaveValue('approach');
     expect(screen.getByRole('checkbox', { name: 'Net High/Low' })).not.toBeChecked();
   });

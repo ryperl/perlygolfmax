@@ -97,7 +97,9 @@ describe('game settings that stay editable after scoring', () => {
     const onSave = show({ ...round, ...scoredRound([game]), supportedGameKinds: ['dots'] });
     fireEvent.click(screen.getByRole('button', { name: 'Edit Fictional specials' }));
     const settings = screen.getByRole('group', { name: 'Dots settings' });
-    expect(within(settings).getByLabelText('Dots mode')).toBeDisabled();
+    for (const choice of within(within(settings).getByRole('radiogroup', { name: 'Dots mode' })).getAllByRole('radio')) {
+      expect(choice).toBeDisabled();
+    }
     fireEvent.click(within(settings).getByLabelText('Sandy'));
     fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
     await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });

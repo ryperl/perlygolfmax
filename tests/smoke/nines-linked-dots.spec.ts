@@ -28,7 +28,7 @@ test('Dots can be linked to Nines through the form and settle once with it on a 
     const editor = page.getByRole('form', { name: 'Game settings' });
     await editor.getByLabel('Game type').selectOption('dots');
     await editor.getByLabel('Dots playing group').selectOption('2');
-    await editor.getByLabel('Dots mode').selectOption('linked');
+    await editor.getByRole('radiogroup', { name: 'Dots mode', exact: true }).locator('input[value="linked"]').check();
     await editor.getByLabel('Linked game').selectOption({ label: 'Nines' });
     await expect(editor.getByText('Nines: each golfer plays alone · $0.25 per point difference')).toBeVisible();
     await expect(editor.getByLabel('$ per dot difference')).toHaveCount(0);

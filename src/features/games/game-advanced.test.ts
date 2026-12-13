@@ -79,10 +79,9 @@ describe('Advanced settings for Dots and Churchie', () => {
     expect(advancedOptionsInUse(dots)).toEqual([]);
   });
 
-  it('holds the High/Low rule for net 3s and names SO only when chosen', () => {
-    expect(hasAdvancedSettings(threes())).toBe(true);
-    expect(advancedOptionsInUse(threes())).toEqual([]);
-    expect(advancedOptionsInUse({ ...threes(), dotsHighLowHandicapRule: 'group-low-v1' })).toEqual(['SO High/Low']);
+  it('keeps the High/Low rule for net 3s out of Advanced, as its own setup step', () => {
+    expect(hasAdvancedSettings(threes())).toBe(false);
+    expect(advancedOptionsInUse({ ...threes(), dotsHighLowHandicapRule: 'group-low-v1' })).toEqual([]);
     expect(hasAdvancedSettings({ ...threes(), dotsHighLow: false })).toBe(false);
   });
 

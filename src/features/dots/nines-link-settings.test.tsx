@@ -6,6 +6,7 @@ import type { DotsSetupDraft } from './DotsSettings';
 import { dotsFixture } from './dots.test-support';
 import type { NinesGameDefinition } from '../../domain/nines';
 import { strokeGameId } from '../../domain/stroke-games.test-support';
+import { chooseDotsMode, dotsModeRadio } from '../../test/dots-mode';
 
 /** A fictional group of three with a Nines game at $1.00 per point. */
 function trioSetup() {
@@ -35,8 +36,8 @@ function renderTrioEditor(ninesLinkSupported: boolean, initial: DotsSetupDraft =
 describe('Dots linked to Nines setup', () => {
   it('lets a group of three link to its Nines game and shows the shared Nines rate', () => {
     const { changes, nines } = renderTrioEditor(true);
-    expect(screen.getByRole('option', { name: 'Link to Nines' })).toBeEnabled();
-    fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'linked' } });
+    expect(dotsModeRadio('linked')).toBeEnabled();
+    chooseDotsMode('linked');
     expect(changes.mock.lastCall?.[0]).toMatchObject({ dotsMode: 'linked' });
     fireEvent.change(screen.getByLabelText('Linked game'), { target: { value: nines.id } });
     expect(screen.getByText(/^Nines: each golfer plays alone · \$1\.00 per point difference$/u)).toBeVisible();
@@ -45,7 +46,7 @@ describe('Dots linked to Nines setup', () => {
 
   it('keeps partner modes and the Nines link closed when the API cannot link Dots to Nines', () => {
     renderTrioEditor(false);
-    expect(screen.getByRole('option', { name: 'Link to earned Wolf' })).toBeDisabled();
+    expect(dotsModeRadio('linked')).toBeDisabled();
     expect(screen.queryByRole('option', { name: 'Link to Nines' })).not.toBeInTheDocument();
   });
 

@@ -22,7 +22,7 @@ describe('game drafts', () => {
     const seed = newGameDraft();
     expect(seed.name).toBe('Stableford');
     let draft = seed;
-    for (const [kind, name] of [['wolf', 'Wolf'], ['dots', 'Dots'], ['match-play', 'Match Play'],
+    for (const [kind, name] of [['wolf', 'Wolf'], ['dots', 'Dots · Individual'], ['match-play', 'Match Play'],
       ['nassau', 'Nassau'], ['ball-drop', 'Ball Drop'], ['skins', 'Skins'], ['stroke-play', 'Stroke Play'],
       ['stableford', 'Stableford'], ['churchy', 'Churchie']] as const) {
       draft = setGameKind(draft, kind, 4);

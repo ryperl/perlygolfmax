@@ -1,6 +1,6 @@
 import { defaultHandicapAllowancePercent, defaultTeamHandicapAllowancePercent } from '../../domain/games';
 import { stablefordPoints } from '../../domain/stableford';
-import { hasDotsAdvancedSettings, hasLegacySweep, onOlderRotatingRules, playsHighLow } from '../dots';
+import { hasDotsAdvancedSettings, hasLegacySweep, onOlderRotatingRules } from '../dots';
 import type { GameDraft } from './game-draft';
 
 /** Game types whose rarely used options, such as the Stableford allowance, sit in the collapsed Advanced section. */
@@ -68,7 +68,6 @@ function stablefordInUse(draft: GameDraft): readonly string[] {
 
 function dotsInUse(draft: GameDraft, support: AdvancedSupport): readonly string[] {
   const used: string[] = [];
-  if (playsHighLow(draft) && draft.dotsHighLowHandicapRule === 'group-low-v1') used.push('SO High/Low');
   if (onOlderRotatingRules(draft, support.dotsV3Supported)) used.push('Version 2 team rules');
   if (hasLegacySweep(draft)) used.push('Saved legacy Sweep');
   return used;

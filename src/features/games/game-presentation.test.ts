@@ -61,13 +61,20 @@ describe('rotating Dots labels', () => {
   }
 
   it('names net High/Low games after their saved rotation length', () => {
-    expect(gameScoringLabel(rotating(3))).toBe('3s · Net High/Low + gross specials · Full Course Handicap');
-    expect(gameScoringLabel(rotating(6))).toBe('Sixes · Net High/Low + gross specials · Full Course Handicap');
+    expect(gameScoringLabel(rotating(3))).toBe('3s · Net High/Low + gross specials · Full handicap');
+    expect(gameScoringLabel(rotating(6))).toBe('6s · Net High/Low + gross specials · Full handicap');
+    const offLow: DotsGameDefinition = { ...rotating(3), highLow: { version: 2, handicapRule: 'group-low-v1' } } as DotsGameDefinition;
+    expect(gameScoringLabel(offLow))
+      .toBe('3s · Net High/Low + gross specials · Strokes off low');
   });
 
-  it('keeps the plain Dots label without High/Low', () => {
+  it('names the rotation without High/Low, and leads every other mode with how it is played', () => {
     const { highLow, ...plain } = rotating(6);
     void highLow;
-    expect(gameScoringLabel(plain)).toBe('Dots · Separate earned specials');
+    expect(gameScoringLabel(plain)).toBe('6s · Partners change every 6 · Shared gross specials');
+    const { rotationHoles, orderMode, ...rest } = plain;
+    void rotationHoles; void orderMode;
+    const individual = { ...rest, version: 1, mode: 'individual' } as DotsGameDefinition;
+    expect(gameScoringLabel(individual)).toBe('Individual · Every golfer for themselves · Gross specials');
   });
 });

@@ -8,6 +8,15 @@ import {
 } from './specials-support';
 import { dotsSpecialCatalog } from '../../src/domain/dots';
 
+/** The Dots mode choice for a value: 'individual', 'fixed', 'linked', 'rotating-3' or 'rotating-6'. */
+function dotsModeChoice(editor: Locator, value: string): Locator {
+  return editor.getByRole('radiogroup', { name: 'Dots mode', exact: true }).locator(`input[value="${value}"]`);
+}
+
+async function chooseDotsMode(editor: Locator, value: string): Promise<void> {
+  await dotsModeChoice(editor, value).check();
+}
+
 /** Measures every visible specials chip and the first grid's right edge. */
 async function specialsGridLayout(scope: Locator) {
   const right = await scope.locator('.dots-specials-grid').first().evaluate((grid) => grid.getBoundingClientRect().right);
@@ -79,8 +88,7 @@ test('Dots description distinguishes entered and calculated awards without chang
     await page.getByRole('button', { name: 'Add game', exact: true }).click();
     const editor = page.getByRole('form', { name: 'Game settings', exact: true });
     await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
-    await editor.getByRole('combobox', { name: 'Dots mode', exact: true }).selectOption('rotating-3');
-    await editor.getByText('Choose special dots (0)', { exact: true }).click();
+    await chooseDotsMode(editor, 'rotating-3');
     for (const name of ['Long Drive', 'Blue Plate', 'Birdie · Automatic', 'Manual Sweep']) {
       await editor.getByRole('checkbox', { name, exact: true }).check();
     }
@@ -115,17 +123,14 @@ for (const size of [3, 6] as const) {
       await page.getByRole('button', { name: 'Add game', exact: true }).click();
       const editor = page.getByRole('form', { name: 'Game settings', exact: true });
       await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
-      await editor.getByRole('combobox', { name: 'Dots mode', exact: true }).selectOption(`rotating-${String(size)}`);
+      await chooseDotsMode(editor, `rotating-${String(size)}`);
       await editor.getByRole('combobox', { name: 'Choose first teams by', exact: true }).selectOption('approach');
       await editor.getByRole('checkbox', { name: 'Net High/Low', exact: true }).check();
-      // The High/Low rule sits in the collapsed Advanced section; Playwright cannot select inside a closed <details>.
-      await editor.locator('details.game-advanced > summary').click();
-      await editor.getByRole('combobox', { name: 'High/Low net strokes', exact: true }).selectOption('group-low-v1');
-      await editor.getByText('Choose special dots (0)', { exact: true }).click();
+      await editor.getByRole('radio', { name: 'Strokes off low', exact: true }).check();
       await editor.getByRole('checkbox', { name: 'Manual Sweep', exact: true }).check();
       await expect(editor.getByText(/High 1 \+ Low 1 \+ Sweep 1 = 3 each/)).toBeVisible();
       await expect(editor.getByText(/Manual Sweep is a separate agreed bonus/)).toBeVisible();
-      await expect(editor.getByRole('region', { name: 'Review Dots setup', exact: true })).toContainText(`every ${String(size)} played holes`);
+      await expect(editor.getByRole('region', { name: 'Review before saving', exact: true })).toContainText(`every ${String(size)} played holes`);
       await expect(editor.getByRole('combobox', { name: 'Closest approach', exact: true })).toHaveCount(0);
       await narrowControls(page, editor);
       await editor.getByRole('button', { name: 'Save game', exact: true }).click();
@@ -751,9 +756,9 @@ for (const count of [1, 2, 3] as const) {
       await page.getByRole('button', { name: 'Add game', exact: true }).click();
       const editor = page.getByRole('form', { name: 'Game settings', exact: true });
       await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
-      await expect(editor.getByRole('combobox', { name: 'Dots mode', exact: true })).toHaveValue('individual');
-      await expect(editor.getByRole('option', { name: 'Fixed partners', exact: true })).toHaveJSProperty('disabled', true);
-      await expect(editor.getByRole('option', { name: 'Link to earned Wolf', exact: true })).toHaveJSProperty('disabled', true);
+      await expect(dotsModeChoice(editor, 'individual')).toBeChecked();
+      await expect(dotsModeChoice(editor, 'fixed')).toBeDisabled();
+      await expect(dotsModeChoice(editor, 'linked')).toBeDisabled();
       await editor.getByLabel('Sandy', { exact: true }).check();
       if (count === 1) {
         await expect(editor.getByLabel('$ per dot difference', { exact: true })).toHaveCount(0);
@@ -778,7 +783,7 @@ for (const count of [1, 2, 3] as const) {
       const result = fixture.read().games?.results.find((game) => game.kind === 'dots');
       expect(result?.players.map((player) => player.totalPoints)).toEqual([1, ...Array.from({ length: count - 1 }, () => 0)]);
       await page.getByRole('button', { name: 'Games', exact: true }).click();
-      const settlement = page.getByRole('region', { name: 'Group 1 Dots internal settlement', exact: true });
+      const settlement = page.getByRole('region', { name: 'Group 1 Dots · Individual internal settlement', exact: true });
       await expect(settlement.locator('.internal-settlement-list > li')).toHaveCount(count);
       if (count === 1) {
         await expect(settlement).toContainText('Solo stats only · No money');
@@ -923,16 +928,14 @@ test('3s explicitly selects SO for net High/Low while keeping touch setup and gr
     await page.getByRole('button', { name: 'Add game', exact: true }).click();
     const editor = page.getByRole('form', { name: 'Game settings', exact: true });
     await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
-    await editor.getByRole('combobox', { name: 'Dots mode', exact: true }).selectOption('rotating-3');
+    await chooseDotsMode(editor, 'rotating-3');
     const enabled = editor.getByRole('checkbox', { name: 'Net High/Low', exact: true });
     await enabled.focus();
     await enabled.press('Space');
     await expect(enabled).toBeChecked();
     await expect(enabled).toBeFocused();
-    await editor.locator('details.game-advanced > summary').click();
-    const handicap = editor.getByRole('combobox', { name: 'High/Low net strokes', exact: true });
-    await expect(handicap).toHaveValue('full-course-v1');
-    await handicap.selectOption('group-low-v1');
+    await expect(editor.getByRole('radio', { name: 'Full handicap', exact: true })).toBeChecked();
+    await editor.getByRole('radio', { name: 'Strokes off low', exact: true }).check();
     await expect(editor.getByText(/Specials still use gross scores/)).toBeVisible();
     await narrowControls(page, editor);
     await editor.getByRole('button', { name: 'Save game', exact: true }).click();
@@ -1010,7 +1013,7 @@ for (const rotationHoles of [3, 6] as const) {
       await page.getByRole('button', { name: 'Add game', exact: true }).click();
       const editor = page.getByRole('form', { name: 'Game settings', exact: true });
       await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
-      await editor.getByRole('combobox', { name: 'Dots mode', exact: true }).selectOption(`rotating-${String(rotationHoles)}`);
+      await chooseDotsMode(editor, `rotating-${String(rotationHoles)}`);
       await editor.getByLabel('Sandy', { exact: true }).check();
       await editor.getByLabel('$ per dot difference', { exact: true }).fill('.50');
       await editor.getByRole('button', { name: 'Save game', exact: true }).click();
@@ -1124,7 +1127,9 @@ for (const [theme, mode] of [['light', 'individual'], ['dark', 'fixed']] as cons
       await expect(editor.getByRole('combobox', { name: 'Game type', exact: true })).toHaveValue('dots');
       await expect(editor.locator('option[value="skins"]')).toHaveCount(0);
       await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
-      await editor.getByRole('combobox', { name: 'Dots mode', exact: true }).selectOption(mode);
+      await chooseDotsMode(editor, mode);
+      // A new Dots game's default name follows its mode.
+      const modeName = mode === 'fixed' ? 'Dots · Fixed partners' : 'Dots · Individual';
       await editor.getByLabel('$ per dot difference', { exact: true }).fill('.50');
       await editor.getByLabel('Sandy', { exact: true }).check();
       await editor.getByLabel('Paree', { exact: true }).check();
@@ -1140,8 +1145,8 @@ for (const [theme, mode] of [['light', 'individual'], ['dark', 'fixed']] as cons
       expect(fixture.counters().configWrites).toBe(1);
       const configured = fixture.counters().configurations[0]?.find((game) => game.kind === 'dots');
       expect(configured).toMatchObject({ kind: 'dots', mode, stakeMinor: 50 });
-      const results = page.getByRole('region', { name: 'Dots results', exact: true });
-      await openGameStandings(page, 'Dots');
+      const results = page.getByRole('region', { name: `${modeName} results`, exact: true });
+      await openGameStandings(page, modeName);
       await expect(results.getByRole('row', { name: /Fictional golfer 1/ }).getByRole('cell').first()).toHaveText('—');
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
       const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
@@ -1185,9 +1190,9 @@ for (const [theme, mode] of [['light', 'individual'], ['dark', 'fixed']] as cons
       expect(fixture.counters().requests[1]).toEqual(failed);
       expect(fixture.counters().requests[0]?.playerId).toBe(dotsPlayers[0]);
       await page.getByRole('button', { name: 'Games', exact: true }).click();
-      await openGameStandings(page, 'Dots');
+      await openGameStandings(page, modeName);
       await expect(results.getByRole('row', { name: /Fictional golfer 1/ }).getByRole('cell').first()).toHaveText(mode === 'individual' ? '5' : '4');
-      const settlement = page.getByRole('region', { name: 'Group 1 Dots internal settlement', exact: true });
+      const settlement = page.getByRole('region', { name: `Group 1 ${modeName} internal settlement`, exact: true });
       await expect(settlement).toContainText('Provisional settlement · Not paid');
       await expect(settlement.locator('.internal-settlement-list > li').filter({ has: page.getByText('Fictional golfer 1', { exact: true }) }).locator('summary'))
         .toContainText(mode === 'individual' ? 'Due $6.50' : 'Due $3.00');
