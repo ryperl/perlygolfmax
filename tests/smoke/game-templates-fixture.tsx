@@ -35,6 +35,8 @@ const library: GameTemplateLibrary = {
   },
   replace: (template, input) => Promise.resolve({ ...template, ...input, etag: id(next++) }),
   remove: () => Promise.resolve(),
+  subscribe: () => () => undefined,
+  refresh: () => undefined,
 };
 const devicePresets: DotPresetStore = {
   load: () => [{ id: 'custom-fictional sandies', name: 'Fictional Sandies', specials: [{ kind: 'sandy', units: 2 }] }],

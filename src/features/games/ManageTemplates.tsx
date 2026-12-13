@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { isGameTemplateName } from '../../contracts/game-templates';
+import { EventChangedError } from '../../client/events';
 import type { SavedGameTemplate } from '../../domain/game-templates';
 import { maximumGameTemplateNameLength } from '../../domain/game-templates';
 import type { GameTemplateLibrary } from './template-library';
@@ -16,9 +17,18 @@ interface WriteState {
   readonly error: string | null;
   readonly status: string | null;
   readonly attempt: { readonly payload: string; readonly id: string } | null;
+  /** The template changed on another device or tab, so the list here is out of date. */
+  readonly stale: boolean;
 }
 
-const idle: WriteState = { busy: false, error: null, status: null, attempt: null };
+const idle: WriteState = { busy: false, error: null, status: null, attempt: null, stale: false };
+const changedElsewhere = 'This template changed on another device or tab. Refresh your templates, then try again.';
+
+/** The write's failure as form state; a stale revision offers a refresh instead of a retry that can't succeed. */
+function failed(error: unknown, attempt: WriteState['attempt']): WriteState {
+  if (error instanceof EventChangedError) return { ...idle, error: changedElsewhere, stale: true };
+  return { busy: false, error: messageOf(error), status: null, attempt, stale: false };
+}
 
 function messageOf(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
@@ -81,32 +91,44 @@ export function ManageTemplates({ saved, library }: {
     setWrite(idle);
   }
 
+  /** The listed copy of a template, so a rename typed before a refresh saves against the refreshed revision. */
+  function latest(template: SavedGameTemplate): SavedGameTemplate {
+    return templates.find((entry) => entry.id === template.id) ?? template;
+  }
+
+  /** Reads the list again for every open form; a rename being typed keeps its text. */
+  function refresh() {
+    setWrite(idle);
+    library.refresh();
+  }
+
   async function rename(current: Extract<Edit, { kind: 'rename' }>) {
     const name = current.name.trim();
-    const { content, usableInQuickRounds } = current.template;
+    const template = latest(current.template);
+    const { content, usableInQuickRounds } = template;
     const input = { name, content, usableInQuickRounds };
-    const attempt = nextRetryId(write.attempt, `rename:${current.template.id}:${current.template.etag}:${name}`);
-    setWrite({ busy: true, error: null, status: null, attempt });
+    const attempt = nextRetryId(write.attempt, `rename:${template.id}:${template.etag}:${name}`);
+    setWrite({ ...idle, busy: true, attempt });
     try {
-      const renamed = await library.replace(current.template, input, attempt.id, new AbortController().signal);
+      const renamed = await library.replace(template, input, attempt.id, new AbortController().signal);
       saved.saved(renamed);
       setEdit(null);
       setWrite({ ...idle, status: `Renamed to ${renamed.name}.` });
     } catch (error) {
-      setWrite({ busy: false, error: messageOf(error), status: null, attempt });
+      setWrite(failed(error, attempt));
     }
   }
 
   async function remove(template: SavedGameTemplate) {
     const attempt = nextRetryId(write.attempt, `delete:${template.id}:${template.etag}`);
-    setWrite({ busy: true, error: null, status: null, attempt });
+    setWrite({ ...idle, busy: true, attempt });
     try {
       await library.remove(template, attempt.id, new AbortController().signal);
       saved.removed(template.id);
       setEdit(null);
       setWrite({ ...idle, status: `Deleted ${template.name}.` });
     } catch (error) {
-      setWrite({ busy: false, error: messageOf(error), status: null, attempt });
+      setWrite(failed(error, attempt));
     }
   }
 
@@ -145,5 +167,6 @@ export function ManageTemplates({ saved, library }: {
     {write.busy && <p role="status">Saving…</p>}
     {write.status !== null && <p role="status">{write.status}</p>}
     {write.error !== null && <p role="alert">{write.error}</p>}
+    {write.stale && <button type="button" onClick={refresh}>Refresh templates</button>}
   </details>;
 }

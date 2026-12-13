@@ -44,6 +44,12 @@ export function useSavedTemplates(library: GameTemplateLibrary | undefined): Sav
     });
     return () => { controller.abort(); };
   }, [library, attempt]);
+  // Another form's acknowledged write, or a refresh, changed the shared list: load it again. The cache answers
+  // a write without a request; only a refresh reads, once for every open form.
+  useEffect(() => {
+    if (library === undefined) return undefined;
+    return library.subscribe(() => { setAttempt((value) => value + 1); });
+  }, [library]);
   const retry = useCallback(() => { setAttempt((value) => value + 1); }, []);
   const saved = useCallback((template: SavedGameTemplate) => {
     setSettled((current) => withReadyList(current, (templates) => [
@@ -65,7 +71,9 @@ interface SettledRead {
 function currentState(library: GameTemplateLibrary | undefined, attempt: number,
   settled: SettledRead | null): SavedTemplatesState {
   if (library === undefined) return { status: 'unavailable' };
-  if (settled === null || settled.library !== library || settled.attempt !== attempt) return { status: 'loading' };
+  if (settled === null || settled.library !== library) return { status: 'loading' };
+  // While the list loads again after a change, keep showing the last list rather than flashing "Loading".
+  if (settled.attempt !== attempt && settled.state.status !== 'ready') return { status: 'loading' };
   return settled.state;
 }
 

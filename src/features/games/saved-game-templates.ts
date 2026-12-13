@@ -64,40 +64,62 @@ function withField(target: GameDraft, source: GameDraft, field: (typeof settingF
 }
 
 /**
- * Switching the form's game type adds these rules as defaults for a new game. A template decides them itself,
- * so a template saved without one (a gross game, Skins without carries) must not pick up the default.
+ * The form without its optional game settings. A template decides each of them itself, so a setting it was
+ * saved without (no High/Low, a gross game, Skins without carries) must not survive from the form's previous
+ * game or from the defaults a game type switch adds. Required settings are always copied from the template.
  */
-function withoutRuleDefaults(draft: GameDraft): GameDraft {
-  const { handicapRule, carryOrder, playOrder, ...rest } = draft;
-  void handicapRule;
-  void carryOrder;
-  void playOrder;
+function withoutOptionalSettings(draft: GameDraft): GameDraft {
+  const {
+    handicapRule, carryOrder, playOrder, allowanceConfigured, carryovers, stake, allowPig, wolfVersion,
+    wolfHighLowSweep, wolfOrderMode, nassauStakes, automaticPresses, amountPerDotMinor, churchieVersion,
+    churchieOrderMode, churchieSpecialSelections, dotsVersion, dotsMode, dotsRotationHoles, dotsOrderMode,
+    dotsHighLow, dotsHighLowHandicapRule, dotsSpecials, dotsSweepRule, dotsLegacySweep, sixesOrderMode,
+    sixesHighLowSweep, ...rest
+  } = draft;
+  const cleared = [
+    handicapRule, carryOrder, playOrder, allowanceConfigured, carryovers, stake, allowPig, wolfVersion,
+    wolfHighLowSweep, wolfOrderMode, nassauStakes, automaticPresses, amountPerDotMinor, churchieVersion,
+    churchieOrderMode, churchieSpecialSelections, dotsVersion, dotsMode, dotsRotationHoles, dotsOrderMode,
+    dotsHighLow, dotsHighLowHandicapRule, dotsSpecials, dotsSweepRule, dotsLegacySweep, sixesOrderMode,
+    sixesHighLowSweep,
+  ];
+  void cleared;
   return rest;
 }
 
 function copySettings(target: GameDraft, source: GameDraft): GameDraft {
-  let copied = withoutRuleDefaults(target);
+  let copied = withoutOptionalSettings(target);
   for (const field of settingFields) copied = withField(copied, source, field);
   return copied;
 }
 
-/** The draft switched to the template's kind, with its format, variant or rotation set as the form would set them. */
-function shapedDraft(draft: GameDraft, settings: TemplateGameSettings, context: TemplateContext): GameDraft {
-  const kinded = draftOfKind(draft, savedTemplateKind(settings), context);
-  if (settings.kind === 'nassau' || settings.kind === 'match-play') return setNassauVariant(kinded, settings.variant);
-  if (settings.kind === 'sixes') return setSixesRotation(kinded, settings.rotationHoles);
-  if (settings.format !== undefined) return setFormat(kinded, settings.format, context.rosterCount);
-  return kinded;
+/**
+ * Partnered Dots (fixed or rotating) needs a saved foursome, while the form's Dots group choice follows the
+ * individual player counts; a partnered template therefore picks its group as a foursome game.
+ */
+function groupContext(settings: TemplateGameSettings, context: TemplateContext): TemplateContext {
+  if (settings.kind !== 'dots' || settings.mode === 'individual') return context;
+  return { ...context, dotsIndividualPlayerCounts: [4] };
 }
 
-/** The specials the template's game can use here, and the ones left out. */
+/** The draft switched to the template's kind, with its format, variant or rotation set as the form would set them. */
+function shapedDraft(draft: GameDraft, settings: TemplateGameSettings, context: TemplateContext): GameDraft {
+  const kinded = draftOfKind(draft, savedTemplateKind(settings), groupContext(settings, context));
+  if (settings.kind === 'nassau' || settings.kind === 'match-play') return setNassauVariant(kinded, settings.variant);
+  if (settings.kind === 'sixes') return setSixesRotation(kinded, settings.rotationHoles);
+  // An individual template sets no format, which must still clear a team format left in the form.
+  return setFormat(kinded, settings.format, context.rosterCount);
+}
+
+/**
+ * The specials the template's Dots game can use here, and the ones left out. The template's specials were
+ * valid for its own game, so only this API's support can leave one out: a whole-game template keeps a Sweep the
+ * organizer chose next to High/Low. Churchie's specials are checked by Churchie's own rules, not Dots flags.
+ */
 function fittedSpecials(game: RoundGameDefinition, context: TemplateContext) {
-  if (game.kind !== 'dots' && game.kind !== 'churchy') return undefined;
-  if (game.kind === 'churchy' && game.version !== 3) return undefined;
-  const mode = game.kind === 'dots' ? game.mode : 'rotating';
-  const highLowSweep = game.kind === 'dots' && game.mode === 'rotating' && game.highLow !== undefined;
-  return fitPresetSpecials(game.specials, { mode, supportedKinds: context.dotsSpecialKinds,
-    manualSweep: context.dotsManualSweepSupported, highLowSweep });
+  if (game.kind !== 'dots') return undefined;
+  return fitPresetSpecials(game.specials, { mode: game.mode, supportedKinds: context.dotsSpecialKinds,
+    manualSweep: context.dotsManualSweepSupported, highLowSweep: false });
 }
 
 export interface AppliedSavedTemplate {
@@ -124,11 +146,7 @@ export function applySavedGameTemplate(draft: GameDraft, template: SavedGameSett
     filled = legacy;
   }
   const fit = fittedSpecials(game, context);
-  if (fit !== undefined) {
-    filled = game.kind === 'dots'
-      ? { ...filled, dotsSpecials: fit.specials }
-      : { ...filled, churchieSpecialSelections: fit.specials };
-  }
+  if (fit !== undefined) filled = { ...filled, dotsSpecials: fit.specials };
   return {
     draft: { ...filled, name: template.name, preserveName: true },
     leftOut: fit?.leftOut ?? [],

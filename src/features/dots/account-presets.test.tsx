@@ -28,8 +28,14 @@ function Controls({ account, store, onChange = vi.fn() }: {
 
 describe('account specials presets', () => {
   it('offers only device presets whose name the account does not have yet, ignoring case', () => {
-    const account = [{ id: 'a', name: 'fictional BIRDIES', specials: [] }];
-    expect(devicePresetsToCopy(devicePresets, account).map((preset) => preset.name)).toEqual(['Fictional Sandies']);
+    expect(devicePresetsToCopy(devicePresets, ['fictional BIRDIES']).map((preset) => preset.name))
+      .toEqual(['Fictional Sandies']);
+  });
+
+  it('does not offer a device preset whose name a whole-game template already has', () => {
+    // The server keeps one template per name across whole games and specials, so the copy could only fail.
+    const takenNames = ['Fictional Sandies'];
+    expect(devicePresetsToCopy(devicePresets, takenNames).map((preset) => preset.name)).toEqual(['Fictional Birdies']);
   });
 
   it('lists account templates as presets and applies one', async () => {
@@ -37,7 +43,7 @@ describe('account specials presets', () => {
     const onChange = vi.fn();
     const account: AccountSpecialsPresets = {
       presets: [{ id: 'fictional-account', name: 'Fictional Account Set', specials: [{ kind: 'sandy', units: 4 }] }],
-      saveToAccount: vi.fn(),
+      takenNames: ['Fictional Account Set'], saveToAccount: vi.fn(),
     };
     render(<Controls account={account} store={readOnlyStore()} onChange={onChange} />);
     expect(screen.getByRole('group', { name: 'Your templates' })).toBeVisible();
@@ -50,7 +56,7 @@ describe('account specials presets', () => {
     const user = setupUser();
     const store = readOnlyStore();
     const saveToAccount = vi.fn<AccountSpecialsPresets['saveToAccount']>(() => Promise.resolve());
-    const view = render(<Controls account={{ presets: [], saveToAccount }} store={store} />);
+    const view = render(<Controls account={{ presets: [], takenNames: [], saveToAccount }} store={store} />);
     await user.click(screen.getByText('Save device presets to your account'));
     await user.click(screen.getByRole('button', { name: 'Save Fictional Birdies to my account' }));
     expect(await screen.findByText(/Saved Fictional Birdies to your account/)).toBeVisible();
@@ -59,7 +65,7 @@ describe('account specials presets', () => {
     // Once the account lists it, the preset is no longer offered, and it is still a device preset.
     const saved = { ...devicePresets[0], id: 'fictional-account-copy', name: 'Fictional Birdies',
       specials: [{ kind: 'birdie' as const, units: 3 }] };
-    view.rerender(<Controls account={{ presets: [saved], saveToAccount }} store={store} />);
+    view.rerender(<Controls account={{ presets: [saved], takenNames: [saved.name], saveToAccount }} store={store} />);
     expect(screen.queryByRole('button', { name: 'Save Fictional Birdies to my account' })).toBeNull();
     expect(screen.getByRole('group', { name: 'This device' })).toHaveTextContent('Fictional Birdies');
   });
@@ -68,7 +74,7 @@ describe('account specials presets', () => {
     const user = setupUser();
     const saveToAccount = vi.fn<AccountSpecialsPresets['saveToAccount']>(
       () => Promise.reject(new Error('You have reached the limit of 50 templates. Delete one before saving another.')));
-    render(<Controls account={{ presets: [], saveToAccount }} store={readOnlyStore()} />);
+    render(<Controls account={{ presets: [], takenNames: [], saveToAccount }} store={readOnlyStore()} />);
     await user.click(screen.getByText('Save device presets to your account'));
     await user.click(screen.getByRole('button', { name: 'Save Fictional Sandies to my account' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('limit of 50 templates');

@@ -54,7 +54,7 @@ function CopyToAccount({ device, account }: {
   const [busy, setBusy] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const waiting = devicePresetsToCopy(device, account.presets);
+  const waiting = devicePresetsToCopy(device, account.takenNames);
   if (waiting.length === 0 && status === null) return null;
   async function copy(preset: DotPreset) {
     setBusy(preset.id);
