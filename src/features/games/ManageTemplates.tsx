@@ -44,6 +44,11 @@ function failed(error: unknown, attempt: WriteState['attempt']): WriteState {
   return { busy: false, error: messageOf(error), status: null, attempt, stale: false };
 }
 
+/** Quick rounds offer whole games only, so a specials list is never shown there even when marked. */
+function offeredInQuickRounds(template: SavedGameTemplate): boolean {
+  return template.usableInQuickRounds && template.content.kind === 'game';
+}
+
 function sharingStatus(template: SavedGameTemplate): string {
   if (template.usableInQuickRounds) return `${template.name} is offered in Quick rounds.`;
   return `${template.name} is no longer offered in Quick rounds.`;
@@ -196,7 +201,7 @@ export function ManageTemplates({ saved, library }: {
     }
     return <div className="template-row">
       <span className="template-row-name">{template.name}</span>
-      {template.usableInQuickRounds && <small className="template-row-shared">Offered in Quick rounds</small>}
+      {offeredInQuickRounds(template) && <small className="template-row-shared">Offered in Quick rounds</small>}
       <div className="template-row-actions">
         <button type="button" disabled={write.busy} aria-label={`Rename ${template.name}`}
           onClick={() => { start({ kind: 'rename', template, name: template.name }); }}>Rename</button>

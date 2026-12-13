@@ -94,3 +94,20 @@ describe('Quick round panel', () => {
     expect(shared).toHaveBeenCalledOnce();
   });
 });
+
+describe('Quick round badge', () => {
+  it('never says a specials list is offered in Quick rounds, which offer whole games only', async () => {
+    const user = setupUser();
+    const birdies: SavedGameTemplate = { ...savedSkins, id: id(2), name: 'Fictional Birdies', usableInQuickRounds: true,
+      content: { kind: 'specials', specials: [{ kind: 'birdie', units: 2 }] } };
+    const shared = { ...savedSkins, usableInQuickRounds: true };
+    render(<Harness library={library([shared, birdies])} />);
+    await user.click(await screen.findByText('Manage your templates'));
+    const manage = screen.getByRole('list', { name: 'Your saved templates' });
+    const rows = within(manage).getAllByRole('listitem');
+    const birdiesRow = rows.find((row) => row.textContent.includes('Fictional Birdies'));
+    const skinsRow = rows.find((row) => row.textContent.includes('Fictional Shared Skins'));
+    expect(birdiesRow).not.toHaveTextContent('Offered in Quick rounds');
+    expect(skinsRow).toHaveTextContent('Offered in Quick rounds');
+  });
+});
