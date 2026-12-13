@@ -183,3 +183,7 @@ dialog.dots-entry-dialog fieldset > legend {
 }
 .contest-picker .contest-none[aria-pressed="true"] { background: var(--cp-band-solid); color: var(--cp-band-fg); border-color: var(--cp-accent); }
 .contest-hint { margin: .25rem 0 .5rem; font-size: .8rem; color: var(--cp-text-muted); }
+
+/* Specials grouped under small headings: Made it, More than once, Called, Pays the other side. */
+.dots-chip-group { display: grid; gap: .35rem; min-width: 0; margin-block: .4rem; }
+.dots-chip-heading { margin: 0; font-size: .75rem; font-weight: 700; color: var(--cp-text-muted); }

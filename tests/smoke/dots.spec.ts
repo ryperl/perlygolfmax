@@ -324,6 +324,55 @@ test('the contest picker takes 1st and 2nd at 320px, names an Assassin and block
 });
 
 /** Every chip in one grid has the same width and height (the user's rule for chip grids). */
+test('the specials step at 320px shows the sides, chip headings and Undo; Other stages an X8 pickup', async ({ page }, testInfo) => {
+  const fixture = await openDotsFixture(page, testInfo, 'assassin');
+  try {
+    await page.setViewportSize({ width: 320, height: 740 });
+    const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
+    await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
+    // Other: a number with − and +, and the pickup switch keeps it as X8 (hole 1 is a par 5, so par is 5).
+    const other = form.getByRole('button', { name: /^Other score for Fictional golfer 4/ });
+    await expectTouchTargets(form.locator('.quick-scores button'));
+    await other.click();
+    const sheet = page.getByRole('dialog', { name: 'Fictional golfer 4 · hole 1', exact: true });
+    for (let step = 0; step < 3; step++) await sheet.getByRole('button', { name: 'One stroke more', exact: true }).click();
+    await expect(sheet.getByText('Triple bogey · +3 on a par 5', { exact: true })).toBeVisible();
+    await sheet.getByRole('switch', { name: /^Picked up \/ didn.t finish/ }).check();
+    await expectTouchTargets(sheet.locator('button'));
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    if (process.env.ROW10_SHOTS) await page.screenshot({ path: testInfo.outputPath('other-sheet.png') });
+    await sheet.getByRole('button', { name: 'Use X8 for Fictional golfer 4', exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await expect(form.getByLabel('Fictional golfer 4 score', { exact: true })).toHaveValue('X8');
+    await expect(form.getByRole('button', { name: 'Other score for Fictional golfer 4, now X8', exact: true }))
+      .toHaveAttribute('aria-pressed', 'true');
+    if (process.env.ROW10_SHOTS) await page.screenshot({ path: testInfo.outputPath('scores.png'), fullPage: true });
+    // Golfers 1 + 2 play golfers 3 + 4 all round.
+    const specials = await openGolferSpecials(form, 'Fictional golfer 1');
+    await expect(page.getByLabel(
+      'Sides: Fictional golfer 1 + Fictional golfer 2 vs Fictional golfer 3 + Fictional golfer 4', { exact: true })).toBeVisible();
+    const undo = form.getByRole('button', { name: 'Undo', exact: true });
+    await expect(undo).toBeDisabled();
+    await expect(specials.getByRole('group', { name: 'More than once', exact: true })).toBeVisible();
+    await specials.getByRole('button', { name: 'Increase Sandy for Fictional golfer 1', exact: true }).click();
+    await contestChoice(form, 'Blue Plate', '1st', 'Fictional golfer 3').click();
+    const bluePlate = form.getByRole('region', { name: 'Blue Plate', exact: true });
+    await expect(bluePlate.getByRole('status')).toContainText('Fictional golfer 3');
+    await undo.click();
+    await expect(bluePlate.getByRole('status')).not.toContainText('Fictional golfer 3');
+    await expect(specials.getByLabel('Sandy count · Fictional golfer 1', { exact: true })).toHaveValue('1');
+    await undo.click();
+    await expect(specials.getByLabel('Sandy count · Fictional golfer 1', { exact: true })).toHaveValue('0');
+    await expect(undo).toBeDisabled();
+    await expectTouchTargets(undo);
+    await specials.getByRole('button', { name: 'Increase Sandy for Fictional golfer 1', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    if (process.env.ROW10_SHOTS) await page.screenshot({ path: testInfo.outputPath('specials.png'), fullPage: true });
+    expect(fixture.counters().writes).toBe(0);
+    expect(fixture.counters().pageErrors).toEqual([]);
+  } finally { await fixture.close(); }
+});
+
 async function expectUniformChips(chips: Locator) {
   const boxes = await Promise.all((await chips.all()).map((chip) => chip.boundingBox()));
   expect(boxes.length).toBeGreaterThan(1);

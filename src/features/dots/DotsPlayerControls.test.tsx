@@ -257,3 +257,29 @@ describe('a switched-off Dime', () => {
     expect(screen.getByRole('checkbox', { name: 'Super Dime for Fictional golfer' })).toBeEnabled();
   });
 });
+
+describe('specials chip headings', () => {
+  it('groups a golfer’s specials under Made it, More than once, Called and Pays the other side', () => {
+    render(<CompatibleEditor initial={{ playerId: 'a', counts: {}, calls: [] }} />);
+    const madeIt = within(screen.getByRole('group', { name: 'Made it' }));
+    expect(madeIt.getByRole('checkbox', { name: 'Hogan for Fictional golfer' })).toBeVisible();
+    expect(madeIt.getByRole('checkbox', { name: 'Sticky for Fictional golfer' })).toBeVisible();
+    expect(madeIt.queryByRole('checkbox', { name: 'Walk for Fictional golfer' })).not.toBeInTheDocument();
+    const counted = within(screen.getByRole('group', { name: 'More than once' }));
+    expect(counted.getByRole('button', { name: 'Increase Sandy for Fictional golfer' })).toBeVisible();
+    expect(counted.getByRole('button', { name: 'Increase Other for Fictional golfer' })).toBeVisible();
+    expect(within(screen.getByRole('group', { name: 'Called' })).getByRole('button', { name: 'Call Murphy · Fictional golfer' }))
+      .toBeVisible();
+    const pays = within(screen.getByRole('group', { name: 'Pays the other side' }));
+    expect(pays.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label')))
+      .toEqual(['Walk for Fictional golfer', 'Pickup for Fictional golfer']);
+  });
+
+  it('leaves out a heading with nothing under it', () => {
+    render(<Editor />);
+    expect(screen.getByRole('group', { name: 'Made it' })).toBeVisible();
+    expect(screen.getByRole('group', { name: 'More than once' })).toBeVisible();
+    expect(screen.queryByRole('group', { name: /^Called/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Pays the other side' })).not.toBeInTheDocument();
+  });
+});

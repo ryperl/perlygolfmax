@@ -29,6 +29,9 @@ import { InlineDotsEntry } from '../dots';
 import type { AfterHoleStep } from './after-hole-step';
 import { GolferSpecialsTabs } from './GolferSpecialsTabs';
 import { QuickScores } from './QuickScores';
+import { OtherScoreSheet } from './OtherScoreSheet';
+import type { HoleSides } from './hole-sides';
+import { golferInitials } from './golfer-initials';
 
 // Allow a pause between digits (including 10/12) before moving to another score.
 const scoreTypingPauseMs = 850;
@@ -67,6 +70,14 @@ export interface GroupHoleEntryProps {
   readonly gameEtag?: string | null;
   readonly onDotsEdit?: (playerId: string, value: ChurchieSpecials, counts?: ChurchieCountTexts) => void;
   readonly churchieV2Supported?: boolean;
+  /** The two sides the group's partnered Dots or Churchie game plays this hole, shown on the specials step. */
+  readonly sides?: HoleSides | null;
+  /** Whether the specials step has a chip or contest change to undo in the draft. */
+  readonly undoAvailable?: boolean;
+  /** Undoes the last specials change in the draft; never a save. */
+  readonly onUndo?: () => void;
+  /** Called when entry moves between the scores and specials steps, with whether specials now show. */
+  readonly onStepChange?: (specialsOpen: boolean) => void;
   readonly groups: readonly RoundGroup[];
   readonly groupNumber: number;
   readonly layout: readonly CourseHole[];
@@ -90,7 +101,8 @@ export interface GroupHoleEntryProps {
 export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, readOnly, unsavedCount, focusHole, feedbackState,
   onGroupChange, onHoleChange, onEdit, onReview, onDiscard, onDiscardAll, onSave, onRefresh, churchie, gameEtag, onDotsEdit,
   kpEligible, kpClosed, kpReopenable = false, onKpEdit, gameControls, playerGameControls, beforeScores, churchieV2Supported = false,
-  afterHole, scoresPreview }: GroupHoleEntryProps) {
+  afterHole, scoresPreview, sides = null, undoAvailable = false, onUndo,
+  onStepChange }: GroupHoleEntryProps) {
   const previous = adjacentHole(layout, hole.number, -1);
   const next = adjacentHole(layout, hole.number, 1);
   const last = next?.number === groupStartingHole(groups.find((group) => group.number === groupNumber), layout);
@@ -103,6 +115,7 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
   const place = `${String(groupNumber)}:${String(hole.number)}`;
   const [stepState, setStepState] = useState<StepState>({ place, step: 'scores', golferId: null });
   const focusStepHeading = useRef(false);
+  const [otherSheet, setOtherSheet] = useState<OtherSheetState | null>(null);
   const groupConflict = rows.some((row) => row.draft?.status === 'conflict');
   // Another hole or group, or a conflict to review, returns entry to the scores step and keeps it there.
   const leaveSpecials = stepState.step === 'specials' && groupConflict;
@@ -126,6 +139,20 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
     // The Next and Back actions sit below a tall step, so bring the new step's heading to the top of the screen.
     if (typeof target?.scrollIntoView === 'function') target.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [specialsShown]);
+  const stepChanged = useRef(onStepChange);
+  useLayoutEffect(() => { stepChanged.current = onStepChange; });
+  // Report the step on every switch, including the return to scores on another hole or group, and on unmount.
+  useLayoutEffect(() => {
+    stepChanged.current?.(specialsShown);
+    return () => { stepChanged.current?.(false); };
+  }, [specialsShown]);
+  const undoClicked = useRef(false);
+  // The last Undo disables its own button, which would drop focus to the page; move it to Save instead.
+  useLayoutEffect(() => {
+    if (!undoClicked.current || undoAvailable) return;
+    undoClicked.current = false;
+    primaryAction.current?.focus({ preventScroll: true });
+  }, [undoAvailable]);
   const composing = useRef(false);
   const context = JSON.stringify([groupNumber, hole.number, rows.slice(0, 4).map((row) => row.playerId)]);
   const current = useRef({ rows, disabled, context });
@@ -222,7 +249,8 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
     </div>
     {specialsShown && <header className="hole-heading specials-heading">
       <button type="button" aria-label="Back to scores" disabled={busy} onClick={backToScores}>←</button>
-      <div><h2 ref={stepHeading} tabIndex={-1}>Hole {hole.number} · {stepTitle}</h2><p>Par {hole.par}</p></div>
+      <div><h2 ref={stepHeading} tabIndex={-1}>Hole {hole.number} · {stepTitle}</h2><p>Par {hole.par}</p>
+        {sides && <SidesPill sides={sides} rows={rows} />}</div>
     </header>}
     {!specialsShown && <header className="hole-heading">
       <button type="button" aria-label="Previous hole" disabled={busy || !previous || layout.length < 2} onClick={() => { if (previous) onHoleChange(previous.number); }}>←</button>
@@ -305,7 +333,8 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
             }}>X</button>
           </div>
           <QuickScores displayName={row.displayName} par={playerHole.par} score={score} disabled={disabled}
-            onPick={(value) => { cancelMovement(); onEdit(row.playerId, value); }} />
+            onPick={(value) => { cancelMovement(); onEdit(row.playerId, value); }}
+            onOther={(opener) => { cancelMovement(); setOtherSheet({ playerId: row.playerId, opener }); }} />
           {row.netGames?.map((game, index) => {
             const received = game.strokesReceived;
             const net = score?.kind === 'strokes' && received !== null ? BigInt(score.strokes) - BigInt(received) : null;
@@ -342,11 +371,16 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
       </InlineDotsEntry>}
       {(!afterHole || specialsShown) && groupChoices}
       <div className="group-save-actions">
-        <div className="group-save-primary-actions" data-single={specialsShown || undefined}>
+        <div className="group-save-primary-actions">
         {!specialsShown && <button type="button" disabled={disabled || groupConflict || parCandidates.length === 0} onClick={() => {
           cancelMovement();
           for (const row of parCandidates) onEdit(row.playerId, String((row.hole ?? hole).par));
         }}>Par for blanks</button>}
+        {specialsShown && <button type="button" className="undo-specials-action"
+          disabled={disabled || !undoAvailable || !onUndo} onClick={() => {
+            undoClicked.current = true;
+            onUndo?.();
+          }}>Undo</button>}
         {opensSpecials && <button ref={primaryAction} type="button" className="primary-score-action next-step-action"
           disabled={busy || groupConflict} onClick={openSpecials}>Next: {stepTitle}</button>}
         <button ref={opensSpecials ? null : primaryAction} className={saveActionClass(opensSpecials)}
@@ -363,7 +397,47 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
         </div>
       </div>
     </form>
+    {otherSheet && !specialsShown && <OtherSheetFor state={otherSheet} rows={rows} hole={hole}
+      onApply={(playerId, text) => { setOtherSheet(null); onEdit(playerId, text); }}
+      onClose={() => { setOtherSheet(null); }} />}
   </section>;
+}
+
+interface OtherSheetState {
+  readonly playerId: string;
+  /** The Other button that opened the sheet, which gets focus back when it closes. */
+  readonly opener: HTMLButtonElement;
+}
+
+/** The Other sheet for one golfer's row, or nothing when the row left the group meanwhile. */
+function OtherSheetFor({ state, rows, hole, onApply, onClose }: {
+  readonly state: OtherSheetState;
+  readonly rows: readonly GroupHoleEntryRow[];
+  readonly hole: CourseHole;
+  readonly onApply: (playerId: string, text: string) => void;
+  readonly onClose: () => void;
+}) {
+  const row = rows.find((entry) => entry.playerId === state.playerId);
+  if (!row) return null;
+  const text = row.draft?.text ?? scoreEntryText(row.saved);
+  const playerHole = row.hole ?? hole;
+  return <OtherScoreSheet displayName={row.displayName} holeNumber={hole.number} par={playerHole.par}
+    score={parseScoreEntry(text)} returnFocusTo={state.opener}
+    onApply={(next) => { onApply(row.playerId, next); }} onClose={onClose} />;
+}
+
+/** "Riley + Jamie vs Sam + Avery" with initials avatars, for the specials step's header. */
+function SidesPill({ sides, rows }: { readonly sides: HoleSides; readonly rows: readonly GroupHoleEntryRow[] }) {
+  const name = (playerId: string) => rows.find((row) => row.playerId === playerId)?.displayName ?? 'Golfer unavailable';
+  const label = sides.map((side) => side.map(name).join(' + ')).join(' vs ');
+  return <p className="specials-sides" aria-label={`Sides: ${label}`}>
+    {sides.map((side, index) => <span className="specials-side" key={side.join(':')} aria-hidden="true">
+      {index > 0 && <span className="specials-sides-vs">vs</span>}
+      {side.map((playerId) => <span className="specials-side-golfer" key={playerId}>
+        <span className="golfer-avatar">{golferInitials(name(playerId))}</span>{name(playerId)}
+      </span>)}
+    </span>)}
+  </p>;
 }
 
 type EntryStep = 'scores' | 'specials';
