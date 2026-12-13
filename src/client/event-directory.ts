@@ -32,8 +32,13 @@ export async function loadEventDirectory(
   }
 }
 
+/**
+ * Plain words for a directory read that stopped part way. Pages already read are kept, so Try again resumes;
+ * no partial list is shown because events are only sorted once every page has arrived.
+ */
 export function eventDirectoryFailure(error: unknown): string {
-  const wait = error instanceof PrivateRequestError && error.status === 429
-    ? ` Wait ${String(error.retryAfterSeconds ?? 60)} seconds before retrying.` : '';
-  return `The event directory is incomplete; date order is not yet available. Loaded pages were retained. Try again to resume, or refresh to restart.${wait}`;
+  const message = "Couldn't load every event. Try again.";
+  if (!(error instanceof PrivateRequestError) || error.status !== 429) return message;
+  const seconds = String(error.retryAfterSeconds ?? 60);
+  return `${message} Wait ${seconds} seconds first.`;
 }

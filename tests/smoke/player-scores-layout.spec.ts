@@ -22,7 +22,7 @@ test('assigned player entry and readonly controls work at 390 and 320 pixels', a
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`${origin}/__player-fixture`);
-      await expect(page.getByText(/Your assigned playing group: Group 2/)).toBeVisible();
+      await expect(page.getByText('Your group: Group 2', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
       await expect(page.getByLabel('View group')).toHaveValue('2');
       await expect(page.getByRole('textbox')).toHaveCount(4);

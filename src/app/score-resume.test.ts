@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SavedScoreLocation } from '../domain/score-location';
-import { clearScoreLocation, isSavedScoreLocation, loadScoreLocation, readScoreLocation, saveScoreLocation, scoreLocationHref } from './score-resume';
+import { clearScoreLocation, isSavedScoreLocation, loadScoreLocation, readScoreLocation, sameScoreLocation, saveScoreLocation, scoreLocationHref } from './score-resume';
 
 const key = 'perly-golf-max:last-score-location:v1';
 const location: SavedScoreLocation = {
@@ -82,5 +82,21 @@ describe('navigation-only scoring recovery', () => {
     '#events?' + 'x'.repeat(1024),
   ])('rejects malformed or ambiguous navigation %s', (hash) => {
     expect(readScoreLocation(hash)).toBeNull();
+  });
+});
+
+describe('sameScoreLocation', () => {
+  const place = {
+    version: 1 as const, eventId: '00000000-0000-4000-8000-000000000050', roundId: '00000000-0000-4000-8000-000000000070',
+    groupNumber: 2, holeNumber: 7, view: 'cards' as const,
+  };
+  it('matches the same event, round, group, hole and tab', () => {
+    expect(sameScoreLocation(place, { ...place })).toBe(true);
+  });
+  it('differs when any part of the place differs', () => {
+    expect(sameScoreLocation(place, { ...place, view: 'entry' })).toBe(false);
+    expect(sameScoreLocation(place, { ...place, holeNumber: 8 })).toBe(false);
+    expect(sameScoreLocation(place, { ...place, groupNumber: 1 })).toBe(false);
+    expect(sameScoreLocation(place, { ...place, roundId: '00000000-0000-4000-8000-000000000071' })).toBe(false);
   });
 });

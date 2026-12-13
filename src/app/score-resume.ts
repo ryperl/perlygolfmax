@@ -51,6 +51,15 @@ export function clearScoreLocation(storage?: Storage): string | null {
   }
 }
 
+/** Whether two remembered places name the same event, round, group, hole and tab. */
+export function sameScoreLocation(first: SavedScoreLocation, second: SavedScoreLocation): boolean {
+  if (first.eventId !== second.eventId) return false;
+  if (first.roundId !== second.roundId) return false;
+  if (first.groupNumber !== second.groupNumber) return false;
+  if (first.holeNumber !== second.holeNumber) return false;
+  return first.view === second.view;
+}
+
 export function scoreLocationHref(location: SavedScoreLocation): string {
   if (!isSavedScoreLocation(location)) throw new Error('Invalid scoring location.');
   const query = new URLSearchParams({

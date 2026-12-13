@@ -7,6 +7,7 @@ import { NassauResults } from '../nassau';
 import { WolfResults } from '../wolf';
 import { DotsResults } from '../dots';
 import { PlayerName } from '../player-names';
+import { HowThisWorks } from '../how-this-works';
 import { playerInitials } from '../../domain/player-initials';
 
 function progress(player: GamePlayerResult | GameTeamResult): string {
@@ -73,10 +74,16 @@ export function GameResults({ game, result, holeNumbers, players, stringRulesVer
       <p>{gameScoringLabel(game)}</p>
       {game.kind === 'nines' && <p className="game-hint">{ninesResultHint(result)}</p>}
       {game.kind === 'sixes' && <p className="game-hint">{sixesResultHint(game.rotationHoles, result)}</p>}
-      {game.kind === 'ball-drop' ? <p className="game-hint">{ballDropResultHint(game.format)}</p>
-        : game.kind === 'skins' ? <p className="game-hint">Skins wait for every golfer&apos;s saved disposition. Pickup and DNF are ineligible; zero means a resolved hole without a win.
-          {' '}{result?.unawardedSkins ?? 0} unawarded · {result?.pendingSkins ?? holeNumbers.length} pending. Final tied skins stay unawarded.</p>
-          : teamGame && <p className="game-hint">Team-hole points wait for every teammate&apos;s saved individual points. Blank means pending; zero is a saved points score.</p>}
+      {game.kind === 'ball-drop' && <HowThisWorks className="game-hint"><p>{ballDropResultHint(game.format)}</p></HowThisWorks>}
+      {game.kind === 'skins' && <HowThisWorks className="game-hint"
+        summary={`${String(result?.unawardedSkins ?? 0)} unawarded · ${String(result?.pendingSkins ?? holeNumbers.length)} pending`}>
+        <p>Skins wait for every golfer&apos;s saved disposition. Pickup and DNF are ineligible; zero means a resolved hole
+          without a win. Final tied skins stay unawarded.</p>
+      </HowThisWorks>}
+      {teamGame && <HowThisWorks className="game-hint">
+        <p>Team-hole points wait for every teammate&apos;s saved individual points. Blank means pending; zero is a saved
+          points score.</p>
+      </HowThisWorks>}
       {teamGame && result?.teamSetupRequired ? <p>Update team assignments. The saved teams no longer match this round&apos;s golfers. Edit this game to repair assignments.</p>
         : !result || rows.length === 0 ? <p>Results are unavailable.</p> : <>
         {rows.length > pageSize && <div>
