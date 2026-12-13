@@ -33,7 +33,7 @@ test('3s can be set up, scored, ranked and settled on a narrow phone screen', as
     await expect(setup.getByLabel('Saved foursome')).toHaveValue('1');
     await expect(setup.getByLabel('Saved foursome').getByRole('option')).toHaveText(['Choose a saved foursome', 'Group 1']);
     await setup.getByLabel('High/Low Sweep').check();
-    await setup.getByLabel('Stake per point ($)').fill('.25');
+    await editor.getByRole('region', { name: 'Stake', exact: true }).getByLabel('Stake per point ($)').fill('.25');
     for (const control of await editor.getByRole('combobox').all()) {
       expect(await control.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     }

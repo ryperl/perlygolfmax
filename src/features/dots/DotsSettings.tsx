@@ -106,7 +106,8 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   sixes = [], sixesLinkSupported = false, onChange,
   v2Supported = false, individualPlayerCounts = [4],
   supportedKinds, presetStore, accountPresets, hidePlayingGroup = false, manualSweepSupported = false, highLowSupported = false,
-  v3Supported = false, locked = false, handicaps = [], defaultStartingHole, existing = true, advancedElsewhere = false }: {
+  v3Supported = false, locked = false, handicaps = [], defaultStartingHole, existing = true, advancedElsewhere = false,
+  stakeElsewhere = false }: {
   readonly draft: DotsSetupDraft;
   readonly groups: readonly RoundGroup[];
   readonly players: readonly { readonly playerId: string; readonly displayName: string }[];
@@ -140,6 +141,11 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
    * section, so they are left out here.
    */
   readonly advancedElsewhere?: boolean;
+  /**
+   * The game form asks for the stake in its own numbered Stake card, so the field is left out here, and
+   * so are this section's step numbers, which would clash with the cards' numbers.
+   */
+  readonly stakeElsewhere?: boolean;
 }) {
   const group = groups.find((entry) => entry.number === draft.groupNumber);
   const linkedWolf = wolves.find((game) => game.id === draft.linkedGameId);
@@ -166,8 +172,9 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   const name = (id: string) => players.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable';
   const format = (value: number | null) => value === null ? 'Unavailable' : value < 0 ? `+${String(-value)}` : String(value);
   const rate = draft.stake?.trim() ? parseMoney(draft.stake) : 0;
+  const step = (number: number, title: string) => stakeElsewhere ? title : `${String(number)}. ${title}`;
   return <section className="dots-settings" aria-label="Dots setup">
-    <h4>1. Game format</h4>
+    <h4>{step(1, 'Game format')}</h4>
     <div className="dots-setup-fields">
     {!hidePlayingGroup && <DotsPlayingGroupSelect draft={draft} groups={groups} onChange={onChange}
       individualPlayerCounts={individualPlayerCounts} ninesLinkSupported={ninesLinkSupported} />}
@@ -186,7 +193,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       && <p role="alert">Individual Dots for this group size is temporarily unavailable in this app version. Your draft is retained.</p>}
     {smallGroup && <small>Partner modes require four players.{ninesTrio && ' A group of three may link to its Nines game.'}</small>}
     {mode === 'rotating' && <section aria-label="First teams">
-      <h4>2. First teams</h4>
+      <h4>{step(2, 'First teams')}</h4>
       {updated ? <>
         <label>Choose first teams by<select value={draft.dotsOrderMode ?? 'tee-flip'} disabled={locked || !v3Supported}
           onChange={(event) => {
@@ -208,7 +215,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       <small>Names are chosen in score entry, not now. Saving that order locks it for this game.</small>
     </section>}
     {mode === 'rotating' && (updated || (draft.dotsRotationHoles ?? 3) === 3) && <section aria-label="High/Low scoring">
-      <h4>3. Scoring</h4>
+      <h4>{step(3, 'Scoring')}</h4>
       <label><input type="checkbox" checked={draft.dotsHighLow === true} disabled={locked || !netAvailable}
         onChange={(event) => { onChange({ dotsHighLow: event.target.checked }); }} />Net High/Low</label>
       {draft.dotsHighLow && <>
@@ -264,14 +271,12 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
           if (other >= 0) { ids[other] = id; ids[index] = event.target.value; onChange({ dotsPlayers: ids }); }
         }}>{group?.playerIds.map((playerId) => <option key={playerId} value={playerId}>
           {players.find((player) => player.playerId === playerId)?.displayName ?? 'Golfer unavailable'}</option>)}</select></label>)}
-      <label className="dots-stake">$ per dot difference<span className="dots-stake-field"><span aria-hidden="true">$</span><input aria-label="$ per dot difference" inputMode="decimal" value={draft.stake ?? ''}
-        onChange={(event) => { onChange({ stake: event.target.value }); }} /></span></label>
-      <small>Blank or 0: points only. Enter dollars, e.g. .50.</small>
+      {!stakeElsewhere && <DotsStakeField draft={draft} onChange={onChange} />}
     </>}
     {legacySweep && !advancedElsewhere
       && <LegacySweepControls onChange={onChange} manualSweepSupported={manualSweepSupported} />}
     {!manualSweepSupported && <small>Manual Sweep is temporarily unavailable in this app version.</small>}
-    <h4>{mode === 'rotating' ? '4. Special dots' : 'Special dots'}</h4>
+    <h4>{mode === 'rotating' ? step(4, 'Special dots') : 'Special dots'}</h4>
     <small>Qualifying scores are gross. Automatic dots are calculated from saved scores and selections.</small>
     <DotsGameDescription specials={specials} mode={mode} manualSweep={manualSweep}
       highLowVersion={describedHighLowVersion(draft)} linkedToNines={linkedToNines}
@@ -292,7 +297,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
     {specials.some((special) => special.kind === 'king-of-the-hill') &&
       <small>King of the Hill is an individual round bonus, not a shared hole award.</small>}
     {mode === 'rotating' && <section aria-label="Review Dots setup">
-      <h4>5. Review before saving</h4>
+      <h4>{step(5, 'Review before saving')}</h4>
       <p>{(draft.dotsRotationHoles ?? 3) === 3 ? '3s' : 'Sixes'} · Group {draft.groupNumber ?? 'not chosen'}
         {' · '}Start: {group?.startingHole ?? defaultStartingHole ?? 'round default'} · Partners change every {draft.dotsRotationHoles ?? 3} played holes.</p>
       {group && <p>{group.playerIds.map(name).join(' · ')}</p>}
@@ -308,4 +313,17 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       </details>
     </section>}
   </section>;
+}
+
+/** The Dots rate per dot difference, typed in dollars. */
+export function DotsStakeField({ draft, onChange }: {
+  readonly draft: DotsSetupDraft;
+  readonly onChange: (patch: DotsSetupDraft) => void;
+}) {
+  return <>
+    <label className="dots-stake">$ per dot difference<span className="dots-stake-field"><span aria-hidden="true">$</span>
+      <input aria-label="$ per dot difference" inputMode="decimal" value={draft.stake ?? ''}
+        onChange={(event) => { onChange({ stake: event.target.value }); }} /></span></label>
+    <small>Blank or 0: points only. Enter dollars, e.g. .50.</small>
+  </>;
 }

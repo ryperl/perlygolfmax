@@ -30,11 +30,9 @@ test('Nines can be set up, scored, ranked and settled beside another group on a 
     // Only the threesome (group 2) can play Nines; the foursome is not offered.
     await expect(setup.getByLabel('Playing group of three')).toHaveValue('2');
     await expect(setup.getByRole('option')).toHaveText(['Choose a saved group of three', 'Group 2']);
-    await editor.getByLabel('Score basis').selectOption('net');
-    // The net rule sits in the collapsed Advanced section; Playwright cannot select inside a closed <details>.
-    await editor.locator('details.game-advanced > summary').click();
-    await editor.getByLabel('Net handicap rule').selectOption('group-low-v1');
-    await setup.getByLabel('Stake per point ($)').fill('.25');
+    await editor.getByRole('radiogroup', { name: 'Net or gross?', exact: true })
+      .getByRole('radio', { name: 'Strokes off low', exact: true }).check();
+    await editor.getByRole('region', { name: 'Stake', exact: true }).getByLabel('Stake per point ($)').fill('.25');
     for (const control of await editor.getByRole('combobox').all()) {
       expect(await control.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     }
