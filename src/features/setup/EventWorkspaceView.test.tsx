@@ -14,6 +14,13 @@ import { EventWorkspaceView } from './EventWorkspaceView';
 import { boardGroupOf, golferOnBoard, placeOnBoard } from './groups-board.test-support';
 import type { LoadPreviousEventRoster } from './SameAsLastEvent';
 
+/**
+ * Every test here renders the whole setup workspace, and since the groups board (PR #48) several flows
+ * click through it. On shared CI runners two of them took just over Vitest's 5s default while passing
+ * in under 2s locally, so this file gets explicit headroom instead of a per-test limit.
+ */
+vi.setConfig({ testTimeout: 15_000 });
+
 const oldIndex: IndexObservation = {
   id: fictionalId(301), value: '10.2', effectiveDate: '2026-01-01', source: 'Fictional manual report',
   recordedAt: '2026-01-01T00:00:00Z', recordedBy: { tenantId: fictionalId(201), objectId: fictionalId(202) },
@@ -83,9 +90,15 @@ async function openSetupSections(user = userEvent.setup()) {
 
 /** The Players step button that adds or removes one golfer, as the old checkbox toggled them. */
 async function golferToggle(name: string) {
-  const remove = screen.queryByRole('button', { name: `Remove ${name}`, hidden: true });
-  if (remove) return remove;
-  return screen.findByRole('button', { name: new RegExp(`^Add ${name},`), hidden: true });
+  // Searching only the roster keeps this fast: a role query over the whole setup form, with its hidden steps
+  // and rounds, made the longer flows time out on CI. The roster may be hidden while another step shows.
+  return waitFor(() => {
+    const roster = document.querySelector<HTMLElement>('fieldset.setup-roster');
+    if (!roster) throw new Error('The Players roster is not on the page yet.');
+    const remove = within(roster).queryByRole('button', { name: `Remove ${name}`, hidden: true });
+    if (remove) return remove;
+    return within(roster).getByRole('button', { name: new RegExp(`^Add ${name},`), hidden: true });
+  });
 }
 
 /** Any add or remove control for the fictional golfers, to check the catalog-dependent list is absent. */
@@ -1099,7 +1112,8 @@ describe('saved event workspace', () => {
       currentIndex: null, etag: 'player-v1', createdAt: '2026-01-01',
     }));
     vi.mocked(catalog.players).mockResolvedValue({ players });
-    const user = userEvent.setup();
+    // Many board clicks: skip userEvent's per-event timer pause, as in the multi-round flow below.
+    const user = userEvent.setup({ delay: null });
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     for (const player of players.slice(0, 8)) await user.click(await golferToggle(player.displayName));
     expect(await golferToggle('Fictional Player 9')).toBeEnabled();
@@ -1152,7 +1166,10 @@ describe('saved event workspace', () => {
     const catalog = fakeCatalog();
     const setup = fakeSetup();
     vi.mocked(setup.save).mockImplementation((_id, _etag, input) => Promise.resolve(savedInput(input)));
-    const user = userEvent.setup();
+    // Two full rounds of typing and board placement take well over a hundred user events. Skipping the
+    // per-event timer pause keeps this test far inside the 5s limit on slow CI machines (it timed out
+    // after the groups board added clicks); the events still run in order.
+    const user = userEvent.setup({ delay: null });
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await screen.findByText('No saved rounds.');
     const save = screen.getByRole('button', { name: 'Save event workspace' });
