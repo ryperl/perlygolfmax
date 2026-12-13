@@ -97,8 +97,14 @@ const scores: ScoresClient = {
   },
   save: unavailable, saveGames: unavailable, history: unavailable,
 };
+/** A fictional earlier event whose golfers are the four already chosen here. */
+const previousEventRoster = () => Promise.resolve({
+  name: 'Fictional Spring Trip',
+  playerIds: players.slice(0, 4).map((player) => player.id),
+});
 const root = document.getElementById('setup-fixture');
 if (!root) throw new Error('Missing fictional setup fixture root.');
 createRoot(root).render(<div className="app"><main>
-  <EventWorkspaceView eventId={workspace.event.id} canManageCatalog setup={setup} catalog={catalog} scores={scores} />
+  <EventWorkspaceView eventId={workspace.event.id} canManageCatalog setup={setup} catalog={catalog} scores={scores}
+    previousEventRoster={previousEventRoster} />
 </main></div>);

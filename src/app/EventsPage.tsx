@@ -7,6 +7,7 @@ import { EventChangedError, SessionExpiredError } from '../client/events';
 import { eventDirectoryFailure, loadEventDirectory } from '../client/event-directory';
 import type { EventDirectoryProgress } from '../client/event-directory';
 import { sortEventsByStartDate } from '../domain/event-schedule';
+import { previousEventRosterLoader, type DirectoryCheckpoint } from './previous-event';
 import type { EventStatus } from '../domain/events';
 import type { EventSession } from '../client/identity';
 import { configuredEventServices } from './event-services';
@@ -85,6 +86,9 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
   const [accountNotice, setAccountNotice] = useState('');
   const request = useRef<AbortController | null>(null);
   const directoryProgress = useRef<EventDirectoryProgress | undefined>(undefined);
+  // Directory pages read by "Same as last event", kept so a failed read resumes instead of starting over. Reset
+  // with the main directory progress, so pages and cursors never carry over to another session or scope.
+  const previousDirectory = useRef<DirectoryCheckpoint>({});
   const pendingCreate = useRef<{ readonly name: string; readonly id: string } | null>(null);
   const mounted = useRef(false);
   const running = useRef(false);
@@ -100,6 +104,7 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
     running.current = false;
     pendingCreate.current = null;
     directoryProgress.current = undefined;
+    previousDirectory.current = {};
     if (testerMode) {
       setIdentity(undefined);
       setBusy(false);
@@ -140,6 +145,7 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
     setView('active');
     setState({ kind: 'loading' });
     directoryProgress.current = undefined;
+    previousDirectory.current = {};
     const controller = new AbortController();
     request.current = controller;
     void services.events.capabilities(controller.signal).then(async (capabilities) => {
@@ -313,7 +319,9 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
           setup={services.setup} scores={services.scores} corrections={services.corrections} onSessionExpired={expire} />
         : route.startsWith('event:') ? <EventWorkspaceView key={route} eventId={route.slice(6)}
         canManageCatalog={state.capabilities.canManageCatalog} setup={services.setup} catalog={services.catalog}
-        scores={services.scores} onSessionExpired={expire} />
+        scores={services.scores} onSessionExpired={expire}
+        previousEventRoster={previousEventRosterLoader(services.events, services.setup, state.page.events, view,
+          previousDirectory.current)} />
         : state.capabilities.canManageCatalog
           ? route === 'courses' ? <CoursesCatalog client={services.catalog} /> : <PlayersCatalog client={services.catalog} />
           : <p role="alert">Catalog access is restricted to the bootstrapped organizer. Event ownership does not grant catalog access.</p>}
@@ -390,6 +398,7 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
       setView(status);
       setState({ kind: 'loading' });
       directoryProgress.current = undefined;
+    previousDirectory.current = {};
       try {
         const page = await loadEventDirectory(service.events, signal, status,
           (progress) => { directoryProgress.current = progress; });

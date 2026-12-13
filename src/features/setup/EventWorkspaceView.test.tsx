@@ -1,16 +1,17 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { EventChangedError } from '../../client/events';
+import { EventChangedError, SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
 import { fakeScores } from '../../client/scoring.test-support';
 import {
   emptyWorkspace, fakeCatalog, fakeSetup, fictionalEvent, fictionalPlayers, fictionalManifest,
   fictionalProfile, fictionalVersion, fictionalWorkspace, fictionalId, fictionalEntry, fictionalSetup,
 } from '../../client/catalog.test-support';
-import type { CourseCatalogPage, CourseVersion, IndexObservation, PlayerCatalogPage } from '../../domain/catalog';
+import type { CourseCatalogPage, CourseVersion, IndexObservation, PlayerCatalogPage, PlayerProfile } from '../../domain/catalog';
 import type { EventSetupInput, EventWorkspace } from '../../domain/setup';
 import { EventWorkspaceView } from './EventWorkspaceView';
+import type { LoadPreviousEventRoster } from './SameAsLastEvent';
 
 const oldIndex: IndexObservation = {
   id: fictionalId(301), value: '10.2', effectiveDate: '2026-01-01', source: 'Fictional manual report',
@@ -78,10 +79,149 @@ async function openSetupSections(user = userEvent.setup()) {
   if (summary?.closest('details')?.open === false) await user.click(summary);
 }
 
+/** The Players step button that adds or removes one golfer, as the old checkbox toggled them. */
+async function golferToggle(name: string) {
+  const remove = screen.queryByRole('button', { name: `Remove ${name}`, hidden: true });
+  if (remove) return remove;
+  return screen.findByRole('button', { name: new RegExp(`^Add ${name},`), hidden: true });
+}
+
+/** Any add or remove control for the fictional golfers, to check the catalog-dependent list is absent. */
+function golferControls() {
+  return screen.queryAllByRole('button', { name: /^(Add|Remove) Fictional Player/, hidden: true });
+}
+
 /** The progress-row button for one setup step, such as "2. Players". */
 function stepButton(label: 'Event' | 'Players' | 'Groups') {
   return screen.getByRole('button', { name: new RegExp(`^\\d\\. ${label}`) });
 }
+
+describe('players step shortcuts', () => {
+  /** An empty event on the Players step, with the organizer's four fictional golfers to choose from. */
+  async function openPlayersStep(previousEventRoster?: LoadPreviousEventRoster, onSessionExpired = vi.fn()) {
+    const catalog = fakeCatalog();
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={fakeSetup()} catalog={catalog}
+      previousEventRoster={previousEventRoster} onSessionExpired={onSessionExpired} />);
+    await screen.findByText('No saved rounds.');
+    await user.click(stepButton('Players'));
+    await screen.findByRole('button', { name: /^Add Fictional Player 1,/ });
+    return { catalog, user, onSessionExpired };
+  }
+
+  /** A request the test finishes by hand, to make edits while it is still waiting. */
+  function deferred<T>() {
+    let resolve: (value: T) => void = () => undefined;
+    const promise = new Promise<T>((done) => { resolve = done; });
+    return { promise, resolve };
+  }
+
+  it('creates a new golfer in place and puts them straight into the event', async () => {
+    const { catalog, user } = await openPlayersStep();
+    const newcomer = { id: fictionalId(90), displayName: 'Fictional Newcomer', currentIndex: null, etag: 'player-v1',
+      createdAt: '2026-01-01T00:00:00Z' };
+    vi.mocked(catalog.createPlayer).mockResolvedValue(newcomer);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    expect(await screen.findByRole('button', { name: 'Remove Fictional Newcomer' })).toBeVisible();
+    expect(screen.getByText('In this event · 1')).toBeVisible();
+  });
+
+  it('adds last event\'s golfers who are still saved, keeping anyone already chosen', async () => {
+    const loadPlayerIds = vi.fn().mockResolvedValue(
+      { name: 'Fictional Spring', playerIds: [fictionalId(1), fictionalId(2), fictionalId(99)] });
+    const { user } = await openPlayersStep(loadPlayerIds);
+    await user.click(screen.getByRole('button', { name: /^Add Fictional Player 2,/ }));
+    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    expect(await screen.findByText(
+      'Added 1 golfer from Fictional Spring. 1 golfer from that event is archived or no longer in your golfers.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove Fictional Player 1' })).toBeVisible();
+    expect(screen.getByText('In this event · 2')).toBeVisible();
+    expect(loadPlayerIds).toHaveBeenCalledOnce();
+  });
+
+  it('keeps golfers added while the previous roster loads, and holds Save until it finishes', async () => {
+    const read = deferred<{ readonly name: string; readonly playerIds: readonly string[] }>();
+    const { user } = await openPlayersStep(() => read.promise);
+    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    await user.click(screen.getByRole('button', { name: /^Add Fictional Player 3,/ }));
+    expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refresh workspace' })).toBeDisabled();
+    read.resolve({ name: 'Fictional Spring', playerIds: [fictionalId(1)] });
+    expect(await screen.findByText('Added 1 golfer from Fictional Spring.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove Fictional Player 3' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove Fictional Player 1' })).toBeVisible();
+    // Busy is reported from an effect, so Refresh comes back one render after the message.
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Refresh workspace' })).toBeEnabled(); });
+  });
+
+  it('holds the captured-HI refresh while a shortcut is still reading', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const read = deferred<{ readonly name: string; readonly playerIds: readonly string[] }>();
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
+      previousEventRoster={() => read.promise} />);
+    await screen.findByLabelText('Round 1 name');
+    const refresh = () => screen.getByRole('button', { name: /^Refresh captured setup HI/, hidden: true });
+    const confirm = () => refresh().closest('fieldset');
+    expect(confirm()).toBeEnabled();
+    await user.click(stepButton('Players'));
+    await user.click(await screen.findByRole('button', { name: 'Same as last event' }));
+    expect(confirm()).toBeDisabled();
+    read.resolve({ name: 'Fictional Spring', playerIds: [] });
+    await waitFor(() => { expect(confirm()).toBeEnabled(); });
+  });
+
+  it('keeps golfers added while a new golfer is being created', async () => {
+    const { catalog, user } = await openPlayersStep();
+    const create = deferred<PlayerProfile>();
+    vi.mocked(catalog.createPlayer).mockReturnValue(create.promise);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    await user.click(screen.getByRole('button', { name: /^Add Fictional Player 2,/ }));
+    expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeDisabled();
+    create.resolve({ id: fictionalId(90), displayName: 'Fictional Newcomer', currentIndex: null, etag: 'player-v1',
+      createdAt: '2026-01-01T00:00:00Z' });
+    expect(await screen.findByRole('button', { name: 'Remove Fictional Newcomer' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove Fictional Player 2' })).toBeVisible();
+  });
+
+  it('clears the private workspace and reports an expired session from a shortcut', async () => {
+    const { user, onSessionExpired } = await openPlayersStep(
+      () => Promise.reject(new SessionExpiredError('Your session expired. Sign in again.')));
+    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    await waitFor(() => { expect(onSessionExpired).toHaveBeenCalledWith('Your session expired. Sign in again.'); });
+    expect(screen.queryByRole('group', { name: /Saved player roster/ })).not.toBeInTheDocument();
+  });
+
+  it('does not claim everyone is already here when every golfer from last event is archived', async () => {
+    const { user } = await openPlayersStep(() => Promise.resolve(
+      { name: 'Fictional Spring', playerIds: [fictionalId(98), fictionalId(99)] }));
+    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    expect(await screen.findByText('No golfers added from Fictional Spring. '
+      + '2 golfers from that event are archived or no longer in your golfers.')).toBeVisible();
+  });
+
+  it('says so when last event had no golfers', async () => {
+    const { user } = await openPlayersStep(() => Promise.resolve({ name: 'Fictional Spring', playerIds: [] }));
+    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    expect(await screen.findByText('Fictional Spring has no golfers to copy.')).toBeVisible();
+  });
+
+  it('says so when there is no earlier event', async () => {
+    const { user } = await openPlayersStep(() => Promise.resolve(undefined));
+    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    expect(await screen.findByText('No earlier event of yours to copy golfers from.')).toBeVisible();
+  });
+
+  it('offers no Same as last event when the app gives no way to read past events', async () => {
+    await openPlayersStep();
+    expect(screen.queryByRole('button', { name: 'Same as last event' })).not.toBeInTheDocument();
+  });
+});
 
 describe('setup steps', () => {
   it('opens on the Event step and walks to Players and Groups with Next, keeping the draft', async () => {
@@ -229,9 +369,9 @@ describe('saved event workspace', () => {
     const user = userEvent.setup();
     await openSetupSections(user);
     for (const player of fictionalPlayers.slice(count)) {
-      const checkbox = screen.getByLabelText(`${player.displayName} — HI Unknown`);
-      await waitFor(() => { expect(checkbox).toBeEnabled(); });
-      await user.click(checkbox);
+      const toggle = await golferToggle(player.displayName);
+      await waitFor(() => { expect(toggle).toBeEnabled(); });
+      await user.click(toggle);
     }
     const save = screen.getByRole('button', { name: 'Save event workspace' });
     await waitFor(() => { expect(save).toBeEnabled(); });
@@ -241,7 +381,7 @@ describe('saved event workspace', () => {
     expect(submitted?.playerIds).toEqual(fictionalPlayers.slice(0, count).map((player) => player.id));
     expect(submitted?.rounds[0]?.groups[0]?.playerIds).toEqual(submitted?.playerIds);
     for (const player of fictionalPlayers.slice(0, count)) {
-      await user.click(screen.getByLabelText(`${player.displayName} — HI Unknown`));
+      await user.click(await golferToggle(player.displayName));
     }
     expect(screen.getByText('Choose at least one player.')).toBeVisible();
     expect(save).toBeDisabled();
@@ -264,14 +404,14 @@ describe('saved event workspace', () => {
       expect(catalog.players).not.toHaveBeenCalled();
       expect(screen.getByText('Loading saved catalog selections...')).toBeVisible();
       expect(screen.getByLabelText('Workspace name')).toBeDisabled();
-      expect(screen.queryByRole('checkbox', { name: /Fictional Player/ })).not.toBeInTheDocument();
+      expect(golferControls()).toHaveLength(0);
       await act(async () => { await vi.advanceTimersByTimeAsync(1999); });
       expect(catalog.courses).toHaveBeenCalledTimes(2);
       await act(async () => { await vi.advanceTimersByTimeAsync(1); });
       expect(vi.mocked(catalog.courses).mock.calls.map((call) => call[1])).toEqual([undefined, 'course-next', 'course-next']);
       expect(vi.mocked(catalog.players).mock.calls.map((call) => call[1])).toEqual([undefined, 'player-next']);
       expect(screen.getByLabelText('Workspace name')).toBeDisabled();
-      expect(screen.queryByRole('checkbox', { name: /Fictional Player/ })).not.toBeInTheDocument();
+      expect(golferControls()).toHaveLength(0);
       await act(async () => { await vi.advanceTimersByTimeAsync(2999); });
       expect(catalog.players).toHaveBeenCalledTimes(2);
       await act(async () => { await vi.advanceTimersByTimeAsync(1); });
@@ -279,7 +419,9 @@ describe('saved event workspace', () => {
       expect(catalog.courses).toHaveBeenCalledTimes(3);
       expect(screen.getByLabelText('Workspace name')).toBeEnabled();
       act(() => { stepButton('Players').click(); });
-      for (const player of fictionalPlayers) expect(screen.getByLabelText(`${player.displayName} — HI Unknown`)).toBeVisible();
+      for (const player of fictionalPlayers) {
+        expect(screen.getByRole('button', { name: new RegExp(`^(Add|Remove) ${player.displayName}`) })).toBeVisible();
+      }
       act(() => { stepButton('Event').click(); });
       act(() => { screen.getByRole('button', { name: 'Add Round' }).click(); });
       const courses = screen.getByLabelText('Round 1 course');
@@ -309,7 +451,7 @@ describe('saved event workspace', () => {
       const signal = vi.mocked(catalog[kind]).mock.calls[1]?.[0];
       expect(signal?.aborted).toBe(false);
       expect(screen.getByLabelText('Workspace name')).toBeDisabled();
-      expect(screen.queryByRole('checkbox', { name: /Fictional Player/ })).not.toBeInTheDocument();
+      expect(golferControls()).toHaveLength(0);
       const waitIndex = scheduled.mock.calls.findIndex((call) => call[1] === 2000);
       expect(waitIndex).toBeGreaterThanOrEqual(0);
       const waitTimer = scheduled.mock.results[waitIndex];
@@ -331,7 +473,7 @@ describe('saved event workspace', () => {
     expect(vi.mocked(catalog.players).mock.calls.map((call) => call[1])).toEqual([undefined, 'player-next']);
     expect(screen.getByLabelText('Workspace name')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Retry catalog selections' })).toBeEnabled();
-    expect(screen.queryByRole('checkbox', { name: /Fictional Player/ })).not.toBeInTheDocument();
+    expect(golferControls()).toHaveLength(0);
   });
 
   it('saves explicit personal-tee permission and all round selections across round switches and a conflict refresh', async () => {
@@ -665,7 +807,7 @@ describe('saved event workspace', () => {
     await user.selectOptions(screen.getByLabelText('Fictional Player 1 — round 1 group'), '2');
     await user.click(stepButton('Players'));
     const roster = within(screen.getByRole('group', { name: /Saved player roster/ }));
-    await user.click(roster.getByRole('checkbox', { name: /Fictional Player 4/ }));
+    await user.click(roster.getByRole('button', { name: /^(Add|Remove) Fictional Player 4/ }));
     expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Refresh workspace' }));
     const review = await screen.findByRole('region', { name: 'Superseded locked setup edits' });
@@ -952,8 +1094,8 @@ describe('saved event workspace', () => {
     vi.mocked(catalog.players).mockResolvedValue({ players });
     const user = userEvent.setup();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
-    for (const player of players.slice(0, 8)) await user.click(await screen.findByLabelText(`${player.displayName} — HI Unknown`));
-    expect(screen.getByLabelText('Fictional Player 9 — HI Unknown')).toBeEnabled();
+    for (const player of players.slice(0, 8)) await user.click(await golferToggle(player.displayName));
+    expect(await golferToggle('Fictional Player 9')).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Add Round' }));
     await user.type(screen.getByLabelText('Round 1 name'), 'Fictional round');
     await user.selectOptions(screen.getByLabelText('Round 1 course'), fictionalVersion.courseId);
@@ -973,8 +1115,8 @@ describe('saved event workspace', () => {
     expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeDisabled();
     await user.selectOptions(screen.getByLabelText('Fictional Player 5 — round 1 group'), '2');
     expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeEnabled();
-    await user.click(screen.getByLabelText('Fictional Player 8 — HI Unknown'));
-    await user.click(screen.getByLabelText('Fictional Player 8 — HI Unknown'));
+    await user.click(await golferToggle('Fictional Player 8'));
+    await user.click(await golferToggle('Fictional Player 8'));
     expect(screen.getByLabelText('Fictional Player 8 — round 1 group')).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeDisabled();
   });
@@ -1006,7 +1148,7 @@ describe('saved event workspace', () => {
     await screen.findByText('No saved rounds.');
     const save = screen.getByRole('button', { name: 'Save event workspace' });
     expect(save).toBeDisabled();
-    for (const player of fictionalPlayers) await user.click(await screen.findByLabelText(`${player.displayName} — HI Unknown`));
+    for (const player of fictionalPlayers) await user.click(await golferToggle(player.displayName));
     await user.type(screen.getByLabelText('General location'), 'Fictional County');
     await user.click(screen.getByRole('button', { name: 'Add Round' }));
     await configureRound(user, 1);
@@ -1140,11 +1282,12 @@ describe('saved event workspace', () => {
     await openSetupSections(user);
     await user.click(stepButton('Players'));
     const roster = within(await screen.findByRole('group', { name: /Saved player roster/ }));
-    expect(roster.queryByRole('checkbox', { name: /Fictional Archived Stranger/ })).not.toBeInTheDocument();
-    const saved = await roster.findByRole('checkbox', { name: new RegExp(first.displayName) });
+    expect(roster.queryByRole('button', { name: /Fictional Archived Stranger/ })).not.toBeInTheDocument();
+    const saved = await roster.findByRole('button', { name: `Remove ${first.displayName}` });
     await waitFor(() => { expect(saved).toBeEnabled(); });
     await user.click(saved);
-    expect(roster.getByRole('checkbox', { name: new RegExp(first.displayName) })).not.toBeChecked();
+    // The saved event still lists the archived golfer, so the removal can be undone.
+    expect(roster.getByRole('button', { name: new RegExp(`^Add ${first.displayName},`) })).toBeEnabled();
   });
 });
 

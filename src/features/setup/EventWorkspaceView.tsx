@@ -14,6 +14,8 @@ import { RoundEditor } from './RoundEditor';
 import { SetupSteps } from './SetupSteps';
 import { nextSetupStep, type SetupStep } from './setup-steps';
 import { SetupRoster } from './SetupRoster';
+import { NewGolferForm } from './NewGolferForm';
+import { SameAsLastEvent, type LoadPreviousEventRoster, type PreviousEventRoster } from './SameAsLastEvent';
 import { OverallCompetitionEditor } from './OverallCompetitionEditor';
 import { inputFrom, roundInput, sameIds, sameRoundInput, sameSetupInput, setupProblems } from './setup-draft';
 import './setup.css';
@@ -77,13 +79,16 @@ function selectablePlayers(players: readonly PlayerProfile[], savedIds: readonly
   return players.filter((player) => player.archivedAt === undefined || keep.has(player.id));
 }
 
-export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, scores, onSessionExpired }: {
+export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, scores, onSessionExpired,
+  previousEventRoster }: {
   readonly eventId: string;
   readonly canManageCatalog: boolean;
   readonly setup: SetupClient;
   readonly catalog: CatalogClient;
   readonly scores?: ScoresClient;
   readonly onSessionExpired?: (message: string) => void;
+  /** Reads the organizer's previous event's golfers on demand, for "Same as last event" on the Players step. */
+  readonly previousEventRoster?: LoadPreviousEventRoster | undefined;
 }) {
   const [workspace, setWorkspace] = useState<EventWorkspace | null>(null);
   const [draft, setDraft] = useState<EventSetupInput | null>(null);
@@ -91,6 +96,11 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   const [courses, setCourses] = useState<readonly CourseCatalogEntry[] | null>(null);
   const [players, setPlayers] = useState<readonly PlayerProfile[] | null>(null);
   const [busy, setBusy] = useState(false);
+  // A Players step shortcut that is still waiting on the server. Save and Refresh wait for it, so a saved snapshot
+  // can never replace golfers the shortcut adds after the save started.
+  const [creatingGolfer, setCreatingGolfer] = useState(false);
+  const [copyingRoster, setCopyingRoster] = useState(false);
+  const shortcutPending = creatingGolfer || copyingRoster;
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
@@ -191,6 +201,38 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
     setDraft(value);
     if (!conflict) setNotice('');
   }
+  /** Changes who is in the event; golfers removed from it also leave every round's groups and tees. */
+  function changeRoster(ids: readonly string[]) {
+    if (!draft) return;
+    editDraft(withRoster(draft, ids));
+  }
+  /**
+   * Adds golfers to the draft as it stands when a shortcut's request finishes, never to the draft from when it
+   * started, so edits made while it waited are kept.
+   */
+  function addToLatestDraft(ids: readonly string[]) {
+    setDraft((latest) => {
+      if (!latest) return latest;
+      const added = ids.filter((id) => !latest.playerIds.includes(id));
+      if (added.length === 0) return latest;
+      return withRoster(latest, [...latest.playerIds, ...added]);
+    });
+    if (!conflict) setNotice('');
+  }
+  function addGolfer(player: PlayerProfile) {
+    setPlayers((previous) => previous?.some((item) => item.id === player.id) ? previous : [...previous ?? [], player]);
+    addToLatestDraft([player.id]);
+  }
+  /** Adds the previous event's golfers who are still selectable here, and says what was added or left out. */
+  function addFromPreviousEvent(roster: PreviousEventRoster): string {
+    if (!draft) return '';
+    const selectable = new Set(selectablePlayers(players ?? [], [], []).map((player) => player.id));
+    const added = roster.playerIds.filter((id) => selectable.has(id) && !draft.playerIds.includes(id));
+    const missing = roster.playerIds.filter((id) => !selectable.has(id)).length;
+    addToLatestDraft(added);
+    return previousEventMessage(roster, added.length, missing);
+  }
+  const expireSession = useCallback((failure: Error) => { denyAccess(failure, true); }, [denyAccess]);
   function changeRound(updated: RoundSetupInput) {
     setDraft((previous) => previous ? { ...previous, rounds: previous.rounds.map((round) => round.id === updated.id ? updated : round) } : previous);
     if (!conflict) setNotice('');
@@ -254,7 +296,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   return <section className="setup-view">
     <a href="#events">Back to events</a>
     <h1>Event setup</h1>
-    <button disabled={busy || initialPending || editing && catalogPending || versionPending.size > 0} onClick={() => { void run(async (signal) => {
+    <button disabled={busy || shortcutPending || initialPending || editing && catalogPending || versionPending.size > 0} onClick={() => { void run(async (signal) => {
       const value = await setup.load(eventId, signal);
       signal.throwIfAborted();
       setWorkspace(value); setError(''); setConflict(false); setRefreshConfirmed(new Set());
@@ -346,7 +388,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
                 : 'Captured and current observations match.'}</p>}
             </li>;
           })}</ul>
-          {editing && <fieldset className="setup-index-refresh" disabled={round.scoringStarted === true}>
+          {editing && <fieldset className="setup-index-refresh" disabled={round.scoringStarted === true || shortcutPending}>
             <p>Unstarted rounds use current catalog HI automatically and freeze it with the first saved score. This optional refresh also records current observations in the saved setup and audits the previous values. Course, tee and groups are preserved. Started rounds remain locked.</p>
             <label className="setup-index-confirm"><input type="checkbox" checked={refreshConfirmed.has(round.id)}
               disabled={busy || catalogPending || catalogError !== '' || versionPending.size > 0 || conflict
@@ -399,7 +441,9 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
     </section>}
     {!initialPending && editing && draft && <form className="panel setup-form" onSubmit={(event) => {
       event.preventDefault();
-      if (catalogPending || catalogError !== '' || conflict || !isEventSetupInput(draft) || versionPending.size > 0) return;
+      // Enter in a field submits too, so the shortcut guard is repeated here, not only on the Save button.
+      if (shortcutPending || catalogPending || catalogError !== '' || conflict || !isEventSetupInput(draft)
+        || versionPending.size > 0) return;
       void run(async (signal) => {
         const saved = await setup.save(eventId, workspace.etag, draft, signal);
         if (!signal.aborted) {
@@ -444,13 +488,16 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
         </section>
         <section className="setup-section" hidden={step !== 'players'} aria-labelledby={stepHeadingIds.players}>
           <h3 id={stepHeadingIds.players} tabIndex={-1}>Players ({draft.playerIds.length} selected)</h3>
-          <SetupRoster players={selectablePlayers(players ?? [], workspace.roster.map((entry) => entry.playerId), draft.playerIds)} selectedIds={draft.playerIds} savedRoster={workspace.roster} locked={rosterLocked}
-            onChange={(ids) => {
-              editDraft({ ...draft, playerIds: ids, rounds: draft.rounds.map((round) => ({
-                  ...round, groups: round.groups.map((group) => ({ ...group, playerIds: group.playerIds.filter((id) => ids.includes(id)) })).filter((group) => group.playerIds.length > 0),
-                  playerTeeSelections: (round.playerTeeSelections ?? []).filter((entry) => ids.includes(entry.playerId)),
-              })) });
-            }} />
+          {!rosterLocked && <div className="setup-roster-shortcuts">
+            {previousEventRoster && <SameAsLastEvent load={(signal) => previousEventRoster(workspace.event, signal)}
+              disabled={busy}
+              onLoaded={addFromPreviousEvent} onBusyChange={setCopyingRoster} onSessionExpired={expireSession} />}
+            <NewGolferForm client={catalog} players={selectablePlayers(players ?? [], [], [])}
+              selectedIds={draft.playerIds} disabled={busy} onBusyChange={setCreatingGolfer}
+              onSessionExpired={expireSession} onCreated={addGolfer} onPickExisting={addGolfer} />
+          </div>}
+          <SetupRoster players={selectablePlayers(players ?? [], workspace.roster.map((entry) => entry.playerId), draft.playerIds)}
+            selectedIds={draft.playerIds} savedRoster={workspace.roster} locked={rosterLocked} onChange={changeRoster} />
         </section>
         <h3 id={stepHeadingIds.groups} tabIndex={-1} hidden={step === 'players'}>
           {step === 'groups' ? 'Playing groups' : 'Rounds'}</h3>
@@ -474,7 +521,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
         <div className="setup-save-actions">
           {next && <button type="button" className="button-tonal" onClick={() => { goToNextStep(next.step); }}>
             Next: {next.label}</button>}
-          <button className="button-primary" disabled={busy || conflict || catalogPending || catalogError !== ''
+          <button className="button-primary" disabled={busy || shortcutPending || conflict || catalogPending || catalogError !== ''
             || versionPending.size > 0 || courses === null || players === null || !isEventSetupInput(draft)}>
             Save event workspace</button>
         </div>
@@ -495,6 +542,36 @@ const stepHeadingIds: Readonly<Record<SetupStep, string>> = {
   players: 'setup-players-heading',
   groups: 'setup-groups-heading',
 };
+
+/** The draft with exactly these golfers; anyone removed also leaves every round's groups and personal tees. */
+function withRoster(draft: EventSetupInput, ids: readonly string[]): EventSetupInput {
+  return { ...draft, playerIds: ids, rounds: draft.rounds.map((round) => ({
+    ...round,
+    groups: round.groups
+      .map((group) => ({ ...group, playerIds: group.playerIds.filter((id) => ids.includes(id)) }))
+      .filter((group) => group.playerIds.length > 0),
+    playerTeeSelections: (round.playerTeeSelections ?? []).filter((entry) => ids.includes(entry.playerId)),
+  })) };
+}
+
+/** What "Same as last event" did: how many it added, and how many it could not because they are archived. */
+function previousEventMessage(roster: PreviousEventRoster, added: number, missing: number): string {
+  if (roster.playerIds.length === 0) return `${roster.name} has no golfers to copy.`;
+  const parts: string[] = [];
+  if (added > 0) parts.push(`Added ${countGolfers(added)} from ${roster.name}.`);
+  else if (missing === 0) parts.push(`Everyone from ${roster.name} is already in this event.`);
+  else if (missing < roster.playerIds.length) parts.push(`Everyone else from ${roster.name} is already in this event.`);
+  else parts.push(`No golfers added from ${roster.name}.`);
+  if (missing > 0) {
+    const verb = missing === 1 ? 'is' : 'are';
+    parts.push(`${countGolfers(missing)} from that event ${verb} archived or no longer in your golfers.`);
+  }
+  return parts.join(' ');
+}
+
+function countGolfers(count: number): string {
+  return `${String(count)} ${count === 1 ? 'golfer' : 'golfers'}`;
+}
 
 function indexLabel(observation: IndexObservation | null | undefined): string {
   return observation ? `${observation.value} — effective ${observation.effectiveDate}; ${observation.source}` : 'Unknown — no handicap observation';
