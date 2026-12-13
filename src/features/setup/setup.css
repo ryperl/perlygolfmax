@@ -91,7 +91,9 @@
 .setup-roster > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
   white-space: nowrap; }
 .setup-roster { position: relative; }
-.setup-add-name { display: grid; line-height: 1.2; }
+.setup-add-name { display: grid; min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+/* A long name with no spaces breaks inside its pill instead of pushing the page past a narrow screen. */
+.setup-add-list li { max-width: 100%; }
 .setup-add-name small { color: var(--cp-text-muted); font-size: .75rem; font-weight: 600; }
 .setup-new-golfer-form { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--cp-card-border);
   border-radius: var(--cp-radius-card); background: var(--cp-surface); }
@@ -114,6 +116,6 @@
   background: var(--cp-surface-soft); color: var(--cp-text-muted); font-size: 1.1rem; justify-self: auto; }
 .setup-add-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .setup-add-list:empty { display: none; }
-.setup-form .setup-add-list button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0;
+.setup-form .setup-add-list button { max-width: 100%; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0;
   padding: 4px 14px 4px 4px; border: 1px solid var(--cp-card-border); background: var(--cp-surface);
   font-weight: 700; text-align: start; }
