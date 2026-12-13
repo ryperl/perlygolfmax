@@ -1,0 +1,45 @@
+.how-this-works {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.75rem;
+  row-gap: 0.25rem;
+  margin: 0.5rem 0;
+}
+
+.how-this-works-summary {
+  margin: 0;
+}
+
+.how-this-works details {
+  flex-basis: auto;
+}
+
+.how-this-works details[open] {
+  flex-basis: 100%;
+}
+
+.how-this-works summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cp-link);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.how-this-works-body {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--cp-card-border);
+  border-radius: var(--cp-radius-tile);
+  background: var(--cp-surface);
+  color: var(--cp-text-muted);
+}
+
+.how-this-works-body > :first-child {
+  margin-top: 0;
+}
+
+.how-this-works-body > :last-child {
+  margin-bottom: 0;
+}

@@ -4,7 +4,8 @@ import { GroupView, RoundsView, TripOverview } from '../features/trip';
 import { eventTabHref, isOrganizerRoute, navigation, readEventRoute, readPage, readPreviewTab, readSelectedEvent } from './navigation';
 import type { PublicServices } from '../client/public-events';
 import { isUuid } from '../contracts/events';
-import { loadScoreLocation, scoreLocationHref } from './score-resume';
+import { loadScoreLocation, readScoreLocation, sameScoreLocation, scoreLocationHref } from './score-resume';
+import type { SavedScoreLocation } from '../domain/score-location';
 import { BuildVersion } from './BuildVersion';
 // Shared scoring styles must load before either lazy public or organizer route.
 import '../features/scoring/scoring.css';
@@ -29,16 +30,36 @@ function legacyPublicRoute(hash: string): string | null {
   return values.length === 1 && isUuid(values[0]) ? `#overview?event=${values[0]}` : '#events?choose=1';
 }
 
+/**
+ * A reload, or the browser restoring a tab, reopens the address the golfer was on. A fresh navigation to the same
+ * address (such as a tab shortcut opened in a new tab) is an explicit choice of tab and is not a resume.
+ */
+function isReloadOrRestore(): boolean {
+  const entry: unknown = performance.getEntriesByType('navigation')[0];
+  if (typeof entry !== 'object' || entry === null || !('type' in entry)) return false;
+  return entry.type === 'reload' || entry.type === 'back_forward';
+}
+
+function isLaunchAtRememberedPlace(location: SavedScoreLocation | null): location is SavedScoreLocation {
+  if (!location) return false;
+  if (!isReloadOrRestore()) return false;
+  const opened = readScoreLocation(getHash());
+  return opened !== null && sameScoreLocation(opened, location);
+}
+
 function initialNavigation() {
   const saved = loadScoreLocation();
   const legacy = legacyPublicRoute(getHash());
   if (legacy) {
     const eventId = readSelectedEvent(legacy);
-    const destination = saved.location?.eventId === eventId ? scoreLocationHref(saved.location) : legacy;
+    const destination = saved.location?.eventId === eventId ? scoreLocationHref(saved.location, { resume: true }) : legacy;
     window.history.replaceState(null, '', `${window.location.pathname}${destination}`);
   } else if ((!getHash() || getHash() === '#' || getHash() === '#events')
     && !isOrganizerRoute(getHash(), window.location.search) && saved.location) {
-    window.history.replaceState(null, '', `${window.location.pathname}${scoreLocationHref(saved.location)}`);
+    window.history.replaceState(null, '', `${window.location.pathname}${scoreLocationHref(saved.location, { resume: true })}`);
+  } else if (isLaunchAtRememberedPlace(saved.location)) {
+    // A reload or a restored tab at the golfer's own place is a return to scoring, like opening the app.
+    window.history.replaceState(null, '', `${window.location.pathname}${scoreLocationHref(saved.location, { resume: true })}`);
   }
   return { eventId: readSelectedEvent(getHash()), error: saved.error };
 }
@@ -111,7 +132,8 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
         {initial.error && <p role="status">{initial.error}</p>}
         <Suspense fallback={page === 'preview' ? null : <p role="status">Loading event screen...</p>}>
           {organizer ? <EventsPage onSignedOut={clearSelection} accountHost={accountHost} />
-            : page !== 'preview' ? <PublicEventsPage services={publicServices} /> : null}
+            : page !== 'preview' ? <PublicEventsPage services={publicServices} restoreWarningShown={Boolean(initial.error)} />
+              : null}
         </Suspense>
         {page === 'preview' && <>
           <nav className="event-actions" aria-label="Fictional preview">

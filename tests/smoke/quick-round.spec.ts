@@ -98,11 +98,12 @@ for (const theme of ['light', 'dark']) {
       for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 900 });
         const bounds = await create.boundingBox(), secondary = await refresh.boundingBox();
-        const description = await page.getByText('Open an event to enter scores, view standings and see winnings.').boundingBox();
-        if (!bounds || !secondary || !description) throw new Error('Missing directory action layout');
+        // The event list leads; creation and Refresh are secondary actions below it.
+        const list = await page.getByRole('list', { name: 'Active events' }).boundingBox();
+        if (!bounds || !secondary || !list) throw new Error('Missing directory action layout');
         expect(bounds.height).toBeGreaterThanOrEqual(44);
         expect(secondary.height).toBeGreaterThanOrEqual(44);
-        expect(bounds.y - description.y - description.height).toBeGreaterThanOrEqual(15);
+        expect(bounds.y - list.y - list.height).toBeGreaterThanOrEqual(15);
         if (secondary.y >= bounds.y + bounds.height) expect(secondary.y - bounds.y - bounds.height).toBeGreaterThanOrEqual(11);
         else {
           expect(secondary.x - bounds.x - bounds.width).toBeGreaterThanOrEqual(19);

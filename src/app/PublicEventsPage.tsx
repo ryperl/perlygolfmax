@@ -1,23 +1,22 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { PublicServices } from '../client/public-events';
 import { createPublicServices } from '../client/public-events';
 import { SessionExpiredError } from '../client/events';
 import { readPublicApiUrl } from '../client/config';
-import type { EventPage } from '../domain/events';
-import { eventDirectoryFailure, loadEventDirectory } from '../client/event-directory';
-import type { EventDirectoryProgress } from '../client/event-directory';
-import { eventStartDateLabel, sortRoundsByStartDate } from '../domain/event-schedule';
+import { sortRoundsByStartDate } from '../domain/event-schedule';
 import type { EventWorkspace } from '../domain/setup';
 import type { ScoreLocation } from '../domain/score-location';
 import { groupStartingHole } from '../domain/round-navigation';
 import { OwnerScoresView } from '../features/scoring';
 import { roundToneFor } from '../features/round-theme';
-import { QuickRoundArchive, QuickRoundView } from '../features/quick-round';
-import { eventTabHref, isEventTab, readEventRoute } from './navigation';
-import type { EventTab } from './navigation';
+import { QuickRoundView } from '../features/quick-round';
+import { isEventTab, readEventRoute } from './navigation';
 import { SavedEventPage } from './SavedEventPage';
 import { PublicLeaderboardPage } from './PublicLeaderboardPage';
-import { clearScoreLocation, loadScoreLocation, readScoreLocation, saveScoreLocation, scoreLocationHref } from './score-resume';
+import { PublicEventDirectory } from './PublicEventDirectory';
+import {
+  clearScoreLocation, isResumeLink, loadScoreLocation, readScoreLocation, saveScoreLocation, scoreLocationHref,
+} from './score-resume';
 import { browserDotPresets } from './dot-presets';
 const PublicPursePage = lazy(async () => ({ default: (await import('./PublicPursePage')).PublicPursePage }));
 const PublicGroupPage = lazy(async () => ({ default: (await import('./PublicGroupPage')).PublicGroupPage }));
@@ -37,7 +36,13 @@ function subscribe(change: () => void) {
 }
 function route() { return readEventRoute(window.location.hash); }
 
-export function PublicEventsPage({ services: override }: { readonly services?: PublicServices | undefined }) {
+interface PublicEventsPageProps {
+  readonly services?: PublicServices | undefined;
+  /** The app already shows the launch warning that the remembered place could not be read. */
+  readonly restoreWarningShown?: boolean | undefined;
+}
+
+export function PublicEventsPage({ services: override, restoreWarningShown }: PublicEventsPageProps) {
   const services = override ?? configured.services;
   const current = useSyncExternalStore(subscribe, route);
   const [unavailable, setUnavailable] = useState<{ readonly route: string; readonly message: string }>();
@@ -69,55 +74,8 @@ export function PublicEventsPage({ services: override }: { readonly services?: P
   if (kind === 'event' && eventId) return <SavedEventPage client={services.setup} scores={services.scores}
     eventId={eventId} view="overview" onSessionExpired={ended} />;
   if (kind?.startsWith('invalid')) return <section><p role="alert">This event or round link is invalid.</p><a href="#events?choose=1">Choose an event</a></section>;
-  return <PublicEventDirectory key={current} services={services} selection={kind === 'select' && isEventTab(eventId) ? eventId : undefined} />;
-}
-
-function PublicEventDirectory({ services, selection }: { readonly services: PublicServices; readonly selection?: EventTab | undefined }) {
-  const [attempt, setAttempt] = useState(0);
-  const progress = useRef<EventDirectoryProgress | undefined>(undefined);
-  const scope = useRef(services);
-  const generation = useMemo(() => ({ services, attempt }), [services, attempt]);
-  const [result, setResult] = useState<{ readonly generation: object; readonly page?: EventPage; readonly error?: string }>();
-  const page = result?.generation === generation ? result.page : undefined;
-  const error = result?.generation === generation ? result.error : undefined;
-  useEffect(() => {
-    const controller = new AbortController();
-    if (scope.current !== services) { scope.current = services; progress.current = undefined; }
-    void loadEventDirectory(services.events, controller.signal, 'active', (value) => { progress.current = value; }, progress.current).then((value) => {
-      if (!controller.signal.aborted) setResult({ generation, page: value });
-    }).catch((failure: unknown) => {
-      if (!controller.signal.aborted) setResult({ generation, error: eventDirectoryFailure(failure) });
-    });
-    return () => { controller.abort(); };
-  }, [services, generation]);
-  return <section><p className="eyebrow">Golf scoreboard</p><h1>{selection ? 'Choose an event' : 'Events'}</h1>
-    <p>Open an event to enter scores, view standings and see winnings.</p>
-    <div className="event-actions public-event-actions">
-      {services.quickRounds && <a className="button-link" href="#events?quick=1">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-        New Quick round
-      </a>}
-      <button disabled={!page && !error} onClick={() => { progress.current = undefined; setAttempt((value) => value + 1); }}>Refresh events</button>
-    </div>
-    {!page && !error && <p role="status">Loading events…</p>}
-    {error && <><p role="alert">{error}</p><button onClick={() => { setAttempt((value) => value + 1); }}>Try again</button></>}
-    {page?.events.length === 0 && <p>No active events.</p>}
-    {page && <ul className="round-list" aria-label="Active events">{page.events.map((event) => <li className="panel" key={event.id}>
-      <h2>{event.name}</h2>
-      {event.startDate && <p>Start date: <time dateTime={event.startDate}>{eventStartDateLabel(event.startDate)}</time></p>}
-      <div className="event-card-actions">
-        <a href={eventTabHref(selection ?? 'overview', event.id)}>Open {event.name}</a>
-        {event.quickRound === true && services.quickRounds && <>
-          <a href={`#events?event=${event.id}&quick=1`}>Edit Quick round · {event.name}</a>
-          <QuickRoundArchive client={services.quickRounds} event={event}
-            onArchived={() => { progress.current = undefined; setAttempt((value) => value + 1); }}
-            onRefresh={() => { progress.current = undefined; setAttempt((value) => value + 1); }} />
-        </>}
-      </div>
-    </li>)}</ul>}
-  </section>;
+  return <PublicEventDirectory key={current} services={services} restoreWarningShown={restoreWarningShown}
+    selection={kind === 'select' && isEventTab(eventId) ? eventId : undefined} />;
 }
 
 function PublicRoundPage({ services, eventId, roundId, onUnavailable }: {
@@ -130,10 +88,13 @@ function PublicRoundPage({ services, eventId, roundId, onUnavailable }: {
   const [blocked, setBlocked] = useState(false);
   const initial = useMemo(() => {
     const explicit = readScoreLocation(window.location.hash);
-    if (explicit?.eventId === eventId && explicit.roundId === roundId) return { location: explicit };
     const saved = loadScoreLocation();
-    return { location: saved.location?.eventId === eventId && saved.location.roundId === roundId ? saved.location : null,
-      error: saved.error };
+    const remembered = saved.location?.eventId === eventId && saved.location.roundId === roundId ? saved.location : null;
+    if (explicit?.eventId === eventId && explicit.roundId === roundId) {
+      // Only a link marked as a resume may swap its tab for Score; any other link opens the tab it names.
+      return { location: explicit, resumed: isResumeLink(window.location.hash) };
+    }
+    return { location: remembered, resumed: remembered !== null, error: saved.error };
   }, [eventId, roundId]);
   useEffect(() => {
     const controller = new AbortController();
@@ -175,7 +136,8 @@ function PublicRoundPage({ services, eventId, roundId, onUnavailable }: {
             if (blocked) return;
             window.location.hash = `#events?event=${eventId}&round=${event.target.value}`;
           }}>{sortRoundsByStartDate(workspace.rounds).map((round) => <option key={round.id} value={round.id}>{round.name}</option>)}</select></label>}
-        initialLocation={initial.location ?? defaultLocation} onLocationChange={remember} onSessionExpired={onUnavailable} />
+        initialLocation={initial.location ?? defaultLocation} openScoreOnResume={initial.resumed}
+        onLocationChange={remember} onSessionExpired={onUnavailable} />
     </>}
   </section>;
 }

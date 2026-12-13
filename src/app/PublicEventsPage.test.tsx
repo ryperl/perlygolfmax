@@ -10,7 +10,10 @@ import type { EventPage } from '../domain/events';
 import { quickSource } from '../features/quick-round/quick-round.test-support';
 import type { QuickRoundClient } from '../client/quick-round';
 
-beforeEach(() => { window.history.replaceState(null, '', '#events?choose=1'); });
+beforeEach(() => {
+  window.localStorage.clear();
+  window.history.replaceState(null, '', '#events?choose=1');
+});
 describe('public directory date order', () => {
   it('archives a Quick round only after confirmation and refreshes the directory without changing ordinary events', async () => {
     const base = fakePublicServices(), source = quickSource();
@@ -45,9 +48,11 @@ describe('public directory date order', () => {
     expect(screen.queryByRole('link', { name: 'Edit Quick round · Fictional ordinary event' })).not.toBeInTheDocument();
     expect(source.client.load).not.toHaveBeenCalled();
     expect(services.setup.load).not.toHaveBeenCalled();
+    // Creation is secondary: it follows the event list, and Refresh follows it.
+    const list = screen.getByRole('list', { name: 'Active events' });
+    expect(list.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const user = userEvent.setup();
-    await user.tab();
-    expect(create).toHaveFocus();
+    create.focus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Refresh events' })).toHaveFocus();
   });
@@ -133,9 +138,127 @@ describe('public directory date order', () => {
     expect(screen.queryByRole('list', { name: 'Active events' })).not.toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
-    await screen.findByRole('heading', { name: fictionalPublicWorkspace.event.name });
+    await screen.findByRole('heading', { level: 3, name: fictionalPublicWorkspace.event.name });
     expect(services.events.list).toHaveBeenLastCalledWith(expect.any(AbortSignal), 'next', 'active');
     await user.click(screen.getByRole('button', { name: 'Refresh events' }));
     await waitFor(() => { expect(services.events.list).toHaveBeenLastCalledWith(expect.any(AbortSignal), undefined, 'active'); });
+  });
+});
+
+const rememberKey = 'perly-golf-max:last-score-location:v1';
+function rememberPlace(view: 'cards' | 'entry' | 'games', holeNumber = 3) {
+  const round = fictionalPublicWorkspace.rounds[0];
+  if (!round) throw new Error('Missing fictional round.');
+  const place = { version: 1, eventId: fictionalPublicWorkspace.event.id, roundId: round.id, groupNumber: 2, holeNumber, view };
+  window.localStorage.setItem(rememberKey, JSON.stringify(place));
+  return place;
+}
+function placeHash(place: ReturnType<typeof rememberPlace>, view = place.view, resume = false) {
+  const query = new URLSearchParams({ event: place.eventId, round: place.roundId, group: String(place.groupNumber),
+    hole: String(place.holeNumber), view });
+  if (resume) query.set('resume', '1');
+  return `#events?${query.toString()}`;
+}
+/** Every hole saved for both golfers in group 2, so that group has finished its round. */
+function finishedGroupTwo(): RoundScores {
+  return { ...fictionalPublicScores, cards: fictionalPublicScores.cards.map((card) => {
+    if (card.playerId !== fictionalId(3) && card.playerId !== fictionalId(4)) return card;
+    return { ...card, holes: fictionalPublicScores.layout.map((hole) => ({ number: hole.number, score: { kind: 'strokes', strokes: 4 } })) };
+  }) };
+}
+
+describe('your events first', () => {
+  it('leads with the remembered event and a one-tap return to its saved place, adding no requests', async () => {
+    const place = rememberPlace('cards', 7);
+    const services = fakePublicServices();
+    const other = { ...fictionalPublicWorkspace.event, id: fictionalId(56), name: 'Fictional other event', startDate: '2020-01-01' };
+    vi.mocked(services.events.list).mockResolvedValue({ events: [other, fictionalPublicWorkspace.event] });
+    render(<PublicEventsPage services={services} />);
+    const card = await screen.findByRole('region', { name: fictionalPublicWorkspace.event.name });
+    expect(within(card).getByText('Group 2 · hole 7')).toBeVisible();
+    expect(within(card).getByRole('link', { name: 'Score hole 7' })).toHaveAttribute('href', placeHash(place, 'cards', true));
+    expect(within(card).getByRole('link', { name: 'Games' })).toHaveAttribute('href', placeHash(place, 'games'));
+    // A shortcut to the remembered tab itself is not a resume: it opens Cards.
+    expect(within(card).getByRole('link', { name: 'Cards' })).toHaveAttribute('href', placeHash(place, 'cards'));
+    const yours = screen.getByRole('list', { name: 'Your events' });
+    const others = screen.getByRole('list', { name: 'Other events' });
+    expect(within(yours).getByRole('link', { name: `Open ${fictionalPublicWorkspace.event.name}` })).toBeVisible();
+    expect(within(others).getByRole('heading', { name: other.name })).toBeVisible();
+    expect(yours.compareDocumentPosition(others) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(services.events.list).toHaveBeenCalledTimes(1);
+    expect(services.setup.load).not.toHaveBeenCalled();
+    expect(services.scores.load).not.toHaveBeenCalled();
+  });
+
+  it('shows one plain list and no resume card when the remembered event is no longer active', async () => {
+    rememberPlace('cards');
+    const services = fakePublicServices();
+    const other = { ...fictionalPublicWorkspace.event, id: fictionalId(56), name: 'Fictional other event' };
+    vi.mocked(services.events.list).mockResolvedValue({ events: [other] });
+    render(<PublicEventsPage services={services} />);
+    expect(await screen.findByRole('list', { name: 'Active events' })).toBeVisible();
+    expect(screen.queryByText('Pick up where you left off')).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Your events' })).not.toBeInTheDocument();
+  });
+
+  it('says when the remembered place cannot be read instead of silently dropping the resume card', async () => {
+    window.localStorage.setItem(rememberKey, '{not json');
+    render(<PublicEventsPage services={fakePublicServices()} />);
+    expect(await screen.findByText(/previous scoring place could not be restored/)).toBeVisible();
+    expect(screen.queryByText('Pick up where you left off')).not.toBeInTheDocument();
+  });
+
+  it('leaves the warning to the app when it already showed it at launch', async () => {
+    window.localStorage.setItem(rememberKey, '{not json');
+    render(<PublicEventsPage services={fakePublicServices()} restoreWarningShown />);
+    await screen.findByRole('list', { name: 'Active events' });
+    expect(screen.queryByText(/previous scoring place could not be restored/)).not.toBeInTheDocument();
+  });
+
+  it('says plainly when the directory could not load', async () => {
+    const services = fakePublicServices();
+    vi.mocked(services.events.list).mockRejectedValue(new Error('Fictional outage'));
+    render(<PublicEventsPage services={services} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load every event. Try again.");
+    expect(screen.queryByText(/date order/)).not.toBeInTheDocument();
+  });
+});
+
+describe('resuming a round', () => {
+  it('opens Score for an unfinished group even when the golfer last looked at the cards', async () => {
+    const place = rememberPlace('cards');
+    window.history.replaceState(null, '', placeHash(place, 'cards', true));
+    render(<PublicEventsPage services={fakePublicServices()} />);
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Enter scores' })).toHaveAttribute('aria-pressed', 'true'); });
+    expect(screen.getByRole('button', { name: 'Scorecards' })).toHaveAttribute('aria-pressed', 'false');
+    expect(JSON.parse(window.localStorage.getItem(rememberKey) ?? '{}')).toMatchObject({ view: 'entry', holeNumber: 3 });
+    // The resume marker is one-shot: the address now names the Score place, so a reload keeps it.
+    expect(window.location.hash).not.toContain('resume');
+  });
+
+  it('opens the remembered place itself when the remembered tab is linked without the resume marker', async () => {
+    const place = rememberPlace('cards');
+    window.history.replaceState(null, '', placeHash(place));
+    render(<PublicEventsPage services={fakePublicServices()} />);
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    expect(screen.getByRole('button', { name: 'Scorecards' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps the cards for a group that has finished every hole', async () => {
+    const place = rememberPlace('cards');
+    window.history.replaceState(null, '', placeHash(place, 'cards', true));
+    const services = fakePublicServices();
+    vi.mocked(services.scores.load).mockResolvedValue(finishedGroupTwo());
+    render(<PublicEventsPage services={services} />);
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    expect(screen.getByRole('button', { name: 'Scorecards' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('honors a link to a different tab than the remembered place', async () => {
+    const place = rememberPlace('cards');
+    window.history.replaceState(null, '', placeHash(place, 'games'));
+    render(<PublicEventsPage services={fakePublicServices()} />);
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Games' })).toHaveAttribute('aria-pressed', 'true'); });
+    expect(screen.getByRole('button', { name: 'Enter scores' })).toHaveAttribute('aria-pressed', 'false');
   });
 });

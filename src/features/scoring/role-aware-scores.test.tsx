@@ -8,6 +8,7 @@ import { OwnerScoresView } from './OwnerScoresView';
 import { deferred, memoryScores } from './scoring.test-support';
 import { mixedTeeRound } from './tees.test-support';
 import { scoreAccessKey, writablePlayerIds } from './score-access';
+import { teamLeaderboardRound } from '../../client/leaderboard.test-support';
 
 function playerRound(): RoundScores {
   const original = mixedTeeRound();
@@ -50,7 +51,7 @@ describe('role-aware round score access', () => {
   it('defaults to the actual assigned playing group, reads other groups, and saves all four own golfers with personal par nudges', async () => {
     const store = mount();
     await screen.findByRole('heading', { name: 'Round scorecard' });
-    expect(screen.getByText(/Your assigned playing group: Group 2/)).toBeVisible();
+    expect(screen.getByText('Your group: Group 2')).toBeVisible();
     fireEvent.change(screen.getByLabelText('Group'), { target: { value: '1' } });
     expect(screen.getByRole('button', { name: 'Open scorecard for Fictional visitor 1' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Enter scores · Group 1' })).not.toBeInTheDocument();
@@ -194,5 +195,24 @@ describe('role-aware round score access', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('event owner only');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('shows round review items to the organizer only, never to golfers scoring by the public link', async () => {
+    const games = teamLeaderboardRound.games;
+    const result = games?.results[0];
+    if (!games || !result) throw new Error('Missing fictional teams.');
+    // Stale competition teams raise an organizer review item on this round.
+    const stale: RoundScores = { ...teamLeaderboardRound, games: { ...games, results: [{ ...result, teams: [], teamSetupRequired: true }] } };
+    const publicRound: RoundScores = { ...stale,
+      permissions: { role: 'public', writePlayerIds: stale.cards.map((card) => card.playerId), canManageGames: false } };
+    const first = memoryScores(publicRound);
+    const view = render(<OwnerScoresView client={first.client} eventId={stale.eventId} roundId={stale.roundId} onSessionExpired={vi.fn()} />);
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    expect(screen.queryByRole('complementary', { name: 'Organizer review needed' })).not.toBeInTheDocument();
+    view.unmount();
+    const ownerRound: RoundScores = { ...stale, permissions: { role: 'owner', writePlayerIds: [], canManageGames: true } };
+    const second = memoryScores(ownerRound);
+    render(<OwnerScoresView client={second.client} eventId={stale.eventId} roundId={stale.roundId} onSessionExpired={vi.fn()} />);
+    expect(await screen.findByRole('complementary', { name: 'Organizer review needed' })).toBeVisible();
   });
 });

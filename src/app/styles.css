@@ -38,7 +38,11 @@
   --cp-lime: #c8f26b;
   --cp-lime-fg: #0f1712;
   --cp-card-border: #e3e8e2;
-  --cp-card-shadow: 0 1px 2px rgba(15, 23, 18, 0.06), 0 6px 18px rgba(15, 23, 18, 0.05);
+  /*
+   * A crisp edge, not a blurred shadow: WebKit paints blur in software on Linux, and soft shadows on every card and
+   * pill more than doubled render time there (phone smoke tests neared their 30s limit in CI).
+   */
+  --cp-card-shadow: 0 1px 0 rgba(15, 23, 18, 0.1);
   /* The chosen pill in a segmented control sits lighter than its track in both themes. */
   --cp-segment-active: #ffffff;
   --cp-radius-pill: 22px;
@@ -77,7 +81,7 @@ html[data-theme="dark"] {
   --cp-band-solid: #173f2c;
   --cp-card-border: #2a3b31;
   --cp-segment-active: #38503f;
-  --cp-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.18);
+  --cp-card-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
 }
 
 * { box-sizing: border-box; }
@@ -104,7 +108,8 @@ button {
   margin: 8px 8px 8px 0;
   border-color: var(--cp-border);
   border-radius: var(--cp-radius-pill);
-  box-shadow: var(--cp-card-shadow);
+  /* Flat pills; elevation belongs to cards. Shadows on every button were the costliest paint in WebKit. */
+  box-shadow: none;
   font-weight: 600;
 }
 button:hover { border-color: var(--cp-accent); }
@@ -141,7 +146,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .segmented > [aria-pressed="true"], .segmented > [aria-current="page"], .segmented > [aria-selected="true"] {
   border-color: var(--cp-card-border); background: var(--cp-segment-active); box-shadow: var(--cp-card-shadow); color: var(--cp-text); font-weight: 750; }
 
-/* White card with a soft shadow, the base surface for grouped content. */
+/* White card with a light edge shadow, the base surface for grouped content. */
 .card { padding: 16px; border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-card); background: var(--cp-surface);
   box-shadow: var(--cp-card-shadow); }
 
@@ -157,6 +162,45 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .button-link:hover { background: var(--cp-accent-hover); border-color: var(--cp-accent-hover); color: var(--cp-accent-fg); }
 .button-link:focus { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
 .button-link svg { flex: none; }
+/* Public start page: the golfer's own event first, then the rest, then the less common actions. */
+.event-directory { display: grid; gap: 16px; }
+.event-directory-error { display: grid; gap: 12px; justify-items: start; }
+.event-directory-group { display: grid; gap: 8px; }
+.event-directory-heading { color: var(--cp-text-muted); font-size: 0.8rem; font-weight: 700; letter-spacing: 0; }
+.event-rows { display: grid; gap: 4px; margin: 0; padding: 6px 14px; list-style: none; border: 1px solid var(--cp-card-border);
+  border-radius: var(--cp-radius-card); background: var(--cp-surface); box-shadow: var(--cp-card-shadow); }
+.event-row + .event-row { border-top: 1px solid var(--cp-card-border); }
+.event-row-main { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.event-row-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 34px; height: 34px;
+  border-radius: 11px; background: var(--cp-accent-soft); color: var(--cp-text); font-weight: 800; }
+.event-row-text { flex: 1; min-width: 0; line-height: 1.25; }
+.event-row-text h3 { margin: 0; font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; }
+.event-row-meta { margin: 2px 0 0; color: var(--cp-text-muted); font-size: 0.8rem; }
+.event-row-chevron { flex: none; color: var(--cp-text-muted); }
+/* The link covers the whole row; its text stays for screen readers and link lists. */
+.event-row-link { position: absolute; inset: 0; border-radius: var(--cp-radius-tile); }
+.event-row-link:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 2px; }
+.event-row-link-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.event-row-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 0 0 10px 46px; font-size: 0.85rem; }
+.event-row-tools a { min-width: 0; overflow-wrap: anywhere; }
+.event-directory-actions { display: grid; gap: 12px; }
+.event-directory-actions > * { width: 100%; margin: 0; }
+/* Secondary here: a returning golfer's next step is the lists above, not a new round. */
+.event-directory-actions > .button-link { border-color: var(--cp-card-border); background: var(--cp-surface); color: var(--cp-text);
+  box-shadow: var(--cp-card-shadow); }
+.event-directory-actions > .button-link:hover { border-color: var(--cp-border-strong); background: var(--cp-surface); color: var(--cp-text); }
+/* Lime "pick up where you left off" card; it keeps dark text on lime in both themes. */
+.resume-card { display: grid; gap: 10px; padding: 16px; border-radius: 24px; background: var(--cp-lime); color: var(--cp-lime-fg); }
+.resume-card-eyebrow { font-size: 0.75rem; font-weight: 800; }
+.resume-card h2 { color: inherit; font-size: 1.5rem; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.resume-card-place { font-size: 0.85rem; }
+.resume-card a { color: inherit; text-decoration: none; }
+.resume-card a:focus-visible { outline: 3px solid var(--cp-lime-fg); outline-offset: 2px; }
+.resume-card .resume-card-primary { display: flex; align-items: center; justify-content: center; min-height: 54px;
+  border-radius: 18px; background: #0e2a1e; color: #ffffff; font-size: 1rem; font-weight: 800; }
+.resume-card-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.resume-card-links a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 4px;
+  border-radius: 14px; background: rgba(255, 255, 255, 0.55); font-size: 0.85rem; font-weight: 700; text-align: center; }
 .event-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .event-card-actions a { min-width: 0; overflow-wrap: anywhere; }
 .event-form { display: grid; gap: 12px; margin-top: 24px; max-width: 560px; }

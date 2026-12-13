@@ -29,6 +29,7 @@ import type { ChurchieSpecials } from '../../domain/churchie';
 import { churchieSpecialsMatchGame, countedChurchieSpecials } from '../../domain/churchie';
 import type { ChurchieCountTexts } from '../churchie';
 import { savedGrossProgress } from './saved-gross-progress';
+import { groupHasUnplayedHole, resumedView } from './resume-view';
 import type { KpEntry, KpSelection } from '../../domain/kp';
 import { calculateKp, isKpEntriesToggle } from '../../domain/kp';
 import { holeStrokeGames, holeStrokeSummary } from './hole-strokes';
@@ -37,6 +38,7 @@ import { parseScoreEntry, scoreEntryText } from '../../contracts/scoring';
 import { EventReviewBanner } from '../event-review';
 import { roundReviewNotices } from '../../domain/event-review';
 import { RoundAccent } from '../round-theme';
+import { HowThisWorks } from '../how-this-works';
 import type { RoundTone } from '../round-theme';
 
 export interface OwnerScoresViewProps {
@@ -52,6 +54,11 @@ export interface OwnerScoresViewProps {
   readonly roundTone?: RoundTone | undefined;
   readonly onNavigationBlockedChange?: (blocked: boolean) => void;
   readonly presetStore?: DotPresetStore | undefined;
+  /**
+   * The initial place is the golfer's own remembered one. Once the round loads, an unfinished group they can
+   * score opens on Score rather than the tab they last viewed.
+   */
+  readonly openScoreOnResume?: boolean | undefined;
 }
 
 /** The game kind a hole declaration edit belongs to, so unsupported kinds are refused. */
@@ -94,7 +101,8 @@ export function OwnerScoresView(props: OwnerScoresViewProps) {
   return <OwnerScoresController key={`${props.eventId}:${props.roundId}:${String(identity.generation)}`} {...props} />;
 }
 
-function OwnerScoresController({ client, eventId, roundId, onSessionExpired, overviewHref, initialLocation, onLocationChange, roundTools, roundPicker, roundTone, onNavigationBlockedChange, presetStore }: OwnerScoresViewProps) {
+function OwnerScoresController({ client, eventId, roundId, onSessionExpired, overviewHref, initialLocation, onLocationChange, roundTools, roundPicker, roundTone, onNavigationBlockedChange, presetStore,
+  openScoreOnResume }: OwnerScoresViewProps) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, HoleDraft>>(new Map());
   const currentDrafts = useRef(drafts);
   const draftAccess = useRef<string | null>(null);
@@ -147,6 +155,13 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       ? entryScore(local.text, local.churchie, local.kp, local.nassau, local.wolf, local.dots) ?? undefined
       : savedHole(card, hole.number) };
   });
+  // Decide the resumed tab once, from the first loaded round, so later refreshes never move the golfer.
+  const resumeDecided = useRef(openScoreOnResume !== true);
+  useLayoutEffect(() => {
+    if (resumeDecided.current || !round || !group || !hole) return;
+    resumeDecided.current = true;
+    setScreen((current) => resumedView(current, canEditGroup, groupHasUnplayedHole(round, group)));
+  }, [round, group, hole, canEditGroup]);
   const resolvedGroup = group?.number;
   const resolvedHole = hole?.number;
   useLayoutEffect(() => {
@@ -461,8 +476,12 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     </div>
     {overviewHref !== null && <a href={overviewHref ?? `#overview?event=${encodeURIComponent(eventId)}`}>Back to event overview</a>}
     {roundTools}
-    {permissions?.role === 'player' && assignedGroup && <p>Your assigned playing group: Group {assignedGroup.number}. You can view every group; enter scores only for your assigned group.</p>}
-    {permissions?.role === 'tester' && <p>Tester link: enter scores for any saved playing group in this event. Game settings are read-only.</p>}
+    {permissions?.role === 'player' && assignedGroup && <HowThisWorks summary={`Your group: Group ${String(assignedGroup.number)}`}>
+      <p>You can view every group; enter scores only for your assigned group.</p>
+    </HowThisWorks>}
+    {permissions?.role === 'tester' && <HowThisWorks summary="Tester link: score any group">
+      <p>Enter scores for any saved playing group in this event. Game settings are read-only.</p>
+    </HowThisWorks>}
     {round && writeIds.length === 0 && <p>Read-only scorecards and results. Score entry is not available for this round.</p>}
     {accessChanged && <button disabled={busy} onClick={() => { setScreen('entry'); }}>Review unsaved scores</button>}
   </>;
@@ -480,7 +499,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     game.kind === 'dots' && game.specials.some((special) => special.kind === 'long-drive')
       && game.specials.some((special) => special.kind === 'blue-plate'));
   return <section ref={entryRegion} tabIndex={-1} aria-label="Round scores" className="owner-scores" data-round-tone={roundTone}>
-    {round && <EventReviewBanner notices={roundReviewNotices(round, round.roundName)} />}
+    {/* Review items are organizer work; golfers never need to act on them. */}
+    {round && permissions?.role === 'owner' && <EventReviewBanner notices={roundReviewNotices(round, round.roundName)} />}
     <h1>Round scores</h1>
     {roundPicker && <RoundAccent className="score-round-picker" tone={roundTone}>{roundPicker}</RoundAccent>}
     {tools}

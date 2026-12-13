@@ -26,7 +26,7 @@ describe('whole event directory', () => {
     const signal = new AbortController().signal;
     await expect(loadEventDirectory({ list }, signal, 'active', progress)).rejects.toBe(failure);
     expect(checkpoint?.events).toEqual([fictionalEvent]);
-    expect(eventDirectoryFailure(failure)).toContain('incomplete');
+    expect(eventDirectoryFailure(failure)).toContain("Couldn't load every event. Try again.");
     if (failure instanceof PrivateRequestError) expect(eventDirectoryFailure(failure)).toContain('Wait 12 seconds');
     const result = await loadEventDirectory({ list }, signal, 'active', progress, checkpoint);
     expect(result.events.map((event) => event.id)).toEqual(['another', fictionalEvent.id]);

@@ -51,18 +51,49 @@ export function clearScoreLocation(storage?: Storage): string | null {
   }
 }
 
-export function scoreLocationHref(location: SavedScoreLocation): string {
+/** Whether two remembered places name the same event, round, group, hole and tab. */
+export function sameScoreLocation(first: SavedScoreLocation, second: SavedScoreLocation): boolean {
+  if (first.eventId !== second.eventId) return false;
+  if (first.roundId !== second.roundId) return false;
+  if (first.groupNumber !== second.groupNumber) return false;
+  if (first.holeNumber !== second.holeNumber) return false;
+  return first.view === second.view;
+}
+
+/** Marks a link as "take me back to scoring", so the round page may open Score instead of the named tab. */
+const resumeParameter = 'resume';
+
+export interface ScoreLocationLinkOptions {
+  /**
+   * A resume, such as restoring the remembered place on launch or the "Score hole" card. The round page clears the
+   * marker from the address as soon as it records the place, so a reload or a tab link keeps its tab.
+   */
+  readonly resume?: boolean;
+}
+
+export function scoreLocationHref(location: SavedScoreLocation, options: ScoreLocationLinkOptions = {}): string {
   if (!isSavedScoreLocation(location)) throw new Error('Invalid scoring location.');
   const query = new URLSearchParams({
     event: location.eventId, round: location.roundId, group: String(location.groupNumber),
     hole: String(location.holeNumber), view: location.view,
   });
+  if (options.resume === true) query.set(resumeParameter, '1');
   return `#events?${query.toString()}`;
+}
+
+/** True when a scoring link asks to resume (see `ScoreLocationLinkOptions.resume`). */
+export function isResumeLink(hash: string): boolean {
+  if (hash.length > maximumLength || !hash.startsWith('#events?')) return false;
+  const query = new URLSearchParams(hash.slice('#events?'.length));
+  const values = query.getAll(resumeParameter);
+  return values.length === 1 && values[0] === '1';
 }
 
 export function readScoreLocation(hash: string): SavedScoreLocation | null {
   if (hash.length > maximumLength || !hash.startsWith('#events?')) return null;
   const query = new URLSearchParams(hash.slice('#events?'.length));
+  // The resume marker is navigation intent only; it is never part of the remembered place.
+  if (isResumeLink(hash)) query.delete(resumeParameter);
   const names = ['event', 'round', 'group', 'hole', 'view'];
   if ([...query.keys()].length !== names.length || !names.every((name) => query.getAll(name).length === 1)) return null;
   const group = query.get('group') ?? '';
