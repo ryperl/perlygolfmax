@@ -25,6 +25,14 @@ test('shared starts and explicit SO remain accessible, compact and distinct from
     const editor = page.getByRole('form', { name: 'Game settings' });
     await expect(editor.getByRole('region', { name: 'Shared starting holes' })).toContainText('Group 1 starts at hole 10.');
     await editor.getByRole('combobox', { name: 'Score basis', exact: true }).selectOption('net');
+    // Rarely used rules sit in a collapsed Advanced section that opens from the keyboard.
+    const advanced = editor.locator('details.game-advanced');
+    await expect(advanced).not.toHaveAttribute('open');
+    const summary = advanced.locator('summary');
+    expect(await summary.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await expect(advanced).toHaveAttribute('open');
     const rule = editor.getByRole('combobox', { name: 'Net handicap rule', exact: true });
     await expect(rule).toHaveValue('full-course-v1');
     expect(await rule.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
@@ -46,6 +54,9 @@ test('shared starts and explicit SO remain accessible, compact and distinct from
     await expect(page.getByRole('img', { name: /on this hole$/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('button', { name: 'Edit Stableford', exact: true }).click();
+    // A saved game that uses SO opens with Advanced expanded and names it.
+    await expect(editor.locator('details.game-advanced')).toHaveAttribute('open');
+    await expect(editor.getByText('In use: SO handicap', { exact: true })).toBeVisible();
     await editor.getByRole('combobox', { name: 'Net handicap rule', exact: true }).selectOption('full-course-v1');
     await expect(editor.getByLabel('Handicap allowance (%)')).toHaveValue('95');
     await editor.getByRole('button', { name: 'Save game', exact: true }).click();
@@ -57,6 +68,47 @@ test('shared starts and explicit SO remain accessible, compact and distinct from
       .getByRole('img', { name: 'Receives 1 stroke on this hole', exact: true })).toHaveText('●');
     await expect(page.getByRole('img', { name: /on this hole$/ })).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  } finally {
+    await server.close();
+  }
+});
+
+test('game templates and the Advanced section fit 320px at 125% text with 44px targets', async ({ page }, testInfo) => {
+  const server = await createServer({
+    configFile: false, cacheDir: testInfo.outputPath('vite-cache'),
+    server: { host: '127.0.0.1', port: 0, hmr: false }, esbuild: { jsx: 'automatic' },
+    optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] },
+    logLevel: 'error',
+  });
+  try {
+    await server.listen();
+    const address = server.httpServer?.address();
+    if (!address || typeof address === 'string') throw new Error('Fictional game template server did not start.');
+    const origin = `http://127.0.0.1:${String(address.port)}`;
+    await page.route(`${origin}/__game-templates`, (route) => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="game-handicaps-fixture"></div><script type="module" src="/tests/smoke/game-handicaps-fixture.tsx"></script></body></html>',
+    }));
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto(`${origin}/__game-templates`);
+    await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+    await page.getByRole('button', { name: 'Games', exact: true }).click();
+    await page.getByRole('button', { name: 'Add game', exact: true }).click();
+    const editor = page.getByRole('form', { name: 'Game settings' });
+    const templates = editor.getByRole('region', { name: 'Start from a template' });
+    await expect(templates.getByRole('button')).toHaveCount(4);
+    for (const box of await templates.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => button.getBoundingClientRect()))) {
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.right).toBeLessThanOrEqual(320);
+    }
+    await templates.getByRole('button', { name: /^Net Skins/ }).click();
+    await expect(editor.getByRole('combobox', { name: 'Game type', exact: true })).toHaveValue('skins');
+    await expect(editor.getByRole('combobox', { name: 'Score basis', exact: true })).toHaveValue('net');
+    await editor.locator('details.game-advanced > summary').click();
+    await expect(editor.getByRole('combobox', { name: 'Net handicap rule', exact: true })).toBeVisible();
+    // Compare against the fixed phone width: mobile projects widen the layout viewport to fit overflow.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   } finally {
     await server.close();
   }

@@ -66,3 +66,28 @@
 .game-settings .churchie-specials-container { container-type: inline-size; }
 .game-settings .churchie-specials-container,
 .game-settings .churchie-specials-container .dots-specials { margin-inline: 0; padding: 0; border: 0; }
+/* Row 5: built-in templates and the collapsed Advanced section (Stableford, Nassau, Skins). */
+.game-templates { display: grid; gap: .5rem; min-width: 0; }
+.game-templates h3 { margin: 0; font-size: .85rem; font-weight: 700; color: var(--cp-text-muted); }
+.game-templates ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .5rem;
+  margin: 0; padding: 0; list-style: none; }
+.game-templates button { display: grid; align-content: start; gap: .1rem; width: 100%; min-height: 44px; height: 100%;
+  padding: .5rem .75rem; line-height: 1.3;
+  text-align: start; color: var(--cp-text); background: var(--cp-surface); border: 1px solid var(--cp-border-strong);
+  border-radius: var(--cp-radius-tile); box-shadow: var(--cp-card-shadow); }
+.game-templates button:hover { border-color: var(--cp-accent); }
+.game-templates button:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 2px; }
+.game-template-label { font-weight: 800; overflow-wrap: anywhere; }
+.game-template-detail { font-size: .8rem; color: var(--cp-text-muted); overflow-wrap: anywhere; }
+.game-advanced { min-width: 0; border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-tile);
+  background: var(--cp-surface); }
+.game-settings .game-advanced > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .5rem;
+  row-gap: .1rem; padding: .6rem .9rem; list-style: none; }
+.game-advanced > summary::-webkit-details-marker { display: none; }
+.game-advanced > summary::after { content: '›'; grid-column: 2; grid-row: 1; font-size: 1.4rem; line-height: 1;
+  transition: transform .15s; }
+.game-advanced[open] > summary::after { transform: rotate(90deg); }
+.game-advanced-title, .game-advanced-in-use { grid-column: 1; }
+.game-advanced-title { font-weight: 700; }
+.game-advanced-in-use { font-size: .85rem; color: var(--cp-text-muted); overflow-wrap: anywhere; }
+.game-advanced-body { display: grid; gap: 1rem; min-width: 0; padding: 0 .9rem .9rem; }

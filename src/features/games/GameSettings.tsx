@@ -26,6 +26,11 @@ import { NinesSettings } from './NinesSettings';
 import { SixesSettings } from './SixesSettings';
 import { savedGameKindChangeAllowed } from '../../domain/internal-game-management';
 import { dotsNetHint } from './dots-net-hint';
+import { AdvancedGameSettings } from './AdvancedGameSettings';
+import { GameTemplatePicker } from './GameTemplatePicker';
+import { advancedOptionsInUse, hasAdvancedSettings } from './game-advanced';
+import type { GameTemplate } from './game-templates';
+import { applyGameTemplate, gameTemplates, templateAvailable } from './game-templates';
 
 type DraftKind = NonNullable<GameDraft['kind']>;
 
@@ -275,11 +280,35 @@ export function GameSettings({
   const kindHint = kindChangeHint(savedKind);
   // An older API never advertises Sixes, so a newer site against it simply does not offer the game.
   const sixesSupported = supportedGameKinds?.includes('sixes') === true;
+  // Built-in templates start new games only; a saved game keeps its exact rules.
+  const templates = existing ? [] : gameTemplates.filter((template) =>
+    templateAvailable(template, { internalOnly, setupLocked, supportedGameKinds }));
+  function pickTemplate(template: GameTemplate) {
+    onChange(applyGameTemplate(draft, template, { rosterCount: roster.length, groups,
+      preferredGroupNumber: draft.groupNumber ?? defaultGroupNumber, explicitHandicapRules: gameHandicapsSupported }));
+  }
+  const advanced = hasAdvancedSettings(draft);
+  const netRuleField = draft.kind !== 'dots' && draft.basis === 'net' && <div><label>Net handicap rule
+    <select value={draft.handicapRule ?? 'legacy'} aria-describedby={netHint}
+      disabled={setupLocked && !(draft.kind === 'churchy' && scoredSettingsSupported) || !gameHandicapsSupported}
+      onChange={(event) => {
+        const rule = event.target.value;
+        if (rule === 'full-course-v1' || rule === 'group-low-v1') onChange({ ...draft, handicapRule: rule });
+      }}>
+      {draft.handicapRule === undefined && <option value="legacy">Saved legacy rule · unchanged</option>}
+      <option value="full-course-v1">{stableford ? 'Full handicap · configured allowance' : 'Full Course Handicap'}</option>
+      <option value="group-low-v1">Strokes off lowest in saved playing group</option>
+    </select></label>
+    <small id={netHint}>SO = full captured CH minus the lowest CH in the whole saved group; personal tees apply.
+      {(draft.kind === 'churchy' || draft.kind === 'wolf') && ' Specials remain personal gross.'}
+      {!gameHandicapsSupported && ' Requires updated API support.'}</small>
+  </div>;
   return (
     <form className="game-settings" onSubmit={submit} noValidate aria-label="Game settings">
       <fieldset disabled={disabled || matchLocked || draft.kind === 'churchy'
         && (draft.churchieVersion === 2 && !churchieV2Supported || draft.churchieVersion === 3 && !churchieV3Supported)}>
         <legend>Edit game</legend>
+        <GameTemplatePicker templates={templates} onPick={pickTemplate} />
         <label>Game type<select value={gameTypeValue(draft)}
           disabled={draft.kind === 'churchy' || existing && (internalOnly || draft.kind === 'match-play' || draft.kind === 'wolf' && draft.wolfVersion !== 2)} onChange={(event) => {
           const value = event.target.value;
@@ -347,14 +376,6 @@ export function GameSettings({
           {draft.kind === 'churchy' && draft.churchieVersion !== 3 && <small>Legacy Churchie retains printed-hole partner/stake rules.
             An eligible unstarted version-2 game can explicitly upgrade to version 3 below.</small>}
         </section>
-        {draft.kind === 'nassau' && <div><label>Starting-hole order
-          <select value={draft.playOrder ?? 'legacy'} aria-describedby={startHint} disabled={setupLocked || !gameHandicapsSupported}
-            onChange={(event) => { if (event.target.value === 'shared-group-v1') onChange({ ...draft, playOrder: 'shared-group-v1' }); }}>
-            {!draft.playOrder && <option value="legacy">Saved printed order · unchanged</option>}
-            <option value="shared-group-v1">Shared group circuit</option>
-          </select></label>
-          <small id={startHint}>Front remains holes 1–9, Back remains 10–18; each bet follows actual played order.</small>
-        </div>}
         {draft.kind === 'dots' && <DotsPlayingGroupSelect draft={draft} groups={groups}
           individualPlayerCounts={dotsIndividualPlayerCounts} ninesLinkSupported={ninesLinkedDotsSupported}
           onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
@@ -367,16 +388,6 @@ export function GameSettings({
         </select></label>}
         {draft.kind === 'churchy' && !churchieCustomNamesSupported
           && <small>Custom Churchie names are temporarily unavailable in this app version. Your saved name is unchanged.</small>}
-        {stableford && <label>Points preset
-          <select value={draft.preset} onChange={(event) => {
-            if (event.target.value === 'standard' || event.target.value === 'modified') {
-              onChange(setPreset(draft, event.target.value));
-            }
-          }}>
-            <option value="standard">Standard</option>
-            <option value="modified">Modified Stableford</option>
-          </select>
-        </label>}
         {!matchGame && draft.kind !== 'dots' && draft.kind !== 'skins' && draft.kind !== 'churchy' && draft.kind !== 'stroke-play'
           && draft.kind !== 'nines' && draft.kind !== 'sixes' && <label>Game format
           <select value={draft.format ?? 'individual'} onChange={(event) => {
@@ -411,21 +422,7 @@ export function GameSettings({
             <option value="net">Net</option>
           </select>
         </label>}
-        {draft.kind !== 'dots' && draft.basis === 'net' && <div><label>Net handicap rule
-          <select value={draft.handicapRule ?? 'legacy'} aria-describedby={netHint}
-            disabled={setupLocked && !(draft.kind === 'churchy' && scoredSettingsSupported) || !gameHandicapsSupported}
-            onChange={(event) => {
-              const rule = event.target.value;
-              if (rule === 'full-course-v1' || rule === 'group-low-v1') onChange({ ...draft, handicapRule: rule });
-            }}>
-            {draft.handicapRule === undefined && <option value="legacy">Saved legacy rule · unchanged</option>}
-            <option value="full-course-v1">{stableford ? 'Full handicap · configured allowance' : 'Full Course Handicap'}</option>
-            <option value="group-low-v1">Strokes off lowest in saved playing group</option>
-          </select></label>
-          <small id={netHint}>SO = full captured CH minus the lowest CH in the whole saved group; personal tees apply.
-            {(draft.kind === 'churchy' || draft.kind === 'wolf') && ' Specials remain personal gross.'}
-            {!gameHandicapsSupported && ' Requires updated API support.'}</small>
-        </div>}
+        {!advanced && netRuleField}
         {draft.kind === 'dots' && <small>{dotsNetHint(draft, games)} All specials and calls qualify on personal gross scores, never SO.</small>}
         {matchGame && <section aria-label={`${draft.kind === 'wolf' ? 'Wolf' : draft.kind === 'match-play' ? 'Match Play' : 'Nassau'} setup`}>
           <p>Configure before this round&apos;s first saved score. Setup locks once scoring starts.
@@ -565,23 +562,11 @@ export function GameSettings({
               ...(event.target.checked && gameHandicapsSupported ? { carryOrder: 'shared-group-v1' as const } : {}) });
           }} />
         </label>}
-        {draft.kind === 'skins' && draft.carryovers && <div><label>Skins carry order
-          <select value={draft.carryOrder ?? 'legacy'} aria-describedby={carryHint} disabled={setupLocked || !gameHandicapsSupported}
-            onChange={(event) => { if (event.target.value === 'shared-group-v1') onChange({ ...draft, carryOrder: 'shared-group-v1' }); }}>
-            {!draft.carryOrder && <option value="legacy">Saved printed order · unchanged</option>}
-            <option value="shared-group-v1">One foursome · shared starting-hole circuit</option>
-          </select></label>
-          <small id={carryHint}>New or changed carryovers require exactly one saved foursome in the entire round. Unchanged legacy carries are retained.</small>
-        </div>}
         {!stableford && !matchGame && draft.kind !== 'churchy' && draft.kind !== 'dots' && draft.kind !== 'nines'
           && draft.kind !== 'sixes' && <p>Net uses the selected captured handicap rule. Numeric saved strokes only; pickup and DNF are ineligible.
           {draft.kind === 'stroke-play' ? ' Lowest score relative to personal par ranks first. Totals remain partial until all holes have numeric scores; pickup or DNF makes a valid stroke total unavailable.'
             : draft.kind === 'skins' ? ' All golfers must save a disposition before a hole is awarded. Final unclaimed skins remain unawarded.'
             : ' The lowest valid two-ball combination counts, from two different golfers. Par is 0, birdie −1, bogey +1. Lowest team total wins.'}</p>}
-        {stableford && draft.basis === 'net' && draft.handicapRule !== 'group-low-v1' && <div><label>Handicap allowance (%)
-          <input inputMode="numeric" aria-describedby={allowanceHint} value={draft.allowance}
-            onChange={(event) => { onChange({ ...draft, allowance: event.target.value, allowanceConfigured: true }); }} />
-        </label><small id={allowanceHint}>Whole percent, 1–100.</small></div>}
         {draft.format && <section className="game-teams" aria-label="Team assignments">
           <h4>Team assignments · this round and game only</h4>
           <p>Teams are separate from playing groups. Assign every current round golfer exactly once. Partners are never chosen automatically.</p>
@@ -637,7 +622,23 @@ export function GameSettings({
               onClick={() => { onChange(resetTeamAssignments(draft, roster.length)); }}>Reset team assignments</button>
           </div>}
         </section>}
-        {stableford && <><div className="game-scroll" role="region" aria-label="Editable points table" tabIndex={0}>
+        {advanced && <AdvancedGameSettings inUse={advancedOptionsInUse(draft)}>
+          {netRuleField}
+          {stableford && draft.basis === 'net' && draft.handicapRule !== 'group-low-v1' && <div><label>Handicap allowance (%)
+          <input inputMode="numeric" aria-describedby={allowanceHint} value={draft.allowance}
+            onChange={(event) => { onChange({ ...draft, allowance: event.target.value, allowanceConfigured: true }); }} />
+        </label><small id={allowanceHint}>Whole percent, 1–100.</small></div>}
+          {stableford && <label>Points preset
+          <select value={draft.preset} onChange={(event) => {
+            if (event.target.value === 'standard' || event.target.value === 'modified') {
+              onChange(setPreset(draft, event.target.value));
+            }
+          }}>
+            <option value="standard">Standard</option>
+            <option value="modified">Modified Stableford</option>
+          </select>
+        </label>}
+          {stableford && <><div className="game-scroll" role="region" aria-label="Editable points table" tabIndex={0}>
           <table>
             <caption>Points by strokes relative to par</caption>
             <thead><tr><th scope="col">Relative to par</th><th scope="col">Points</th></tr></thead>
@@ -668,6 +669,23 @@ export function GameSettings({
             onClick={() => { onChange(addBand(draft, 'worse')); }}>Add worse band</button>
         </div>
         <p className="game-hint">Pickup and DNF receive the lowest configured points. Enter strokes on the scorecard.</p></>}
+          {draft.kind === 'nassau' && <div><label>Starting-hole order
+          <select value={draft.playOrder ?? 'legacy'} aria-describedby={startHint} disabled={setupLocked || !gameHandicapsSupported}
+            onChange={(event) => { if (event.target.value === 'shared-group-v1') onChange({ ...draft, playOrder: 'shared-group-v1' }); }}>
+            {!draft.playOrder && <option value="legacy">Saved printed order · unchanged</option>}
+            <option value="shared-group-v1">Shared group circuit</option>
+          </select></label>
+          <small id={startHint}>Front remains holes 1–9, Back remains 10–18; each bet follows actual played order.</small>
+        </div>}
+          {draft.kind === 'skins' && draft.carryovers && <div><label>Skins carry order
+          <select value={draft.carryOrder ?? 'legacy'} aria-describedby={carryHint} disabled={setupLocked || !gameHandicapsSupported}
+            onChange={(event) => { if (event.target.value === 'shared-group-v1') onChange({ ...draft, carryOrder: 'shared-group-v1' }); }}>
+            {!draft.carryOrder && <option value="legacy">Saved printed order · unchanged</option>}
+            <option value="shared-group-v1">One foursome · shared starting-hole circuit</option>
+          </select></label>
+          <small id={carryHint}>New or changed carryovers require exactly one saved foursome in the entire round. Unchanged legacy carries are retained.</small>
+        </div>}
+        </AdvancedGameSettings>}
       </fieldset>
       {scoredDots && <fieldset disabled={disabled} className="scored-dots-settings">
         <legend>Dots settings</legend>
