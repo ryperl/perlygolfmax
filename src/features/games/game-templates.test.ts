@@ -22,7 +22,7 @@ const everyKind: readonly RoundGameKind[] = ['stableford', 'ball-drop', 'skins',
 /** A round where the API advertises every template's game and setup is still open. */
 function openRound(): TemplateAvailability {
   return { internalOnly: false, setupLocked: false, supportedGameKinds: everyKind, wolfV2Supported: true,
-    ballDropThreeNetSupported: true };
+    wolfOrderSupported: true, ballDropThreeNetSupported: true };
 }
 
 function availableIds(availability: TemplateAvailability): readonly string[] {
@@ -107,10 +107,12 @@ describe('built-in game templates', () => {
 
   it('follows advertised kinds and versions for the new templates', () => {
     const older = availableIds({ ...openRound(), supportedGameKinds: ['stableford', 'ball-drop', 'skins'],
-      wolfV2Supported: false, ballDropThreeNetSupported: false });
+      wolfV2Supported: false, wolfOrderSupported: false, ballDropThreeNetSupported: false });
     expect(older).toEqual(['net-stableford', 'gross-stableford', 'net-skins', 'gross-skins', 'ball-drop']);
     // Wolf is advertised, but only legacy version 1: a new game would need version 2.
     expect(availableIds({ ...openRound(), wolfV2Supported: false })).not.toContain('wolf');
+    // The template saves a first-tee order, which needs its own advertised capability.
+    expect(availableIds({ ...openRound(), wolfOrderSupported: false })).not.toContain('wolf');
   });
 });
 

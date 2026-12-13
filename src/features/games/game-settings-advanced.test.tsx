@@ -25,7 +25,7 @@ function Harness({ initial, existing = false, setupLocked = false, onDraft }: Ha
   return <GameSettings draft={draft} existing={existing} setupLocked={setupLocked}
     onChange={(next) => { setDraft(next); onDraft?.(next); }} onSave={vi.fn()} onCancel={vi.fn()}
     roster={f.cards} groups={f.snapshot.groups} supportedGameKinds={supported} gameHandicapsSupported
-    wolfV2Supported ballDropThreeNetSupported
+    wolfV2Supported wolfOrderSupported ballDropThreeNetSupported
     disabled={false} saveDisabled={false} cancelDisabled={false} retry={false} />;
 }
 

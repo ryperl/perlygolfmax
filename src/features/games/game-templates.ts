@@ -59,6 +59,8 @@ export interface TemplateAvailability {
   readonly supportedGameKinds: readonly RoundGameKind[] | undefined;
   /** The API takes new earned-dot Wolf games (`wolfRulesVersions` includes 2). */
   readonly wolfV2Supported: boolean;
+  /** The API takes the first-tee Wolf order the Wolf template uses (`wolfOrderVersion: 1`). */
+  readonly wolfOrderSupported: boolean;
   /** The API takes the Ball Drop 3 Net format (`ballDropThreeNet`). */
   readonly ballDropThreeNetSupported: boolean;
 }
@@ -75,7 +77,8 @@ export function templateAvailable(template: GameTemplate, availability: Template
   if (template.id === 'ball-drop-three-net' && !availability.ballDropThreeNetSupported) return false;
   if (kindsAlwaysOffered.includes(template.kind)) return true;
   if (availability.setupLocked && kindsClosedBySetupLock.includes(template.kind)) return false;
-  if (template.kind === 'wolf' && !availability.wolfV2Supported) return false;
+  // A new Wolf is version 2 with the order chosen on the first tee; without both, Save would stay disabled.
+  if (template.kind === 'wolf' && !(availability.wolfV2Supported && availability.wolfOrderSupported)) return false;
   return availability.supportedGameKinds?.includes(template.kind) === true;
 }
 

@@ -282,7 +282,7 @@ export function GameSettings({
   const sixesSupported = supportedGameKinds?.includes('sixes') === true;
   // Built-in templates start new games only; a saved game keeps its exact rules.
   const templates = existing ? [] : gameTemplates.filter((template) =>
-    templateAvailable(template, { internalOnly, setupLocked, supportedGameKinds, wolfV2Supported,
+    templateAvailable(template, { internalOnly, setupLocked, supportedGameKinds, wolfV2Supported, wolfOrderSupported,
       ballDropThreeNetSupported }));
   function pickTemplate(template: GameTemplate) {
     onChange(applyGameTemplate(draft, template, { rosterCount: roster.length, groups,
