@@ -49,6 +49,9 @@ An explicit product decision:
   below is a separate, narrow exception).
 - Publish only allowlisted course selections and player names with scalar HI or
   NH. Full catalogs and history stay private.
+- Also publish, read-only, the name and settings of saved game templates their
+  owner marked usable in Quick rounds, never the owner or revisions (see
+  `docs/operations.md`).
 - Keep one round with shared game validation and capabilities. Hide incomplete
   creations from discovery.
 - Keep the whole-round capture and lock at the first score, drafts and

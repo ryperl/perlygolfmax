@@ -3,11 +3,13 @@ import type { TableClient, TransactionAction } from '@azure/data-tables';
 import { randomUUID } from 'node:crypto';
 import type { AccountIdentity } from '../../../src/domain/events.js';
 import type {
-  DeletedGameTemplate, GameTemplateInput, GameTemplateList, SavedGameTemplate,
+  DeletedGameTemplate, GameTemplateInput, GameTemplateList, QuickRoundGameTemplate, QuickRoundGameTemplateList,
+  SavedGameTemplate,
 } from '../../../src/domain/game-templates.js';
-import { maximumGameTemplates } from '../../../src/domain/game-templates.js';
+import { maximumGameTemplates, maximumQuickRoundGameTemplates } from '../../../src/domain/game-templates.js';
 import {
-  gameTemplateNameKey, isDeletedGameTemplate, isGameTemplateInput, isSavedGameTemplate,
+  gameTemplateNameKey, isDeletedGameTemplate, isGameTemplateContent, isGameTemplateInput, isQuickRoundGameTemplate,
+  isSavedGameTemplate,
 } from '../../../src/contracts/game-templates.js';
 import { isUuid } from '../../../src/contracts/events.js';
 import { canonical, decode, digest, isConflict, optionalRow, revision } from '../catalog/entities.js';
@@ -32,6 +34,9 @@ const templatePrefix = (identity: AccountIdentity) => `template:${owner(identity
 const templateKey = (identity: AccountIdentity, id: string) => `${templatePrefix(identity)}${id}`;
 const nameKey = (identity: AccountIdentity, name: string) => `name:${owner(identity)}:${digest(gameTemplateNameKey(name))}`;
 const receiptKey = (identity: AccountIdentity, requestId: string) => `receipt:${owner(identity)}:${requestId}`;
+/** One row per template shared with Quick rounds, so the public list is one bounded range read. */
+const quickPrefix = 'quick:';
+const quickKey = (id: string) => `${quickPrefix}${id}`;
 
 type WriteAction = 'create' | 'replace' | 'delete';
 
@@ -83,6 +88,33 @@ function templateFromRow(row: StoredRow): SavedGameTemplate {
     id: row.templateId, ...stored, createdAt: row.createdAt, updatedAt: row.updatedAt, etag: row.revision,
   };
   if (!isSavedGameTemplate(template) || !isUuid(template.etag)) throw new ApiError(503, 'INVALID_STORED_GAME_TEMPLATE');
+  return template;
+}
+
+/** Quick rounds offer whole games only, so a specials list is never published even when marked usable. */
+function sharedWithQuickRounds(template: SavedGameTemplate): boolean {
+  return template.usableInQuickRounds && template.content.kind === 'game';
+}
+
+/**
+ * Keeps the template's public Quick round row in step with its owner's choice, in the same transaction:
+ * written while shared (with the current name and settings), removed when sharing stops or the template goes.
+ * `published` says whether the row exists now; templates marked usable before publishing began have none,
+ * and a table delete of a missing row would fail the whole transaction.
+ */
+function quickRoundActions(id: string, published: boolean, after: SavedGameTemplate | null): TransactionAction[] {
+  if (after !== null && sharedWithQuickRounds(after)) {
+    return [['upsert', {
+      partitionKey, rowKey: quickKey(id), templateId: id, name: after.name, content: canonical(after.content),
+    }, 'Replace']];
+  }
+  if (published) return [['delete', { partitionKey, rowKey: quickKey(id) }]];
+  return [];
+}
+
+function quickRoundTemplateFromRow(row: StoredRow): QuickRoundGameTemplate {
+  const template: unknown = { id: row.templateId, name: row.name, content: decode(row.content, isGameTemplateContent) };
+  if (!isQuickRoundGameTemplate(template)) throw new ApiError(503, 'INVALID_STORED_GAME_TEMPLATE');
   return template;
 }
 
@@ -166,6 +198,25 @@ export class TableGameTemplateStore {
     return { templates: listed };
   }
 
+  /**
+   * The templates organizers share with Quick rounds, for any visitor: names and settings only, by name. It reads
+   * at most the public bound; with the Churchie switch off, Churchie templates are left out.
+   */
+  async quickRoundList(): Promise<QuickRoundGameTemplateList> {
+    const filter = odata`PartitionKey eq ${partitionKey} and RowKey ge ${quickPrefix} and RowKey lt ${'quick;'}`;
+    const pages = this.table.listEntities({ queryOptions: { filter } })
+      .byPage({ maxPageSize: maximumQuickRoundGameTemplates })[Symbol.asyncIterator]();
+    // One page holds the whole bound; any further shared templates are simply not offered.
+    const first = await pages.next();
+    const rows: readonly StoredRow[] = first.done === true ? [] : first.value;
+    const shared = rows.map(quickRoundTemplateFromRow);
+    const listed = this.churchieEnabled()
+      ? shared
+      : shared.filter((template) => !isChurchieTemplate(template.content));
+    listed.sort((left, right) => gameTemplateNameKey(left.name).localeCompare(gameTemplateNameKey(right.name)));
+    return { templates: listed.slice(0, maximumQuickRoundGameTemplates) };
+  }
+
   async create(identity: AccountIdentity, eventId: string | undefined, requestId: string,
     input: unknown): Promise<SavedGameTemplate> {
     if (!isUuid(requestId) || !isGameTemplateInput(input)) throw new ApiError(400, 'INVALID_GAME_TEMPLATE');
@@ -189,6 +240,7 @@ export class TableGameTemplateStore {
             ['create', templateRow(identity, result)],
             ['create', { partitionKey, rowKey: nameKey(identity, input.name), templateId: id }],
             countAction(identity, counter, count + 1),
+            ...quickRoundActions(id, false, result),
             receiptAction({ identity, requestId, action: 'create', templateId: id, requestDigest, before: null,
               after: input, result, recordedAt: now }),
           ]);
@@ -215,7 +267,7 @@ export class TableGameTemplateStore {
     if (earlier) return earlier;
     return this.orReplay(replay, async () => {
       for (let attempt = 0; attempt < writeAttempts; attempt++) {
-        const { counter, row, before } = await this.writable(identity, id, expected);
+        const { counter, row, before, published } = await this.writable(identity, id, expected);
         this.assertWritable(before.content);
         const renamed = gameTemplateNameKey(before.name) !== gameTemplateNameKey(input.name);
         if (renamed) await this.assertNameFree(identity, input.name, id);
@@ -226,6 +278,7 @@ export class TableGameTemplateStore {
         const actions: TransactionAction[] = [
           ['update', templateRow(identity, result), 'Replace', { etag: revision(row) }],
           countAction(identity, counter, storedCount(counter)),
+          ...quickRoundActions(id, published, result),
         ];
         if (renamed) {
           actions.push(['delete', { partitionKey, rowKey: nameKey(identity, before.name) }]);
@@ -261,7 +314,7 @@ export class TableGameTemplateStore {
     const result: DeletedGameTemplate = { id, deleted: true };
     return this.orReplay(replay, async () => {
       for (let attempt = 0; attempt < writeAttempts; attempt++) {
-        const { counter, before } = await this.writable(identity, id, expected);
+        const { counter, before, published } = await this.writable(identity, id, expected);
         this.assertWritable(before.content);
         const count = storedCount(counter);
         if (count < 1) throw new ApiError(503, 'INVALID_STORED_GAME_TEMPLATE');
@@ -270,6 +323,7 @@ export class TableGameTemplateStore {
             ['delete', { partitionKey, rowKey: templateKey(identity, id) }],
             ['delete', { partitionKey, rowKey: nameKey(identity, before.name) }],
             countAction(identity, counter, count - 1),
+            ...quickRoundActions(id, published, null),
             receiptAction({ identity, requestId, action: 'delete', templateId: id, requestDigest, before,
               after: null, result, recordedAt: new Date().toISOString() }),
           ]);
@@ -314,7 +368,10 @@ export class TableGameTemplateStore {
     const stored = await this.stored(identity, id);
     if (stored.template.etag !== expected) throw new ApiError(409, 'GAME_TEMPLATE_CHANGED');
     if (counter === undefined) throw new ApiError(503, 'INVALID_STORED_GAME_TEMPLATE');
-    return { counter, row: stored.row, before: stored.template };
+    // Read after the counter too, so the transaction's counter fence also covers whether the row exists.
+    const published = stored.template.usableInQuickRounds
+      && await optionalRow(this.table, partitionKey, quickKey(id)) !== undefined;
+    return { counter, row: stored.row, before: stored.template, published };
   }
 
   /** The earlier acknowledgement of this request, or undefined; the same key with another payload is a conflict. */

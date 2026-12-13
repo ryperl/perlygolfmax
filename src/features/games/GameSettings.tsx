@@ -35,13 +35,15 @@ import { SaveAsTemplate } from './SaveAsTemplate';
 import type { SavedGameSettingsTemplate } from './saved-game-templates';
 import { applySavedGameTemplate, savedTemplateAvailable } from './saved-game-templates';
 import type { GameTemplateLibrary } from './template-library';
-import { useSavedTemplates } from './use-saved-templates';
+import type { LoadTemplates } from './use-saved-templates';
+import { useSavedTemplates, useTemplateList } from './use-saved-templates';
 import { useAccountSpecials } from './account-specials';
 import { TemplatesLoadError, YourTemplates } from './YourTemplates';
 import { ChurchieLegacySettings } from './ChurchieLegacySettings';
 import { advancedOptionsInUse, hasAdvancedSettings, usesAdvancedSection } from './game-advanced';
 import type { GameTemplate } from './game-templates';
 import { applyGameTemplate, gameTemplates, templateAvailable } from './game-templates';
+import type { QuickRoundGameTemplate } from '../../domain/game-templates';
 
 type DraftKind = NonNullable<GameDraft['kind']>;
 
@@ -114,6 +116,8 @@ interface GameSettingsProps {
   readonly presetStore?: DotPresetStore | undefined;
   /** The signed-in organizer's saved templates; absent for visitors and APIs that don't offer them. */
   readonly templateLibrary?: GameTemplateLibrary | undefined;
+  /** Reads the templates organizers share with Quick rounds; given only in a Quick round that offers them. */
+  readonly sharedTemplates?: LoadTemplates<QuickRoundGameTemplate> | undefined;
   readonly existing?: boolean;
   readonly gameHandicapsSupported?: boolean;
   /** The API accepts Dots linked to Nines (`ninesLinkedDots` on the round). */
@@ -226,7 +230,7 @@ export function GameSettings({
   allowChurchieCreation = false,
   supportedGameKinds,
   games = [], internalOnly = false, wolfV2Supported = false, churchieV2Supported = false, dotsV2Supported = false,
-  dotsIndividualPlayerCounts = [4], dotsSpecialKinds, presetStore, templateLibrary, existing = false, churchieV3Supported = false,
+  dotsIndividualPlayerCounts = [4], dotsSpecialKinds, presetStore, templateLibrary, sharedTemplates, existing = false, churchieV3Supported = false,
   churchieCustomNamesSupported = false, holeNumbers = [], defaultGroupNumber,
   wolfHighLowSweepSupported = false, wolfOrderSupported = false, dotsManualSweepSupported = false, dotsHighLowSupported = false,
   dotsV3Supported = false, courseHandicaps = [],
@@ -314,7 +318,12 @@ export function GameSettings({
     setTemplateNote(leftOutNote(applied.leftOut, applied.draft.kind === 'churchy' ? 'churchie' : 'dots'));
     onChange(applied.draft);
   }
-  const yourTemplates = existing ? undefined : <YourTemplates saved={savedTemplates} onPick={pickSavedTemplate}
+  const sharedList = useTemplateList(sharedTemplates);
+  // An organizer sees their own templates; a Quick round sees the ones organizers share with Quick rounds.
+  const listed = templateLibrary === undefined
+    ? { state: sharedList.state, retry: sharedList.retry, heading: 'Shared templates' }
+    : { state: savedTemplates.state, retry: savedTemplates.retry, heading: 'Your templates' };
+  const yourTemplates = existing ? undefined : <YourTemplates {...listed} onPick={pickSavedTemplate}
     available={(template) => savedTemplateAvailable(template, availability)} />;
   // Scored Dots show every setting in their own section below the locked form.
   const advancedSupport = { dotsV3Supported };

@@ -1,14 +1,34 @@
 import type { GameTemplateClient } from '../client/game-templates';
-import type { SavedGameTemplate } from '../domain/game-templates';
+import type { QuickRoundGameTemplate, SavedGameTemplate } from '../domain/game-templates';
 import { gameTemplateNameKey } from '../contracts/game-templates';
 import type { GameTemplateLibrary } from '../features/games';
 
-function byName(templates: readonly SavedGameTemplate[]): readonly SavedGameTemplate[] {
+function byName<T extends QuickRoundGameTemplate>(templates: readonly T[]): readonly T[] {
   return [...templates].sort((left, right) => gameTemplateNameKey(left.name).localeCompare(gameTemplateNameKey(right.name)));
 }
 
 function withTemplate(templates: readonly SavedGameTemplate[], template: SavedGameTemplate): readonly SavedGameTemplate[] {
   return byName([...templates.filter((entry) => entry.id !== template.id), template]);
+}
+
+/**
+ * One shared read of the templates organizers share with Quick rounds, per page view: every Games step that asks
+ * gets the same list, and a failed read is forgotten so the next ask retries.
+ */
+export function createSharedTemplateCache(
+  read: (signal: AbortSignal) => Promise<readonly QuickRoundGameTemplate[]>,
+): (signal: AbortSignal) => Promise<readonly QuickRoundGameTemplate[]> {
+  let cached: readonly QuickRoundGameTemplate[] | undefined;
+  let reading: Promise<readonly QuickRoundGameTemplate[]> | undefined;
+  return async () => {
+    if (cached !== undefined) return cached;
+    // Shared by every form that asks, so the read has its own lifetime rather than the first form's signal.
+    reading ??= read(new AbortController().signal).then((templates) => {
+      cached = byName(templates);
+      return cached;
+    }).finally(() => { reading = undefined; });
+    return reading;
+  };
 }
 
 /**

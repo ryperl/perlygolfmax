@@ -1,9 +1,12 @@
 import type { SavedGameSettingsTemplate } from './saved-game-templates';
 import { isGameSettingsTemplate, savedTemplateDetail } from './saved-game-templates';
-import type { SavedTemplates } from './use-saved-templates';
+import type { TemplateListState } from './use-saved-templates';
 
 interface YourTemplatesProps {
-  readonly saved: SavedTemplates;
+  readonly state: TemplateListState;
+  readonly retry: () => void;
+  /** "Your templates" for an organizer's own, "Shared templates" for those organizers share with Quick rounds. */
+  readonly heading: string;
   /** Whether a template's game can be set up in this round (same rules as the built-in templates). */
   readonly available: (template: SavedGameSettingsTemplate) => boolean;
   readonly onPick: (template: SavedGameSettingsTemplate) => void;
@@ -30,20 +33,19 @@ export function TemplatesLoadError({ message, retry }: { readonly message: strin
 }
 
 /**
- * The organizer's own game templates, listed above the built-in ones. Picking one fills the form below, as a
+ * Saved or shared game templates, listed above the built-in ones. Picking one fills the form below, as a
  * built-in template does; nothing is saved and nothing stays linked to the template.
  */
-export function YourTemplates({ saved, available, onPick }: YourTemplatesProps) {
-  const { state } = saved;
+export function YourTemplates({ state, retry, heading, available, onPick }: YourTemplatesProps) {
   if (state.status === 'unavailable') return null;
   if (state.status === 'loading') return <p role="status">Loading your templates…</p>;
-  if (state.status === 'error') return <TemplatesLoadError message={state.message} retry={saved.retry} />;
+  if (state.status === 'error') return <TemplatesLoadError message={state.message} retry={retry} />;
   const games = state.templates.filter(isGameSettingsTemplate);
   if (games.length === 0) return null;
   const sorted = [...games].sort((left, right) => left.name.localeCompare(right.name));
   return <div className="game-templates-yours">
-    <h4>Your templates</h4>
-    <ul aria-label="Your templates">
+    <h4>{heading}</h4>
+    <ul aria-label={heading}>
       {sorted.map((template) => <li key={template.id}>
         <TemplateButton template={template} available={available(template)} onPick={onPick} />
       </li>)}

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GameTemplateClient } from '../client/game-templates';
 import type { GameTemplateInput, SavedGameTemplate } from '../domain/game-templates';
-import { createGameTemplateCache } from './game-template-library';
+import { createGameTemplateCache, createSharedTemplateCache } from './game-template-library';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const stamp = '2026-12-13T12:00:00.000Z';
@@ -56,6 +56,22 @@ describe('game template cache', () => {
     await expect(library.load(signal())).rejects.toThrow('Fictional outage');
     expect(await library.load(signal())).toHaveLength(1);
     expect(client.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads shared Quick round templates once per page view and retries after a failure', async () => {
+    const read = vi.fn((signal: AbortSignal) => {
+      void signal;
+      return Promise.resolve([template(1, 'Zed'), template(2, 'Alpha')]);
+    });
+    read.mockRejectedValueOnce(new Error('Fictional outage'));
+    const load = createSharedTemplateCache(read);
+    await expect(load(signal())).rejects.toThrow('Fictional outage');
+    const [first, second] = await Promise.all([load(signal()), load(signal())]);
+    expect(first.map((entry) => entry.name)).toEqual(['Alpha', 'Zed']);
+    expect(second).toBe(first);
+    expect(read).toHaveBeenCalledTimes(2);
+    // The shared read outlives the form that started it.
+    expect(read.mock.calls[1]?.[0].aborted).toBe(false);
   });
 
   it('keeps the shared read going when the form that started it closes', async () => {

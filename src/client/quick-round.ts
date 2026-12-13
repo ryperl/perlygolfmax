@@ -14,6 +14,8 @@ import { isEventSetupInput, isEventWorkspace } from '../contracts/setup';
 import { isPublicPlayerInput, isQuickCourse, isQuickCourseVersion, isQuickPage, isQuickPlayer, isQuickPlayerPage } from '../contracts/quick-round';
 import type { PublicPlayerInput, QuickCourse, QuickCourseVersion, QuickPage, QuickPlayer, QuickPlayerPage } from '../domain/quick-round';
 import type { EventSetupInput, EventWorkspace } from '../domain/setup';
+import type { QuickRoundGameTemplate } from '../domain/game-templates';
+import { gameTemplatesMarker, gameTemplatesVersion, isQuickRoundGameTemplateList } from '../contracts/game-templates';
 import { maximumEventSetupBytes } from '../domain/setup';
 import { createPrivateRequest, readPrivateValue, writePrivateValue } from './private-request';
 import { EventChangedError } from './events';
@@ -29,6 +31,8 @@ export interface QuickRoundClient {
   readonly create: (eventId: string, input: EventSetupInput, signal: AbortSignal) => Promise<EventWorkspace>;
   readonly load: (eventId: string, signal: AbortSignal) => Promise<EventWorkspace>;
   readonly save: (eventId: string, etag: string, requestId: string, input: EventSetupInput, signal: AbortSignal) => Promise<EventWorkspace>;
+  /** The templates organizers share with Quick rounds; call it only for a round that advertises them. */
+  readonly sharedTemplates?: (signal: AbortSignal) => Promise<readonly QuickRoundGameTemplate[]>;
 }
 
 export function createQuickRoundClient(apiUrl: string, send: typeof fetch = fetch): QuickRoundClient {
@@ -108,6 +112,12 @@ export function createQuickRoundClient(apiUrl: string, send: typeof fetch = fetc
     },
     create: (eventId, input, signal) => write(eventId, null, eventId, input, signal),
     save: (eventId, etag, requestId, input, signal) => write(eventId, etag, requestId, input, signal),
+    async sharedTemplates(signal) {
+      const query = new URLSearchParams({ [gameTemplatesMarker]: gameTemplatesVersion });
+      const value = await request(`game-templates?${query.toString()}`, signal);
+      if (!isQuickRoundGameTemplateList(value)) throw new Error('Shared templates could not be read.');
+      return value.templates;
+    },
     async courses(signal, cursor) {
       const value = await request(pagePath('courses', cursor), signal);
       if (!isQuickPage(value, isQuickCourse)) throw new Error('Invalid Quick round course selections.');

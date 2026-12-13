@@ -1,23 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { SavedGameTemplate } from '../../domain/game-templates';
+import type { GameTemplateSummary, SavedGameTemplate } from '../../domain/game-templates';
 import type { GameTemplateLibrary } from './template-library';
 
-export type SavedTemplatesState =
+export type TemplateListState<T extends GameTemplateSummary = GameTemplateSummary> =
   | { readonly status: 'unavailable' }
   | { readonly status: 'loading' }
   | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'ready'; readonly templates: readonly SavedGameTemplate[] };
+  | { readonly status: 'ready'; readonly templates: readonly T[] };
 
-export interface SavedTemplates {
-  readonly state: SavedTemplatesState;
+export type SavedTemplatesState = TemplateListState<SavedGameTemplate>;
+
+export interface TemplateList<T extends GameTemplateSummary> {
+  readonly state: TemplateListState<T>;
   readonly retry: () => void;
   /** Puts an acknowledged create or replace into the list shown here. */
-  readonly saved: (template: SavedGameTemplate) => void;
+  readonly saved: (template: T) => void;
   /** Takes an acknowledged delete out of the list shown here. */
   readonly removed: (id: string) => void;
 }
 
-const loadFailed = 'Your templates could not be loaded. Built-in templates still work.';
+export type SavedTemplates = TemplateList<SavedGameTemplate>;
+
+/** Reads a template list; the app's adapter caches it, so forms opening together share one request. */
+export type LoadTemplates<T extends GameTemplateSummary> = (signal: AbortSignal) => Promise<readonly T[]>;
+
+const loadFailed = 'Templates could not be loaded. Built-in templates still work.';
 
 function messageOf(error: unknown): string {
   return error instanceof Error && error.message ? error.message : loadFailed;
@@ -28,30 +35,36 @@ function messageOf(error: unknown): string {
  * doesn't advertise templates) nothing is read and the state stays unavailable.
  */
 export function useSavedTemplates(library: GameTemplateLibrary | undefined): SavedTemplates {
+  return useTemplateList(library?.load, library?.subscribe);
+}
+
+/** One template list for a game form: read once when there is a loader, and kept current from acknowledgements. */
+export function useTemplateList<T extends GameTemplateSummary>(load: LoadTemplates<T> | undefined,
+  subscribe?: (onChange: () => void) => () => void): TemplateList<T> {
   const [attempt, setAttempt] = useState(0);
-  // The latest settled read, tagged with what it read, so a new library or retry shows loading until it settles.
-  const [settled, setSettled] = useState<SettledRead | null>(null);
+  // The latest settled read, tagged with what it read, so a new loader or retry shows loading until it settles.
+  const [settled, setSettled] = useState<SettledRead<T> | null>(null);
   useEffect(() => {
-    if (library === undefined) return undefined;
+    if (load === undefined) return undefined;
     const controller = new AbortController();
-    const settle = (state: SavedTemplatesState) => {
-      if (!controller.signal.aborted) setSettled({ library, attempt, state });
+    const settle = (state: TemplateListState<T>) => {
+      if (!controller.signal.aborted) setSettled({ load, attempt, state });
     };
-    library.load(controller.signal).then((templates) => {
+    load(controller.signal).then((templates) => {
       settle({ status: 'ready', templates });
     }, (error: unknown) => {
       settle({ status: 'error', message: messageOf(error) });
     });
     return () => { controller.abort(); };
-  }, [library, attempt]);
+  }, [load, attempt]);
   // Another form's acknowledged write, or a refresh, changed the shared list: load it again. The cache answers
   // a write without a request; only a refresh reads, once for every open form.
   useEffect(() => {
-    if (library === undefined) return undefined;
-    return library.subscribe(() => { setAttempt((value) => value + 1); });
-  }, [library]);
+    if (subscribe === undefined) return undefined;
+    return subscribe(() => { setAttempt((value) => value + 1); });
+  }, [subscribe]);
   const retry = useCallback(() => { setAttempt((value) => value + 1); }, []);
-  const saved = useCallback((template: SavedGameTemplate) => {
+  const saved = useCallback((template: T) => {
     setSettled((current) => withReadyList(current, (templates) => [
       ...templates.filter((entry) => entry.id !== template.id), template,
     ]));
@@ -59,27 +72,27 @@ export function useSavedTemplates(library: GameTemplateLibrary | undefined): Sav
   const removed = useCallback((id: string) => {
     setSettled((current) => withReadyList(current, (templates) => templates.filter((entry) => entry.id !== id)));
   }, []);
-  return { state: currentState(library, attempt, settled), retry, saved, removed };
+  return { state: currentState(load, attempt, settled), retry, saved, removed };
 }
 
-interface SettledRead {
-  readonly library: GameTemplateLibrary;
+interface SettledRead<T extends GameTemplateSummary> {
+  readonly load: LoadTemplates<T>;
   readonly attempt: number;
-  readonly state: SavedTemplatesState;
+  readonly state: TemplateListState<T>;
 }
 
-function currentState(library: GameTemplateLibrary | undefined, attempt: number,
-  settled: SettledRead | null): SavedTemplatesState {
-  if (library === undefined) return { status: 'unavailable' };
-  if (settled === null || settled.library !== library) return { status: 'loading' };
+function currentState<T extends GameTemplateSummary>(load: LoadTemplates<T> | undefined, attempt: number,
+  settled: SettledRead<T> | null): TemplateListState<T> {
+  if (load === undefined) return { status: 'unavailable' };
+  if (settled === null || settled.load !== load) return { status: 'loading' };
   // While the list loads again after a change, keep showing the last list rather than flashing "Loading".
   if (settled.attempt !== attempt && settled.state.status !== 'ready') return { status: 'loading' };
   return settled.state;
 }
 
 /** Applies an acknowledged write to a loaded list; a list still loading or failed is left as it is. */
-function withReadyList(current: SettledRead | null,
-  change: (templates: readonly SavedGameTemplate[]) => readonly SavedGameTemplate[]): SettledRead | null {
+function withReadyList<T extends GameTemplateSummary>(current: SettledRead<T> | null,
+  change: (templates: readonly T[]) => readonly T[]): SettledRead<T> | null {
   if (current?.state.status !== 'ready') return current;
   return { ...current, state: { status: 'ready', templates: change(current.state.templates) } };
 }

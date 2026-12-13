@@ -44,6 +44,16 @@ function failed(error: unknown, attempt: WriteState['attempt']): WriteState {
   return { busy: false, error: messageOf(error), status: null, attempt, stale: false };
 }
 
+/** Quick rounds offer whole games only, so a specials list is never shown there even when marked. */
+function offeredInQuickRounds(template: SavedGameTemplate): boolean {
+  return template.usableInQuickRounds && template.content.kind === 'game';
+}
+
+function sharingStatus(template: SavedGameTemplate): string {
+  if (template.usableInQuickRounds) return `${template.name} is offered in Quick rounds.`;
+  return `${template.name} is no longer offered in Quick rounds.`;
+}
+
 /** The change being made, moved onto the refreshed revision; it ends if the template is gone. */
 function refreshedEdit(current: Edit | null, id: string, fresh: SavedGameTemplate | undefined): Edit | null {
   if (current?.template.id !== id) return current;
@@ -159,6 +169,20 @@ export function ManageTemplates({ saved, library }: {
     }
   }
 
+  /** Offers a template in Quick rounds, or stops offering it; the template itself is unchanged. */
+  async function setSharing(template: SavedGameTemplate, usableInQuickRounds: boolean) {
+    const input = { name: template.name, content: template.content, usableInQuickRounds };
+    const attempt = nextRetryId(write.attempt, `share:${template.id}:${template.etag}:${String(usableInQuickRounds)}`);
+    setWrite({ ...idle, busy: true, attempt });
+    try {
+      const changed = await library.replace(template, input, attempt.id, new AbortController().signal);
+      saved.saved(changed);
+      setWrite({ ...idle, status: sharingStatus(changed) });
+    } catch (error) {
+      setWrite(failed(error, attempt));
+    }
+  }
+
   function cancel() {
     setEdit(null);
     setWrite(idle);
@@ -177,11 +201,16 @@ export function ManageTemplates({ saved, library }: {
     }
     return <div className="template-row">
       <span className="template-row-name">{template.name}</span>
+      {offeredInQuickRounds(template) && <small className="template-row-shared">Offered in Quick rounds</small>}
       <div className="template-row-actions">
         <button type="button" disabled={write.busy} aria-label={`Rename ${template.name}`}
           onClick={() => { start({ kind: 'rename', template, name: template.name }); }}>Rename</button>
         <button type="button" disabled={write.busy} aria-label={`Delete ${template.name}`}
           onClick={() => { start({ kind: 'delete', template }); }}>Delete</button>
+        {/* Quick rounds offer whole-game templates only, so a specials list has nothing to share. */}
+        {template.content.kind === 'game' && <button type="button" disabled={write.busy}
+          aria-pressed={template.usableInQuickRounds} aria-label={`Offer ${template.name} in Quick rounds`}
+          onClick={() => { void setSharing(template, !template.usableInQuickRounds); }}>Quick rounds</button>}
       </div>
     </div>;
   }

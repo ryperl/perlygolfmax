@@ -26,7 +26,8 @@ const methods: Readonly<Record<GameTemplateAction, readonly string[]>> = {
 };
 
 /** Fails closed: a missing, repeated or other marker version gets 426 before anything else happens. */
-function requireMarker(request: HttpRequest): void {
+/** Template routes negotiate only `gameTemplates=1`; anything else is an older or newer client. */
+export function requireMarker(request: HttpRequest): void {
   const versions = request.query.getAll(gameTemplatesMarker);
   if (versions.length !== 1 || versions[0] !== gameTemplatesVersion) throw new ApiError(426, gameTemplatesClientUpdateCode);
 }

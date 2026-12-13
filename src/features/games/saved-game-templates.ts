@@ -1,7 +1,7 @@
 import { asPlaceholderGame } from '../../contracts/game-templates';
 import type { DotsSpecialSelection } from '../../domain/dots';
 import type { RoundGameDefinition } from '../../domain/games';
-import type { SavedGameTemplate, TemplateGameSettings } from '../../domain/game-templates';
+import type { GameTemplateSummary, TemplateGameSettings } from '../../domain/game-templates';
 import { fitPresetSpecials } from '../dots';
 import type { LeftOutSpecial } from '../dots';
 import type { GameDraft } from './game-draft';
@@ -9,17 +9,17 @@ import { draftFromGame, setFormat, setNassauVariant, setSixesRotation } from './
 import type { GameTemplate, TemplateAvailability, TemplateContext, TemplateGameKind } from './game-templates';
 import { draftOfKind, templateAvailable } from './game-templates';
 
-/** A saved template that holds a whole game's settings (the picker lists these). */
-export interface SavedGameSettingsTemplate extends SavedGameTemplate {
+/** A saved or shared template that holds a whole game's settings (the picker lists these). */
+export interface SavedGameSettingsTemplate extends GameTemplateSummary {
   readonly content: { readonly kind: 'game'; readonly game: TemplateGameSettings };
 }
 
-export function isGameSettingsTemplate(template: SavedGameTemplate): template is SavedGameSettingsTemplate {
+export function isGameSettingsTemplate(template: GameTemplateSummary): template is SavedGameSettingsTemplate {
   return template.content.kind === 'game';
 }
 
 /** The template's specials, for a specials-only template; undefined for a whole-game template. */
-export function templateSpecials(template: SavedGameTemplate): readonly DotsSpecialSelection[] | undefined {
+export function templateSpecials(template: GameTemplateSummary): readonly DotsSpecialSelection[] | undefined {
   if (template.content.kind !== 'specials') return undefined;
   return template.content.specials;
 }

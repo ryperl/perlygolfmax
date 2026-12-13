@@ -112,6 +112,8 @@ describe('public Quick round authority and persistence', () => {
     expect(edited.rounds[0]?.scoringStarted).not.toBe(true);
     const scores = await f.scores.get(f.actor, f.id, f.roundId);
     expect(isRoundScores(scores)).toBe(true);
+    // A Quick round tells the Games step it may offer the templates organizers share with Quick rounds.
+    expect(scores.quickRoundGameTemplates).toBe(true);
     expect(scores.cards.some((card) => card.playerId === f.peerId)).toBe(false);
     await f.scores.write(f.actor, f.id, f.roundId, f.playerId, 1,
       { kind: 'strokes', strokes: 4 }, null, identifier(8261));

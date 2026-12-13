@@ -34,10 +34,13 @@ import { DotsRulesV3ClientUpdateRequired, requireDotsRulesV3InValue } from '../.
 import { DotsHighLowClientUpdateRequired, requireDotsHighLowInValue } from '../../../src/contracts/dots-high-low-rules.js';
 import { PullyMurphyClientUpdateRequired } from '../../../src/contracts/pully-murphy.js';
 import { supportsGameCalculations } from '../scoring/murphy-transport.js';
+import type { TableGameTemplateStore } from '../game-templates/store.js';
 
 export type PublicAction = 'events' | 'workspace' | 'scores' | 'score-hole' | 'score-game-hole' | 'event-leaderboard' | 'purse' | 'games' | 'kp';
 export interface PublicApi {
   readonly quickRounds?: TableQuickRoundStore;
+  /** Read-only here: the public API lists shared templates and never writes one. */
+  readonly gameTemplates?: TableGameTemplateStore;
   readonly publicEvents: TablePublicEventStore;
   readonly limiter: RequestLimiter;
   readonly workspace: TableWorkspaceStore;

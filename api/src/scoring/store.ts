@@ -600,6 +600,8 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
       stringRulesVersion: 2,
       ...(hasCategorySweeps(visibleGames ?? []) ? { dotsCategorySweepsVersion: 1 as const } : {}),
       ...(access.event.quickRound === true ? { quickRound: true as const } : {}),
+      // Quick rounds may read the templates organizers share with them (`public/quick-rounds/game-templates`).
+      ...(access.event.quickRound === true && !access.testerLink ? { quickRoundGameTemplates: true as const } : {}),
       kpEnabled: true,
       kpStaleReplacement: true,
       kpPublicEntryToggle: true,

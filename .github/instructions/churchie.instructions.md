@@ -89,8 +89,10 @@ How each version is played is in `docs/game-rules.md` ("How each game scores").
 - Saved game templates (`/api/organizer/game-templates`) are the account-owned
   successor: configuration only, never golfers, groups, sides, order, scores or
   balances. They follow the shared write rules; see `docs/operations.md`.
-- No public preset catalog; no scores, identities or money in preset storage;
-  no implied offline scoring.
+- No public preset catalog, except saved game templates their owner marks
+  usable in Quick rounds (decided 2026-12-13). Quick rounds read only their name
+  and settings, never the owner. No scores, identities or money in preset
+  storage; no implied offline scoring.
 - A new Other in ordinary Dots needs explicit `dotsSpecialKinds` support;
   without it, legacy kinds stay.
 

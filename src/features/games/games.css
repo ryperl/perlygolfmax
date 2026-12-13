@@ -134,3 +134,6 @@
 .game-templates-yours { display: grid; gap: .5rem; min-width: 0; }
 .game-templates-yours h4 { margin: 0; font-size: .8rem; font-weight: 600; color: var(--cp-text-muted); }
 .game-templates-yours h4:last-child { margin-top: .25rem; }
+.template-row-shared { flex-basis: 100%; color: var(--cp-text-muted); }
+.manage-templates button[aria-pressed='true'] { border-color: var(--cp-accent); }
+.save-as-template-share { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
