@@ -16,6 +16,12 @@ describe('TiltPayoutSummary', () => {
     expect(screen.queryByText(/projected/)).not.toBeInTheDocument();
   });
 
+  it('marks each prize as money won, so it reads green', () => {
+    render(<TiltPayoutSummary title="Payout" payout={{ awards: [award('Alex', 1, false, 250_00)], unallocatedMinor: 0,
+      projected: false }} />);
+    expect(screen.getByText('$250.00')).toHaveAttribute('data-money', 'due');
+  });
+
   it('says when no one is in the money and labels pending shares projected', () => {
     render(<TiltPayoutSummary title="Daily prize" payout={{ awards: [], unallocatedMinor: 50_00, projected: true }} />);
     expect(screen.getByRole('heading', { name: 'Daily prize (projected)' })).toBeVisible();

@@ -1,4 +1,4 @@
-import { formatMoney } from '../../domain/money';
+import { formatMoney, moneyDirection } from '../../domain/money';
 import type { TiltPayout } from '../../domain/tilt-payout';
 import { ordinal, placeLabel } from './tilt-labels';
 
@@ -10,7 +10,7 @@ export function TiltPayoutSummary({ title, payout }: { readonly title: string; r
       {payout.awards.map((award) => <li key={award.playerId}>
         <span className="tilt-payout-place">{placeLabel(award)}</span>
         <span>{award.displayName}</span>
-        <strong>{formatMoney(award.amountMinor, 'USD')}</strong>
+        <strong data-money={moneyDirection(award.amountMinor)}>{formatMoney(award.amountMinor, 'USD')}</strong>
         {award.tied && <span className="tilt-payout-note">Tied for {ordinal(award.place)}, place money split</span>}
       </li>)}
     </ul>}

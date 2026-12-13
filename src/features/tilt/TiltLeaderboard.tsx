@@ -1,4 +1,4 @@
-import { formatMoney } from '../../domain/money';
+import { formatMoney, moneyDirection } from '../../domain/money';
 import type { TiltPayout } from '../../domain/tilt-payout';
 import type { TiltRoundRow, TiltStandings } from '../../domain/tilt-standings';
 import { placeLabel, pointsText, standingTotalText } from './tilt-labels';
@@ -33,7 +33,8 @@ export function TiltEventLeaderboard({ standings, payout }: {
         <th scope="row">{standing.displayName}</th>
         <td>{standingTotalText(standing)}</td>
         <td>{standing.roundsPlayed}/{standing.rounds.length}</td>
-        <td>{payoutFor(payout, standing.playerId)}</td>
+        <td data-money={moneyDirection(payout.awards.find((award) => award.playerId === standing.playerId)?.amountMinor ?? null)}>
+          {payoutFor(payout, standing.playerId)}</td>
       </tr>)}
     </tbody>
   </table></div>;
