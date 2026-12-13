@@ -392,7 +392,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
                 : 'Captured and current observations match.'}</p>}
             </li>;
           })}</ul>
-          {editing && <fieldset className="setup-index-refresh" disabled={round.scoringStarted === true}>
+          {editing && <fieldset className="setup-index-refresh" disabled={round.scoringStarted === true || shortcutPending}>
             <p>Unstarted rounds use current catalog HI automatically and freeze it with the first saved score. This optional refresh also records current observations in the saved setup and audits the previous values. Course, tee and groups are preserved. Started rounds remain locked.</p>
             <label className="setup-index-confirm"><input type="checkbox" checked={refreshConfirmed.has(round.id)}
               disabled={busy || catalogPending || catalogError !== '' || versionPending.size > 0 || conflict
@@ -493,7 +493,8 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
         <section className="setup-section" hidden={step !== 'players'} aria-labelledby={stepHeadingIds.players}>
           <h3 id={stepHeadingIds.players} tabIndex={-1}>Players ({draft.playerIds.length} selected)</h3>
           {!rosterLocked && <div className="setup-roster-shortcuts">
-            {previousEventRoster && <SameAsLastEvent load={previousEventRoster} disabled={busy}
+            {previousEventRoster && <SameAsLastEvent load={(signal) => previousEventRoster(workspace.event, signal)}
+              disabled={busy}
               onLoaded={addFromPreviousEvent} onBusyChange={setCopyingRoster} onSessionExpired={expireSession} />}
             <NewGolferForm client={catalog} players={selectablePlayers(players ?? [], [], [])}
               selectedIds={draft.playerIds} disabled={busy} onBusyChange={setCreatingGolfer}

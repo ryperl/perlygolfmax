@@ -93,6 +93,39 @@ describe('new golfer in the Players step', () => {
     expect(onBusyChange.mock.calls.map(([busy]) => busy as boolean)).toEqual([false, true, false]);
   });
 
+  it('keeps the name and HI exactly as sent until an unconfirmed create is confirmed', async () => {
+    const { catalog, user } = renderForm();
+    vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(created);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.type(screen.getByLabelText('Handicap Index (optional)'), '8.4');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    expect(screen.getByLabelText('Name')).toBeDisabled();
+    expect(screen.getByLabelText('Handicap Index (optional)')).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    // Each try has its own abort signal; the golfer, request id and HI must match.
+    const [first, second] = vi.mocked(catalog.createPlayer).mock.calls;
+    expect([second?.[0], second?.[1], second?.[3]]).toEqual([first?.[0], first?.[1], first?.[3]]);
+    expect(first?.[3]).toEqual(expect.objectContaining({ value: '8.4' }));
+  });
+
+  it('lets the entries change after a refusal that proves nothing was created', async () => {
+    const { catalog, user } = renderForm();
+    vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new PrivateRequestError(400, 'invalid'))
+      .mockResolvedValueOnce(created);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't add the golfer.");
+    const name = screen.getByLabelText('Name');
+    expect(name).toBeEnabled();
+    await user.type(name, ' Two');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    const [first, second] = vi.mocked(catalog.createPlayer).mock.calls;
+    expect(second?.[0]).toBe('Fictional Newcomer Two');
+    expect(second?.[1]).not.toBe(first?.[1]);
+  });
+
   it('says to wait when throttled', async () => {
     const { catalog, user } = renderForm();
     vi.mocked(catalog.createPlayer).mockRejectedValue(new PrivateRequestError(429, 'busy'));

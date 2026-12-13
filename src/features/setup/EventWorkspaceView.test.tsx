@@ -156,6 +156,24 @@ describe('players step shortcuts', () => {
     await waitFor(() => { expect(screen.getByRole('button', { name: 'Refresh workspace' })).toBeEnabled(); });
   });
 
+  it('holds the captured-HI refresh while a shortcut is still reading', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const read = deferred<{ readonly name: string; readonly playerIds: readonly string[] }>();
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
+      previousEventRoster={() => read.promise} />);
+    await screen.findByLabelText('Round 1 name');
+    const refresh = () => screen.getByRole('button', { name: /^Refresh captured setup HI/, hidden: true });
+    const confirm = () => refresh().closest('fieldset');
+    expect(confirm()).toBeEnabled();
+    await user.click(stepButton('Players'));
+    await user.click(await screen.findByRole('button', { name: 'Same as last event' }));
+    expect(confirm()).toBeDisabled();
+    read.resolve({ name: 'Fictional Spring', playerIds: [] });
+    await waitFor(() => { expect(confirm()).toBeEnabled(); });
+  });
+
   it('keeps golfers added while a new golfer is being created', async () => {
     const { catalog, user } = await openPlayersStep();
     const create = deferred<PlayerProfile>();

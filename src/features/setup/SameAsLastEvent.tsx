@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
+import type { EventSummary } from '../../domain/events';
 
 /** The golfers of the organizer's previous event, found and read only when "Same as last event" is tapped. */
 export interface PreviousEventRoster {
@@ -8,8 +9,15 @@ export interface PreviousEventRoster {
   readonly playerIds: readonly string[];
 }
 
-/** Resolves the previous event, archived ones included, and reads its roster. Undefined when there is none. */
-export type LoadPreviousEventRoster = (signal: AbortSignal) => Promise<PreviousEventRoster | undefined>;
+/**
+ * Resolves the event before `current`, archived ones included, and reads its roster. Undefined when there is none.
+ * `current` is the saved workspace's event, so dates saved in setup count even before the directory reloads.
+ */
+export type LoadPreviousEventRoster = (current: EventSummary, signal: AbortSignal)
+  => Promise<PreviousEventRoster | undefined>;
+
+/** The shortcut's own read, with the current event already chosen. */
+type LoadRoster = (signal: AbortSignal) => Promise<PreviousEventRoster | undefined>;
 
 function isExpiredSession(failure: unknown): failure is Error {
   if (failure instanceof SessionExpiredError) return true;
@@ -21,7 +29,7 @@ function isExpiredSession(failure: unknown): failure is Error {
  * saved until Save event workspace. While it reads, the workspace blocks Save and Refresh (onBusyChange).
  */
 export function SameAsLastEvent({ load, disabled, onLoaded, onBusyChange, onSessionExpired }: {
-  readonly load: LoadPreviousEventRoster;
+  readonly load: LoadRoster;
   readonly disabled: boolean;
   /** Adds the loaded golfers to the current draft and returns what to tell the organizer. */
   readonly onLoaded: (roster: PreviousEventRoster) => string;

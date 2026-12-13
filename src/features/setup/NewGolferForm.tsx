@@ -122,11 +122,18 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
         expired.current(failure);
         return;
       }
-      const throttled = failure instanceof PrivateRequestError && failure.status === 429;
+      const rejection = definiteRejection(failure);
+      if (rejection) {
+        // Refused before anything was created, so the entries may change and the next try is a new request.
+        attempt.current = undefined;
+        setUnconfirmed(false);
+        setError(rejection);
+        return;
+      }
+      // The golfer may exist already. Until a retry confirms it, the entries stay exactly as sent, so the retry
+      // reuses the same request id and the server returns that golfer instead of creating a second one.
       setUnconfirmed(true);
-      setError(throttled
-        ? 'Too many requests. Wait a moment, then try again. Your entries are kept.'
-        : 'The golfer may not have been created. Your entries are kept; try again to confirm.');
+      setError('The golfer may not have been created. Try again to confirm; the name and HI stay as sent.');
     } finally {
       pending.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -156,7 +163,7 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
     {unconfirmed && !open && <p role="status">{name.trim()} may not have been added yet. Open it to try again.</p>}
     {open && <section className="setup-new-golfer-form" aria-labelledby={titleId} aria-busy={busy}>
       <h4 ref={heading} id={titleId} tabIndex={-1}>New golfer</h4>
-      <label>Name<input maxLength={100} autoComplete="off" disabled={busy} value={name}
+      <label>Name<input maxLength={100} autoComplete="off" disabled={busy || unconfirmed} value={name}
         onChange={(event) => { setName(event.target.value); setDifferentGolfer(false); }}
         onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void create(); } }} /></label>
       {similar.length > 0 && <div className="setup-similar" role="group" aria-label="Golfers with a similar name">
@@ -171,7 +178,8 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
           onChange={(event) => { setDifferentGolfer(event.target.checked); }} />
           {name.trim() || 'This golfer'} is a different person</label>
       </div>}
-      <label>Handicap Index (optional)<input autoComplete="off" inputMode="decimal" disabled={busy} value={indexValue}
+      <label>Handicap Index (optional)<input autoComplete="off" inputMode="decimal" disabled={busy || unconfirmed}
+        value={indexValue}
         onChange={(event) => { setIndexValue(event.target.value); }}
         onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void create(); } }} /></label>
       <p className="setup-hint">Blank stays unknown, never zero. A typed index is a manual observation.</p>
@@ -183,6 +191,14 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
       </div>
     </section>}
   </div>;
+}
+
+/** Plain words for a refusal that proves nothing was created (bad input, too large, rate limited), else undefined. */
+function definiteRejection(failure: unknown): string | undefined {
+  if (!(failure instanceof PrivateRequestError)) return undefined;
+  if (failure.status === 429) return 'Too many requests. Wait a moment, then try again. Your entries are kept.';
+  if (failure.status === 400 || failure.status === 413) return "Couldn't add the golfer. Check the name and HI.";
+  return undefined;
 }
 
 function createLabel(busy: boolean, unconfirmed: boolean): string {

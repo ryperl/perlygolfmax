@@ -3,11 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
-import { SameAsLastEvent, type LoadPreviousEventRoster } from './SameAsLastEvent';
+import { SameAsLastEvent } from './SameAsLastEvent';
 
 const spring = { name: 'Fictional Spring', playerIds: ['a', 'b'] };
 
-function renderShortcut(load: LoadPreviousEventRoster, onLoaded = vi.fn().mockReturnValue('Added 2 golfers.')) {
+function renderShortcut(load: Parameters<typeof SameAsLastEvent>[0]['load'], onLoaded = vi.fn().mockReturnValue('Added 2 golfers.')) {
   const onBusyChange = vi.fn();
   const onSessionExpired = vi.fn();
   render(<SameAsLastEvent load={load} disabled={false} onLoaded={onLoaded} onBusyChange={onBusyChange}
