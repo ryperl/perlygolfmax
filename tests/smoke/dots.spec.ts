@@ -91,6 +91,8 @@ for (const size of [3, 6] as const) {
       await editor.getByRole('combobox', { name: 'Dots mode', exact: true }).selectOption(`rotating-${String(size)}`);
       await editor.getByRole('combobox', { name: 'Choose first teams by', exact: true }).selectOption('approach');
       await editor.getByRole('checkbox', { name: 'Net High/Low', exact: true }).check();
+      // The High/Low rule sits in the collapsed Advanced section; Playwright cannot select inside a closed <details>.
+      await editor.locator('details.game-advanced > summary').click();
       await editor.getByRole('combobox', { name: 'High/Low net strokes', exact: true }).selectOption('group-low-v1');
       await editor.getByText('Choose special dots (0)', { exact: true }).click();
       await editor.getByRole('checkbox', { name: 'Manual Sweep', exact: true }).check();
@@ -669,6 +671,7 @@ test('3s explicitly selects SO for net High/Low while keeping touch setup and gr
     await enabled.press('Space');
     await expect(enabled).toBeChecked();
     await expect(enabled).toBeFocused();
+    await editor.locator('details.game-advanced > summary').click();
     const handicap = editor.getByRole('combobox', { name: 'High/Low net strokes', exact: true });
     await expect(handicap).toHaveValue('full-course-v1');
     await handicap.selectOption('group-low-v1');

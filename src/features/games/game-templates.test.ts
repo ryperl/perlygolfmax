@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { churchieFixture } from '../../domain/churchie.test-support';
+import { dotsSpecialCatalog } from '../../domain/dots';
 import type { RoundGameKind } from '../../domain/games';
 import { buildGame, newGameDraft, setFormat, setGameKind, setNassauVariant } from './game-draft';
 import type { GameTemplate, TemplateAvailability, TemplateContext } from './game-templates';
@@ -13,16 +14,19 @@ function template(id: string): GameTemplate {
 
 function context(explicitHandicapRules = true): TemplateContext {
   const f = churchieFixture();
-  return { rosterCount: f.cards.length, groups: f.snapshot.groups, preferredGroupNumber: undefined, explicitHandicapRules };
+  return { rosterCount: f.cards.length, groups: f.snapshot.groups, preferredGroupNumber: undefined, explicitHandicapRules,
+    dotsIndividualPlayerCounts: [1, 2, 3, 4], dotsSpecialKinds: everySpecial, dotsManualSweepSupported: true };
 }
 
+const everySpecial = dotsSpecialCatalog.map((special) => special.kind);
+
 const everyKind: readonly RoundGameKind[] = ['stableford', 'ball-drop', 'skins', 'stroke-play', 'nassau', 'match-play',
-  'wolf', 'sixes', 'nines'];
+  'wolf', 'sixes', 'nines', 'dots'];
 
 /** A round where the API advertises every template's game and setup is still open. */
 function openRound(): TemplateAvailability {
   return { internalOnly: false, setupLocked: false, supportedGameKinds: everyKind, wolfV2Supported: true,
-    wolfOrderSupported: true, ballDropThreeNetSupported: true };
+    wolfOrderSupported: true, ballDropThreeNetSupported: true, dotsV3Supported: true, churchieCreatable: true };
 }
 
 function availableIds(availability: TemplateAvailability): readonly string[] {
@@ -30,10 +34,8 @@ function availableIds(availability: TemplateAvailability): readonly string[] {
 }
 
 describe('built-in game templates', () => {
-  it('leaves Dots and Churchie for a later slice', () => {
-    const kinds = new Set(gameTemplates.map((entry) => entry.kind));
-    expect(kinds).toEqual(new Set(['stableford', 'nassau', 'skins', 'ball-drop', 'stroke-play', 'match-play', 'wolf',
-      'sixes', 'nines']));
+  it('lists Dots, Churchie and Wolf first, in that order', () => {
+    expect(gameTemplates.slice(0, 3).map((entry) => entry.id)).toEqual(['dots', 'churchie', 'wolf']);
   });
 
   it('fills a net Stableford with full Course Handicap and the standard points table', () => {
@@ -93,13 +95,11 @@ describe('built-in game templates', () => {
     expect(availableIds({ ...openRound(), internalOnly: true })).toEqual([]);
   });
 
-  it('lists Wolf first, ahead of the other templates', () => {
-    expect(gameTemplates[0]?.id).toBe('wolf');
-  });
-
-  it('closes Match Play, Wolf, Sixes and Nines once scoring locks setup, as the Game type list does', () => {
+  it('closes Match Play, Wolf, Sixes, Nines, Dots and Churchie once scoring locks setup, as the Game type list does', () => {
     const locked = availableIds({ ...openRound(), setupLocked: true });
-    for (const id of ['match-play-5-net', 'wolf', 'sixes', 'threes', 'nines']) expect(locked).not.toContain(id);
+    for (const id of ['match-play-5-net', 'wolf', 'sixes', 'threes', 'nines', 'dots', 'dots-threes', 'churchie']) {
+      expect(locked).not.toContain(id);
+    }
     for (const id of ['ball-drop', 'ball-drop-three-net', 'net-stroke-play', 'gross-stroke-play']) {
       expect(locked).toContain(id);
     }
@@ -107,7 +107,8 @@ describe('built-in game templates', () => {
 
   it('follows advertised kinds and versions for the new templates', () => {
     const older = availableIds({ ...openRound(), supportedGameKinds: ['stableford', 'ball-drop', 'skins'],
-      wolfV2Supported: false, wolfOrderSupported: false, ballDropThreeNetSupported: false });
+      wolfV2Supported: false, wolfOrderSupported: false, ballDropThreeNetSupported: false, dotsV3Supported: false,
+      churchieCreatable: false });
     expect(older).toEqual(['net-stableford', 'gross-stableford', 'net-skins', 'gross-skins', 'ball-drop']);
     // Wolf is advertised, but only legacy version 1: a new game would need version 2.
     expect(availableIds({ ...openRound(), wolfV2Supported: false })).not.toContain('wolf');
@@ -187,5 +188,73 @@ describe('templates for Wolf, Sixes and Nines', () => {
     const draft = applyGameTemplate(newGameDraft(true), template('nines'), { ...context(), groups });
     expect(draft).toMatchObject({ kind: 'nines', basis: 'gross', groupNumber: 2, name: 'Nines' });
     expect(draft.ninesPlayers).toEqual(ids.slice(0, 3));
+  });
+});
+
+/** Dots specials as kinds, to compare what a template selected. */
+function kindsOf(draft: ReturnType<typeof applyGameTemplate>): readonly string[] {
+  return (draft.dotsSpecials ?? []).map((special) => special.kind);
+}
+
+describe('templates for Dots and Churchie', () => {
+  it('fills individual Dots with the Dots common specials individual play can use', () => {
+    const draft = applyGameTemplate(newGameDraft(true), template('dots'), context());
+    expect(draft).toMatchObject({ kind: 'dots', dotsMode: 'individual', dotsVersion: 1, groupNumber: 1,
+      dotsSweepRule: 'manual-v1' });
+    // Assassin needs partners, so the common preset leaves it out of individual play.
+    expect(kindsOf(draft)).not.toContain('assassin');
+    expect(kindsOf(draft)).toHaveLength(dotsSpecialCatalog.length - 1);
+    expect(buildGame(draft, draft.dotsPlayers ?? [])).toMatchObject({ kind: 'dots', mode: 'individual',
+      sweepRule: 'manual-v1' });
+  });
+
+  it('leaves out specials and manual Sweep the API does not advertise', () => {
+    const older = { ...context(), dotsSpecialKinds: everySpecial.filter((kind) => kind !== 'other'),
+      dotsManualSweepSupported: false };
+    const draft = applyGameTemplate(newGameDraft(true), template('dots'), older);
+    expect(kindsOf(draft)).not.toContain('other');
+    expect(kindsOf(draft)).not.toContain('sweep');
+    expect(draft.dotsSweepRule).toBeUndefined();
+  });
+
+  it('fills 3s on updated rules with net High/Low, and leaves Sweep to High/Low', () => {
+    const draft = applyGameTemplate(newGameDraft(true), template('dots-threes'), context());
+    expect(draft).toMatchObject({ kind: 'dots', dotsMode: 'rotating', dotsRotationHoles: 3, dotsVersion: 3,
+      dotsOrderMode: 'tee-flip', dotsHighLow: true, dotsHighLowHandicapRule: 'full-course-v1', groupNumber: 1 });
+    expect(draft.dotsPlayerIds).toHaveLength(4);
+    expect(kindsOf(draft)).toContain('assassin');
+    expect(kindsOf(draft)).not.toContain('sweep');
+    expect(buildGame(draft, draft.dotsPlayerIds ?? [])).toMatchObject({ mode: 'rotating', version: 3,
+      highLow: { version: 2, handicapRule: 'full-course-v1' } });
+  });
+
+  it('turns High/Low off when the individual Dots template replaces a 3s draft', () => {
+    const threes = applyGameTemplate(newGameDraft(true), template('dots-threes'), context());
+    const draft = applyGameTemplate(threes, template('dots'), context());
+    expect(draft).toMatchObject({ dotsMode: 'individual', dotsVersion: 1, dotsHighLow: false });
+    expect(kindsOf(draft)).not.toContain('assassin');
+  });
+
+  it('fills a version 3 Churchie with approach order and the familiar specials', () => {
+    const draft = applyGameTemplate(newGameDraft(true), template('churchie'), context());
+    expect(draft).toMatchObject({ kind: 'churchy', churchieVersion: 3, churchieOrderMode: 'approach', basis: 'net',
+      handicapRule: 'full-course-v1', churchieGroup: 1, name: 'Churchie' });
+    expect(draft.churchieSpecialSelections?.find((special) => special.kind === 'birdie')?.units).toBe(2);
+  });
+
+  it('restores approach order and the familiar specials when Churchie is picked again', () => {
+    const first = applyGameTemplate(newGameDraft(true), template('churchie'), context());
+    const changed = { ...first, churchieOrderMode: 'tee' as const,
+      churchieSpecialSelections: [{ kind: 'kp' as const, units: 3 }] };
+    const draft = applyGameTemplate(changed, template('churchie'), context());
+    expect(draft).toMatchObject({ churchieVersion: 3, churchieOrderMode: 'approach', churchieGroup: 1 });
+    expect(draft.churchieSpecialSelections).toEqual(first.churchieSpecialSelections);
+  });
+
+  it('offers 3s only with version 3 Dots support, and Churchie only when it can be created', () => {
+    expect(availableIds({ ...openRound(), dotsV3Supported: false })).not.toContain('dots-threes');
+    expect(availableIds({ ...openRound(), dotsV3Supported: false })).toContain('dots');
+    expect(availableIds({ ...openRound(), churchieCreatable: false })).not.toContain('churchie');
+    expect(availableIds({ ...openRound(), supportedGameKinds: ['stableford'] })).not.toContain('dots');
   });
 });

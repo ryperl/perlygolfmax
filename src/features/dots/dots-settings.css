@@ -1,4 +1,4 @@
-.dots-settings { container-type: inline-size; display: grid; gap: .65rem; min-width: 0; }
+.dots-settings { display: grid; gap: .65rem; min-width: 0; }
 .dots-setup-fields { display: grid; gap: .65rem; min-width: 0; }
 .dots-settings .dots-stake-field { display: flex; align-items: center; gap: .4rem; }
 .dots-settings .dots-stake-field input { width: 9rem; max-width: 100%; }
@@ -35,6 +35,8 @@
 .dot-preset-custom > small { display: block; margin-bottom: .5rem; color: var(--cp-text-muted); }
 .dot-preset-save label { flex-basis: 100%; }
 .dot-preset-save input { flex: 1 1 9rem; width: auto; }
-@container (min-width: 44rem) {
-  .dots-setup-fields, .dots-specials-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Two columns once the form is about 44rem wide, at most two. Not a container query: inline-size containment on
+   the Dots section left it at zero height when the Advanced section mounted beside it (Chromium and WebKit). */
+.dots-setup-fields, .dots-specials-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(21rem, calc((100% - .75rem) / 2))), 1fr));
 }

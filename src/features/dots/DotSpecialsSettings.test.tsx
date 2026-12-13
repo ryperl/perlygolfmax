@@ -115,19 +115,44 @@ describe('shared specials setup and presets', () => {
     expect(screen.getByLabelText('Birdie units')).toHaveValue(2);
   });
 
-  it('refuses incompatible presets without dropping awards, and defaults old APIs to no Other', () => {
+  it('applies the rest of a preset and names the specials the game cannot use', () => {
     const onChange = vi.fn();
-    const view = render(<Editor mode="individual" onChange={onChange} />);
+    render(<Editor mode="individual" onChange={onChange} />);
     expect(screen.getByLabelText('Other')).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:churcie-default' } });
-    expect(screen.getByRole('button', { name: 'Apply preset' })).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('Sweep (not available in this mode)');
-    expect(screen.getByRole('status')).toHaveTextContent('Other (not supported by this API)');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Apply preset' }));
-    expect(onChange).not.toHaveBeenCalled();
-    view.rerender(<Editor mode="linked" supportedKinds={allKinds} onChange={onChange} />);
-    expect(screen.getByRole('button', { name: 'Apply preset' })).toBeEnabled();
-    expect(onChange).not.toHaveBeenCalled();
+    const applied = defaultChurchieSpecialSelections.filter((special) => special.kind !== 'sweep' && special.kind !== 'other');
+    expect(onChange).toHaveBeenCalledWith(applied);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Left out: Sweep (not available in this mode), Other (not supported by this API).');
+    expect(screen.getByLabelText('KP')).toBeChecked();
+    // Choosing another preset clears the note until it is applied.
+    fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:dots-common' } });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('leaves manual Sweep out of a preset when High/Low already adds Sweep', () => {
+    const onChange = vi.fn();
+    render(<Editor mode="rotating" supportedKinds={allKinds} manualSweep highLowSweep onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:churcie-default' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply preset' }));
+    expect(onChange.mock.lastCall?.[0]).toEqual(
+      defaultChurchieSpecialSelections.filter((special) => special.kind !== 'sweep'));
+    expect(screen.getByRole('status')).toHaveTextContent('Left out: Sweep (High/Low already adds Sweep).');
+    // The special itself stays available to switch on by hand.
+    expect(screen.getByLabelText('Manual Sweep')).toBeEnabled();
+  });
+
+  it('leaves Sweep out of Dots common when High/Low already adds it, keeping custom units', () => {
+    const onChange = vi.fn<DotSpecialsSettingsProps['onChange']>();
+    render(<Editor mode="rotating" supportedKinds={allKinds} manualSweep highLowSweep onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:dots-common' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply preset' }));
+    const applied = onChange.mock.lastCall?.[0] ?? [];
+    expect(applied.some((special) => special.kind === 'sweep')).toBe(false);
+    expect(applied.find((special) => special.kind === 'sandy')?.units).toBe(7);
+    expect(screen.getByRole('status')).toHaveTextContent('Left out: Sweep (High/Low already adds Sweep).');
   });
 
   it('saves device-only snapshots and reuses them after remount without applying during reads', () => {

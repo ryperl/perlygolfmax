@@ -3,19 +3,15 @@ import { addBand, newGameDraft, setFormat, setGameKind, setPreset } from './game
 import { advancedOptionsInUse, hasAdvancedSettings, usesAdvancedSection } from './game-advanced';
 
 describe('Advanced game settings', () => {
-  it('applies to every templated game type, but not Dots or Churchie', () => {
+  it('applies to every game type', () => {
     expect(hasAdvancedSettings(newGameDraft())).toBe(true);
     expect(hasAdvancedSettings(setGameKind(newGameDraft(), 'nassau', 4))).toBe(true);
-    for (const kind of ['ball-drop', 'stroke-play', 'match-play', 'wolf', 'sixes', 'nines'] as const) {
+    for (const kind of ['ball-drop', 'stroke-play', 'match-play', 'wolf', 'sixes', 'nines', 'churchy'] as const) {
       const so = { ...setGameKind(newGameDraft(true), kind, 4), handicapRule: 'group-low-v1' as const, basis: 'net' as const };
       expect(usesAdvancedSection(so)).toBe(true);
       expect(advancedOptionsInUse(so)).toEqual(['SO handicap']);
     }
-    for (const kind of ['dots', 'churchy'] as const) {
-      const so = { ...setGameKind(newGameDraft(true), kind, 4), handicapRule: 'group-low-v1' as const, basis: 'net' as const };
-      expect(usesAdvancedSection(so)).toBe(false);
-      expect(advancedOptionsInUse(so)).toEqual([]);
-    }
+    expect(usesAdvancedSection(setGameKind(newGameDraft(true), 'dots', 4))).toBe(true);
   });
 
   it('draws no empty section for a gross game whose only Advanced option is the net rule', () => {
@@ -74,5 +70,46 @@ describe('Advanced game settings', () => {
     void carryOrder;
     expect(advancedOptionsInUse(skins)).toEqual([]);
     expect(advancedOptionsInUse({ ...skins, carryovers: true })).toEqual(['Printed carry order']);
+  });
+});
+
+describe('Advanced settings for Dots and Churchie', () => {
+  /** A new 3s draft on updated rules, playing net High/Low. */
+  function threes() {
+    return { ...setGameKind(newGameDraft(true), 'dots', 4), dotsMode: 'rotating' as const, dotsRotationHoles: 3 as const,
+      dotsVersion: 3 as const, dotsHighLow: true };
+  }
+
+  it('draws no section for individual Dots, which has no game net rule', () => {
+    const dots = { ...setGameKind(newGameDraft(true), 'dots', 4), basis: 'net' as const, handicapRule: 'group-low-v1' as const };
+    expect(hasAdvancedSettings(dots)).toBe(false);
+    expect(advancedOptionsInUse(dots)).toEqual([]);
+  });
+
+  it('holds the High/Low rule for net 3s and names SO only when chosen', () => {
+    expect(hasAdvancedSettings(threes())).toBe(true);
+    expect(advancedOptionsInUse(threes())).toEqual([]);
+    expect(advancedOptionsInUse({ ...threes(), dotsHighLowHandicapRule: 'group-low-v1' })).toEqual(['SO High/Low']);
+    expect(hasAdvancedSettings({ ...threes(), dotsHighLow: false })).toBe(false);
+  });
+
+  it('names saved version 2 team rules and a saved legacy Sweep, which are never converted', () => {
+    const version2 = { ...threes(), dotsHighLow: false, dotsVersion: 2 as const };
+    expect(advancedOptionsInUse(version2, { dotsV3Supported: true })).toEqual(['Version 2 team rules']);
+    // Without version 3 support, version 2 is the current rules for a new game, so nothing is named.
+    expect(advancedOptionsInUse(version2)).toEqual([]);
+    expect(hasAdvancedSettings(version2)).toBe(false);
+    const legacySweep = { ...setGameKind(newGameDraft(true), 'dots', 4), dotsLegacySweep: true };
+    expect(hasAdvancedSettings(legacySweep)).toBe(true);
+    expect(advancedOptionsInUse(legacySweep)).toEqual(['Saved legacy Sweep']);
+    expect(advancedOptionsInUse({ ...legacySweep, dotsSweepRule: 'manual-v1' as const })).toEqual([]);
+  });
+
+  it('always has a section for Churchie and names a legacy version', () => {
+    const churchie = setGameKind(newGameDraft(true), 'churchy', 4);
+    expect(hasAdvancedSettings(churchie)).toBe(true);
+    expect(advancedOptionsInUse(churchie)).toEqual([]);
+    expect(advancedOptionsInUse({ ...churchie, churchieVersion: 2 })).toEqual(['Churchie version 2 rules']);
+    expect(advancedOptionsInUse({ ...churchie, churchieVersion: 1 })).toEqual(['Churchie version 1 rules']);
   });
 });
