@@ -179,7 +179,7 @@ function RoundCorrectionsController({ client, eventId, roundId, roundName, onClo
           I reviewed the captured inputs and understand games, skins and purse awards will recalculate; stale decisions may need review.
         </label>
         {!valid && <p role="alert">Enter a valid Handicap Index or explicitly select NH.</p>}
-        <button type="submit" disabled={!dirty || !reviewed || !reason.trim() || !valid}>Save audited correction</button>
+        <button type="submit" className="button-primary" disabled={!dirty || !reviewed || !reason.trim() || !valid}>Save audited correction</button>
       </fieldset>
       {model.warnings.length > 0 && <aside aria-label="Correction review warnings"><h3>Organizer review</h3>
         <ul>{model.warnings.map((warning) => <li key={`${warning.code}:${warning.message}`}>{warning.message}</li>)}</ul></aside>}

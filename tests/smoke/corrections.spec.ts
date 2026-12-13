@@ -1,5 +1,7 @@
 import { createServer } from 'vite';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
+import { contrastRatio } from './contrast';
 
 test('explicit organizer correction is keyboard-safe, reviewed and compact at 320px / 125% text', async ({ page }, testInfo) => {
   const server = await createServer({ configFile: false, cacheDir: testInfo.outputPath('vite-cache'),
@@ -26,6 +28,7 @@ test('explicit organizer correction is keyboard-safe, reviewed and compact at 32
     await expect(dialog.getByRole('button', { name: 'Save audited correction', exact: true })).toBeDisabled();
     await dialog.getByLabel('Correction reason', { exact: true }).fill('Repair a fictional captured index');
     await dialog.getByRole('checkbox', { name: /I reviewed/ }).check();
+    await expectCorrectionDialogEdges(page, dialog);
     await dialog.getByRole('button', { name: 'Save audited correction', exact: true }).click();
     await expect(dialog.getByText(/Correction saved\./)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -34,3 +37,36 @@ test('explicit organizer correction is keyboard-safe, reviewed and compact at 32
     await expect(page.getByRole('heading', { name: 'Returned to fictional scores', exact: true })).toBeVisible();
   } finally { await server.close(); }
 });
+
+/**
+ * In both themes the dialog, its reason box and its plain buttons keep a 3:1 edge against the dialog, the reason box
+ * uses the app font, and the long review label never squeezes its checkbox.
+ */
+async function expectCorrectionDialogEdges(page: Page, dialog: Locator) {
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    const look = await dialog.evaluate((element) => {
+      const reason = element.querySelector('textarea');
+      // Every checkbox, including the long-label review one, not just the first (No Handicap Index).
+      const checks = [...element.querySelectorAll('.correction-check input')];
+      const plain = [...element.querySelectorAll('button')].find((button) => button.textContent.includes('reload'));
+      if (!reason || checks.length < 2 || !plain) throw new Error('Missing correction dialog controls');
+      const surface = getComputedStyle(element);
+      return {
+        background: surface.backgroundColor,
+        dialogEdge: surface.borderTopColor,
+        reasonEdge: getComputedStyle(reason).borderTopColor,
+        buttonEdge: getComputedStyle(plain).borderTopColor,
+        reasonFont: getComputedStyle(reason).fontFamily,
+        dialogFont: surface.fontFamily,
+        checkWidths: checks.map((check) => check.getBoundingClientRect().width),
+      };
+    });
+    expect(contrastRatio(look.dialogEdge, look.background), `${theme} dialog edge`).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(look.reasonEdge, look.background), `${theme} reason edge`).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(look.buttonEdge, look.background), `${theme} button edge`).toBeGreaterThanOrEqual(3);
+    expect(look.reasonFont).toBe(look.dialogFont);
+    for (const width of look.checkWidths) expect(width, `${theme} checkbox width`).toBeGreaterThanOrEqual(12);
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+}

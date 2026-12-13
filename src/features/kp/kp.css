@@ -2,8 +2,9 @@
 .kp-entry button, .kp-panel button, .kp-dialog button, .kp-dialog input, .kp-panel select { min-height: 44px; }
 .kp-panel select { height: max(48px, 2.75rem); contain: layout; }
 .kp-entry button { max-width: 100%; white-space: normal; text-align: start; }
-.kp-dialog { width: min(28rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1rem; color: var(--cp-text); background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); }
-.kp-dialog::backdrop { background: color-mix(in srgb, var(--cp-text) 50%, transparent); }
+.kp-dialog { width: min(28rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1rem; color: var(--cp-text); background: var(--cp-surface); border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-card);
+  box-shadow: var(--cp-card-shadow); }
+.kp-dialog::backdrop { background: var(--cp-overlay); }
 .kp-dialog h3:focus { outline: none; }
 .kp-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .kp-fields label { min-width: 0; }
