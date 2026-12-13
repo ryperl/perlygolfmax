@@ -78,6 +78,39 @@ for (const view of ['overview', 'rounds', 'group'] as const) {
       await expect(page.locator('dt').filter({ hasText: /^Event End$/ }).locator('..').locator('time')).toHaveAttribute('datetime', '2024-03-04');
       await expect(page.locator('dt').filter({ hasText: /^Event End$/ }).locator('..').locator('time')).toHaveText('03/04/2024');
     }
+    if (view === 'overview') {
+      // Dates stay on one line inside their tiles at every phone width and text size; tiles stack instead.
+      for (const size of ['100%', '125%']) {
+        await page.evaluate((value) => { document.documentElement.style.fontSize = value; }, size);
+        for (let width = 320; width <= 440; width += 10) {
+          await page.setViewportSize({ width, height: 740 });
+          const values = await page.locator('.event-trip-stats dd').evaluateAll((elements) => elements.map((element) => ({
+            fits: element.scrollWidth <= element.clientWidth,
+            oneLine: element.getBoundingClientRect().height < parseFloat(getComputedStyle(element).fontSize) * 1.6,
+          })));
+          for (const value of values) expect(value, `${size} at ${String(width)}px`).toEqual({ fits: true, oneLine: true });
+        }
+      }
+      await page.setViewportSize({ width: 320, height: 740 });
+    }
+    // Event links are pill buttons with a 3:1 edge in both themes.
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+      for (const link of await page.locator('.event-trip-links a').all()) {
+        const box = await link.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box ? box.x + box.width : 0).toBeLessThanOrEqual(320);
+        const edge = await link.evaluate((element) => {
+          const panel = element.closest('.panel');
+          return {
+            border: getComputedStyle(element).borderTopColor,
+            background: panel ? getComputedStyle(panel).backgroundColor : '',
+          };
+        });
+        expect(contrastRatio(edge.border, edge.background), theme).toBeGreaterThanOrEqual(3);
+      }
+    }
+    await page.evaluate(() => { delete document.documentElement.dataset.theme; });
     if (view !== 'overview') {
       await expect(page.getByRole('heading', { name: 'Groups', exact: true })).toHaveCount(2);
       await expect(page.getByRole('heading', { name: 'Fictional team 1', exact: true })).toBeVisible();

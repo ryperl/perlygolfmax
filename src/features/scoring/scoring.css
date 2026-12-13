@@ -109,8 +109,19 @@
   background: var(--cp-band-solid); color: var(--cp-band-fg); border-color: var(--cp-accent); border-width: 2px;
 }
 .specials-tab-name { max-width: 100%; font-size: .85rem; font-weight: 800; overflow-wrap: anywhere; }
-.specials-tab-score, .specials-tab-held { font-size: .7rem; opacity: .85; }
-.specials-tab-held[data-held] { font-weight: 800; opacity: 1; }
+.specials-tab-score { font-size: .7rem; opacity: .85; }
+/*
+ * Specials held, as a number in a circle of one fixed size, so counts never shift the tab. Zero is a hollow ring in
+ * the tab's own text color; a held count fills lime with a dark rim, which keeps 3:1 against a white tab.
+ */
+.specials-tab-count {
+  display: inline-grid; place-items: center; flex: none; box-sizing: border-box; width: 1.5rem; height: 1.5rem;
+  margin-top: .1rem; border: 2px solid currentColor; border-radius: 50%;
+  font-size: .75rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+}
+.specials-tab-count[data-held] {
+  border-color: var(--cp-lime-fg); background: var(--cp-lime); color: var(--cp-lime-fg); font-weight: 800;
+}
 .specials-tab-panel { min-width: 0; }
 /* One full-width column: a game with narrow specials (Churchie) must not shrink to its content beside empty space. */
 .specials-tab-panel .entry-player-actions { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
