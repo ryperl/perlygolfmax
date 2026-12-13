@@ -101,9 +101,26 @@ describe('two-step group hole entry', () => {
       : { ...row, draft: { text: '6', baseEtag: null, status: 'conflict' as const } });
     rerender(<GroupHoleEntry {...input} rows={conflicted} />);
     expect(screen.getByRole('button', { name: 'Use saved value for Fictional Player 1' })).toBeVisible();
+    // Next would only bounce back to the scores until the conflict is reviewed.
+    expect(screen.getByRole('button', { name: 'Next: specials' })).toBeDisabled();
     rerender(<GroupHoleEntry {...input} />);
     expect(screen.getByRole('heading', { name: 'Hole 1' })).toBeVisible();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+  });
+
+  it('brings the specials heading to the top of the screen after a long scores step', async () => {
+    const scrolled: Element[] = [];
+    const scrollIntoView = vi.fn(function record(this: Element) { scrolled.push(this); });
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
+    try {
+      render(<GroupHoleEntry {...twoStep()} />);
+      await setupUser().click(screen.getByRole('button', { name: 'Next: specials' }));
+      const stepHeading = screen.getByRole('heading', { name: 'Hole 1 · specials' });
+      expect(scrolled).toContain(stepHeading);
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'start', behavior: 'instant' });
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    }
   });
 
   it('opens a step with group choices only, such as KP, when no golfer has personal specials', async () => {

@@ -123,6 +123,8 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
     focusStepHeading.current = false;
     const target = specialsShown ? stepHeading.current : heading.current;
     target?.focus({ preventScroll: true });
+    // The Next and Back actions sit below a tall step, so bring the new step's heading to the top of the screen.
+    if (typeof target?.scrollIntoView === 'function') target.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [specialsShown]);
   const composing = useRef(false);
   const context = JSON.stringify([groupNumber, hole.number, rows.slice(0, 4).map((row) => row.playerId)]);
@@ -346,7 +348,7 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
           for (const row of parCandidates) onEdit(row.playerId, String((row.hole ?? hole).par));
         }}>Par for blanks</button>}
         {opensSpecials && <button ref={primaryAction} type="button" className="primary-score-action next-step-action"
-          disabled={busy} onClick={openSpecials}>Next: {stepTitle}</button>}
+          disabled={busy || groupConflict} onClick={openSpecials}>Next: {stepTitle}</button>}
         <button ref={opensSpecials ? null : primaryAction} className={saveActionClass(opensSpecials)}
           disabled={disabled}>{last ? 'Save Hole' : 'Save & Next Hole'}</button>
         </div>
