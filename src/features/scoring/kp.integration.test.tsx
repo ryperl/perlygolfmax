@@ -5,6 +5,7 @@ import { OwnerScoresView } from './OwnerScoresView';
 import { fictionalKpRound } from '../kp/kp.test-support';
 import { backToScores, deferred, memoryScores, openSpecialsStep } from './scoring.test-support';
 import { EventChangedError } from '../../client/events';
+import { refreshButton } from '../../test/refresh-button';
 import { fictionalChange, scoreResult } from '../../client/scoring.test-support';
 
 beforeAll(() => {
@@ -63,7 +64,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     store.replace(scoreResult({ ...fictionalChange, playerId: first.playerId, after: { kind: 'strokes', strokes: 6 } }, round).round);
     await user.click(screen.getByRole('button', { name: 'Save KP entries' }));
     expect(await screen.findByText(/hole changed. Saved KP/)).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    await user.click(refreshButton());
     await user.click(screen.getByRole('button', { name: `Review KP for ${first.displayName}` }));
     await user.click(screen.getByRole('button', { name: 'Save KP entries' }));
     const results = within(screen.getByRole('article', { name: 'KP hole 1 results' }));

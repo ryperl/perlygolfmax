@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dotsFixture } from '../dots/dots.test-support';
 import { EventChangedError } from '../../client/events';
 import { OwnerScoresView } from './OwnerScoresView';
+import { refreshButton } from '../../test/refresh-button';
 import { backToScores, memoryScores, openGolferSpecials } from './scoring.test-support';
 
 beforeAll(() => {
@@ -194,7 +195,7 @@ describe('separate Dots in the scoring workflow', () => {
         ? { ...card, etag: 'fictional-refreshed-card', holes: card.holes.map((hole) => hole.number === 1
           ? { ...hole, score: { kind: 'strokes', strokes: 3 } } : hole) } : card) });
     });
-    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    await user.click(refreshButton());
     const row = within(screen.getByRole('article', { name: `${first.displayName} scorecard` }));
     await user.click(row.getByRole('button', { name: /Review my value/ }));
     expect(row.getByRole('textbox')).toHaveValue('3');
@@ -232,7 +233,7 @@ describe('separate Dots in the scoring workflow', () => {
           ? { ...card, etag: 'fictional-refreshed-card', holes: card.holes.map((hole) => hole.number === 1
             ? { ...hole, score: { kind: 'strokes', strokes: 3 } } : hole) } : card) });
     });
-    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    await user.click(refreshButton());
     const row = within(screen.getByRole('article', { name: `${first.displayName} scorecard` }));
     await user.click(row.getByRole('button', { name: /Review my value/ }));
     expect(row.getByRole('textbox')).toHaveValue('3');

@@ -6,6 +6,7 @@ import { PrivateRequestError } from '../../client/private-request';
 import { fictionalChange, fictionalRoundScores, scoreResult } from '../../client/scoring.test-support';
 import { leaderboardGames, leaderboardRound } from '../../client/leaderboard.test-support';
 import { OwnerScoresView } from './OwnerScoresView';
+import { refreshButton } from '../../test/refresh-button';
 import { memoryScores } from './scoring.test-support';
 
 function mount(round = leaderboardRound) {
@@ -55,7 +56,7 @@ describe('leaderboard in the owner round workflow', () => {
     if (!gross) throw new Error('Missing fictional gross game.');
     await user.selectOptions(within(board).getByRole('combobox'), gross.id);
     store.replace(scoreResult({ ...fictionalChange, after: { kind: 'strokes', strokes: 1 } }, leaderboardRound).round);
-    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    await user.click(refreshButton());
     await waitFor(() => {
       const rows = within(within(board).getByRole('list', { name: 'Standings' })).getAllByRole('listitem');
       expect(rows[1]).toHaveTextContent('Fictional golfer 1');
@@ -71,7 +72,7 @@ describe('leaderboard in the owner round workflow', () => {
     await openLeaderboard(user);
     vi.mocked(store.client.load).mockRejectedValueOnce(failure === 'expired'
       ? new SessionExpiredError('Sign in again.') : new PrivateRequestError(403, 'Round access denied.'));
-    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    await user.click(refreshButton());
     await screen.findByRole('alert');
     expect(screen.queryByRole('region', { name: 'Round leaderboard' })).not.toBeInTheDocument();
     expect(screen.queryByText('Fictional golfer 2')).not.toBeInTheDocument();

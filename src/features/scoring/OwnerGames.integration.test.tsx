@@ -10,6 +10,7 @@ import { deferred, memoryScores } from './scoring.test-support';
 import { strokeGameFixture, strokeGamesRound } from '../../domain/stroke-games.test-support';
 import { calculateGameResults } from '../../domain/stableford';
 import { publishedCourseHandicaps } from '../../domain/playing-handicaps';
+import { refreshButton } from '../../test/refresh-button';
 import type { RoundGameDefinition } from '../../domain/games';
 
 function mount(store = memoryScores(scoreResult().round)) {
@@ -201,7 +202,7 @@ describe('games integrated with owner stroke entry', () => {
     expect(await panel.findByText('Fictional response timed out.')).toBeVisible();
     await user.click(panel.getByRole('button', { name: 'Cancel editing' }));
     expect(panel.getByText('Closing editing does not undo an earlier save. Refresh to see the saved settings.')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    await user.click(refreshButton());
     expect(await panel.findByRole('heading', { name: 'Stableford' })).toBeVisible();
     expect(store.client.saveGames).toHaveBeenCalledOnce();
     expect(store.read().games?.configuration.games).toHaveLength(1);

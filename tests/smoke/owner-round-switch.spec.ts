@@ -66,8 +66,9 @@ test('owner switches dated rounds in Games without leaving unsaved edits or over
         if (view === 'games') await page.getByRole('button', { name: 'Games', exact: true }).click();
         const toolbar = page.locator('.score-toolbar');
         const actions = toolbar.getByRole('button');
-        const expectedActions = [...primaryActions, ...(view === 'entry' ? [] : ['Refresh saved round'])];
-        await expect(actions).toHaveCount(view === 'entry' ? 5 : 6);
+        // Every view shows the same six actions, Refresh included, so nothing shifts between them.
+        const expectedActions = [...primaryActions, 'Refresh saved round'];
+        await expect(actions).toHaveCount(6);
         for (const [index, name] of expectedActions.entries()) {
           await expect(actions.nth(index)).toHaveAccessibleName(name);
           await expect(actions.nth(index)).toBeVisible();

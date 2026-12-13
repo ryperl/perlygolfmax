@@ -338,7 +338,7 @@ for (const theme of ['light', 'dark']) {
       const wolfResults = page.getByRole('region', { name: 'Wolf results', exact: true });
       await expect(wolfResults.getByRole('cell', { name: '3', exact: true })).toHaveCount(0);
       await expect(page.getByRole('region', { name: 'Nassau matchboard', exact: true })).toContainText('0 resolved / 9 remaining');
-      await page.getByRole('button', { name: 'Refresh saved round', exact: true }).click();
+      await page.getByRole('button', { name: 'Refresh saved round', exact: true }).first().click();
       await openWolf();
       await expect(wolfResults.getByRole('columnheader', { name: 'Earned dots', exact: true })).toBeVisible();
       await expect(wolfResults.getByRole('columnheader', { name: 'Lost', exact: true })).toHaveCount(0);
@@ -360,7 +360,7 @@ for (const theme of ['light', 'dark']) {
       await expect(wolfResults.getByRole('cell', { name: '3', exact: true })).toHaveCount(0);
       fixture.resolveSavedHole();
       await expect(wolfResults.getByRole('cell', { name: '3', exact: true })).toHaveCount(0);
-      await page.getByRole('button', { name: 'Refresh saved round', exact: true }).click();
+      await page.getByRole('button', { name: 'Refresh saved round', exact: true }).first().click();
       await openWolf();
       await expect(wolfResults.getByRole('cell', { name: '3', exact: true })).toHaveCount(1);
       await page.getByRole('button', { name: 'Leaderboard', exact: true }).click();
@@ -403,7 +403,7 @@ test('saved late Wolf decisions stay read-only, corrections use peer revision, a
     await expect(form.getByRole('combobox', { name: 'Wolf declaration', exact: true })).toBeDisabled();
     await expect(form.getByText('Choice recorded after scores were saved. Tee-shot timing was not verified.')).toBeVisible();
     fixture.peerRevision();
-    await page.getByRole('button', { name: 'Refresh saved round', exact: true }).click();
+    await page.getByRole('button', { name: 'Refresh saved round', exact: true }).first().click();
     await expect(form.getByRole('combobox', { name: 'Wolf match outcome', exact: true })).toBeEnabled();
     await form.getByRole('combobox', { name: 'Wolf match outcome', exact: true }).selectOption('halved');
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
@@ -417,7 +417,7 @@ test('saved late Wolf decisions stay read-only, corrections use peer revision, a
     await expect(results.getByText('Saved hole choices and winners', { exact: true })).toHaveCount(0);
     await expect(results.getByRole('columnheader', { name: 'Dot balance', exact: true })).toBeVisible();
     fixture.unsupported();
-    await page.getByRole('button', { name: 'Refresh saved round', exact: true }).click();
+    await page.getByRole('button', { name: 'Refresh saved round', exact: true }).first().click();
     await openGamesStep(page);
     await expect(page.getByText('Editing this game is temporarily unavailable in this app version.')).toHaveCount(2);
     await addGame(page);

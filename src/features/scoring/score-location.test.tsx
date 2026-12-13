@@ -4,6 +4,7 @@ import { fictionalChange, fictionalRoundScores, scoreResult } from '../../client
 import type { RoundScores, ScoreWriteResult } from '../../domain/scoring';
 import type { ScoreLocation } from '../../domain/score-location';
 import { OwnerScoresView } from './OwnerScoresView';
+import { refreshButton } from '../../test/refresh-button';
 import { deferred, memoryScores } from './scoring.test-support';
 
 const initial: ScoreLocation = { groupNumber: 1, holeNumber: 2, view: 'entry' };
@@ -45,7 +46,7 @@ describe('stable scoring place', () => {
     await screen.findByRole('heading', { name: 'Round scorecard' });
     expect(onLocationChange).toHaveBeenLastCalledWith({ groupNumber: 1, holeNumber: 1, view: 'cards' });
     store.replace({ ...store.read(), layout: store.read().layout.slice(1) });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh saved round' })); await Promise.resolve(); });
+    await act(async () => { fireEvent.click(refreshButton()); await Promise.resolve(); });
     expect(screen.getByRole('alert')).toHaveTextContent('scoring place is no longer available');
     expect(onLocationChange).toHaveBeenCalledTimes(1);
     expect(store.client.save).not.toHaveBeenCalled();
@@ -112,7 +113,7 @@ describe('stable scoring place', () => {
     expect(screen.getByRole('status', { name: 'Scores need attention' })).toHaveAttribute('data-state', 'attention');
     expect(screen.queryByRole('status', { name: 'Scores saved' })).not.toBeInTheDocument();
     expect(store.client.save).toHaveBeenCalledOnce();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh saved round' })); await Promise.resolve(); });
+    await act(async () => { fireEvent.click(refreshButton()); await Promise.resolve(); });
     expect(screen.getByRole('status', { name: 'No unsaved scores' })).toHaveAttribute('data-state', 'idle');
   });
 

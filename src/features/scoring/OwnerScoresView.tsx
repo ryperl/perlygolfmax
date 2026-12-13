@@ -552,9 +552,10 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       <button aria-label="Leaderboard" disabled={busy} onClick={() => { setScreen('leaderboard'); }} aria-pressed={screen === 'leaderboard'}>
         <ScoreActionIcon kind="leaderboard" /><span className="score-action-label">Leaderboard</span><span className="score-action-short-label" aria-hidden="true">Board</span>
       </button>
-      {(screen !== 'entry' || !group || !hole) && <button aria-label="Refresh saved round" title="Refresh saved round" disabled={busy} onClick={() => {
+      {/* Refresh stays in this row on every screen, score entry too, so the row reads the same everywhere. */}
+      <button aria-label="Refresh saved round" title="Refresh saved round" disabled={busy} onClick={() => {
         void refreshSavedRound().catch(() => undefined);
-      }}><ScoreActionIcon kind="refresh" /><span className="score-action-label">Refresh</span></button>}
+      }}><ScoreActionIcon kind="refresh" /><span className="score-action-label">Refresh</span></button>
     </div>
     {overviewHref !== null && <a href={overviewHref ?? `#overview?event=${encodeURIComponent(eventId)}`}>Back to event overview</a>}
     {roundTools}

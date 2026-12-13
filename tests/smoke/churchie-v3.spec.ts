@@ -205,7 +205,7 @@ test('Churchie cards refresh and cold-load after another scorer saves a failed M
     expect(hole?.specials.find((special) => special.special === 'Murphy')?.winners)
       .toEqual([churchiePlayers[1], churchiePlayers[2]]);
     expect(hole?.pairs).toContainEqual([churchiePlayers[2], churchiePlayers[1]]);
-    await page.getByRole('button', { name: 'Refresh saved round', exact: true }).click();
+    await page.getByRole('button', { name: 'Refresh saved round', exact: true }).first().click();
     await expect(cards.getByLabel(/^Hole 10: 5(?:,|$)/)).toBeVisible();
     await expect(page.getByText(/Invalid owner scorecards response/)).toHaveCount(0);
     await page.reload();
