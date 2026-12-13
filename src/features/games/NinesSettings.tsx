@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import { ninesPlayerCount } from '../../domain/nines';
 import type { RoundGroup } from '../../domain/setup';
 import type { GameDraft } from './game-draft';
@@ -12,9 +11,8 @@ interface NinesSettingsProps {
   readonly onChange: (draft: GameDraft) => void;
 }
 
-/** Nines-only settings: the saved group of three, and an optional stake per point. */
-export function NinesSettings({ draft, groups, playerIds, playerName, onChange }: NinesSettingsProps) {
-  const stakeHint = useId();
+/** Nines-only settings: the saved group of three. The stake per point is asked in the form's Stake card. */
+export function NinesSettings({ draft, groups, playerIds, playerName, onChange}: NinesSettingsProps) {
   const eligibleGroups = groups.filter((group) => group.playerIds.length === ninesPlayerCount);
   const golfers = draft.ninesPlayers ?? [];
   const problem = ninesDraftProblem(draft, playerIds, groups);
@@ -35,11 +33,6 @@ export function NinesSettings({ draft, groups, playerIds, playerName, onChange }
       </select>
     </label>
     {selectionCurrent && <p>{golfers.map(playerName).join(' · ')}</p>}
-    <label>Stake per point ($)
-      <input inputMode="decimal" value={draft.stake ?? ''} aria-describedby={stakeHint} placeholder="Points only"
-        onChange={(event) => { onChange({ ...draft, stake: event.target.value }); }} />
-    </label>
-    <small id={stakeHint}>Each golfer settles the point difference with each other golfer once. Leave blank for points only.</small>
     <p>Each hole awards 9 points: 5 for the best score, 3 for second, 1 for the worst. Ties share their places
       (4/4/1, 5/2/2, 3/3/3). A pickup, X7 or DNF ranks worst. A hole scores once all three have saved a score.</p>
     {problem && <p role="status">{problem}</p>}

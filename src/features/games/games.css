@@ -137,3 +137,30 @@
 .template-row-shared { flex-basis: 100%; color: var(--cp-text-muted); }
 .manage-templates button[aria-pressed='true'] { border-color: var(--cp-accent); }
 .save-as-template-share { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
+/* "Three questions up front": numbered cards for who plays, the stake, and net or gross. */
+.game-question { display: grid; gap: .75rem; min-width: 0; padding: 1rem; border: 1px solid var(--cp-card-border);
+  border-radius: var(--cp-radius-card); background: var(--cp-surface); box-shadow: var(--cp-card-shadow);
+  overflow-wrap: anywhere; }
+.game-question-title { display: flex; align-items: baseline; gap: .5rem; margin: 0; font-size: 1rem; font-weight: 800; }
+.game-question-number { color: var(--cp-text-muted); font-variant-numeric: tabular-nums; }
+.game-question-note { margin: 0; font-weight: 600; }
+.game-question .dots-stake-field { display: flex; align-items: center; gap: .4rem; }
+.game-question .dots-stake-field input { width: 9rem; max-width: 100%; }
+/*
+ * Gross · Full handicap · Strokes off low: equal buttons on a tonal track (native radios underneath).
+ * One row on a phone; at 320px with large text they wrap to fewer columns, every cell the same size.
+ */
+.game-basis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+  grid-auto-rows: 1fr; gap: 4px; padding: 4px; border-radius: 22px; background: var(--cp-surface-soft); }
+.game-settings .game-basis-option { position: relative; display: flex; align-items: center; justify-content: center;
+  min-width: 0; min-height: 44px; padding: 6px 4px; border: 1px solid transparent; border-radius: 18px;
+  color: var(--cp-text-muted); font-weight: 600; line-height: 1.2; text-align: center; cursor: pointer;
+  /* Break between words; split a word only when it cannot fit a narrow phone's third of the row. */
+  overflow-wrap: break-word; }
+.game-settings .game-basis-option input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0;
+  margin: 0; padding: 0; opacity: 0; cursor: inherit; }
+.game-basis-option:has(input:checked) { border-color: var(--cp-border-strong); background: var(--cp-segment-active);
+  box-shadow: var(--cp-card-shadow); color: var(--cp-text); font-weight: 750; }
+.game-basis-option:has(input:focus-visible) { outline: 3px solid var(--cp-accent); outline-offset: 2px; }
+.game-basis-option:has(input:disabled) { cursor: not-allowed; opacity: .6; }
+.game-basis-option:has(input:checked:disabled) { opacity: 1; }

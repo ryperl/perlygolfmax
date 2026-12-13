@@ -76,7 +76,8 @@
   .score-save-indicator[data-state="working"] svg { animation: none; }
 }
 @media (max-width: 600px) {
-  .score-toolbar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: .25rem; }
+  /* Six fixed columns: Score drops Refresh to its own bar, and the row must not widen its buttons when it does. */
+  .score-toolbar { display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); gap: .25rem; }
   .score-toolbar button, .group-save-actions .refresh-score-action { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; min-width: 44px; min-height: 44px; padding: .25rem .1rem; }
   .score-action-icon { display: block; }
   .score-action-label { display: none; }

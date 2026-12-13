@@ -9,6 +9,7 @@ import { calculateNinesSettlement } from '../../domain/nines';
 import type { NinesGameDefinition } from '../../domain/nines';
 import { strokeGameFixture, strokeGameId } from '../../domain/stroke-games.test-support';
 import { GameSettings } from './GameSettings';
+import { chooseBasis } from './handicap-basis.test-support';
 import { GameResults } from './GameResults';
 import { InternalSettlement } from '../dots/InternalSettlement';
 import { buildGame, draftFromGame, newGameDraft, ninesDraftProblem, setGameKind, defaultGameGroup } from './game-draft';
@@ -50,9 +51,8 @@ describe('Nines game setup', () => {
     // Only the group of three is offered; the foursome cannot play Nines.
     expect(within(setup).getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a saved group of three', 'Group 2']);
     expect(within(setup).getByLabelText('Playing group of three')).toHaveValue('2');
-    await user.selectOptions(screen.getByLabelText('Score basis'), 'net');
-    await user.selectOptions(screen.getByLabelText('Net handicap rule'), 'group-low-v1');
-    await user.type(within(setup).getByLabelText('Stake per point ($)'), '.25');
+    await chooseBasis(user, 'Strokes off low');
+    await user.type(within(screen.getByRole('region', { name: 'Stake' })).getByLabelText('Stake per point ($)'), '.25');
     await user.click(screen.getByRole('button', { name: 'Save game' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ kind: 'nines', version: 1, name: 'Nines', basis: 'net',
       handicapRule: 'group-low-v1', groupNumber: 2, playerIds: f.groups[1]?.playerIds, stakeMinor: 25 }));
