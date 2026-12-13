@@ -137,7 +137,7 @@ for (const count of [9, 18] as const) {
       const editor = page.getByRole('form', { name: 'Game settings' });
       await editor.getByRole('combobox', { name: 'Game type', exact: true }).selectOption('match-play');
       await editor.getByRole('combobox', { name: 'Playing group', exact: true }).selectOption('1');
-      await editor.getByRole('combobox', { name: 'Score basis', exact: true }).selectOption('gross');
+      await editor.getByRole('radio', { name: 'Gross', exact: true }).check();
       await editor.getByRole('combobox', { name: 'Golfer', exact: true }).selectOption('00000000-0000-4000-8000-000000000001');
       await editor.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('00000000-0000-4000-8000-000000000002');
       await expect(editor.getByText('Fictional golfer 1 vs Fictional golfer 2', { exact: true })).toBeVisible();
@@ -266,7 +266,7 @@ for (const theme of ['light', 'dark']) {
       await editor.getByRole('combobox', { name: 'Game type', exact: true }).selectOption('wolf');
       await editor.getByRole('combobox', { name: 'Playing group', exact: true }).selectOption('1');
       await expect(editor.getByRole('combobox', { name: 'Wolf P1', exact: true })).toHaveCount(0);
-      await editor.getByRole('combobox', { name: 'Score basis', exact: true }).selectOption('gross');
+      await editor.getByRole('radio', { name: 'Gross', exact: true }).check();
       await editor.getByLabel('Allow PIG', { exact: true }).check();
       await narrowControls(page, editor);
       await editor.getByRole('button', { name: 'Save game', exact: true }).click();
@@ -274,7 +274,7 @@ for (const theme of ['light', 'dark']) {
       await page.getByRole('button', { name: 'Add game', exact: true }).click();
       await editor.getByRole('combobox', { name: 'Game type', exact: true }).selectOption('nassau');
       await editor.getByRole('combobox', { name: 'Playing group', exact: true }).selectOption('1');
-      await editor.getByRole('combobox', { name: 'Score basis', exact: true }).selectOption('gross');
+      await editor.getByRole('radio', { name: 'Gross', exact: true }).check();
       await editor.getByRole('combobox', { name: 'Nassau format', exact: true }).selectOption('two-v-two-best-ball');
       for (const [index, playerId] of wolf.playerIds.entries()) {
         await editor.getByRole('combobox', { name: `Team ${index < 2 ? '1' : '2'} golfer ${String(index % 2 + 1)}`, exact: true }).selectOption(playerId);

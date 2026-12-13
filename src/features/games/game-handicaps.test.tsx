@@ -7,6 +7,7 @@ import { strokeGameFixture } from '../../domain/stroke-games.test-support';
 import { GameSettings } from './GameSettings';
 import { buildGame, defaultGameGroup, draftFromGame, newGameDraft, setGameKind } from './game-draft';
 import { gameScoringLabel } from './game-presentation';
+import { basisChoice, chosenBasis, pickBasis } from './handicap-basis.test-support';
 
 /** Nines needs a saved group of exactly three; every other game here uses a foursome. */
 function fixture(kind: RoundGameKind = 'stableford') {
@@ -40,13 +41,11 @@ describe('explicit game handicap and shared-start setup', () => {
     expect(screen.getByRole('region', { name: 'Shared starting holes' })).toHaveTextContent('Shared by every game');
     expect(screen.queryByLabelText('Group 1 starting hole')).not.toBeInTheDocument();
     if (kind === 'dots') {
-      expect(screen.queryByLabelText('Net handicap rule')).not.toBeInTheDocument();
+      expect(screen.queryByRole('radiogroup', { name: 'Net or gross?' })).not.toBeInTheDocument();
       expect(screen.getByText(/No net ball comparison in standalone Dots/)).toHaveTextContent('personal gross');
     } else {
-      if (screen.queryByLabelText('Score basis') && screen.getByLabelText('Score basis').getAttribute('disabled') === null) {
-        fireEvent.change(screen.getByLabelText('Score basis'), { target: { value: 'net' } });
-      }
-      expect(screen.getByLabelText('Net handicap rule')).toHaveValue('full-course-v1');
+      if (chosenBasis() === 'Gross') pickBasis('Full handicap');
+      expect(chosenBasis()).toBe('Full handicap');
     }
     if (kind === 'nassau') expect(screen.getByLabelText('Starting-hole order')).toHaveValue('shared-group-v1');
   });
@@ -54,15 +53,15 @@ describe('explicit game handicap and shared-start setup', () => {
   it('uses SO only after an explicit choice, hides allowance without deleting its draft and saves an exact marker', () => {
     const save = vi.fn();
     render(<Harness save={save} />);
-    fireEvent.change(screen.getByLabelText('Score basis'), { target: { value: 'net' } });
+    pickBasis('Full handicap');
     expect(screen.getByLabelText('Handicap allowance (%)')).toHaveValue('95');
     fireEvent.change(screen.getByLabelText('Handicap allowance (%)'), { target: { value: '80' } });
-    fireEvent.change(screen.getByLabelText('Net handicap rule'), { target: { value: 'group-low-v1' } });
+    pickBasis('Strokes off low');
     expect(screen.queryByLabelText('Handicap allowance (%)')).not.toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
     fireEvent.submit(screen.getByRole('form', { name: 'Game settings' }));
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ handicapRule: 'group-low-v1', handicapAllowancePercent: 80 }));
-    fireEvent.change(screen.getByLabelText('Net handicap rule'), { target: { value: 'full-course-v1' } });
+    pickBasis('Full handicap');
     expect(screen.getByLabelText('Handicap allowance (%)')).toHaveValue('80');
   });
 
@@ -70,16 +69,17 @@ describe('explicit game handicap and shared-start setup', () => {
     const f = fixture(), save = vi.fn();
     const props = { game: { ...f.ballDrop }, save };
     const view = render(<Harness {...props} supported={false} />);
-    expect(screen.getByLabelText('Net handicap rule')).toHaveValue('legacy');
-    expect(screen.getByLabelText('Net handicap rule')).toBeDisabled();
+    // An old API offers no explicit rule: the saved game stays on its rule, shown as plain Net.
+    expect(chosenBasis()).toBe('Net');
+    expect(screen.queryByRole('radio', { name: 'Strokes off low' })).not.toBeInTheDocument();
     view.rerender(<Harness {...props} supported />);
-    expect(screen.getByLabelText('Net handicap rule')).toHaveValue('legacy');
+    expect(chosenBasis()).toBe('Saved net rule');
     fireEvent.submit(screen.getByRole('form', { name: 'Game settings' }));
     expect(save.mock.calls[0]?.[0]).not.toHaveProperty('handicapRule');
-    fireEvent.change(screen.getByLabelText('Net handicap rule'), { target: { value: 'group-low-v1' } });
+    pickBasis('Strokes off low');
     view.rerender(<Harness {...props} supported locked />);
-    expect(screen.getByLabelText('Net handicap rule')).toHaveValue('group-low-v1');
-    expect(screen.getByLabelText('Net handicap rule')).toBeDisabled();
+    expect(chosenBasis()).toBe('Strokes off low');
+    expect(basisChoice('Full handicap')).toBeDisabled();
     expect(screen.getByRole('region', { name: 'Shared starting holes' })).toHaveTextContent('Locked by saved scoring');
   });
 

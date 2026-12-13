@@ -1,4 +1,5 @@
-export { DotsSettings, DotsPlayingGroupSelect } from './DotsSettings';
+export { DotsSettings, DotsPlayingGroupSelect, DotsStakeField } from './DotsSettings';
+export { dotsStakeApplies } from './dots-stake';
 export { DotSpecialsSettings } from './DotSpecialsSettings';
 export type { DotSpecialsSettingsProps } from './DotSpecialsSettings';
 export { DotsHoleControls } from './DotsHoleControls';

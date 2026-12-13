@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { chosenBasis, pickBasis } from '../games/handicap-basis.test-support';
 import { setupUser } from '../../test/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuickPage, QuickPlayer } from '../../domain/quick-round';
@@ -162,9 +163,9 @@ describe('public Quick round controller', () => {
     expect(source.client.create).toHaveBeenCalledOnce();
     expect(vi.mocked(source.client.create).mock.calls[0]?.[1].rounds[0]?.groups[0]?.startingHole).toBe(7);
     expect(screen.getByRole('region', { name: 'Shared starting holes' })).toHaveTextContent('Group 1 starts at hole 7');
-    fireEvent.change(screen.getByLabelText('Score basis'), { target: { value: 'net' } });
-    expect(screen.getByLabelText('Net handicap rule')).toHaveValue('full-course-v1');
-    fireEvent.change(screen.getByLabelText('Net handicap rule'), { target: { value: 'group-low-v1' } });
+    pickBasis('Full handicap');
+    expect(chosenBasis()).toBe('Full handicap');
+    pickBasis('Strokes off low');
     fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
     await screen.findByText('Game settings saved.');
     expect(vi.mocked(source.scores.saveGames).mock.calls[0]?.[2][0]).toMatchObject({ handicapRule: 'group-low-v1', basis: 'net' });

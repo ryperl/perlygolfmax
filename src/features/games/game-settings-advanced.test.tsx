@@ -9,6 +9,7 @@ import { defaultChurchieSpecials } from '../../domain/churchie';
 import type { GameDraft } from './game-draft';
 import { draftFromGame, newGameDraft, setGameKind } from './game-draft';
 import { GameSettings } from './GameSettings';
+import { basisLabels, chooseBasis, chosenBasis } from './handicap-basis.test-support';
 
 const supported: readonly RoundGameKind[] = ['stableford', 'ball-drop', 'skins', 'stroke-play', 'nassau', 'match-play',
   'wolf', 'sixes', 'nines', 'dots'];
@@ -52,7 +53,7 @@ describe('GameSettings templates and Advanced section', () => {
     expect(screen.getByLabelText('Front stake per side · $')).toHaveValue('5');
     expect(screen.getByLabelText('Back stake per side · $')).toHaveValue('5');
     expect(screen.getByLabelText('Overall stake per side · $')).toHaveValue('5');
-    expect(screen.getByLabelText('Score basis')).toHaveValue('net');
+    expect(chosenBasis()).toBe('Full handicap');
     expect(screen.getByLabelText('Playing group')).toHaveValue('1');
     expect(onDraft).toHaveBeenCalledOnce();
   });
@@ -74,16 +75,16 @@ describe('GameSettings templates and Advanced section', () => {
   it('starts collapsed for a new game on default rules', () => {
     render(<Harness initial={{ ...newGameDraft(true), basis: 'net' }} />);
     expect(advancedSection()).not.toHaveAttribute('open');
-    expect(within(advancedSection()).getByLabelText('Net handicap rule')).toHaveValue('full-course-v1');
+    expect(chosenBasis()).toBe('Full handicap');
     expect(within(advancedSection()).getByLabelText('Points preset')).toHaveValue('standard');
   });
 
-  it('opens a saved SO Stableford with Advanced expanded and names the rule in the summary', () => {
+  it('shows a saved SO Stableford on the Net or gross card, with Advanced left collapsed', () => {
     const saved = { ...newGameDraft(true), basis: 'net' as const, handicapRule: 'group-low-v1' as const };
     render(<Harness initial={saved} existing />);
-    expect(advancedSection()).toHaveAttribute('open');
-    expect(screen.getByText('In use: SO handicap')).toBeInTheDocument();
-    expect(within(advancedSection()).getByLabelText('Net handicap rule')).toHaveValue('group-low-v1');
+    expect(chosenBasis()).toBe('Strokes off low');
+    expect(advancedSection()).not.toHaveAttribute('open');
+    expect(advancedSection()).not.toContainElement(screen.getByRole('radiogroup', { name: 'Net or gross?' }));
   });
 
   it('keeps a saved printed Skins carry order visible and unchanged', () => {
@@ -101,27 +102,27 @@ describe('GameSettings templates and Advanced section', () => {
     expect(screen.getByText('In use: Modified points')).toBeInTheDocument();
   });
 
-  it('moves the Churchie net rule under a collapsed Advanced section', () => {
+  it('offers a version 3 Churchie only its net choices and draws no empty Advanced section', () => {
     render(<Harness initial={setGameKind(newGameDraft(true), 'churchy', 4)} />);
-    expect(advancedSection()).not.toHaveAttribute('open');
-    expect(within(advancedSection()).getByLabelText('Net handicap rule')).toHaveValue('full-course-v1');
+    expect(basisLabels()).toEqual(['Full handicap', 'Strokes off low']);
+    expect(chosenBasis()).toBe('Full handicap');
+    expect(screen.queryByText('Advanced settings')).not.toBeInTheDocument();
   });
 });
 
 describe('GameSettings templates and Advanced for Ball Drop, Stroke Play and Match Play', () => {
-  it('moves the Ball Drop SO choice under a collapsed Advanced section', () => {
+  it('asks a net Ball Drop format only Full handicap or SO, with the format on the Golfers card', () => {
     render(<Harness initial={setGameKind(newGameDraft(true), 'ball-drop', 4)} />);
-    expect(advancedSection()).not.toHaveAttribute('open');
-    expect(within(advancedSection()).getByLabelText('Net handicap rule')).toHaveValue('full-course-v1');
-    // The team format stays one of the main questions.
-    expect(advancedSection()).not.toContainElement(screen.getByLabelText('Game format'));
+    expect(basisLabels()).toEqual(['Full handicap', 'Strokes off low']);
+    const golfers = screen.getByRole('region', { name: 'Golfers' });
+    expect(within(golfers).getByLabelText('Game format')).toBeInTheDocument();
+    expect(screen.queryByText('Advanced settings')).not.toBeInTheDocument();
   });
 
-  it('opens a saved SO Ball Drop with Advanced expanded so the rule is never hidden', () => {
+  it('shows a saved SO Ball Drop as chosen, so the rule is never hidden', () => {
     const saved = { ...setGameKind(newGameDraft(true), 'ball-drop', 4), handicapRule: 'group-low-v1' as const };
     render(<Harness initial={saved} existing />);
-    expect(advancedSection()).toHaveAttribute('open');
-    expect(screen.getByText('In use: SO handicap')).toBeInTheDocument();
+    expect(chosenBasis()).toBe('Strokes off low');
   });
 
   it('fills a 3 Net Ball Drop from the More templates list', async () => {
@@ -139,29 +140,31 @@ describe('GameSettings templates and Advanced for Ball Drop, Stroke Play and Mat
     await user.click(screen.getByRole('button', { name: /^\$5 Match Play/ }));
     expect(screen.getByLabelText('Game type')).toHaveValue('match-play');
     expect(screen.getByLabelText('Match stake per side · $')).toHaveValue('5');
-    expect(within(advancedSection()).getByLabelText('Net handicap rule')).toHaveValue('full-course-v1');
+    expect(chosenBasis()).toBe('Full handicap');
     expect(screen.queryByLabelText('Starting-hole order')).not.toBeInTheDocument();
   });
 
-  it('shows no Advanced section for gross Stroke Play and opens it for the net template', async () => {
+  it('switches Stroke Play between the gross and net templates on the Net or gross card', async () => {
     const user = setupUser();
     render(<Harness initial={newGameDraft(true)} />);
     await user.click(screen.getByRole('button', { name: /^Gross Stroke Play/ }));
     expect(screen.getByLabelText('Game type')).toHaveValue('stroke-play');
     expect(screen.queryByText('Advanced settings')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Net Stroke Play/ }));
-    expect(screen.getByLabelText('Score basis')).toHaveValue('net');
-    expect(within(advancedSection()).getByLabelText('Net handicap rule')).toBeInTheDocument();
+    expect(chosenBasis()).toBe('Full handicap');
+    expect(screen.queryByText('Advanced settings')).not.toBeInTheDocument();
   });
 });
 
 describe('GameSettings templates and Advanced for Wolf, Sixes and Nines', () => {
-  it('fills a Wolf and keeps its net rule under Advanced', async () => {
+  it('fills a Wolf with full handicap and its stake on the Stake card', async () => {
     const user = setupUser();
     render(<Harness initial={newGameDraft(true)} />);
     await user.click(screen.getByRole('button', { name: /^Wolf/ }));
     expect(screen.getByLabelText('Game type')).toHaveValue('wolf');
-    expect(within(advancedSection()).getByLabelText('Net handicap rule')).toHaveValue('full-course-v1');
+    expect(chosenBasis()).toBe('Full handicap');
+    const stake = screen.getByRole('region', { name: 'Stake' });
+    expect(within(stake).getByLabelText('$ per dot difference')).toBeInTheDocument();
   });
 
   it('keeps a saved legacy Wolf readable, unconverted, with its legacy rule named', () => {
@@ -171,20 +174,21 @@ describe('GameSettings templates and Advanced for Wolf, Sixes and Nines', () => 
     void wolfOrderMode;
     render(<Harness initial={{ ...legacy, wolfVersion: 1 }} existing />);
     expect(screen.getByText('Legacy Wolf · This game will not convert to earned-dot rules.')).toBeInTheDocument();
-    expect(advancedSection()).toHaveAttribute('open');
-    expect(screen.getByText('In use: Saved legacy net rule')).toBeInTheDocument();
-    expect(within(advancedSection()).getByLabelText('Net handicap rule')).toHaveValue('legacy');
+    expect(chosenBasis()).toBe('Saved net rule');
+    // Legacy Wolf has no dollar settlement, so it asks no stake.
+    expect(screen.queryByRole('region', { name: 'Stake' })).not.toBeInTheDocument();
   });
 
-  it('fills Sixes from More templates and shows the net rule only once the game is net', async () => {
+  it('fills Sixes from More templates and makes it net from the Net or gross card', async () => {
     const user = setupUser();
     render(<Harness initial={newGameDraft(true)} />);
     const more = screen.getByRole('list', { name: 'More templates' });
     await user.click(within(more).getByRole('button', { name: /^Sixes/ }));
     expect(screen.getByLabelText('Game type')).toHaveValue('sixes-6');
     expect(screen.queryByText('Advanced settings')).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Score basis'), 'net');
-    expect(within(advancedSection()).getByLabelText('Net handicap rule')).toHaveValue('full-course-v1');
+    expect(chosenBasis()).toBe('Gross');
+    await chooseBasis(user, 'Strokes off low');
+    expect(chosenBasis()).toBe('Strokes off low');
   });
 
   it('offers no Wolf, Sixes, Nines or Match Play template once scoring locks setup', () => {
@@ -276,8 +280,9 @@ describe('GameSettings templates and Advanced for Dots and Churchie', () => {
     const onDraft = vi.fn<(draft: GameDraft) => void>();
     render(<Harness initial={savedChurchieVersion2()} existing onDraft={onDraft} />);
     expect(advancedSection()).toHaveAttribute('open');
-    // The fixture also saved no explicit handicap rule, which is named alongside.
-    expect(screen.getByText('In use: Saved legacy net rule, Churchie version 2 rules')).toBeInTheDocument();
+    expect(screen.getByText('In use: Churchie version 2 rules')).toBeInTheDocument();
+    // The fixture also saved no explicit handicap rule, which the Net or gross card keeps.
+    expect(chosenBasis()).toBe('Saved net rule');
     const legacy = within(advancedSection()).getByRole('region', { name: 'Legacy Churchie rules' });
     expect(within(legacy).getByLabelText(/^Sweep/)).not.toBeChecked();
     await user.click(within(legacy).getByLabelText(/^Sweep/));

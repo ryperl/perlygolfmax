@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { strokeGameFixture, strokeGameCards, strokeGamesRound } from '../../domain/stroke-games.test-support';
 import { buildGame, draftFromGame, newGameDraft, setGameKind } from './game-draft';
 import { GameSettings } from './GameSettings';
+import { chosenBasis, pickBasis } from './handicap-basis.test-support';
 import { GameResults } from './GameResults';
 import { RoundLeaderboard } from '../leaderboard';
 import { sameGameDefinitions } from '../../domain/games';
@@ -27,7 +28,7 @@ describe('Ball Drop and Skins editing and saved presentation', () => {
     expect(screen.queryByLabelText('Handicap allowance (%)')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Game format')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Carry tied skins forward')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Score basis'), { target: { value: 'net' } });
+    pickBasis('Net');
     fireEvent.submit(screen.getByRole('form', { name: 'Game settings' }));
     expect(save.mock.calls[0]?.[0]).toMatchObject({ name: 'Stroke Play', kind: 'stroke-play', version: 1, basis: 'net' });
     expect(Object.keys(save.mock.calls[0]?.[0] ?? {}).sort()).toEqual(['basis', 'id', 'kind', 'name', 'version']);
@@ -102,12 +103,12 @@ describe('Ball Drop and Skins editing and saved presentation', () => {
     expect(screen.queryByLabelText('Handicap allowance (%)')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Team 1 member 1')).toHaveValue(f.cards[0]?.playerId);
     fireEvent.change(screen.getByLabelText('Game format'), { target: { value: 'ball-drop-two-gross' } });
-    expect(screen.getByLabelText('Score basis')).toHaveValue('gross');
+    expect(chosenBasis()).toBe('Gross');
     expect(screen.getByLabelText('Team 1 member 1')).toHaveValue(f.cards[0]?.playerId);
     fireEvent.change(screen.getByLabelText('Game type'), { target: { value: 'skins' } });
     expect(screen.queryByLabelText('Game format')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Team 1 member 1')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Score basis'), { target: { value: 'net' } });
+    pickBasis('Net');
     fireEvent.click(screen.getByLabelText('Carry tied skins forward'));
     expect(screen.getByLabelText('Carry tied skins forward')).toBeChecked();
     expect(screen.queryByLabelText('Handicap allowance (%)')).not.toBeInTheDocument();
@@ -131,7 +132,7 @@ describe('Ball Drop and Skins editing and saved presentation', () => {
     render(<Fixture supported />);
     fireEvent.change(screen.getByLabelText('Game format'), { target: { value: 'ball-drop-three-net' } });
     expect(screen.getByLabelText('Game format')).toHaveValue('ball-drop-three-net');
-    expect(screen.getByLabelText('Score basis')).toHaveValue('net');
+    expect(chosenBasis()).toBe('Net');
     expect(screen.getByLabelText('Team 1 member 1')).toHaveValue(f.cards[0]?.playerId);
   });
 

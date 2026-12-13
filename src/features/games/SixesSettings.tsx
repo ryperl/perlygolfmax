@@ -22,11 +22,10 @@ function firstTeamsHint(orderMode: 'tee-flip' | 'approach'): string {
 }
 
 /**
- * Sixes- and 3s-only settings: the saved foursome, how the first teams are chosen, High/Low Sweep
- * and an optional stake per point. Gross or net uses the shared score basis and handicap controls.
+ * Sixes- and 3s-only settings: the saved foursome, how the first teams are chosen and High/Low Sweep.
+ * The stake per point and gross or net are asked in the form's Stake and Net or gross cards.
  */
-export function SixesSettings({ draft, groups, playerIds, playerName, onChange }: SixesSettingsProps) {
-  const stakeHint = useId();
+export function SixesSettings({ draft, groups, playerIds, playerName, onChange}: SixesSettingsProps) {
   const sweepHint = useId();
   const eligibleGroups = groups.filter((group) => group.playerIds.length === sixesPlayerCount);
   const golfers = draft.sixesPlayers ?? [];
@@ -64,11 +63,6 @@ export function SixesSettings({ draft, groups, playerIds, playerName, onChange }
     <label><input type="checkbox" checked={draft.sixesHighLowSweep === true} aria-describedby={sweepHint}
       onChange={(event) => { onChange({ ...draft, sixesHighLowSweep: event.target.checked }); }} /> High/Low Sweep</label>
     <small id={sweepHint}>One extra point each when the same partners win both High and Low on a hole.</small>
-    <label>Stake per point ($)
-      <input inputMode="decimal" value={draft.stake ?? ''} aria-describedby={stakeHint} placeholder="Points only"
-        onChange={(event) => { onChange({ ...draft, stake: event.target.value }); }} />
-    </label>
-    <small id={stakeHint}>Each golfer settles the point difference with each other golfer once. Leave blank for points only.</small>
     <p>Each hole, High compares each pair’s higher ball and Low each pair’s lower ball: 1 point to each winning
       teammate. Ties push, with no carry. A pickup, X7 or DNF loses High; its partner’s ball still plays Low.</p>
     {problem && <p role="status">{problem}</p>}

@@ -1,4 +1,5 @@
 import { act, render, screen, within } from '@testing-library/react';
+import { chooseBasis } from '../games/handicap-basis.test-support';
 import { setupUser, type TestUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { fictionalRoundScores, gameResult, scoreResult } from '../../client/scoring.test-support';
@@ -110,7 +111,7 @@ describe('games integrated with owner stroke entry', () => {
     await user.click(screen.getByRole('button', { name: 'Add game' }));
     await user.clear(screen.getByLabelText('Game name'));
     await user.type(screen.getByLabelText('Game name'), 'Fictional net game');
-    await user.selectOptions(screen.getByLabelText('Score basis'), 'net');
+    await chooseBasis(user, 'Net');
     expect(screen.getByLabelText('Handicap allowance (%)')).toHaveValue('95');
     await user.clear(screen.getByLabelText('Handicap allowance (%)'));
     await user.type(screen.getByLabelText('Handicap allowance (%)'), '100');

@@ -229,7 +229,8 @@ describe('Churchie workflow integration', () => {
       disabled={false} saveDisabled={false} cancelDisabled={false} retry={false} onChange={onChange} onSave={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByLabelText('$ per dot')).toHaveValue('1.00');
     expect(screen.queryByLabelText('Points preset')).toBeNull();
-    expect(screen.queryByLabelText('Score basis')).toBeNull();
+    // Churchie always compares net balls, so its Net or gross card offers no Gross.
+    expect(screen.queryByRole('radio', { name: 'Gross' })).toBeNull();
     fireEvent.click(screen.getByText('Partners and rules'));
     expect(screen.getByText(/Holes 1–3 and 10–12/)).toBeVisible();
     fireEvent.change(screen.getByLabelText('P1'), { target: { value: f.game.playerIds[1] } });

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { pickBasis } from './handicap-basis.test-support';
 import { StrictMode } from 'react';
 import type { ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -346,7 +347,7 @@ describe('RoundGamesPanel', () => {
     click('Add game');
     field('Game name', 'Fictional net game');
     field('Points preset', 'modified');
-    field('Score basis', 'net');
+    pickBasis('Net');
     expect(screen.getByLabelText('Handicap allowance (%)')).toHaveValue('95');
     field('Better than listed points', '13');
     field('Worse than listed points', '-6');
@@ -417,7 +418,7 @@ describe('RoundGamesPanel', () => {
   it.each(['', '0', '101', '1.2'])('rejects invalid visible net allowance %j', (value) => {
     const { onSave } = setup();
     click('Add game');
-    field('Score basis', 'net');
+    pickBasis('Net');
     field('Handicap allowance (%)', value);
     click('Save game');
     expect(onSave).not.toHaveBeenCalled();
@@ -427,9 +428,9 @@ describe('RoundGamesPanel', () => {
   it('ignores a hidden invalid allowance for gross, accepting zero and negative points', async () => {
     const { onSave } = setup();
     click('Add game');
-    field('Score basis', 'net');
+    pickBasis('Net');
     field('Handicap allowance (%)', '');
-    field('Score basis', 'gross');
+    pickBasis('Gross');
     field('Better than listed points', '0');
     field('Worse than listed points', '-3');
     click('Save game');
