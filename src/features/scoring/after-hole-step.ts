@@ -25,8 +25,9 @@ export interface AfterHoleFacts {
   /** Whether the round's KP competition takes an entry on this hole. */
   readonly kpEligible: boolean;
   /**
-   * Golfers who already hold a special or call on this hole, saved or staged. They keep their tab even when
-   * nothing new can be entered for them, so a claim that no longer fits can still be reviewed and cleared.
+   * Golfers who already hold a counted special or call on this hole, saved or staged (see `countedClaimHolders`).
+   * They keep their tab even when nothing new can be entered for them, so a claim that no longer fits can still be
+   * reviewed and cleared.
    */
   readonly claimedBy?: ReadonlySet<string>;
 }
@@ -126,8 +127,8 @@ export function afterHoleStep(round: RoundScores, group: RoundGroup, hole: After
 }
 
 /**
- * Golfers who hold a special or call in any of these hole records, counted or switched off. Used to keep a tab
- * for a golfer whose saved claim the hole no longer offers, so it can still be reviewed and cleared.
+ * Golfers who hold a special or call in any of these hole records, as given. Used to keep a tab for a golfer whose
+ * saved claim the hole no longer offers, so it can still be reviewed and cleared.
  */
 export function golfersHoldingClaims(records: readonly (DotsHoleRecord | undefined)[]): ReadonlySet<string> {
   const holders = new Set<string>();
@@ -138,6 +139,25 @@ export function golfersHoldingClaims(records: readonly (DotsHoleRecord | undefin
     }
   }
   return holders;
+}
+
+/**
+ * Golfers holding a counted special or call on this hole in this group's current games: Dots in any mode and enabled
+ * Churchie v3. Records of deleted games, of another group or of switched-off Churchie are ignored, and so are
+ * switched-off claims: they stay saved but the tab shows no control for them, so they must not open a tab.
+ */
+export function countedClaimHolders(round: RoundScores, groupNumber: number,
+  records: readonly (DotsHoleRecord | undefined)[]): ReadonlySet<string> {
+  const games = specialsGames(round, groupNumber);
+  const counted: DotsHoleRecord[] = [];
+  for (const record of records) {
+    const game = games.find((entry) => entry.id === record?.gameId);
+    if (!record || !game) continue;
+    // Legacy Churchie keeps its own record shape and always has a tab, so only Dots-shaped records count here.
+    if (game.kind === 'churchy' && game.version !== 3) continue;
+    counted.push(countedDotsRecord(record, game));
+  }
+  return golfersHoldingClaims(counted);
 }
 
 /**

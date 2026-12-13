@@ -4,9 +4,10 @@ import type { RoundGameDefinition } from '../../domain/games';
 import type { RoundScores } from '../../domain/scoring';
 import type { RoundGroup } from '../../domain/setup';
 import { churchieFixture } from '../../domain/churchie.test-support';
+import { churchieV3Fixture } from '../../domain/churchie-v3.test-support';
 import { matchGamesFixture } from '../../domain/match-games.test-support';
 import { dotsFixture } from '../dots/dots.test-support';
-import { afterHoleStep, dotsSpecialsHeld, golfersHoldingClaims, heldDotsSpecials, specialsHeldLabel } from './after-hole-step';
+import { afterHoleStep, countedClaimHolders, dotsSpecialsHeld, golfersHoldingClaims, heldDotsSpecials, specialsHeldLabel } from './after-hole-step';
 import { mixedTeeRound } from './tees.test-support';
 
 /** The fixture round with only the given games saved. */
@@ -166,6 +167,30 @@ describe('after-hole step', () => {
     const sandyOff = withGames(round, [{ ...game, specials: game.specials.filter((entry) => entry.kind !== 'sandy') }]);
     const saved = [record([{ playerId: first, counts: { sandy: 1 }, calls: [] }])];
     expect(heldDotsSpecials(sandyOff, 1, first, undefined, saved)).toBe(0);
+  });
+
+  it('keeps a tab only for counted claims in the group\'s current games', () => {
+    const { round, game, ids } = dotsFixture();
+    const [first, second] = ids;
+    if (!first || !second) throw new Error('Missing fictional golfers.');
+    const sandyOff = withGames(round, [{ ...game, specials: game.specials.filter((entry) => entry.kind !== 'sandy') }]);
+    const sandy = record([{ playerId: first, counts: { sandy: 1 }, calls: [] }]);
+    const deletedGame = { ...record([{ playerId: second, counts: { sandy: 1 }, calls: [] }]), gameId: 'fictional-deleted-game' };
+    expect([...countedClaimHolders(round, 1, [sandy, deletedGame])]).toEqual([first]);
+    // A switched-off claim stays saved, but the tab would have no control for it.
+    expect(countedClaimHolders(sandyOff, 1, [sandy]).size).toBe(0);
+    expect(countedClaimHolders(round, 2, [sandy]).size).toBe(0);
+  });
+
+  it('ignores Churchie v3 claims while Churchie is switched off', () => {
+    const f = churchieV3Fixture(9, 1, 'tee');
+    const [first] = f.ids;
+    if (!first) throw new Error('Missing fictional golfer.');
+    const claim: DotsHoleRecord = { number: 1, gameId: f.game.id, gameEtag: 'fictional-game-revision',
+      players: [{ playerId: first, counts: { sandy: 1 }, calls: [] }], contests: [] };
+    const enabled = { ...f.round(), churchyEnabled: true };
+    expect([...countedClaimHolders(enabled, f.game.groupNumber, [claim])]).toEqual([first]);
+    expect(countedClaimHolders({ ...enabled, churchyEnabled: false }, f.game.groupNumber, [claim]).size).toBe(0);
   });
 
   it('labels the tab count in words', () => {
