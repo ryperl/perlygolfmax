@@ -17,7 +17,10 @@ import { nextSetupStep, setupStepSummary, setupSteps, type SetupStep } from './s
 import { SetupGamesStep, type SetupGamesBlock } from './SetupGamesStep';
 import { SetupRoster } from './SetupRoster';
 import { NewGolferForm } from './NewGolferForm';
-import { SameAsLastEvent, type LoadPreviousEventRoster, type PreviousEventRoster } from './SameAsLastEvent';
+import { CopyFromEvent } from './CopyFromEvent';
+import {
+  copyEarlierEvent, earlierEventMessage, type EarlierEventRoster, type EarlierEventSource,
+} from './earlier-events';
 import { OverallCompetitionEditor } from './OverallCompetitionEditor';
 import { draftAfterGameSave, inputFrom, savedSetupChangedElsewhere, roundInput, sameIds, sameRoundInput, sameSetupInput, setupProblems }
   from './setup-draft';
@@ -83,15 +86,15 @@ function selectablePlayers(players: readonly PlayerProfile[], savedIds: readonly
 }
 
 export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, scores, onSessionExpired,
-  previousEventRoster, presetStore, initialStep, initialRoundId }: {
+  earlierEvents, presetStore, initialStep, initialRoundId }: {
   readonly eventId: string;
   readonly canManageCatalog: boolean;
   readonly setup: SetupClient;
   readonly catalog: CatalogClient;
   readonly scores?: ScoresClient;
   readonly onSessionExpired?: (message: string) => void;
-  /** Reads the organizer's previous event's golfers on demand, for "Same as last event" on the Players step. */
-  readonly previousEventRoster?: LoadPreviousEventRoster | undefined;
+  /** Reads the organizer's earlier events on demand, for "Copy from an earlier event" on the Players step. */
+  readonly earlierEvents?: EarlierEventSource | undefined;
   /** Device-local Dots presets offered on the Games step. */
   readonly presetStore?: DotPresetStore | undefined;
   /** The step and round to open first, such as the Games step from the scoring page's Edit games link. */
@@ -239,14 +242,17 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
     setPlayers((previous) => previous?.some((item) => item.id === player.id) ? previous : [...previous ?? [], player]);
     addToLatestDraft([player.id]);
   }
-  /** Adds the previous event's golfers who are still selectable here, and says what was added or left out. */
-  function addFromPreviousEvent(roster: PreviousEventRoster): string {
+  /**
+   * Adds an earlier event's golfers who are still selectable here, and optionally its foursomes, to the draft as it
+   * stands when the read finishes. Says what was added or left out.
+   */
+  function copyFromEarlierEvent(roster: EarlierEventRoster, withFoursomes: boolean): string {
     if (!draft) return '';
     const selectable = new Set(selectablePlayers(players ?? [], [], []).map((player) => player.id));
-    const added = roster.playerIds.filter((id) => selectable.has(id) && !draft.playerIds.includes(id));
-    const missing = roster.playerIds.filter((id) => !selectable.has(id)).length;
-    addToLatestDraft(added);
-    return previousEventMessage(roster, added.length, missing);
+    const outcome = copyEarlierEvent(draft, roster, selectable, withFoursomes);
+    setDraft((latest) => latest ? copyEarlierEvent(latest, roster, selectable, withFoursomes).draft : latest);
+    if (!conflict) setNotice('');
+    return earlierEventMessage(roster, outcome);
   }
   const expireSession = useCallback((failure: Error) => { denyAccess(failure, true); }, [denyAccess]);
   function changeRound(updated: RoundSetupInput) {
@@ -558,9 +564,8 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
         <section className="setup-section" hidden={step !== 'players'} aria-labelledby={stepHeadingIds.players}>
           <h3 id={stepHeadingIds.players} tabIndex={-1}>Players ({draft.playerIds.length} selected)</h3>
           {!rosterLocked && <div className="setup-roster-shortcuts">
-            {previousEventRoster && <SameAsLastEvent load={(signal) => previousEventRoster(workspace.event, signal)}
-              disabled={busy}
-              onLoaded={addFromPreviousEvent} onBusyChange={setCopyingRoster} onSessionExpired={expireSession} />}
+            {earlierEvents && <CopyFromEvent current={workspace.event} source={earlierEvents} disabled={busy}
+              onCopied={copyFromEarlierEvent} onBusyChange={setCopyingRoster} onSessionExpired={expireSession} />}
             <NewGolferForm client={catalog} players={selectablePlayers(players ?? [], [], [])}
               selectedIds={draft.playerIds} disabled={busy} onBusyChange={setCreatingGolfer}
               onSessionExpired={expireSession} onCreated={addGolfer} onPickExisting={addGolfer} />
@@ -638,25 +643,6 @@ function withRoster(draft: EventSetupInput, ids: readonly string[]): EventSetupI
       .filter((group) => group.playerIds.length > 0),
     playerTeeSelections: (round.playerTeeSelections ?? []).filter((entry) => ids.includes(entry.playerId)),
   })) };
-}
-
-/** What "Same as last event" did: how many it added, and how many it could not because they are archived. */
-function previousEventMessage(roster: PreviousEventRoster, added: number, missing: number): string {
-  if (roster.playerIds.length === 0) return `${roster.name} has no golfers to copy.`;
-  const parts: string[] = [];
-  if (added > 0) parts.push(`Added ${countGolfers(added)} from ${roster.name}.`);
-  else if (missing === 0) parts.push(`Everyone from ${roster.name} is already in this event.`);
-  else if (missing < roster.playerIds.length) parts.push(`Everyone else from ${roster.name} is already in this event.`);
-  else parts.push(`No golfers added from ${roster.name}.`);
-  if (missing > 0) {
-    const verb = missing === 1 ? 'is' : 'are';
-    parts.push(`${countGolfers(missing)} from that event ${verb} archived or no longer in your golfers.`);
-  }
-  return parts.join(' ');
-}
-
-function countGolfers(count: number): string {
-  return `${String(count)} ${count === 1 ? 'golfer' : 'golfers'}`;
 }
 
 function indexLabel(observation: IndexObservation | null | undefined): string {

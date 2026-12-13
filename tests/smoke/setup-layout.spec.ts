@@ -72,28 +72,59 @@ test('real setup controls preserve drafts and fit narrow, enlarged and dark layo
     // Remove and add are one tap each, and every Players step control is a comfortable phone target.
     const add = page.getByRole('button', { name: 'Add Fictional Player 5, HI unknown', exact: true });
     for (const control of [chosen.getByRole('button', { name: 'Remove Fictional Player 1' }), add,
-      page.getByRole('button', { name: 'Same as last event' }), page.getByRole('button', { name: '+ New golfer' })]) {
+      page.getByRole('button', { name: 'Copy from an earlier event' }),
+      page.getByRole('button', { name: '+ New golfer' })]) {
       const box = await control.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
-    await page.getByRole('button', { name: 'Same as last event' }).click();
-    await expect(page.getByText('Everyone from Fictional Spring Trip is already in this event.')).toBeVisible();
+    // The picker lists only owned, ordinary events dated on or before this one, latest first, and fits 320px.
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.getByRole('button', { name: 'Copy from an earlier event' }).click();
+    const copyPicker = page.getByRole('region', { name: 'Copy golfers from' });
+    const choices = copyPicker.getByRole('button', { name: /^Fictional / });
+    await expect(choices).toHaveText([/^Fictional Fall Trip.*Latest$/, /^Fictional Spring Trip.*Archived$/,
+      /^Fictional Member-Guest.*No date$/]);
+    await expect(choices.first()).toBeFocused();
+    for (const choice of await choices.all()) {
+      const box = await choice.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    const pickerFits = await page.evaluate((narrow) => {
+      document.documentElement.style.fontSize = '125%';
+      const name = document.querySelector('.setup-copy-event-name')?.firstChild;
+      const panel = document.querySelector('.setup-copy-event-panel');
+      if (!name || !panel) return false;
+      const original = name.nodeValue;
+      name.nodeValue = 'FictionalEventWithAnUnbrokenNameForNarrowScreens';
+      const fits = panel.getBoundingClientRect().right <= narrow && document.documentElement.scrollWidth <= narrow;
+      name.nodeValue = original;
+      document.documentElement.style.fontSize = '';
+      return fits;
+    }, 320);
+    expect(pickerFits).toBe(true);
+    // Rounds that already have groups keep them; the copy only fills empty rounds.
+    await copyPicker.getByRole('checkbox', { name: 'Also copy foursomes' }).check();
+    await choices.first().click();
+    await expect(page.getByText('Everyone from Fictional Fall Trip is already in this event. '
+      + 'Kept the groups already in rounds 1 and 2.')).toBeVisible();
+    await expect(copyPicker).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
     // A long name, even one with no spaces, must stay inside a 320px screen at enlarged text. The
     // pill's name text is swapped in place, so the roster and its groups stay unchanged for later checks.
     await page.setViewportSize({ width: 320, height: 844 });
-    const pillFits = await page.evaluate(() => {
+    // Compared with the fixed 320px: a mobile layout viewport widens to fit overflowing content, so innerWidth can't.
+    const pillFits = await page.evaluate((narrow) => {
       document.documentElement.style.fontSize = '125%';
       const name = document.querySelector('.setup-add-list .setup-add-name')?.firstChild;
       const pill = name?.parentElement?.closest('button');
       if (!name || !pill) return false;
       const original = name.nodeValue;
       name.nodeValue = 'FictionalPlayerWithAnUnbrokenDisplayNameForNarrowScreens';
-      const fits = pill.getBoundingClientRect().right <= window.innerWidth
-        && document.documentElement.scrollWidth <= window.innerWidth;
+      const fits = pill.getBoundingClientRect().right <= narrow && document.documentElement.scrollWidth <= narrow;
       name.nodeValue = original;
       document.documentElement.style.fontSize = '';
       return fits;
-    });
+    }, 320);
     expect(pillFits).toBe(true);
     await page.setViewportSize({ width: 390, height: 844 });
     await add.click();

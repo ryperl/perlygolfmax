@@ -13,7 +13,7 @@ import type { CourseCatalogPage, CourseVersion, IndexObservation, PlayerCatalogP
 import type { EventSetupInput, EventWorkspace } from '../../domain/setup';
 import { EventWorkspaceView } from './EventWorkspaceView';
 import { boardGroupOf, golferOnBoard, placeOnBoard } from './groups-board.test-support';
-import type { LoadPreviousEventRoster } from './SameAsLastEvent';
+import type { EarlierEventRoster, EarlierEventSource } from './earlier-events';
 
 /**
  * Every test here renders the whole setup workspace, and since the groups board (PR #48) several flows
@@ -114,15 +114,31 @@ function stepButton(label: 'Event' | 'Players' | 'Groups' | 'Games') {
 
 describe('players step shortcuts', () => {
   /** An empty event on the Players step, with the organizer's four fictional golfers to choose from. */
-  async function openPlayersStep(previousEventRoster?: LoadPreviousEventRoster, onSessionExpired = vi.fn()) {
+  async function openPlayersStep(earlierEvents?: EarlierEventSource, onSessionExpired = vi.fn()) {
     const catalog = fakeCatalog();
     const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={fakeSetup()} catalog={catalog}
-      previousEventRoster={previousEventRoster} onSessionExpired={onSessionExpired} />);
+      earlierEvents={earlierEvents} onSessionExpired={onSessionExpired} />);
     await screen.findByText('No saved rounds.');
     await user.click(stepButton('Players'));
     await screen.findByRole('button', { name: /^Add Fictional Player 1,/ });
     return { catalog, user, onSessionExpired };
+  }
+
+  /** The organizer's one earlier event, Fictional Spring, whose golfers and groups come from `load`. */
+  function springSource(load: () => Promise<EarlierEventRoster>): EarlierEventSource {
+    const spring = { ...fictionalEvent, id: fictionalId(51), name: 'Fictional Spring' };
+    return { list: () => Promise.resolve([spring]), load };
+  }
+
+  function springRoster(playerIds: readonly string[]): EarlierEventRoster {
+    return { name: 'Fictional Spring', playerIds, roundGroups: [] };
+  }
+
+  /** Opens the picker and picks Fictional Spring. */
+  async function copyFromSpring(user: TestUser) {
+    await user.click(screen.getByRole('button', { name: 'Copy from an earlier event' }));
+    await user.click(await screen.findByRole('button', { name: /^Fictional Spring/ }));
   }
 
   /** A request the test finishes by hand, to make edits while it is still waiting. */
@@ -144,12 +160,11 @@ describe('players step shortcuts', () => {
     expect(screen.getByText('In this event · 1')).toBeVisible();
   });
 
-  it('adds last event\'s golfers who are still saved, keeping anyone already chosen', async () => {
-    const loadPlayerIds = vi.fn().mockResolvedValue(
-      { name: 'Fictional Spring', playerIds: [fictionalId(1), fictionalId(2), fictionalId(99)] });
-    const { user } = await openPlayersStep(loadPlayerIds);
+  it('adds an earlier event\'s golfers who are still saved, keeping anyone already chosen', async () => {
+    const loadPlayerIds = vi.fn().mockResolvedValue(springRoster([fictionalId(1), fictionalId(2), fictionalId(99)]));
+    const { user } = await openPlayersStep(springSource(loadPlayerIds));
     await user.click(screen.getByRole('button', { name: /^Add Fictional Player 2,/ }));
-    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    await copyFromSpring(user);
     expect(await screen.findByText(
       'Added 1 golfer from Fictional Spring. 1 golfer from that event is archived or no longer in your golfers.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Remove Fictional Player 1' })).toBeVisible();
@@ -157,14 +172,14 @@ describe('players step shortcuts', () => {
     expect(loadPlayerIds).toHaveBeenCalledOnce();
   });
 
-  it('keeps golfers added while the previous roster loads, and holds Save until it finishes', async () => {
-    const read = deferred<{ readonly name: string; readonly playerIds: readonly string[] }>();
-    const { user } = await openPlayersStep(() => read.promise);
-    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+  it('keeps golfers added while the earlier roster loads, and holds Save until it finishes', async () => {
+    const read = deferred<EarlierEventRoster>();
+    const { user } = await openPlayersStep(springSource(() => read.promise));
+    await copyFromSpring(user);
     await user.click(screen.getByRole('button', { name: /^Add Fictional Player 3,/ }));
     expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Refresh workspace' })).toBeDisabled();
-    read.resolve({ name: 'Fictional Spring', playerIds: [fictionalId(1)] });
+    read.resolve(springRoster([fictionalId(1)]));
     expect(await screen.findByText('Added 1 golfer from Fictional Spring.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Remove Fictional Player 3' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Remove Fictional Player 1' })).toBeVisible();
@@ -175,18 +190,18 @@ describe('players step shortcuts', () => {
   it('holds the captured-HI refresh while a shortcut is still reading', async () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
-    const read = deferred<{ readonly name: string; readonly playerIds: readonly string[] }>();
+    const read = deferred<EarlierEventRoster>();
     const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
-      previousEventRoster={() => read.promise} />);
+      earlierEvents={springSource(() => read.promise)} />);
     await screen.findByLabelText('Round 1 name');
     const refresh = () => screen.getByRole('button', { name: /^Refresh captured setup HI/, hidden: true });
     const confirm = () => refresh().closest('fieldset');
     expect(confirm()).toBeEnabled();
     await user.click(stepButton('Players'));
-    await user.click(await screen.findByRole('button', { name: 'Same as last event' }));
+    await copyFromSpring(user);
     expect(confirm()).toBeDisabled();
-    read.resolve({ name: 'Fictional Spring', playerIds: [] });
+    read.resolve(springRoster([]));
     await waitFor(() => { expect(confirm()).toBeEnabled(); });
   });
 
@@ -206,36 +221,65 @@ describe('players step shortcuts', () => {
   });
 
   it('clears the private workspace and reports an expired session from a shortcut', async () => {
-    const { user, onSessionExpired } = await openPlayersStep(
-      () => Promise.reject(new SessionExpiredError('Your session expired. Sign in again.')));
-    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    const { user, onSessionExpired } = await openPlayersStep(springSource(
+      () => Promise.reject(new SessionExpiredError('Your session expired. Sign in again.'))));
+    await copyFromSpring(user);
     await waitFor(() => { expect(onSessionExpired).toHaveBeenCalledWith('Your session expired. Sign in again.'); });
     expect(screen.queryByRole('group', { name: /Saved player roster/ })).not.toBeInTheDocument();
   });
 
-  it('does not claim everyone is already here when every golfer from last event is archived', async () => {
-    const { user } = await openPlayersStep(() => Promise.resolve(
-      { name: 'Fictional Spring', playerIds: [fictionalId(98), fictionalId(99)] }));
-    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+  it('does not claim everyone is already here when every golfer from that event is archived', async () => {
+    const { user } = await openPlayersStep(springSource(
+      () => Promise.resolve(springRoster([fictionalId(98), fictionalId(99)]))));
+    await copyFromSpring(user);
     expect(await screen.findByText('No golfers added from Fictional Spring. '
       + '2 golfers from that event are archived or no longer in your golfers.')).toBeVisible();
   });
 
-  it('says so when last event had no golfers', async () => {
-    const { user } = await openPlayersStep(() => Promise.resolve({ name: 'Fictional Spring', playerIds: [] }));
-    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+  it('says so when the earlier event had no golfers', async () => {
+    const { user } = await openPlayersStep(springSource(() => Promise.resolve(springRoster([]))));
+    await copyFromSpring(user);
     expect(await screen.findByText('Fictional Spring has no golfers to copy.')).toBeVisible();
   });
 
   it('says so when there is no earlier event', async () => {
-    const { user } = await openPlayersStep(() => Promise.resolve(undefined));
-    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    const { user } = await openPlayersStep({ list: () => Promise.resolve([fictionalEvent]), load: vi.fn() });
+    await user.click(screen.getByRole('button', { name: 'Copy from an earlier event' }));
     expect(await screen.findByText('No earlier event of yours to copy golfers from.')).toBeVisible();
   });
 
-  it('offers no Same as last event when the app gives no way to read past events', async () => {
+  it('offers no copy from an earlier event when the app gives no way to read past events', async () => {
     await openPlayersStep();
-    expect(screen.queryByRole('button', { name: 'Same as last event' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy from an earlier event' })).not.toBeInTheDocument();
+  });
+
+  it('copies an earlier event\'s foursomes into an empty round, leaving it to Save to keep them', async () => {
+    const setup = fakeSetup();
+    // A saved round with no groups and nobody on the roster yet.
+    vi.mocked(setup.load).mockResolvedValue({ ...fictionalWorkspace, roster: [],
+      rounds: fictionalWorkspace.rounds.map((round) => ({ ...round, groups: [], players: [] })) });
+    const springGroups = [
+      { number: 1, playerIds: [fictionalId(1), fictionalId(2)] },
+      { number: 2, playerIds: [fictionalId(3)] },
+    ];
+    const spring: EarlierEventRoster = {
+      name: 'Fictional Spring', playerIds: fictionalPlayers.map((player) => player.id), roundGroups: [springGroups],
+    };
+    const user = setupUser();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
+      earlierEvents={springSource(() => Promise.resolve(spring))} />);
+    await screen.findByLabelText('Round 1 name');
+    await user.click(stepButton('Players'));
+    await user.click(screen.getByRole('button', { name: 'Copy from an earlier event' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Also copy foursomes' }));
+    await user.click(screen.getByRole('button', { name: /^Fictional Spring/ }));
+    expect(await screen.findByText('Added 4 golfers from Fictional Spring. Copied foursomes into round 1.'))
+      .toBeVisible();
+    await user.click(stepButton('Groups'));
+    expect(boardGroupOf('Fictional Player 1')).toBe('Group 1');
+    expect(boardGroupOf('Fictional Player 3')).toBe('Group 2');
+    expect(boardGroupOf('Fictional Player 4')).toBe('none');
+    expect(setup.save).not.toHaveBeenCalled();
   });
 });
 

@@ -68,10 +68,22 @@
 /* Players step: who is in first (one row each, with Remove), then golfers to add as pills. */
 .setup-roster-shortcuts { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
 .setup-roster-shortcuts p:empty { display: none; }
-.setup-same-as-last { display: grid; gap: 6px; min-width: 0; }
-/* The trigger sits beside Same as last event; the open form takes the full width below both. */
-.setup-new-golfer { display: contents; }
-.setup-new-golfer-form { flex: 1 1 100%; }
+/* Both shortcut buttons share one row; an open picker, its message and the new golfer form each take the full
+   width below them (order 1 places them after both buttons). */
+.setup-copy-event, .setup-new-golfer { display: contents; }
+.setup-new-golfer-form, .setup-copy-event-panel, .setup-copy-event > p { flex: 1 1 100%; order: 1; }
+.setup-copy-event > p { margin: 0; overflow-wrap: anywhere; }
+.setup-copy-event-panel { display: grid; gap: 10px; min-width: 0; padding: 14px;
+  border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-card); background: var(--cp-surface); }
+.setup-copy-event-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.setup-form .setup-copy-event-list .setup-copy-event-item { display: grid; justify-items: start; gap: 2px;
+  width: 100%; min-height: 48px; margin: 0; padding: 6px 14px; border: 1px solid var(--cp-card-border);
+  border-radius: var(--cp-radius-card);
+  background: var(--cp-surface-soft); color: var(--cp-text); font-size: 1rem; text-align: start; }
+.setup-copy-event-name { min-width: 0; max-width: 100%; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.setup-copy-event-list small { color: var(--cp-text-muted); font-size: .8rem; font-weight: 600; }
+.setup-copy-event-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.setup-copy-event-panel .setup-check { margin: 0; }
 .setup-similar li { overflow-wrap: anywhere; }
 .setup-form .setup-similar button { text-align: start; }
 .setup-form .setup-roster-shortcuts button { margin: 0; padding-inline: 14px; font-size: .9rem; }

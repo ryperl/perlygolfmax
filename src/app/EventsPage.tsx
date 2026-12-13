@@ -7,7 +7,7 @@ import { EventChangedError, SessionExpiredError } from '../client/events';
 import { eventDirectoryFailure, loadEventDirectory } from '../client/event-directory';
 import type { EventDirectoryProgress } from '../client/event-directory';
 import { sortEventsByStartDate } from '../domain/event-schedule';
-import { previousEventRosterLoader, type DirectoryCheckpoint } from './previous-event';
+import { earlierEventSource, type DirectoryCheckpoint } from './earlier-event-source';
 import type { EventStatus } from '../domain/events';
 import type { EventSession } from '../client/identity';
 import { configuredEventServices } from './event-services';
@@ -87,8 +87,8 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
   const [accountNotice, setAccountNotice] = useState('');
   const request = useRef<AbortController | null>(null);
   const directoryProgress = useRef<EventDirectoryProgress | undefined>(undefined);
-  // Directory pages read by "Same as last event", kept so a failed read resumes instead of starting over. Reset
-  // with the main directory progress, so pages and cursors never carry over to another session or scope.
+  // Directory pages read by "Copy from an earlier event", kept so a failed read resumes instead of starting
+  // over. Reset with the main directory progress, so pages and cursors never carry over to another session or scope.
   const previousDirectory = useRef<DirectoryCheckpoint>({});
   const pendingCreate = useRef<{ readonly name: string; readonly id: string } | null>(null);
   const mounted = useRef(false);
@@ -325,7 +325,7 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
         canManageCatalog={state.capabilities.canManageCatalog} setup={services.setup} catalog={services.catalog}
         scores={services.scores} onSessionExpired={expire} presetStore={browserDotPresets}
         initialStep={setupFocus.step} initialRoundId={setupFocus.roundId}
-        previousEventRoster={previousEventRosterLoader(services.events, services.setup, state.page.events, view,
+        earlierEvents={earlierEventSource(services.events, services.setup, state.page.events, view,
           previousDirectory.current)} />
         : state.capabilities.canManageCatalog
           ? route === 'courses' ? <CoursesCatalog client={services.catalog} /> : <PlayersCatalog client={services.catalog} />
