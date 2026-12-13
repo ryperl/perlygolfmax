@@ -2,15 +2,22 @@ import { useId, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { isGameTemplateName } from '../../contracts/game-templates';
 import { EventChangedError } from '../../client/events';
+import { PrivateRequestError } from '../../client/private-request';
 import type { SavedGameTemplate } from '../../domain/game-templates';
 import { maximumGameTemplateNameLength } from '../../domain/game-templates';
 import type { GameTemplateLibrary } from './template-library';
 import type { SavedTemplates } from './use-saved-templates';
 import { nextRetryId } from './use-saved-templates';
 
+/**
+ * One change being made. It keeps the template revision it started from, so a change acknowledged elsewhere
+ * meanwhile is reported as a conflict, never silently overwritten. Only an explicit refresh (`refreshed`)
+ * lets it adopt the listed revision.
+ */
 type Edit =
-  | { readonly kind: 'rename'; readonly template: SavedGameTemplate; readonly name: string }
-  | { readonly kind: 'delete'; readonly template: SavedGameTemplate };
+  | { readonly kind: 'rename'; readonly template: SavedGameTemplate; readonly name: string;
+    readonly refreshed?: boolean }
+  | { readonly kind: 'delete'; readonly template: SavedGameTemplate; readonly refreshed?: boolean };
 
 interface WriteState {
   readonly busy: boolean;
@@ -22,11 +29,19 @@ interface WriteState {
 }
 
 const idle: WriteState = { busy: false, error: null, status: null, attempt: null, stale: false };
-const changedElsewhere = 'This template changed on another device or tab. Refresh your templates, then try again.';
+const changedElsewhere = 'This template was changed or deleted on another device or tab. '
+  + 'Refresh your templates, then try again.';
+const notFoundStatus = 404;
 
-/** The write's failure as form state; a stale revision offers a refresh instead of a retry that can't succeed. */
+/** A stale revision (409) or a template deleted elsewhere (404): only a refresh can help. */
+function changedElsewhereError(error: unknown): boolean {
+  if (error instanceof EventChangedError) return true;
+  return error instanceof PrivateRequestError && error.status === notFoundStatus;
+}
+
+/** The write's failure as form state; a stale list offers a refresh instead of a retry that can't succeed. */
 function failed(error: unknown, attempt: WriteState['attempt']): WriteState {
-  if (error instanceof EventChangedError) return { ...idle, error: changedElsewhere, stale: true };
+  if (changedElsewhereError(error)) return { ...idle, error: changedElsewhere, stale: true };
   return { busy: false, error: messageOf(error), status: null, attempt, stale: false };
 }
 
@@ -96,20 +111,22 @@ export function ManageTemplates({ saved, library }: {
     setWrite(idle);
   }
 
-  /** The listed copy of a template, so a rename typed before a refresh saves against the refreshed revision. */
-  function latest(template: SavedGameTemplate): SavedGameTemplate {
-    return templates.find((entry) => entry.id === template.id) ?? template;
+  /** The revision the change writes against: its own snapshot, or the listed one after an explicit refresh. */
+  function target(current: Edit): SavedGameTemplate {
+    if (current.refreshed !== true) return current.template;
+    return templates.find((entry) => entry.id === current.template.id) ?? current.template;
   }
 
   /** Reads the list again for every open form; a rename being typed keeps its text. */
   function refresh() {
     setWrite(idle);
+    if (edit !== null) setEdit({ ...edit, refreshed: true });
     library.refresh();
   }
 
   async function rename(current: Extract<Edit, { kind: 'rename' }>) {
     const name = current.name.trim();
-    const template = latest(current.template);
+    const template = target(current);
     const { content, usableInQuickRounds } = template;
     const input = { name, content, usableInQuickRounds };
     const attempt = nextRetryId(write.attempt, `rename:${template.id}:${template.etag}:${name}`);
@@ -165,7 +182,7 @@ export function ManageTemplates({ saved, library }: {
     }
     if (editing?.kind === 'delete') {
       return <DeleteRow template={template} busy={write.busy}
-        onDelete={() => { void remove(template); }} onCancel={cancel} />;
+        onDelete={() => { void remove(target(editing)); }} onCancel={cancel} />;
     }
     return <div className="template-row">
       <span className="template-row-name">{template.name}</span>

@@ -5,6 +5,7 @@ import type { GameTemplateInput, SavedGameTemplate } from '../../domain/game-tem
 import { setupUser } from '../../test/user-event';
 import { GameSettings } from './GameSettings';
 import { EventChangedError } from '../../client/events';
+import { PrivateRequestError } from '../../client/private-request';
 import { newGameDraft } from './game-draft';
 import type { GameDraft } from './game-draft';
 import type { GameTemplateLibrary } from './template-library';
@@ -44,6 +45,9 @@ function fakeLibrary(initial: readonly SavedGameTemplate[] = [netSkins, nines]) 
       return Promise.resolve(created);
     }),
     replace: vi.fn<GameTemplateLibrary['replace']>((template, input) => {
+      // Like the server, a write against an older revision is a conflict.
+      const stored = templates.find((entry) => entry.id === template.id);
+      if (stored?.etag !== template.etag) return Promise.reject(new EventChangedError('Fictional conflict'));
       const replaced = { ...template, ...input, etag: templateId(next++) };
       templates = templates.map((entry) => entry.id === template.id ? replaced : entry);
       notify();
@@ -66,13 +70,14 @@ function fakeLibrary(initial: readonly SavedGameTemplate[] = [netSkins, nines]) 
   return { library, changeElsewhere };
 }
 
-function Harness({ library, onSave = vi.fn(), initial = newGameDraft() }: {
+function Harness({ library, onSave = vi.fn(), initial = newGameDraft(), existing = false }: {
   readonly library: GameTemplateLibrary | undefined;
+  readonly existing?: boolean;
   readonly onSave?: () => void;
   readonly initial?: GameDraft;
 }) {
   const [draft, setDraft] = useState(initial);
-  return <GameSettings draft={draft} onChange={setDraft} onSave={onSave} onCancel={vi.fn()} templateLibrary={library}
+  return <GameSettings draft={draft} onChange={setDraft} onSave={onSave} onCancel={vi.fn()} templateLibrary={library} existing={existing}
     disabled={false} saveDisabled={false} cancelDisabled={false} retry={false} gameHandicapsSupported
     supportedGameKinds={['stableford', 'skins', 'ball-drop']} />;
 }
@@ -189,7 +194,7 @@ describe('saved game templates in the game form', () => {
     await user.click(await screen.findByText('Manage your templates'));
     await user.click(screen.getByRole('button', { name: 'Rename Fictional Club Skins' }));
     await user.type(screen.getByLabelText('New name for Fictional Club Skins'), ' 2{Enter}');
-    expect(await screen.findByRole('alert')).toHaveTextContent('changed on another device or tab');
+    expect(await screen.findByRole('alert')).toHaveTextContent('changed or deleted on another device');
     await user.click(screen.getByRole('button', { name: 'Refresh templates' }));
     expect(library.load).toHaveBeenCalledTimes(2);
     expect(screen.getByLabelText('New name for Fictional Club Skins')).toHaveValue('Fictional Club Skins 2');
@@ -197,5 +202,49 @@ describe('saved game templates in the game form', () => {
     expect(await screen.findByText('Renamed to Fictional Club Skins 2.')).toBeVisible();
     expect(library.replace).toHaveBeenLastCalledWith(newer, expect.objectContaining({ name: 'Fictional Club Skins 2' }),
       expect.any(String), expect.any(AbortSignal));
+  });
+
+  it('reports a conflict instead of overwriting a rename another open form saved first', async () => {
+    const user = setupUser();
+    const { library } = fakeLibrary();
+    render(<><section aria-label="First form"><Harness library={library} /></section>
+      <section aria-label="Second form"><Harness library={library} /></section></>);
+    const first = screen.getByRole('region', { name: 'First form' });
+    const second = screen.getByRole('region', { name: 'Second form' });
+    // Both forms start renaming the same template; the first saves, then the second tries.
+    for (const form of [first, second]) {
+      await user.click(await within(form).findByText('Manage your templates'));
+      await user.click(within(form).getByRole('button', { name: 'Rename Fictional Club Skins' }));
+    }
+    await user.type(within(first).getByLabelText('New name for Fictional Club Skins'), ' A{Enter}');
+    await within(first).findByText('Renamed to Fictional Club Skins A.');
+    await user.type(within(second).getByLabelText('New name for Fictional Club Skins'), ' B{Enter}');
+    expect(await within(second).findByRole('alert')).toHaveTextContent('changed or deleted on another device');
+    expect(within(second).getByRole('button', { name: 'Refresh templates' })).toBeVisible();
+    expect(library.replace).toHaveBeenCalledTimes(2);
+    expect(library.replace.mock.calls[1]?.[0]).toBe(netSkins);
+  });
+
+  it('offers a refresh when the template was deleted elsewhere', async () => {
+    const user = setupUser();
+    const { library } = fakeLibrary();
+    library.remove.mockRejectedValueOnce(new PrivateRequestError(404, 'Fictional missing template'));
+    render(<Harness library={library} />);
+    await user.click(await screen.findByText('Manage your templates'));
+    await user.click(screen.getByRole('button', { name: 'Delete Fictional Nines' }));
+    await user.click(screen.getByRole('button', { name: 'Delete template' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('changed or deleted on another device');
+    await user.click(screen.getByRole('button', { name: 'Refresh templates' }));
+    expect(library.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('shows a failed read with its retry when editing an existing game', async () => {
+    const user = setupUser();
+    const { library } = fakeLibrary();
+    library.load.mockRejectedValueOnce(new Error('Fictional outage'));
+    render(<Harness library={library} existing />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Fictional outage');
+    await user.click(screen.getByRole('button', { name: 'Retry loading templates' }));
+    expect(await screen.findByText('Manage your templates')).toBeVisible();
   });
 });
