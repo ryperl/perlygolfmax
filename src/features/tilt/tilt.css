@@ -125,7 +125,7 @@
 .tilt-choice {
   min-width: 0;
   border: 1px solid var(--cp-border);
-  border-radius: 10px;
+  border-radius: var(--cp-radius-tile);
   padding: 0.75rem 1rem;
 }
 
@@ -171,7 +171,7 @@
 
 .tilt-problems {
   border: 1px solid var(--cp-danger);
-  border-radius: 10px;
+  border-radius: var(--cp-radius-tile);
   padding: 0.75rem 1rem;
 }
 

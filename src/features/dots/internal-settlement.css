@@ -2,7 +2,7 @@
 .internal-settlement h3, .internal-settlement p { margin: 0; }
 .internal-settlement-status { color: var(--cp-text-muted); font-size: .85rem; }
 .internal-settlement-list { list-style: none; display: grid; gap: .5rem; margin: 0; padding: 0; min-width: 0; }
-.internal-settlement-list > li { min-width: 0; border: 1px solid var(--cp-border); border-radius: .625rem; background: var(--cp-surface); }
+.internal-settlement-list > li { min-width: 0; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-tile); background: var(--cp-surface); }
 .internal-settlement-list summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5.5rem, .7fr) 1rem; gap: .5rem; align-items: center; min-height: 72px; padding: .65rem .75rem; cursor: pointer; list-style: none; }
 .internal-settlement-list summary::-webkit-details-marker { display: none; }
 .internal-settlement-list .internal-ranked summary { grid-template-columns: 1.5rem minmax(0, 1fr) minmax(5.5rem, .7fr) 1rem; }

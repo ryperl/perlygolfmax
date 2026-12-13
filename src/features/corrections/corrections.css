@@ -4,7 +4,7 @@
   box-sizing: border-box;
   overflow: auto;
   border: 1px solid var(--cp-border);
-  border-radius: 0.625rem;
+  border-radius: var(--cp-radius-card);
   background: var(--cp-surface);
   color: var(--cp-text);
   padding: 1rem;

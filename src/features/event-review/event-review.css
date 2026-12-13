@@ -1,6 +1,6 @@
 .event-review-banner {
   border: 1px solid var(--cp-warning);
-  border-radius: 0.625rem;
+  border-radius: var(--cp-radius-tile);
   margin-block: 0 1rem;
   padding: 0.5rem 0.75rem;
   background: var(--cp-surface);

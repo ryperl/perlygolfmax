@@ -47,7 +47,7 @@
 }
 
 .skins-ticket-heading { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: 1rem; }
-.skins-position { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: stretch; gap: .25rem; padding: .5rem .25rem; background: var(--cp-accent-soft); color: var(--cp-accent); border-radius: .625rem; font-size: .85rem; font-weight: 650; }
+.skins-position { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: stretch; gap: .25rem; padding: .5rem .25rem; background: var(--cp-accent-soft); color: var(--cp-accent); border-radius: var(--cp-radius-tile); font-size: .85rem; font-weight: 650; }
 .skins-position svg { width: 1.15rem; height: 1.15rem; }
 .skins-golfer { min-width: 0; }
 .skins-golfer h2 { font-size: 1.05rem; line-height: 1.35; letter-spacing: normal; }
@@ -56,7 +56,7 @@
 .skins-ticket-total strong { display: block; font-size: 1.8rem; font-weight: 650; line-height: 1.15; }
 .skins-ticket-total small { display: block; color: var(--cp-text-muted); font-size: .75rem; }
 .skins-ticket-details { border-top: 1px solid var(--cp-border); }
-.skins-ticket-details > summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 48px; margin: .5rem .75rem; padding: .5rem .75rem; border: 1px solid var(--cp-accent); border-radius: .625rem; color: var(--cp-accent); background: var(--cp-surface-soft); font-size: .85rem; font-weight: 650; list-style: none; cursor: pointer; }
+.skins-ticket-details > summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 48px; margin: .5rem .75rem; padding: .5rem .75rem; border: 1px solid var(--cp-accent); border-radius: var(--cp-radius-tile); color: var(--cp-accent); background: var(--cp-surface-soft); font-size: .85rem; font-weight: 650; list-style: none; cursor: pointer; }
 .skins-ticket-details > summary::-webkit-details-marker { display: none; }
 .skins-ticket-details > summary:hover { background: var(--cp-bg-elevated); }
 .skins-ticket-details > summary:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
@@ -67,7 +67,7 @@
 .skins-winning-round dt { font-size: .8rem; font-weight: 650; }
 .skins-winning-round dd { margin: .25rem 0 0; }
 .skins-hole-chips { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0; padding: 0; list-style: none; }
-.skins-hole-chips li { padding: .0625rem .375rem; background: var(--cp-surface); border: 1px solid var(--cp-border-strong); border-radius: .375rem; font-size: .8rem; }
+.skins-hole-chips li { padding: .0625rem .375rem; background: var(--cp-surface); border: 1px solid var(--cp-border-strong); border-radius: 999px; font-size: .8rem; }
 .skins-ticket-note { padding: 0 1rem .75rem; color: var(--cp-text-muted); font-size: .8rem; }
 
 .event-skins-filters {
@@ -98,10 +98,10 @@
 .skins-hole-nav button { display: grid; justify-items: center; align-content: center; gap: .125rem; min-width: 0; min-height: 48px; margin: 0; padding: .375rem .125rem; }
 .skins-hole-nav strong { font-size: .95rem; font-variant-numeric: tabular-nums; }
 .skins-hole-nav small { color: var(--cp-text-muted); font-size: .65rem; }
-.skins-hole-nav button[aria-pressed="true"] { border-color: var(--cp-round-line, var(--cp-accent)); background: var(--cp-round-surface, var(--cp-surface-soft)); color: var(--cp-round-ink, var(--cp-accent)); box-shadow: inset 0 0 0 1px var(--cp-round-line, var(--cp-accent)); }
-.skins-hole-panel { min-width: 0; border: 1px solid var(--cp-border); border-inline-start: 4px solid var(--cp-round-line, var(--cp-accent)); border-radius: .75rem; background: var(--cp-surface); overflow: hidden; }
+.skins-hole-nav button[aria-pressed="true"] { border-color: var(--cp-round-line, var(--cp-accent)); background: var(--cp-round-surface, var(--cp-surface-soft)); color: var(--cp-round-ink, var(--cp-accent)); box-shadow: inset 0 0 0 1px var(--cp-round-line, var(--cp-accent)); font-weight: 750; }
+.skins-hole-panel { min-width: 0; border: 1px solid var(--cp-card-border); border-inline-start: 4px solid var(--cp-round-line, var(--cp-accent)); border-radius: var(--cp-radius-card); background: var(--cp-surface); overflow: hidden; box-shadow: var(--cp-card-shadow); }
 .skins-hole-heading { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; gap: .75rem; align-items: center; padding: 1rem; }
-.skins-hole-number { display: grid; justify-items: center; align-content: center; gap: .125rem; padding: .375rem .25rem; border-radius: .625rem; background: var(--cp-round-surface, var(--cp-accent-soft)); color: var(--cp-round-ink, var(--cp-accent)); }
+.skins-hole-number { display: grid; justify-items: center; align-content: center; gap: .125rem; padding: .375rem .25rem; border-radius: var(--cp-radius-tile); background: var(--cp-round-surface, var(--cp-accent-soft)); color: var(--cp-round-ink, var(--cp-accent)); }
 .skins-hole-number small { font-size: .6rem; text-transform: uppercase; }
 .skins-hole-number strong { font-size: 1.4rem; line-height: 1.2; }
 .skins-hole-result { min-width: 0; }
@@ -116,7 +116,7 @@
 .skins-hole-net small { color: var(--cp-text-muted); font-size: .7rem; }
 .skins-hole-note { padding: 0 1rem .75rem; color: var(--cp-text-muted); font-size: .8rem; }
 .skins-hole-announcement, .event-skins-comparisons caption { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.event-skins-comparisons { max-width: 100%; margin: 0 .75rem .75rem; overflow-x: auto; border: 1px solid var(--cp-border); border-radius: .625rem; }
+.event-skins-comparisons { max-width: 100%; margin: 0 .75rem .75rem; overflow-x: auto; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-tile); }
 .event-skins-comparisons:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: -3px; }
 .event-skins-details[data-round-tone] :is(button, select, [tabindex]):focus-visible { outline-color: var(--cp-round-line); }
 .event-skins-comparisons table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .85rem; font-variant-numeric: tabular-nums; }

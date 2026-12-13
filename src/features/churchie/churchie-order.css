@@ -1,4 +1,4 @@
-.churchie-order { margin-block: .75rem; padding: .8rem; border: 1px solid var(--cp-border); border-radius: .75rem; }
+.churchie-order { margin-block: .75rem; padding: .8rem; border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-card); box-shadow: var(--cp-card-shadow); }
 .churchie-current-teams { margin-block: .5rem; overflow-wrap: anywhere; }
 .churchie-current-teams p { margin: 0; font-size: .9rem; font-weight: 600; }
 .churchie-current-teams small { display: block; color: var(--cp-text-muted); }

@@ -19,7 +19,7 @@
   background: var(--cp-surface);
   color: var(--cp-text);
   border: 1px solid var(--cp-border);
-  border-radius: 1rem 1rem 0 0;
+  border-radius: var(--cp-radius-card) var(--cp-radius-card) 0 0;
   box-sizing: border-box;
   margin: auto auto 0;
   max-height: calc(100dvh - .5rem);
@@ -99,7 +99,7 @@
 
 .churchie-dots-dialog .churchie-special-choice {
   border: 1px solid var(--cp-border);
-  border-radius: .5rem;
+  border-radius: var(--cp-radius-pill);
   padding: .3rem .4rem;
   margin: 0;
   min-width: 0;
