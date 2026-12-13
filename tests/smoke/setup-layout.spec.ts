@@ -30,13 +30,13 @@ test('real setup controls preserve drafts and fit narrow, enlarged and dark layo
     await page.goto(`${origin}/__setup-fixture`);
     const first = page.getByRole('textbox', { name: 'Round 1 name', exact: true });
     await expect(first).toBeEnabled();
-    await expect(page.getByRole('textbox', { name: 'Workspace name' })).not.toBeVisible();
+    // Event details and the selected round share the first setup step.
+    await expect(page.getByRole('textbox', { name: 'Workspace name' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Setup steps' })).toBeVisible();
     await expect(page.getByText(/^Matches saved setup\./)).toBeVisible();
     await first.fill('Fictional first-round draft');
-    await page.getByText('1. Event details', { exact: true }).click();
     await page.getByLabel('Event start date (optional)', { exact: true }).fill('2026-01-01');
     await page.getByLabel('Event end date (optional)', { exact: true }).fill('2026-01-05');
-    await page.getByText('1. Event details', { exact: true }).click();
     const firstTime = page.getByLabel('Round 1 tee time', { exact: true });
     await firstTime.fill('08:30');
     const picker = page.getByRole('combobox', { name: 'Selected round' });
@@ -54,16 +54,14 @@ test('real setup controls preserve drafts and fit narrow, enlarged and dark layo
     await save.click();
     await expect(page.getByRole('status')).toContainText('Event workspace saved.');
     await expect(page.getByText(/^Matches saved setup\./)).toBeVisible();
-    await page.getByText('1. Event details', { exact: true }).click();
     await expect(page.getByLabel('Event end date (optional)', { exact: true })).toHaveValue('2026-01-05');
-    await page.getByText('1. Event details', { exact: true }).click();
     await picker.selectOption({ label: 'Round 1: Fictional first-round draft — Saved' });
     await expect(firstTime).toHaveValue('08:30');
     await expect(page.getByRole('combobox', { name: 'Round 1 holes', exact: true })).toHaveValue('back');
     await expect(page.getByLabel('Round 1 Group 1 starting hole').locator('option')).toHaveCount(9);
     await picker.selectOption({ label: 'Round 2: Fictional second-round draft — Saved' });
     await expect(second).toHaveValue('Fictional second-round draft');
-    await page.getByText('2. Players (4 selected)', { exact: true }).click();
+    await page.getByRole('button', { name: /^2\. Players/ }).click();
     const search = page.getByRole('searchbox', { name: 'Find players' });
     await search.fill('no matching fictional player');
     await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(4);
@@ -71,6 +69,7 @@ test('real setup controls preserve drafts and fit narrow, enlarged and dark layo
     await expect(page.getByText(/^Matches saved setup\./)).toBeVisible();
     await search.clear();
     await page.getByRole('checkbox', { name: 'Fictional Player 5 — HI Unknown', exact: true }).check();
+    await page.getByRole('button', { name: 'Next: Groups' }).click();
     const fifthGroup = page.getByRole('combobox', { name: 'Fictional Player 5 — round 2 group', exact: true });
     await expect(fifthGroup.getByRole('option', { name: 'Group 1 (4/4, full)', exact: true })).toHaveJSProperty('disabled', true);
     const firstGroup = page.getByRole('combobox', { name: 'Fictional Player 1 — round 2 group', exact: true });
@@ -93,7 +92,7 @@ test('real setup controls preserve drafts and fit narrow, enlarged and dark layo
     }
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); });
-    await page.getByText('2. Players (5 selected)', { exact: true }).click();
+    await page.getByRole('button', { name: /^1\. Event/ }).click();
     await page.getByRole('heading', { name: 'Configure event setup' }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `.azure/setup-cleanup-${testInfo.project.name}.png` });
     await page.getByRole('button', { name: 'Add Round' }).click();

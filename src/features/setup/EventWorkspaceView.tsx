@@ -9,7 +9,10 @@ import type { CourseCatalogEntry, IndexObservation, PlayerProfile } from '../../
 import type { EventSetupInput, EventWorkspace, RoundSetupInput } from '../../domain/setup';
 import { playerTee } from '../../domain/tees';
 import { eventStartDateLabel, sortRoundsByStartDate } from '../../domain/event-schedule';
+import { HowThisWorks } from '../how-this-works';
 import { RoundEditor } from './RoundEditor';
+import { SetupSteps } from './SetupSteps';
+import { nextSetupStep, type SetupStep } from './setup-steps';
 import { SetupRoster } from './SetupRoster';
 import { OverallCompetitionEditor } from './OverallCompetitionEditor';
 import { inputFrom, roundInput, sameIds, sameRoundInput, sameSetupInput, setupProblems } from './setup-draft';
@@ -103,6 +106,9 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   const refreshRequests = useRef(new Map<string, { readonly id: string; readonly etag: string }>());
   const [versionPending, setVersionPending] = useState<ReadonlySet<string>>(new Set());
   const [selectedRoundId, setSelectedRoundId] = useState('');
+  const [step, setStep] = useState<SetupStep>('event');
+  // Next hides the section the focus was in, so it moves focus to the new step's heading once that step is shown.
+  const focusStepHeading = useRef(false);
   const active = useRef<AbortController | null>(null);
   const expiryHandler = useRef(onSessionExpired);
   useEffect(() => { expiryHandler.current = onSessionExpired; }, [onSessionExpired]);
@@ -118,6 +124,9 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   const selectedRound = roundChoices.find((round) => round.id === selectedRoundId) ?? roundChoices[0];
   const changed = workspace !== null && draft !== null && !sameSetupInput(draft, inputFrom(workspace));
   const problems = draft ? setupProblems(draft) : [];
+  // The steps only split the editable form; read-only views keep every saved section in view.
+  const showsStep = (shown: SetupStep) => !editing || step === shown;
+  const next = nextSetupStep(step);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -221,6 +230,19 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
     });
     return superseded;
   }
+  useEffect(() => {
+    if (!focusStepHeading.current) return;
+    focusStepHeading.current = false;
+    const heading = document.getElementById(stepHeadingIds[step]);
+    if (!heading) return;
+    heading.focus();
+    // jsdom has no scrollIntoView; browsers always do.
+    if (typeof heading.scrollIntoView === 'function') heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [step]);
+  function goToNextStep(target: SetupStep) {
+    focusStepHeading.current = true;
+    setStep(target);
+  }
   const onVersionPending = useCallback((id: string, pending: boolean) => {
     setVersionPending((previous) => {
       const next = new Set(previous);
@@ -271,16 +293,17 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
       <a href={`#overview?event=${encodeURIComponent(eventId)}`}>Open public scoreboard</a>
       {workspace.eventSkinsSupported === true && <p><a href={`#organizer?event=${encodeURIComponent(workspace.event.id)}&view=event-skins`}>
         Configure or view event-wide skins</a></p>}
-      {editing && draft && <OverallCompetitionEditor workspace={workspace} draft={draft} scores={scores}
+      {editing && draft && <SetupSteps current={step} draft={draft} onSelect={setStep} />}
+      {editing && draft && <div hidden={!showsStep('event')}><OverallCompetitionEditor workspace={workspace} draft={draft} scores={scores}
         disabled={busy || conflict} onDenied={denyAccess}
-        onChange={(overallCompetition) => { editDraft({ ...draft, overallCompetition }); }} />}
+        onChange={(overallCompetition) => { editDraft({ ...draft, overallCompetition }); }} /></div>}
       {!editing && <p>{workspace.event.status === 'archived' ? 'Archived event: read-only owner workspace.' : 'Read-only event projection. Catalog setup requires both catalog-manager and active event-owner permission.'}</p>}
       <div className="setup-overview">
         <span>{workspace.roster.length} saved players</span><span>{workspace.rounds.length} saved rounds</span>
         {rosterLocked && <span>Roster locked after scoring</span>}
       </div>
       {workspace.rounds.length === 0 && <p>No saved rounds.</p>}
-      {roundChoices.length > 0 && <label className="setup-round-picker">Selected round<select value={selectedRound?.id ?? ''}
+      {roundChoices.length > 0 && <label className="setup-round-picker" hidden={!showsStep('event') && !showsStep('groups')}>Selected round<select value={selectedRound?.id ?? ''}
         disabled={busy || initialPending} onChange={(event) => { setSelectedRoundId(event.target.value); }}>
         {sortRoundsByStartDate<(typeof roundChoices)[number]>(roundChoices).map((round) => {
           const index = roundChoices.findIndex((item) => item.id === round.id);
@@ -385,7 +408,10 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
       });
     }}>
       <h2>Configure event setup</h2>
-      <p>Set event details, choose players, then configure each round. Changes across all rounds are saved together. Existing rounds cannot be deleted.</p>
+      <HowThisWorks>
+        <p>Set event details and rounds, choose players, then put them in playing groups. Every step edits one draft,
+          and Save event workspace saves all of it together. Existing rounds cannot be deleted.</p>
+      </HowThisWorks>
       <p className="setup-save-state" data-state={changed ? 'draft' : 'saved'}>{changed ? 'Unsaved changes' : 'Matches saved setup'}. {changed ? 'Save the event setup to apply your selections.' : 'Catalog edits do not replace captured round inputs.'}</p>
       {catalogError && <div><p role="alert">{catalogError} Your setup draft is preserved.</p>
         <button type="button" disabled={busy || catalogPending} onClick={() => {
@@ -394,12 +420,12 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
       </div>}
       {catalogPending && <p role="status">Loading saved catalog selections...</p>}
       <fieldset className="setup-fields" disabled={busy || catalogPending || catalogError !== '' || versionPending.size > 0 || courses === null || players === null}>
-        <details className="setup-section" open={workspace.rounds.length === 0}><summary>1. Event details</summary>
+        <section className="setup-section" hidden={step !== 'event'} aria-labelledby={stepHeadingIds.event}>
+          <h3 id={stepHeadingIds.event} tabIndex={-1}>Event details</h3>
           <label>Workspace name<input required maxLength={100} value={draft.name} onChange={(event) => { editDraft({ ...draft, name: event.target.value }); }} /></label>
           <label>General location<input maxLength={200} value={draft.location} onChange={(event) => { editDraft({ ...draft, location: event.target.value }); }} /></label>
           <label>Event start date (optional)<input type="date" min="0001-01-01" max="9999-12-31" value={draft.startDate ?? ''} onChange={(event) => { editDraft({ ...draft, startDate: event.target.value }); }} /></label>
           <label>Event end date (optional)<input type="date" min={draft.startDate || '0001-01-01'} max="9999-12-31" value={draft.endDate ?? ''} onChange={(event) => { editDraft({ ...draft, endDate: event.target.value }); }} /></label>
-          <p>The event-local calendar date is separate from round tee times. Clearing it removes the date; past events are not automatically archived.</p>
           <label className="setup-check"><input type="checkbox" checked={draft.allowPerGolferTees ?? false} disabled={personalTeesLocked}
             onChange={(event) => {
               const enabled = event.target.checked;
@@ -407,10 +433,17 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
                 rounds: enabled ? draft.rounds : draft.rounds.map((round) => ({ ...round, playerTeeSelections: [] })),
               });
             }} />Allow organizer-assigned personal tees</label>
-          <p>{personalTeesLocked ? 'Personal tees cannot be disabled: a scored round has captured personal assignments. Unscored rounds remain editable.'
-            : 'When enabled, assign compatible tees to golfers independently in each round. Disabling clears unscored personal selections; every golfer uses the default tee.'}</p>
-        </details>
-        <details className="setup-section" open={workspace.roster.length === 0}><summary>2. Players ({draft.playerIds.length} selected)</summary>
+          {personalTeesLocked && <p>Personal tees cannot be disabled: a scored round has captured personal assignments.
+            Unscored rounds remain editable.</p>}
+          <HowThisWorks>
+            <p>The event-local calendar date is separate from round tee times. Clearing it removes the date; past
+              events are not automatically archived.</p>
+            <p>With personal tees on, assign compatible tees to golfers in each round on the Groups step. Turning them
+              off clears unscored personal selections; every golfer uses the default tee.</p>
+          </HowThisWorks>
+        </section>
+        <section className="setup-section" hidden={step !== 'players'} aria-labelledby={stepHeadingIds.players}>
+          <h3 id={stepHeadingIds.players} tabIndex={-1}>Players ({draft.playerIds.length} selected)</h3>
           <SetupRoster players={selectablePlayers(players ?? [], workspace.roster.map((entry) => entry.playerId), draft.playerIds)} selectedIds={draft.playerIds} savedRoster={workspace.roster} locked={rosterLocked}
             onChange={(ids) => {
               editDraft({ ...draft, playerIds: ids, rounds: draft.rounds.map((round) => ({
@@ -418,15 +451,16 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
                   playerTeeSelections: (round.playerTeeSelections ?? []).filter((entry) => ids.includes(entry.playerId)),
               })) });
             }} />
-        </details>
-        <h3>3. Round setup</h3>
-        <p>Use Selected round above to switch rounds. Round drafts stay in this page until you save.</p>
-        {draft.rounds.map((round, index) => <div key={round.id} hidden={round.id !== selectedRound?.id}><RoundEditor round={round} number={index + 1}
+        </section>
+        <h3 id={stepHeadingIds.groups} tabIndex={-1} hidden={step === 'players'}>
+          {step === 'groups' ? 'Playing groups' : 'Rounds'}</h3>
+        {draft.rounds.map((round, index) => <div key={round.id} hidden={step === 'players' || round.id !== selectedRound?.id}>
+          <RoundEditor round={round} number={index + 1} show={step === 'groups' ? 'golfers' : 'course'}
           saved={workspace.rounds.find((item) => item.id === round.id)} courses={courses ?? []}
           players={(players ?? []).filter((player) => draft.playerIds.includes(player.id))}
           rosterIds={draft.playerIds} client={catalog} allowPerGolferTees={draft.allowPerGolferTees ?? false}
           onChange={changeRound} onPending={onVersionPending} onDenied={denyAccess} /></div>)}
-        <button type="button" disabled={draft.rounds.length >= 8} onClick={() => {
+        <button type="button" hidden={step !== 'event'} disabled={draft.rounds.length >= 8} onClick={() => {
           const id = crypto.randomUUID();
           editDraft({ ...draft, rounds: [...draft.rounds, { id, name: '', courseId: '', courseVersionId: '', teeProfileId: 0, groups: [] }] });
           setSelectedRoundId(id);
@@ -437,13 +471,30 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
       </aside>}
       <div className="setup-save-bar">
         <p role={conflict ? 'alert' : 'status'}>{busy ? 'Working...' : notice || (changed ? 'Unsaved changes across this event' : 'Selections match saved setup')}</p>
-        <button disabled={busy || conflict || catalogPending || catalogError !== '' || versionPending.size > 0 || courses === null || players === null || !isEventSetupInput(draft)}>Save event workspace</button>
+        <div className="setup-save-actions">
+          {next && <button type="button" className="button-tonal" onClick={() => { goToNextStep(next.step); }}>
+            Next: {next.label}</button>}
+          <button className="button-primary" disabled={busy || conflict || catalogPending || catalogError !== ''
+            || versionPending.size > 0 || courses === null || players === null || !isEventSetupInput(draft)}>
+            Save event workspace</button>
+        </div>
       </div>
     </form>}
     {!editing && <p role={conflict ? 'alert' : 'status'}>{busy ? 'Working...' : notice}</p>}
-    <p>Catalog edits do not automatically change captured handicap inputs. Review saved round inputs to confirm an eligible unstarted round's index refresh. Stroke scorecards and configured Stableford games are separate. Invitations, randomization and offline synchronization are not included.</p>
+    <HowThisWorks>
+      <p>Catalog edits do not automatically change captured handicap inputs. Review saved round inputs to confirm an
+        eligible unstarted round's index refresh. Stroke scorecards and configured Stableford games are separate.
+        Invitations, randomization and offline synchronization are not included.</p>
+    </HowThisWorks>
   </section>;
 }
+
+/** Where Next moves focus. Groups reuses the rounds heading, which reads "Playing groups" on that step. */
+const stepHeadingIds: Readonly<Record<SetupStep, string>> = {
+  event: 'setup-event-heading',
+  players: 'setup-players-heading',
+  groups: 'setup-groups-heading',
+};
 
 function indexLabel(observation: IndexObservation | null | undefined): string {
   return observation ? `${observation.value} — effective ${observation.effectiveDate}; ${observation.source}` : 'Unknown — no handicap observation';
