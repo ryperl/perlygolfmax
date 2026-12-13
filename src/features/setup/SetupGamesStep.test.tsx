@@ -20,7 +20,7 @@ describe('SetupGamesStep', () => {
     const view = render(<SetupGamesStep {...props} />);
     await user.click(await screen.findByRole('button', { name: 'Add game' }));
     await user.type(screen.getByLabelText('Game name'), ' kept');
-    // The editor reports dirty state from an effect, which can land after typing on a busy runner.
+    // Dirty state is reported from an effect, so it can settle a tick after the last keystroke (seen on CI).
     await waitFor(() => { expect(props.onDirtyChange).toHaveBeenLastCalledWith(true); });
 
     // Another round's game save reread setup and found this round's saved inputs changed.
