@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeCatalog, fictionalId, fictionalPlayers } from '../../client/catalog.test-support';
@@ -180,6 +180,19 @@ describe('new golfer in the Players step', () => {
     expect(retry).toBeEnabled();
     await user.click(retry);
     expect(onCreated).toHaveBeenCalledWith(created);
+  });
+
+  it('refuses a name the catalog contract rejects without sending it or locking the entries', async () => {
+    const { catalog, user } = renderForm();
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    const name = screen.getByLabelText('Name');
+    // A pasted tab survives trim() inside the name, and the catalog contract refuses control characters.
+    fireEvent.change(name, { target: { value: 'Fictional\tNewcomer' } });
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('without tabs or line breaks');
+    expect(catalog.createPlayer).not.toHaveBeenCalled();
+    expect(name).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add golfer' })).toBeEnabled();
   });
 
   it('says to wait when throttled', async () => {

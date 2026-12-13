@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CatalogClient } from '../../client/catalog';
 import { SessionExpiredError } from '../../client/events';
+import { boundedText, isManualIndexInput } from '../../contracts/catalog';
 import { PrivateRequestError } from '../../client/private-request';
 import type { ManualIndexInput, PlayerProfile } from '../../domain/catalog';
 import { defaultManualIndex } from '../../domain/manual-index';
@@ -106,6 +107,16 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
       return;
     }
     const current = attemptFor(displayName, value, attempt.current);
+    // The catalog client checks the same contract and throws before sending. Checking here first means a local
+    // refusal is shown as fixable, never mistaken for an uncertain create that locks the entries.
+    if (!boundedText(current.displayName)) {
+      setError('Use a name of up to 100 characters, without tabs or line breaks.');
+      return;
+    }
+    if (current.initialIndex !== undefined && !isManualIndexInput(current.initialIndex)) {
+      setError('Enter a Handicap Index such as 12.4 or +1.2, or leave it blank for unknown.');
+      return;
+    }
     attempt.current = current;
     const controller = new AbortController();
     pending.current = controller;
