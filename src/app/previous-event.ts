@@ -9,19 +9,26 @@ function eventDay(event: EventSummary): string {
 }
 
 /**
- * The organizer's event before `current`, for "Same as last event": an owned, ordinary event (not a Quick round),
- * no later than the current event's day, latest first. `current` is the saved workspace's event, so a start date
- * saved in setup counts even when the directory list still shows the old one.
+ * Orders events by the day they happened, then by when they were created. Undated events fall on the day they were
+ * created, and two events on one day keep the order they were set up in, so the pick never depends on list order.
+ */
+function compareEvents(left: EventSummary, right: EventSummary): number {
+  const byDay = eventDay(left).localeCompare(eventDay(right));
+  if (byDay !== 0) return byDay;
+  return left.createdAt.localeCompare(right.createdAt);
+}
+
+/**
+ * The organizer's event before `current`, for "Same as last event": an owned, ordinary event (not a Quick round)
+ * that comes strictly before the current event in day-then-creation order, latest first. `current` is the saved
+ * workspace's event, so a start date saved in setup counts even when the directory list still shows the old one.
  */
 export function previousOwnedEvent(events: readonly EventSummary[], current: EventSummary): EventSummary | undefined {
-  const currentDay = eventDay(current);
-  const candidates = events.filter((event) => {
-    if (event.id === current.id || event.role !== 'owner' || event.quickRound === true) return false;
-    return eventDay(event) <= currentDay;
-  });
   let latest: EventSummary | undefined;
-  for (const event of candidates) {
-    if (!latest || eventDay(event) > eventDay(latest)) latest = event;
+  for (const event of events) {
+    if (event.id === current.id || event.role !== 'owner' || event.quickRound === true) continue;
+    if (compareEvents(event, current) >= 0) continue;
+    if (!latest || compareEvents(event, latest) > 0) latest = event;
   }
   return latest;
 }

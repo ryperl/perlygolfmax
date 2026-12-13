@@ -13,7 +13,7 @@ function event(id: string, overrides: Partial<EventSummary> = {}): EventSummary 
 const current = event('current', { startDate: '2026-07-01' });
 
 describe('previous owned event', () => {
-  it('picks the latest owned event on or before this one', () => {
+  it('picks the latest owned event before this one', () => {
     const events = [
       event('spring', { startDate: '2026-04-01' }),
       event('summer', { startDate: '2026-06-01' }),
@@ -45,6 +45,25 @@ describe('previous owned event', () => {
     const events = [event('older', { createdAt: '2026-01-02T00:00:00Z' }), event('newer', { createdAt: '2026-03-02T00:00:00Z' })];
     expect(previousOwnedEvent(events, event('later', { createdAt: '2026-04-01T00:00:00Z' }))?.id).toBe('newer');
     expect(previousOwnedEvent([current], current)).toBeUndefined();
+  });
+
+  it('breaks a same-day tie by creation time, whatever order the list is in', () => {
+    // Three events on one day: set up at 08:00, 09:00 (this one) and 10:00.
+    const today = (id: string, hour: string) =>
+      event(id, { startDate: '2026-07-01', createdAt: `2026-06-01T${hour}:00:00Z` });
+    const thisOne = today('this-one', '09');
+    const earlier = today('earlier', '08');
+    const later = today('later', '10');
+    expect(previousOwnedEvent([later, earlier, thisOne], thisOne)?.id).toBe('earlier');
+    expect(previousOwnedEvent([earlier, later, thisOne], thisOne)?.id).toBe('earlier');
+    expect(previousOwnedEvent([later, thisOne], thisOne)).toBeUndefined();
+  });
+
+  it('places an undated event on its creation day among dated ones', () => {
+    const undated = event('undated', { createdAt: '2026-06-15T12:00:00Z' });
+    const events = [event('june-1', { startDate: '2026-06-01' }), undated, event('june-20', { startDate: '2026-06-20' })];
+    expect(previousOwnedEvent(events, current)?.id).toBe('june-20');
+    expect(previousOwnedEvent(events, event('mid', { startDate: '2026-06-16' }))?.id).toBe('undated');
   });
 });
 
