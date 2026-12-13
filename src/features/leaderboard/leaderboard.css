@@ -17,6 +17,9 @@
 .leaderboard-game select { contain: layout; height: 44px; }
 .round-leaderboard :is(button, select):focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
 .leaderboard-qualifier { padding: 12px; background: var(--cp-accent-soft); border-left: 3px solid var(--cp-accent); }
+.leaderboard-waiting { padding: 12px; background: var(--cp-surface); border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-tile); overflow-wrap: anywhere; }
+.leaderboard-waiting h3 { margin: 0 0 4px; font-size: 1rem; }
+.leaderboard-waiting p { margin: 4px 0 0; }
 .leaderboard-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
 .leaderboard-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) minmax(3rem, .35fr); gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-tile); background: var(--cp-surface); min-width: 0; }
 .leaderboard-position { color: var(--cp-accent); font-weight: 650; }

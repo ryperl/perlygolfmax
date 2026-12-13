@@ -6,6 +6,7 @@ import { ninesPlayerCount } from '../../domain/nines';
 import { DotsGameDescription } from './DotsGameDescription';
 import { PlayerName } from '../player-names';
 import { playerInitials } from '../../domain/player-initials';
+import { dotsPendingNotes } from './dots-pending-notes';
 
 export function DotSpecialReviewNotice({ reviews, players }: {
   readonly reviews: readonly DotSpecialReview[] | undefined;
@@ -32,12 +33,14 @@ function isLinkedToNines(game: DotsGameDefinition): boolean {
  * Saved results for one Dots game. The rule markers come from the round response; an absent marker means
  * the round was scored with the legacy rule, matching how the contract decodes it.
  */
-export function DotsResults({ game, result, highLow, players, stringRulesVersion, dotsCategorySweepsVersion }: {
+export function DotsResults({ game, result, highLow, players, stringRulesVersion, dotsCategorySweepsVersion, layout }: {
   readonly game: DotsGameDefinition; readonly result: Results | undefined;
   readonly highLow?: DotsHighLowResults | undefined;
   readonly players?: readonly GamePlayerResult[] | undefined;
   readonly stringRulesVersion?: 1 | 2 | undefined;
   readonly dotsCategorySweepsVersion?: 0 | 1 | undefined;
+  /** Hole pars, so a pending hole can name the contest it waits on. */
+  readonly layout?: readonly { readonly number: number; readonly par: number }[] | undefined;
 }) {
   const name = (id: string) => result?.players.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable';
   const initials = playerInitials(result?.players ?? []);
@@ -97,7 +100,8 @@ export function DotsResults({ game, result, highLow, players, stringRulesVersion
       {result.unawarded.map((entry, index) => <p key={`${entry.kind}:${String(index)}`}>Unawarded {label(entry.kind)}: {entry.units} units · Holes {entry.sourceHoles.join(', ')}.
         No rollover or retroactive winner.</p>)}
       {pending.length > 0 && <details><summary>Pending holes ({pending.length})</summary>
-        <p>Saved scores or declarations pending: {pending.join(', ')}.</p></details>}
+        {layout ? dotsPendingNotes(result, layout).map((note) => <p key={note.number}>{note.text}</p>)
+          : <p>Saved scores or declarations pending: {pending.join(', ')}.</p>}</details>}
       {unavailable.length > 0 && <p role="alert">Review saved inputs on {unavailable.length === 1 ? 'hole' : 'holes'} {unavailable.join(', ')}.</p>}
       {result.issues.length > 0 && <p>Some saved inputs need review before all awards are available.</p>}
     </>}

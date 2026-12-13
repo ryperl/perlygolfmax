@@ -14,6 +14,7 @@ import { canManageRoundGames, gameDisplayName, gameScoringLabel, gameUnavailable
 import { InternalSettlement } from '../dots';
 import { gameStandings } from './standings';
 import './leaderboard.css';
+import { dotsPendingNotes } from '../dots/dots-pending-notes';
 
 function standingId(player: GamePlayerResult | GameTeamResult): string {
   return 'teamId' in player ? player.teamId : player.playerId;
@@ -138,6 +139,9 @@ export function RoundLeaderboard({ round, busy, onManageGames }: {
     : ordered.filter((player) => `${player.displayName} ${members(player) ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()));
   const page = Math.min(pageIndex, Math.max(0, Math.ceil(matching.length / pageSize) - 1));
   const visible = new Set(matching.slice(page * pageSize, (page + 1) * pageSize).map(standingId));
+  // A Dots hole held by an undecided KP, Long Drive or Blue Plate looks unscored; say which hole to fix.
+  const contestNotes = game?.kind === 'dots' && result?.dots
+    ? dotsPendingNotes(result.dots, round.layout).filter((note) => note.contest) : [];
   if (round.eventStatus === 'archived' && scorePermissions(round).role !== 'owner') return <p role="alert">Archived results are available to the event owner only.</p>;
   return <section className="round-leaderboard" aria-label="Round leaderboard">
     <header className="leaderboard-heading">
@@ -179,6 +183,9 @@ export function RoundLeaderboard({ round, busy, onManageGames }: {
         <p className="leaderboard-qualifier">{standings.provisional
           ? `Provisional standings · ${unit === 'points' ? 'Points earned so far.' : 'Saved results so far; no winner declared.'} ${teamGame ? 'Teams' : 'Golfers'} may have played different numbers of holes.`
           : `Saved ${unit} · All game cards complete.`}</p>
+        {contestNotes.length > 0 && <section className="leaderboard-waiting" aria-label="Waiting on contests">
+          <h3>Waiting on</h3>{contestNotes.map((note) => <p key={note.number}>{note.text}</p>)}
+        </section>}
         {ordered.length > pageSize && <div className="leaderboard-controls">
           <label>Find leaderboard golfers or teams<input type="search" value={query} onChange={(event) => {
             setQuery(event.target.value); setPageIndex(0);

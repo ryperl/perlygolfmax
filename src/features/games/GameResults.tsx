@@ -21,7 +21,7 @@ function handicap(value: number): string {
   return value < 0 ? `+${String(Math.abs(value))}` : String(value);
 }
 
-export function GameResults({ game, result, holeNumbers, players, stringRulesVersion, dotsCategorySweepsVersion }: {
+export function GameResults({ game, result, holeNumbers, players, stringRulesVersion, dotsCategorySweepsVersion, holePars }: {
   readonly game: RoundGameDefinition;
   readonly result: RoundGameResult | undefined;
   readonly holeNumbers: readonly number[];
@@ -29,6 +29,8 @@ export function GameResults({ game, result, holeNumbers, players, stringRulesVer
   /** The round's saved rule markers, so Dots help matches the saved totals. */
   readonly stringRulesVersion?: 1 | 2 | undefined;
   readonly dotsCategorySweepsVersion?: 0 | 1 | undefined;
+  /** Hole pars, so pending Dots holes can name the contest they wait on. */
+  readonly holePars?: readonly { readonly number: number; readonly par: number }[] | undefined;
 }) {
   const [nine, setNine] = useState<'front' | 'back'>('front');
   const [query, setQuery] = useState('');
@@ -66,7 +68,7 @@ export function GameResults({ game, result, holeNumbers, players, stringRulesVer
   if (game.kind === 'wolf') return <WolfResults game={game} result={result?.wolf} />;
   if (game.kind === 'dots') {
     return <DotsResults game={game} result={result?.dots} highLow={result?.dotsHighLow} players={result?.players}
-      stringRulesVersion={stringRulesVersion} dotsCategorySweepsVersion={dotsCategorySweepsVersion} />;
+      stringRulesVersion={stringRulesVersion} dotsCategorySweepsVersion={dotsCategorySweepsVersion} layout={holePars} />;
   }
   return (
     <section className="game-results" aria-label={`${game.name} results`}>
