@@ -7,7 +7,7 @@
   color: var(--cp-text);
   background: var(--cp-surface);
   border: 1px solid var(--cp-border);
-  border-radius: 1rem;
+  border-radius: var(--cp-radius-card);
   padding: .75rem;
 }
 
@@ -87,7 +87,7 @@ dialog.dots-entry-dialog fieldset > legend {
   min-height: 44px;
   padding: .3rem .4rem;
   border: 1px solid var(--cp-border);
-  border-radius: .5rem;
+  border-radius: var(--cp-radius-pill);
   font-size: .85rem;
 }
 
@@ -114,7 +114,7 @@ dialog.dots-entry-dialog fieldset > legend {
 .dots-call-controls { min-width: 0; }
 .dots-call {
   border: 1px solid var(--cp-border);
-  border-radius: .5rem;
+  border-radius: var(--cp-radius-pill);
   padding: .4rem;
   margin-block: .35rem;
 }

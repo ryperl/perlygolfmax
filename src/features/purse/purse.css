@@ -2,15 +2,16 @@
 .purse-panel { color: var(--cp-text); overflow-wrap: anywhere; }
 .purse-panel header p, .purse-panel h2, .purse-panel h3 { margin: 0; }
 .purse-panel label { display: grid; gap: .375rem; min-width: 0; }
-.purse-panel :is(input, select, button) { box-sizing: border-box; min-width: 0; min-height: 44px; max-width: 100%; padding: .5rem .75rem; font: inherit; color: var(--cp-text); background: var(--cp-surface); border: 1px solid var(--cp-border-strong); border-radius: .625rem; }
+.purse-panel :is(input, select, button) { box-sizing: border-box; min-width: 0; min-height: 44px; max-width: 100%; padding: .5rem .75rem; font: inherit; color: var(--cp-text); background: var(--cp-surface); border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-field); }
+.purse-panel button { border-radius: var(--cp-radius-pill); }
 .purse-panel :is(input, select) { width: 100%; }
 .purse-panel select { contain: layout; height: max(44px, 2.75rem); }
 .purse-panel button { cursor: pointer; white-space: normal; overflow-wrap: anywhere; }
 .purse-panel :is(button:disabled, input:disabled, select:disabled) { color: var(--cp-text-muted); cursor: not-allowed; }
 .purse-panel :is(button, input, select, summary, .purse-scroll):focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
-.purse-settings, .purse-panel fieldset { margin: 0; padding: 1rem; min-width: 0; border: 1px solid var(--cp-border-strong); border-radius: .625rem; }
+.purse-settings, .purse-panel fieldset { margin: 0; padding: 1rem; min-width: 0; border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-card); }
 .purse-panel legend { max-width: 100%; padding-inline: .25rem; }
-.purse-pool-editor, .purse-pool-results details { padding: .75rem; border: 1px solid var(--cp-border); border-radius: .625rem; background: var(--cp-surface); }
+.purse-pool-editor, .purse-pool-results details { padding: .75rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-tile); background: var(--cp-surface); }
 .purse-panel summary { cursor: pointer; padding-block: .5rem; }
 .purse-pool-editor > :not(summary) { margin-top: .75rem; }
 .purse-fields, .purse-prize, .purse-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; min-width: 0; }
@@ -20,7 +21,7 @@
 .purse-checks label { display: flex; align-items: center; }
 .purse-checks input { width: 1.25rem; flex: 0 0 1.25rem; accent-color: var(--cp-accent); }
 .purse-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; margin: 0; }
-.purse-metrics > div { padding: .75rem; border: 1px solid var(--cp-border); border-radius: .625rem; background: var(--cp-surface); }
+.purse-metrics > div { padding: .75rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-tile); background: var(--cp-surface); }
 .purse-metrics dt { color: var(--cp-text-muted); }
 .purse-metrics dd { margin: .25rem 0 0; font-variant-numeric: tabular-nums; }
 .purse-hint { color: var(--cp-text-muted); }
@@ -37,20 +38,20 @@
 .purse-public > section { display: grid; gap: .75rem; min-width: 0; }
 .purse-public :is(h3, p) { margin: 0; }
 .purse-public-pools { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
-.purse-public-pools > li { padding: .75rem; border: 1px solid var(--cp-border); border-radius: .625rem; background: var(--cp-surface); }
+.purse-public-pools > li { padding: .75rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-tile); background: var(--cp-surface); }
 .purse-pool-title { justify-content: space-between; margin-bottom: .25rem; }
 .purse-pool-state { display: inline-flex; color: var(--cp-text-muted); }
 .purse-winnings { font-weight: 700; }
 .purse-winnings-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; align-items: start; margin: 0; padding: 0; list-style: none; }
 .purse-winnings-cards > li { min-width: 0; }
-.purse-award-card { display: grid; gap: .75rem; min-width: 0; border: 1px solid var(--cp-border); border-radius: .75rem; padding: 1rem; background: var(--cp-surface); }
+.purse-award-card { display: grid; gap: .75rem; min-width: 0; border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-card); padding: 1rem; background: var(--cp-surface); box-shadow: var(--cp-card-shadow); }
 .purse-award-card-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .5rem .75rem; }
 .purse-award-card-heading h4 { min-width: 0; margin: 0; font-size: 1.05rem; font-weight: 650; line-height: 1.35; }
 .purse-award-card-total { max-width: 100%; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .purse-award-card-total span { display: block; color: var(--cp-text-muted); font-size: .75rem; }
 .purse-award-card-total strong { display: block; font-size: 1.5rem; font-weight: 650; line-height: 1.2; }
 .purse-player-pools { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0; padding: 0; list-style: none; }
-.purse-player-pools li { padding: .1875rem .5rem; border-radius: .375rem; background: var(--cp-surface-soft); color: var(--cp-text-muted); font-size: .75rem; font-weight: 400; }
+.purse-player-pools li { padding: .1875rem .5rem; border-radius: 999px; background: var(--cp-surface-soft); color: var(--cp-text-muted); font-size: .75rem; font-weight: 400; }
 .purse-award-card .purse-breakdown-button { width: 100%; min-height: 48px; margin: 0; color: var(--cp-accent); font-size: .85rem; }
 @media (max-width: 480px) {
   .purse-panel fieldset { padding: .75rem; }
@@ -62,7 +63,7 @@
   overflow: auto;
   box-sizing: border-box;
   border: 1px solid var(--cp-border);
-  border-radius: 0.625rem;
+  border-radius: var(--cp-radius-card);
   background: var(--cp-surface);
   color: var(--cp-text);
   padding: 1rem;

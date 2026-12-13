@@ -65,8 +65,8 @@ test('manifest and correctly sized icons are served without service-worker claim
     name: 'Perly Golf Max',
     start_url: '/',
     display: 'standalone',
-    background_color: '#f3f6f3',
-    theme_color: '#f3f6f3',
+    background_color: '#eef1ec',
+    theme_color: '#123826',
     icons: expect.arrayContaining([
       expect.objectContaining({ src: '/icons/icon-192.png', sizes: '192x192' }),
       expect.objectContaining({ src: '/icons/icon-maskable-512.png', purpose: 'maskable' }),
@@ -99,10 +99,10 @@ test('manifest and correctly sized icons are served without service-worker claim
 });
 
 for (const palette of [
-  { theme: 'light', background: 'rgb(243, 246, 243)', accent: 'rgb(20, 92, 61)', hover: 'rgb(14, 68, 45)', gold: 'rgb(132, 99, 28)', chrome: '#f3f6f3' },
-  { theme: 'dark', background: 'rgb(21, 32, 25)', accent: 'rgb(128, 205, 165)', hover: 'rgb(160, 223, 189)', gold: 'rgb(225, 193, 116)', chrome: '#152019' },
+  { theme: 'light', background: 'rgb(238, 241, 236)', accent: 'rgb(18, 56, 38)', hover: 'rgb(29, 77, 54)', gold: 'rgb(132, 99, 28)', chrome: '#123826' },
+  { theme: 'dark', background: 'rgb(13, 22, 17)', accent: 'rgb(200, 242, 107)', hover: 'rgb(217, 248, 143)', gold: 'rgb(225, 193, 116)', chrome: '#173f2c' },
 ] as const) {
-  test(`forest palette keeps ${palette.theme} text, actions and keyboard focus readable`, async ({ page }) => {
+  test(`Modern B palette keeps ${palette.theme} text, actions and keyboard focus readable`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: palette.theme });
     await page.goto('/#preview');
     await expect(page.locator('html')).toHaveAttribute('data-theme', palette.theme);
@@ -151,11 +151,55 @@ test('theme supports system preference and explicit preview overrides', async ({
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.goto('/?clawpilotTheme=light');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(243, 246, 243)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(238, 241, 236)');
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/?clawpilotTheme=dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 32, 25)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 22, 17)');
   await page.goto('/?clawpilotTheme=invalid');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('main navigation wraps instead of overlapping at 320px with 200% text', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/#events?choose=1');
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const links = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link');
+  await expect(links).toHaveCount(4);
+  const boxes = [];
+  for (const link of await links.all()) {
+    expect(await link.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    const box = await link.boundingBox();
+    if (!box) throw new Error('Navigation link has no layout box.');
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    boxes.push(box);
+  }
+  for (const [index, first] of boxes.entries()) {
+    for (const second of boxes.slice(index + 1)) {
+      const apart = first.x + first.width <= second.x || second.x + second.width <= first.x
+        || first.y + first.height <= second.y || second.y + second.height <= first.y;
+      expect(apart).toBe(true);
+    }
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('checkboxes and radios keep their own size under the 44px field minimum', async ({ page }) => {
+  await page.goto('/#events?choose=1');
+  const sizes = await page.evaluate(() => {
+    const main = document.querySelector('main');
+    if (!main) throw new Error('Missing main region.');
+    // A fictional control sized the way Churchie choices size their inputs.
+    main.insertAdjacentHTML('beforeend', '<label>Fictional choice <input type="checkbox" style="width: 22px; height: 22px"></label>'
+      + '<label>Fictional option <input type="radio" style="width: 22px; height: 22px"></label><input aria-label="Fictional text">');
+    const box = (selector: string) => {
+      const element = main.querySelector(selector);
+      if (!element) throw new Error(`Missing ${selector}.`);
+      return element.getBoundingClientRect().height;
+    };
+    return { checkbox: box('input[type="checkbox"]'), radio: box('input[type="radio"]'), text: box('input[aria-label]') };
+  });
+  expect(sizes.checkbox).toBeLessThan(44);
+  expect(sizes.radio).toBeLessThan(44);
+  expect(sizes.text).toBeGreaterThanOrEqual(44);
 });
