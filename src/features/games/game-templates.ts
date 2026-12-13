@@ -29,7 +29,12 @@ const matchPlayTemplateStake = '5';
 /** Full Course Handicap, the "full CH" in the Stableford template. */
 const fullHandicapAllowance = '100';
 
+/**
+ * Listed in the order the picker shows them. The group's own money games lead: Wolf first, with Dots and
+ * Churchie to join it at the front when they get templates.
+ */
 export const gameTemplates: readonly GameTemplate[] = [
+  { id: 'wolf', kind: 'wolf', label: 'Wolf', detail: 'Net · earned dots · order on the first tee' },
   { id: 'net-stableford', kind: 'stableford', label: 'Net Stableford', detail: 'Full handicap · standard points' },
   { id: 'gross-stableford', kind: 'stableford', label: 'Gross Stableford', detail: 'No handicap · standard points' },
   { id: 'nassau-5-net', kind: 'nassau', label: '$5 Nassau', detail: 'Net · front, back, overall' },
@@ -38,7 +43,6 @@ export const gameTemplates: readonly GameTemplate[] = [
   { id: 'gross-skins', kind: 'skins', label: 'Gross Skins', detail: 'No handicap · no carry' },
   { id: 'ball-drop', kind: 'ball-drop', label: 'Ball Drop', detail: 'Foursome teams · 1 net + 1 gross' },
   { id: 'net-stroke-play', kind: 'stroke-play', label: 'Net Stroke Play', detail: 'Full handicap · vs personal par' },
-  { id: 'wolf', kind: 'wolf', label: 'Wolf', detail: 'Net · earned dots · order on the first tee' },
   { id: 'ball-drop-three-net', kind: 'ball-drop', label: 'Ball Drop · 3 Net', detail: 'Foursome teams · best three net',
     more: true },
   { id: 'gross-stroke-play', kind: 'stroke-play', label: 'Gross Stroke Play', detail: 'No handicap · vs personal par',

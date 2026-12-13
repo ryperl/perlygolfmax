@@ -93,6 +93,10 @@ describe('built-in game templates', () => {
     expect(availableIds({ ...openRound(), internalOnly: true })).toEqual([]);
   });
 
+  it('lists Wolf first, ahead of the other templates', () => {
+    expect(gameTemplates[0]?.id).toBe('wolf');
+  });
+
   it('closes Match Play, Wolf, Sixes and Nines once scoring locks setup, as the Game type list does', () => {
     const locked = availableIds({ ...openRound(), setupLocked: true });
     for (const id of ['match-play-5-net', 'wolf', 'sixes', 'threes', 'nines']) expect(locked).not.toContain(id);
