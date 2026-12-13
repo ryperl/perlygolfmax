@@ -18,6 +18,8 @@ interface SaveAsTemplateProps {
   readonly open?: boolean;
   /** Told about each acknowledged save, so a caller can confirm it after this form goes away. */
   readonly onSaved?: (template: { readonly name: string }) => void;
+  /** Told when a template write starts and settles, so a caller can keep this form until it does. */
+  readonly onBusyChange?: (busy: boolean) => void;
 }
 
 type Templatable =
@@ -44,7 +46,7 @@ function messageOf(error: unknown): string {
  * Saves this game's settings to the organizer's account as a template: its rules, stakes and specials, never its
  * golfers, group, sides or order. Saving a template does not save the game.
  */
-export function SaveAsTemplate({ game, suggestedName, library, saved, open = false, onSaved }: SaveAsTemplateProps) {
+export function SaveAsTemplate({ game, suggestedName, library, saved, open = false, onSaved, onBusyChange }: SaveAsTemplateProps) {
   const nameId = useId();
   const [name, setName] = useState(suggestedName);
   const [offered, setOffered] = useState(false);
@@ -64,6 +66,7 @@ export function SaveAsTemplate({ game, suggestedName, library, saved, open = fal
     const next = nextRetryId(attempt, JSON.stringify(input));
     setAttempt(next);
     setBusy(true);
+    onBusyChange?.(true);
     setError(null);
     setStatus(null);
     try {
@@ -76,6 +79,7 @@ export function SaveAsTemplate({ game, suggestedName, library, saved, open = fal
       setError(messageOf(failure));
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   }
 

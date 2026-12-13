@@ -104,4 +104,34 @@ describe('offering a template after a new game is saved', () => {
     await screen.findByText('Game settings saved.');
     expect(screen.queryByRole('region', { name: 'Save this setup as a template?' })).not.toBeInTheDocument();
   });
+
+  it('shows a failed template read with a retry, and saves once it loads', async () => {
+    const library = fakeLibrary();
+    // The game form reads the list too, so every read fails until the outage ends.
+    library.load.mockRejectedValue(new Error('Fictional outage'));
+    setup(library);
+    saveNewGame('Fictional retried template');
+    const offer = await screen.findByRole('region', { name: 'Save this setup as a template?' });
+    library.load.mockResolvedValue([]);
+    fireEvent.click(await within(offer).findByRole('button', { name: 'Retry loading templates' }));
+    await waitFor(() => { expect(within(offer).getByRole('button', { name: 'Save template' })).toBeEnabled(); });
+  });
+
+  it('keeps the card and blocks other editors while the template save is pending', async () => {
+    const library = fakeLibrary();
+    let finish: (() => void) | undefined;
+    library.create.mockImplementationOnce((input) => new Promise((resolve) => {
+      finish = () => { resolve({ id: id(50), ...input, createdAt: stamp, updatedAt: stamp, etag: id(150) }); };
+    }));
+    setup(library);
+    saveNewGame('Fictional slow template');
+    const offer = await screen.findByRole('region', { name: 'Save this setup as a template?' });
+    await waitFor(() => { expect(within(offer).getByRole('button', { name: 'Save template' })).toBeEnabled(); });
+    fireEvent.click(within(offer).getByRole('button', { name: 'Save template' }));
+    expect(within(offer).getByRole('button', { name: 'Not now' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add game' })).toBeDisabled();
+    finish?.();
+    expect(await screen.findByText(/^Saved Fictional slow template to your templates\./)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add game' })).toBeEnabled();
+  });
 });

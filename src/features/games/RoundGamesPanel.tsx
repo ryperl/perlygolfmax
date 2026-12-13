@@ -151,6 +151,8 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
   const readOnly = editHref !== undefined;
   // A new game just saved, offered as a template until dismissed or another editor opens.
   const [templateOffer, setTemplateOffer] = useState<RoundGameDefinition | null>(null);
+  // While its template write is pending, the offer stays: opening another editor would drop its outcome.
+  const [templateSaving, setTemplateSaving] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(() =>
     initialAdd && !readOnly && !busy && round.eventStatus !== 'archived' && canManageRoundGames(round)
       && (round.games?.configuration.games.length ?? 0) < maximumGamesPerRound ? createEditor(round, undefined, defaultGroupNumber) : null);
@@ -211,7 +213,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
   }, []);
 
   function open(game?: RoundGameDefinition) {
-    if (changesBlocked || editor || !game && games.length >= maximumGamesPerRound) return;
+    if (changesBlocked || editor || templateSaving || !game && games.length >= maximumGamesPerRound) return;
     setTemplateOffer(null);
     if (game && !canManageGame(round, game)) return;
     if (game && !supportsRoundGame(round, game.kind ?? 'stableford')) return;
@@ -582,7 +584,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
             playedHoles={game.kind === 'dots' ? dotsPlayedHoles(round.cards, game.playerIds) : undefined}
           stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion} />}
         {canManage && (canManageAllRoundGames(round) || canManageGame(round, game)) && <button type="button"
-          disabled={changesBlocked || editor !== null || !supportsRoundGame(round, game.kind ?? 'stableford')
+          disabled={changesBlocked || editor !== null || templateSaving || !supportsRoundGame(round, game.kind ?? 'stableford')
             || !canManageGame(round, game)}
           onClick={() => { open(game); }}>Edit {gameDisplayName(game)}{game.kind === 'churchy'
             && games.filter((entry) => entry.kind === 'churchy').length > 1 ? ` · Group ${String(game.groupNumber)}` : ''}</button>}
@@ -595,7 +597,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       {round.setupLocked && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play' || game.kind === 'wolf'
         || game.kind === 'dots' || game.kind === 'nines' || game.kind === 'sixes')
         && <p className="game-hint">{scoredGamesHint(round)} Score entry retains hole declarations.</p>}
-      {!editor && !archived && canManage && <button type="button" disabled={changesBlocked || games.length >= maximumGamesPerRound}
+      {!editor && !archived && canManage && <button type="button" disabled={changesBlocked || templateSaving || games.length >= maximumGamesPerRound}
         onClick={() => { open(); }}>Add game</button>}
       {readOnly && !archived && <EditGamesLink href={editHref} blocked={editBlocked} />}
       {deletion && !working && <button type="button" onClick={() => {
@@ -604,7 +606,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       {games.length >= maximumGamesPerRound && <p>This round has reached the 16-game limit.</p>}
       {message && !editorShown && <p role="status" className="game-notice">{message}</p>}
       {templateOffer && !editorShown && templateLibrary && <SaveTemplatePrompt game={templateOffer} library={templateLibrary}
-        onClose={() => { setTemplateOffer(null); }} />}
+        onClose={() => { setTemplateOffer(null); }} onBusyChange={setTemplateSaving} />}
       {editorShown && <>
         {editor.conflict && <div className="game-review">
           {editedGameChanged && <p>This game changed in the latest settings. Reviewing keeps your draft for this game and preserves other games.</p>}
