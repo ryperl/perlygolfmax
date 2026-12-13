@@ -41,6 +41,22 @@ test('Churchie birdie Murphy permits par Sandy/Poley, retains target on retry/re
     const form = page.getByRole('form', { name: 'Group 1 hole 10 entry', exact: true });
     await openGolferSpecials(form, 'Fictional golfer 2');
     const dialog = page.getByRole('group', { name: 'Dots · Fictional golfer 2', exact: true });
+    // Churchie's specials are narrower than Dots' chip grid. When another game also has controls for this golfer,
+    // each game's box must still take the panel's full width rather than sharing a row.
+    await page.setViewportSize({ width: 402, height: 900 });
+    const widths = await form.locator('.specials-tab-panel').evaluate((panel) => {
+      const actions = panel.querySelector('.entry-player-actions');
+      const sibling = document.createElement('div');
+      sibling.textContent = 'Fictional second game';
+      actions?.append(sibling);
+      const measured = { panel: panel.getBoundingClientRect().width,
+        content: [...(actions?.children ?? [])].map((child) => child.getBoundingClientRect().width) };
+      sibling.remove();
+      return measured;
+    });
+    expect(widths.content).toHaveLength(2);
+    for (const width of widths.content) expect(width).toBeGreaterThanOrEqual(widths.panel - 2);
+    await page.setViewportSize({ width: 320, height: 900 });
     await singleCollapsedOutline(dialog.getByRole('checkbox', { name: 'Murphy called · Fictional golfer 2', exact: true }));
     await dialog.getByRole('checkbox', { name: 'Murphy called · Fictional golfer 2', exact: true }).check();
     await expect(dialog.getByText('Pending · enter a gross score', { exact: true })).toBeVisible();
