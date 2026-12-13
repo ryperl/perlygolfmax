@@ -156,13 +156,12 @@ describe('GameSettings', () => {
     const onCancel = vi.fn();
     const view = render(<GameSettings draft={newGameDraft()} onChange={vi.fn()} onSave={vi.fn()} onCancel={onCancel}
       disabled={false} saveDisabled={false} cancelDisabled={false} retry={false} />);
-    // Built-in templates come first on a new game; kinds the API does not advertise are not offered,
-    // so this round has no "More templates" either.
-    for (const name of [/^Net Stableford/, /^Gross Stableford/, /^Net Skins/, /^Gross Skins/, /^Ball Drop/]) {
-      await user.tab();
-      expect(screen.getByRole('button', { name })).toHaveFocus();
-    }
+    // Built-in templates come first on a new game; kinds the API does not advertise are not offered.
+    // Of the common eight, only Ball Drop is open to this round; Stableford and Skins wait behind More.
     await user.tab();
+    expect(screen.getByRole('button', { name: /^Ball Drop/ })).toHaveFocus();
+    // jsdom neither focuses a <summary> nor hides a closed <details>, so tab past More's contents to the form.
+    for (let step = 0; step < 8 && document.activeElement !== screen.getByLabelText('Game type'); step += 1) await user.tab();
     expect(screen.getByLabelText('Game type')).toHaveFocus();
     await user.tab();
     expect(screen.getByLabelText('Game name')).toHaveFocus();

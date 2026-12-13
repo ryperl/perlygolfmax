@@ -208,19 +208,19 @@ function savedDotsVersion2(): GameDraft {
 }
 
 describe('GameSettings templates and Advanced for Dots and Churchie', () => {
-  it('lists Dots, Churchie and Wolf as the first templates', () => {
+  it('lists the group\'s eight games as the common templates, in the chosen order', () => {
     render(<Harness initial={newGameDraft(true)} />);
     const common = screen.getByRole('list', { name: 'Common templates' });
-    const labels = within(common).getAllByRole('button').slice(0, 3)
+    const labels = within(common).getAllByRole('button')
       .map((button) => button.querySelector('.game-template-label')?.textContent);
-    expect(labels).toEqual(['Dots', 'Churchie', 'Wolf']);
+    expect(labels).toEqual(['Dots · 3s', 'Dots · 6s', 'Dots · Individual', 'Churchie', 'Wolf', 'Nines', '$5 Nassau', 'Ball Drop']);
   });
 
   it('fills individual Dots with common specials and draws no Advanced section', async () => {
     const user = setupUser();
     render(<Harness initial={newGameDraft(true)} />);
     const common = screen.getByRole('list', { name: 'Common templates' });
-    await user.click(within(common).getByRole('button', { name: /^Dots/ }));
+    await user.click(within(common).getByRole('button', { name: /^Dots · Individual/ }));
     expect(screen.getByLabelText('Game type')).toHaveValue('dots');
     expect(screen.getByLabelText('Dots mode')).toHaveValue('individual');
     expect(screen.getByLabelText('KP')).toBeChecked();
@@ -228,20 +228,28 @@ describe('GameSettings templates and Advanced for Dots and Churchie', () => {
     expect(screen.queryByText('Advanced settings')).not.toBeInTheDocument();
   });
 
-  it('fills 3s from More templates and keeps the High/Low rule under Advanced', async () => {
+  it('fills 3s from the common templates with strokes off low, kept under Advanced', async () => {
     const user = setupUser();
     render(<Harness initial={newGameDraft(true)} />);
-    const more = screen.getByRole('list', { name: 'More templates' });
-    await user.click(within(more).getByRole('button', { name: /^Dots · 3s/ }));
+    const common = screen.getByRole('list', { name: 'Common templates' });
+    await user.click(within(common).getByRole('button', { name: /^Dots · 3s/ }));
     expect(screen.getByLabelText('Dots mode')).toHaveValue('rotating-3');
     expect(screen.getByLabelText('Net High/Low')).toBeChecked();
     expect(screen.getByLabelText('Manual Sweep')).not.toBeChecked();
     expect(advancedSection()).not.toHaveAttribute('open');
     const rule = within(advancedSection()).getByLabelText('High/Low net strokes');
-    expect(rule).toHaveValue('full-course-v1');
-    fireEvent.change(rule, { target: { value: 'group-low-v1' } });
-    expect(screen.getByText('In use: SO High/Low')).toBeInTheDocument();
+    expect(rule).toHaveValue('group-low-v1');
+    fireEvent.change(rule, { target: { value: 'full-course-v1' } });
     expect(screen.getAllByLabelText('High/Low net strokes')).toHaveLength(1);
+  });
+
+  it('fills 6s from the common templates', async () => {
+    const user = setupUser();
+    render(<Harness initial={newGameDraft(true)} />);
+    const common = screen.getByRole('list', { name: 'Common templates' });
+    await user.click(within(common).getByRole('button', { name: /^Dots · 6s/ }));
+    expect(screen.getByLabelText('Dots mode')).toHaveValue('rotating-6');
+    expect(within(advancedSection()).getByLabelText('High/Low net strokes')).toHaveValue('group-low-v1');
   });
 
   it('fills a version 3 Churchie from its template', async () => {

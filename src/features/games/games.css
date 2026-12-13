@@ -71,7 +71,8 @@
 .game-templates h3 { margin: 0; font-size: .85rem; font-weight: 700; color: var(--cp-text-muted); }
 .game-templates ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .5rem;
   margin: 0; padding: 0; list-style: none; }
-.game-templates button { display: grid; align-content: start; gap: .1rem; width: 100%; min-height: 44px; height: 100%;
+/* margin: 0 — the global button margin would push each card out of its cell and close the gap above More. */
+.game-templates button { display: grid; align-content: start; gap: .1rem; width: 100%; min-height: 44px; height: 100%; margin: 0;
   padding: .5rem .75rem; line-height: 1.3;
   text-align: start; color: var(--cp-text); background: var(--cp-surface); border: 1px solid var(--cp-border-strong);
   border-radius: var(--cp-radius-tile); box-shadow: var(--cp-card-shadow); }
