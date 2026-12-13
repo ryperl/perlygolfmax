@@ -152,16 +152,34 @@ describe('new golfer in the Players step', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
   });
 
-  it('disables picking a saved golfer while a create is unconfirmed', async () => {
+  it('hides saved-golfer picks while a create is unconfirmed, so a pick cannot drop its retry', async () => {
     const { catalog, onPickExisting, user } = renderForm();
     vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new Error('network'));
     await user.click(screen.getByRole('button', { name: '+ New golfer' }));
     await user.type(screen.getByLabelText('Name'), 'Fictional Player');
     await user.click(screen.getByRole('checkbox', { name: 'Fictional Player is a different person' }));
     await user.click(screen.getByRole('button', { name: 'Add golfer' }));
-    const pick = screen.getByRole('button', { name: 'Add Fictional Player 2 (HI unknown)' });
-    expect(pick).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Add Fictional Player 2/ })).not.toBeInTheDocument();
     expect(onPickExisting).not.toHaveBeenCalled();
+  });
+
+  it('still retries an unconfirmed create after a refresh lists the golfer it may have saved', async () => {
+    const catalog = fakeCatalog();
+    vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(created);
+    const onCreated = vi.fn();
+    const props = { client: catalog, selectedIds: [], disabled: false, onCreated, onPickExisting: vi.fn(),
+      onBusyChange: vi.fn(), onSessionExpired: vi.fn() };
+    const { rerender } = render(<NewGolferForm {...props} players={fictionalPlayers} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    // Refresh workspace now lists the golfer the lost response had created.
+    rerender(<NewGolferForm {...props} players={[...fictionalPlayers, created]} />);
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    expect(retry).toBeEnabled();
+    await user.click(retry);
+    expect(onCreated).toHaveBeenCalledWith(created);
   });
 
   it('says to wait when throttled', async () => {

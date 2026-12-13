@@ -65,7 +65,9 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const titleId = useId();
-  const similar = similarPlayers(name, players);
+  // The similar-name check is for a new golfer. A retry of an unconfirmed create skips it: after a refresh, the
+  // golfer it matches may be the very one that create already saved, and the retry returns that same golfer.
+  const similar = unconfirmed ? [] : similarPlayers(name, players);
   const needsDifferentGolfer = similar.length > 0 && !differentGolfer;
   useEffect(() => { if (open) heading.current?.focus(); }, [open]);
   useEffect(() => () => { pending.current?.abort(); }, []);
