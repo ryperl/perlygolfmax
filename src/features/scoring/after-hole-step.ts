@@ -38,7 +38,8 @@ function contestPar(kind: DotsSpecialKind): number | undefined {
  * contest played on this par. Automatic awards (Birdie, String and the like) are never entered by hand.
  */
 function offersEntry(game: SpecialsGame, par: number): boolean {
-  if (game.kind === 'churchy' && game.version !== 3) return game.version === 1 || game.enabledSpecials.length > 0;
+  // Legacy Churchie always takes Other dots, whatever named specials are switched on.
+  if (game.kind === 'churchy' && game.version !== 3) return true;
   const manual = game.kind === 'dots' ? dotsManualKindsFor(game) : dotsManualKindsFor({});
   return game.specials.some(({ kind }) => {
     if (manual.includes(kind) || callKinds.includes(kind)) return true;
