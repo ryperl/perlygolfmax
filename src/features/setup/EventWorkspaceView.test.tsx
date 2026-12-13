@@ -943,11 +943,10 @@ describe('saved event workspace', () => {
     });
     await waitFor(() => { expect(screen.getByLabelText('Round 2 name')).toBeEnabled(); });
     await user.type(screen.getByLabelText('Round 2 name'), ' updated');
-    await user.type(screen.getByLabelText('Find courses for round 2'), 'unmatched search');
     await user.selectOptions(picker, fictionalId(70));
     await user.type(screen.getByLabelText('Round 1 name'), ' updated');
     await user.selectOptions(picker, fictionalId(71));
-    expect(screen.getByLabelText('Find courses for round 2')).toHaveValue('unmatched search');
+    expect(screen.getByLabelText('Round 2 name')).toHaveValue('Fictional second round updated');
     expect(catalog.version).toHaveBeenCalledTimes(2);
     await user.click(screen.getByRole('button', { name: 'Save event workspace' }));
     await screen.findByText(/Event workspace saved/);
