@@ -119,3 +119,45 @@
 .setup-form .setup-add-list button { max-width: 100%; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0;
   padding: 4px 14px 4px 4px; border: 1px solid var(--cp-card-border); background: var(--cp-surface);
   font-weight: 700; text-align: start; }
+
+/* Groups step board: golfers not in a group, then one card per playing group. Tap a golfer, then a group. */
+.group-board { display: grid; gap: 12px; min-width: 0; }
+.group-board-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.setup-form .group-board-actions button { margin: 0; padding-inline: 14px; font-size: .9rem; }
+.group-board-status { margin: 0; color: var(--cp-text-muted); font-size: .85rem; }
+.group-board-status:empty { display: none; }
+/* The picked golfer is named in words; the band's strong edge marks it without relying on color. */
+.group-board-picked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 6px 6px 14px;
+  border: 2px solid var(--cp-accent); border-radius: var(--cp-radius-card); background: var(--cp-surface); }
+.group-board-picked-text { flex: 1 1 12rem; min-width: 0; font-size: .85rem; font-weight: 600; overflow-wrap: anywhere; }
+.setup-form .group-board-picked button { margin: 0; }
+.group-unassigned { display: grid; gap: 8px; min-width: 0; }
+.group-golfers { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.group-golfers:empty { display: none; }
+.group-golfers li { max-width: 100%; }
+.group-golfer { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; margin: 0;
+  padding: 4px 14px 4px 4px; border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-pill);
+  background: var(--cp-surface-soft); color: var(--cp-text); font-weight: 700; text-align: start; }
+.setup-form .group-golfer { margin: 0; justify-self: auto; }
+.group-golfer-name { min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.group-golfer .setup-avatar { background: var(--cp-surface); }
+/* Picked: filled, bold and with a check mark, so the state never depends on color alone. */
+.group-golfer[aria-pressed="true"] { border-color: var(--cp-accent); background: var(--cp-accent); color: var(--cp-accent-fg); }
+.group-golfer[aria-pressed="true"]::after { content: ""; flex: none; width: 10px; height: 5px; margin: -3px 0 0 2px;
+  border-bottom: 2.4px solid currentColor; border-left: 2.4px solid currentColor; transform: rotate(-45deg); }
+.group-cards { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.group-card { min-width: 0; padding: 14px; }
+.group-card > section { display: grid; gap: 10px; min-width: 0; }
+.group-card-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.group-card-header h4 { margin: 0; font-size: 1rem; font-weight: 800; }
+.group-card-start { color: var(--cp-text-muted); font-size: .8rem; font-weight: 600; }
+.group-card-count { margin-left: auto; color: var(--cp-text-muted); font-size: .8rem; font-weight: 700; }
+.group-card-count[data-over="true"], .group-card-over { color: var(--cp-text); font-weight: 800; }
+.group-card-over, .group-card-full { margin: 0; font-size: .85rem; }
+.group-card-full { color: var(--cp-text-muted); }
+/* Place is the one action while a golfer is picked: a small lime pill with a strong edge. */
+.setup-form .group-place { margin: 0; justify-self: start; padding-inline: 16px; font-weight: 800; }
+.setup-form .group-card .group-place { border-color: var(--cp-accent); background: var(--cp-lime); color: var(--cp-lime-fg); }
+.setup-shotgun { min-width: 0; }
+.setup-shotgun[open] { display: grid; gap: 12px; }
+.setup-shotgun p { margin: 0; color: var(--cp-text-muted); font-size: .85rem; }

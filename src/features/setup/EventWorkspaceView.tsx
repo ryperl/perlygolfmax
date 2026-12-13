@@ -506,6 +506,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
           saved={workspace.rounds.find((item) => item.id === round.id)} courses={courses ?? []}
           players={(players ?? []).filter((player) => draft.playerIds.includes(player.id))}
           rosterIds={draft.playerIds} client={catalog} allowPerGolferTees={draft.allowPerGolferTees ?? false}
+          firstRoundGroups={index > 0 ? draft.rounds[0]?.groups : undefined}
           onChange={changeRound} onPending={onVersionPending} onDenied={denyAccess} /></div>)}
         <button type="button" hidden={step !== 'event'} disabled={draft.rounds.length >= 8} onClick={() => {
           const id = crypto.randomUUID();
