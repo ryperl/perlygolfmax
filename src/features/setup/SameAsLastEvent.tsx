@@ -1,42 +1,66 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { SessionExpiredError } from '../../client/events';
+import { PrivateRequestError } from '../../client/private-request';
 
-/** The organizer's previous event, read only when "Same as last event" is tapped. */
-export interface PreviousEventSource {
+/** The golfers of the organizer's previous event, found and read only when "Same as last event" is tapped. */
+export interface PreviousEventRoster {
   readonly name: string;
-  readonly loadPlayerIds: (signal: AbortSignal) => Promise<readonly string[]>;
+  readonly playerIds: readonly string[];
+}
+
+/** Resolves the previous event, archived ones included, and reads its roster. Undefined when there is none. */
+export type LoadPreviousEventRoster = (signal: AbortSignal) => Promise<PreviousEventRoster | undefined>;
+
+function isExpiredSession(failure: unknown): failure is Error {
+  if (failure instanceof SessionExpiredError) return true;
+  return failure instanceof PrivateRequestError && failure.status === 401;
 }
 
 /**
- * Copies the previous event's golfers into this draft with one read. It only adds: golfers already chosen stay,
- * and nothing is saved until Save event workspace.
+ * Copies the previous event's golfers into this draft. It only adds: golfers already chosen stay, and nothing is
+ * saved until Save event workspace. While it reads, the workspace blocks Save and Refresh (onBusyChange).
  */
-export function SameAsLastEvent({ source, disabled, onLoaded }: {
-  readonly source: PreviousEventSource;
+export function SameAsLastEvent({ load, disabled, onLoaded, onBusyChange, onSessionExpired }: {
+  readonly load: LoadPreviousEventRoster;
   readonly disabled: boolean;
-  /** Adds the loaded golfers to the draft and returns what to tell the organizer. */
-  readonly onLoaded: (playerIds: readonly string[]) => string;
+  /** Adds the loaded golfers to the current draft and returns what to tell the organizer. */
+  readonly onLoaded: (roster: PreviousEventRoster) => string;
+  readonly onBusyChange: (busy: boolean) => void;
+  readonly onSessionExpired: (failure: Error) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState(false);
   const pending = useRef<AbortController | null>(null);
+  // The read can outlive several edits; the latest callbacks add to the draft as it is when the read finishes.
+  const loaded = useRef(onLoaded);
+  const expired = useRef(onSessionExpired);
+  useLayoutEffect(() => {
+    loaded.current = onLoaded;
+    expired.current = onSessionExpired;
+  }, [onLoaded, onSessionExpired]);
+  useEffect(() => { onBusyChange(busy); }, [busy, onBusyChange]);
   useEffect(() => () => { pending.current?.abort(); }, []);
 
-  async function load() {
+  async function copy() {
     if (pending.current) return;
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
     setMessage('');
     try {
-      const ids = await source.loadPlayerIds(controller.signal);
+      const roster = await load(controller.signal);
       if (controller.signal.aborted) return;
       setFailed(false);
-      setMessage(onLoaded(ids));
-    } catch {
+      setMessage(roster ? loaded.current(roster) : 'No earlier event of yours to copy golfers from.');
+    } catch (failure) {
       if (controller.signal.aborted) return;
+      if (isExpiredSession(failure)) {
+        expired.current(failure);
+        return;
+      }
       setFailed(true);
-      setMessage(`Couldn't load the golfers from ${source.name}. Try again.`);
+      setMessage("Couldn't load the golfers from your last event. Try again.");
     } finally {
       pending.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -44,7 +68,7 @@ export function SameAsLastEvent({ source, disabled, onLoaded }: {
   }
 
   return <div className="setup-same-as-last">
-    <button type="button" className="button-tonal" disabled={disabled || busy} onClick={() => { void load(); }}>
+    <button type="button" className="button-tonal" disabled={disabled || busy} onClick={() => { void copy(); }}>
       {busy ? 'Loading…' : 'Same as last event'}</button>
     <p role={failed ? 'alert' : 'status'}>{message}</p>
   </div>;

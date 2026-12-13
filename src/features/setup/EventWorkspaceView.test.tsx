@@ -1,16 +1,17 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { EventChangedError } from '../../client/events';
+import { EventChangedError, SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
 import { fakeScores } from '../../client/scoring.test-support';
 import {
   emptyWorkspace, fakeCatalog, fakeSetup, fictionalEvent, fictionalPlayers, fictionalManifest,
   fictionalProfile, fictionalVersion, fictionalWorkspace, fictionalId, fictionalEntry, fictionalSetup,
 } from '../../client/catalog.test-support';
-import type { CourseCatalogPage, CourseVersion, IndexObservation, PlayerCatalogPage } from '../../domain/catalog';
+import type { CourseCatalogPage, CourseVersion, IndexObservation, PlayerCatalogPage, PlayerProfile } from '../../domain/catalog';
 import type { EventSetupInput, EventWorkspace } from '../../domain/setup';
 import { EventWorkspaceView } from './EventWorkspaceView';
+import type { LoadPreviousEventRoster } from './SameAsLastEvent';
 
 const oldIndex: IndexObservation = {
   id: fictionalId(301), value: '10.2', effectiveDate: '2026-01-01', source: 'Fictional manual report',
@@ -97,15 +98,22 @@ function stepButton(label: 'Event' | 'Players' | 'Groups') {
 
 describe('players step shortcuts', () => {
   /** An empty event on the Players step, with the organizer's four fictional golfers to choose from. */
-  async function openPlayersStep(previousEvent?: Parameters<typeof EventWorkspaceView>[0]['previousEvent']) {
+  async function openPlayersStep(previousEventRoster?: LoadPreviousEventRoster, onSessionExpired = vi.fn()) {
     const catalog = fakeCatalog();
     const user = userEvent.setup();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={fakeSetup()} catalog={catalog}
-      previousEvent={previousEvent} />);
+      previousEventRoster={previousEventRoster} onSessionExpired={onSessionExpired} />);
     await screen.findByText('No saved rounds.');
     await user.click(stepButton('Players'));
     await screen.findByRole('button', { name: /^Add Fictional Player 1,/ });
-    return { catalog, user };
+    return { catalog, user, onSessionExpired };
+  }
+
+  /** A request the test finishes by hand, to make edits while it is still waiting. */
+  function deferred<T>() {
+    let resolve: (value: T) => void = () => undefined;
+    const promise = new Promise<T>((done) => { resolve = done; });
+    return { promise, resolve };
   }
 
   it('creates a new golfer in place and puts them straight into the event', async () => {
@@ -121,8 +129,9 @@ describe('players step shortcuts', () => {
   });
 
   it('adds last event\'s golfers who are still saved, keeping anyone already chosen', async () => {
-    const loadPlayerIds = vi.fn().mockResolvedValue([fictionalId(1), fictionalId(2), fictionalId(99)]);
-    const { user } = await openPlayersStep({ name: 'Fictional Spring', loadPlayerIds });
+    const loadPlayerIds = vi.fn().mockResolvedValue(
+      { name: 'Fictional Spring', playerIds: [fictionalId(1), fictionalId(2), fictionalId(99)] });
+    const { user } = await openPlayersStep(loadPlayerIds);
     await user.click(screen.getByRole('button', { name: /^Add Fictional Player 2,/ }));
     await user.click(screen.getByRole('button', { name: 'Same as last event' }));
     expect(await screen.findByText(
@@ -132,7 +141,51 @@ describe('players step shortcuts', () => {
     expect(loadPlayerIds).toHaveBeenCalledOnce();
   });
 
-  it('offers no Same as last event without a previous event', async () => {
+  it('keeps golfers added while the previous roster loads, and holds Save until it finishes', async () => {
+    const read = deferred<{ readonly name: string; readonly playerIds: readonly string[] }>();
+    const { user } = await openPlayersStep(() => read.promise);
+    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    await user.click(screen.getByRole('button', { name: /^Add Fictional Player 3,/ }));
+    expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refresh workspace' })).toBeDisabled();
+    read.resolve({ name: 'Fictional Spring', playerIds: [fictionalId(1)] });
+    expect(await screen.findByText('Added 1 golfer from Fictional Spring.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove Fictional Player 3' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove Fictional Player 1' })).toBeVisible();
+    // Busy is reported from an effect, so Refresh comes back one render after the message.
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Refresh workspace' })).toBeEnabled(); });
+  });
+
+  it('keeps golfers added while a new golfer is being created', async () => {
+    const { catalog, user } = await openPlayersStep();
+    const create = deferred<PlayerProfile>();
+    vi.mocked(catalog.createPlayer).mockReturnValue(create.promise);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    await user.click(screen.getByRole('button', { name: /^Add Fictional Player 2,/ }));
+    expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeDisabled();
+    create.resolve({ id: fictionalId(90), displayName: 'Fictional Newcomer', currentIndex: null, etag: 'player-v1',
+      createdAt: '2026-01-01T00:00:00Z' });
+    expect(await screen.findByRole('button', { name: 'Remove Fictional Newcomer' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove Fictional Player 2' })).toBeVisible();
+  });
+
+  it('clears the private workspace and reports an expired session from a shortcut', async () => {
+    const { user, onSessionExpired } = await openPlayersStep(
+      () => Promise.reject(new SessionExpiredError('Your session expired. Sign in again.')));
+    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    await waitFor(() => { expect(onSessionExpired).toHaveBeenCalledWith('Your session expired. Sign in again.'); });
+    expect(screen.queryByRole('group', { name: /Saved player roster/ })).not.toBeInTheDocument();
+  });
+
+  it('says so when there is no earlier event', async () => {
+    const { user } = await openPlayersStep(() => Promise.resolve(undefined));
+    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    expect(await screen.findByText('No earlier event of yours to copy golfers from.')).toBeVisible();
+  });
+
+  it('offers no Same as last event when the app gives no way to read past events', async () => {
     await openPlayersStep();
     expect(screen.queryByRole('button', { name: 'Same as last event' })).not.toBeInTheDocument();
   });

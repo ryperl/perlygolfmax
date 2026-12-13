@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CatalogClient } from '../../client/catalog';
+import { SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
 import type { ManualIndexInput, PlayerProfile } from '../../domain/catalog';
 import { defaultManualIndex } from '../../domain/manual-index';
@@ -26,11 +27,18 @@ function attemptFor(displayName: string, indexValue: string, previous: Attempt |
   return { ...attempt, initialIndex: defaultManualIndex(indexValue) };
 }
 
+function isExpiredSession(failure: unknown): failure is Error {
+  if (failure instanceof SessionExpiredError) return true;
+  return failure instanceof PrivateRequestError && failure.status === 401;
+}
+
 /**
  * "New golfer" inside the Players step: creates the catalog player and selects them, without leaving setup.
  * A retry after an unconfirmed response reuses the same request id, so it can never create the golfer twice.
+ * Closing the form keeps an unconfirmed attempt and its entries; reopening offers the same retry.
  */
-export function NewGolferForm({ client, players, selectedIds, disabled, onCreated, onPickExisting }: {
+export function NewGolferForm({ client, players, selectedIds, disabled, onCreated, onPickExisting, onBusyChange,
+  onSessionExpired }: {
   readonly client: CatalogClient;
   /** The organizer's saved golfers, to catch a golfer who already exists before creating them again. */
   readonly players: readonly PlayerProfile[];
@@ -39,6 +47,9 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
   readonly disabled: boolean;
   readonly onCreated: (player: PlayerProfile) => void;
   readonly onPickExisting: (player: PlayerProfile) => void;
+  /** True while a create request is waiting, so the workspace holds Save and Refresh. */
+  readonly onBusyChange: (busy: boolean) => void;
+  readonly onSessionExpired: (failure: Error) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -58,6 +69,14 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
   const needsDifferentGolfer = similar.length > 0 && !differentGolfer;
   useEffect(() => { if (open) heading.current?.focus(); }, [open]);
   useEffect(() => () => { pending.current?.abort(); }, []);
+  useEffect(() => { onBusyChange(busy); }, [busy, onBusyChange]);
+  // A create can outlive other roster edits; the latest callbacks add to the draft as it is when it finishes.
+  const created = useRef(onCreated);
+  const expired = useRef(onSessionExpired);
+  useLayoutEffect(() => {
+    created.current = onCreated;
+    expired.current = onSessionExpired;
+  }, [onCreated, onSessionExpired]);
   // The trigger is disabled while the form is open, so focus goes back once it is enabled again.
   useEffect(() => {
     if (open || !returnFocus.current) return;
@@ -65,15 +84,15 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
     trigger.current?.focus();
   }, [open]);
 
-  function close() {
+  /** Hides the form. An unconfirmed attempt stays, entries included, because the golfer may already exist. */
+  function hide() {
     setOpen(false);
-    setName('');
-    setIndexValue('');
-    setDifferentGolfer(false);
-    setError('');
-    setUnconfirmed(false);
-    attempt.current = undefined;
     returnFocus.current = true;
+  }
+
+  function close() {
+    if (unconfirmed) hide();
+    else finish();
   }
 
   async function create() {
@@ -95,10 +114,14 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
         ? await client.createPlayer(current.displayName, current.requestId, controller.signal, current.initialIndex)
         : await client.createPlayer(current.displayName, current.requestId, controller.signal);
       if (controller.signal.aborted) return;
-      onCreated(player);
-      close();
+      created.current(player);
+      finish();
     } catch (failure) {
       if (controller.signal.aborted) return;
+      if (isExpiredSession(failure)) {
+        expired.current(failure);
+        return;
+      }
       const throttled = failure instanceof PrivateRequestError && failure.status === 429;
       setUnconfirmed(true);
       setError(throttled
@@ -110,14 +133,27 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
     }
   }
 
+  /** Clears the form after a confirmed create or a pick; nothing is left to retry. */
+  function finish() {
+    setUnconfirmed(false);
+    attempt.current = undefined;
+    setOpen(false);
+    setName('');
+    setIndexValue('');
+    setDifferentGolfer(false);
+    setError('');
+    returnFocus.current = true;
+  }
+
   function pick(player: PlayerProfile) {
     onPickExisting(player);
-    close();
+    finish();
   }
 
   return <div className="setup-new-golfer">
     <button ref={trigger} type="button" className="button-tonal" disabled={disabled || open}
-      onClick={() => { setOpen(true); }}>+ New golfer</button>
+      onClick={() => { setOpen(true); }}>{unconfirmed ? 'Finish adding golfer' : '+ New golfer'}</button>
+    {unconfirmed && !open && <p role="status">{name.trim()} may not have been added yet. Open it to try again.</p>}
     {open && <section className="setup-new-golfer-form" aria-labelledby={titleId} aria-busy={busy}>
       <h4 ref={heading} id={titleId} tabIndex={-1}>New golfer</h4>
       <label>Name<input maxLength={100} autoComplete="off" disabled={busy} value={name}

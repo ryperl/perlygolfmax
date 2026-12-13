@@ -13,9 +13,11 @@ function renderForm(players: readonly PlayerProfile[] = fictionalPlayers, select
   const catalog = fakeCatalog();
   const onCreated = vi.fn();
   const onPickExisting = vi.fn();
+  const onBusyChange = vi.fn();
+  const onSessionExpired = vi.fn();
   render(<NewGolferForm client={catalog} players={players} selectedIds={selectedIds} disabled={false} onCreated={onCreated}
-    onPickExisting={onPickExisting} />);
-  return { catalog, onCreated, onPickExisting, user: userEvent.setup() };
+    onPickExisting={onPickExisting} onBusyChange={onBusyChange} onSessionExpired={onSessionExpired} />);
+  return { catalog, onCreated, onPickExisting, onBusyChange, onSessionExpired, user: userEvent.setup() };
 }
 
 describe('new golfer in the Players step', () => {
@@ -60,6 +62,35 @@ describe('new golfer in the Players step', () => {
     const [first, second] = vi.mocked(catalog.createPlayer).mock.calls;
     expect(second?.[1]).toBe(first?.[1]);
     expect(onCreated).toHaveBeenCalledWith(created);
+  });
+
+  it('keeps an unconfirmed attempt after Cancel, so reopening retries the same golfer', async () => {
+    const { catalog, onCreated, user } = renderForm();
+    vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(created);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Fictional Newcomer may not have been added yet.');
+    await user.click(screen.getByRole('button', { name: 'Finish adding golfer' }));
+    expect(screen.getByLabelText('Name')).toHaveValue('Fictional Newcomer');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    const [first, second] = vi.mocked(catalog.createPlayer).mock.calls;
+    expect(second?.[1]).toBe(first?.[1]);
+    expect(onCreated).toHaveBeenCalledWith(created);
+    expect(screen.getByRole('button', { name: '+ New golfer' })).toBeVisible();
+  });
+
+  it('hands an expired session to the workspace and reports busy while creating', async () => {
+    const { catalog, onBusyChange, onSessionExpired, user } = renderForm();
+    const expired = new PrivateRequestError(401, 'Sign in again.');
+    vi.mocked(catalog.createPlayer).mockRejectedValue(expired);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    expect(onSessionExpired).toHaveBeenCalledWith(expired);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(onBusyChange.mock.calls.map(([busy]) => busy as boolean)).toEqual([false, true, false]);
   });
 
   it('says to wait when throttled', async () => {
