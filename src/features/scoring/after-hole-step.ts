@@ -1,4 +1,5 @@
-import type { DotsHoleRecord } from '../../domain/dots';
+import type { DotsHoleRecord, DotsSpecialKind } from '../../domain/dots';
+import { countedDotsRecord, dotsManualKindsFor } from '../../domain/dots';
 import type { RoundGameDefinition } from '../../domain/games';
 import type { RoundScores } from '../../domain/scoring';
 import type { RoundGroup } from '../../domain/setup';
@@ -15,12 +16,44 @@ export interface AfterHoleStep {
 
 type SpecialsGame = Extract<RoundGameDefinition, { readonly kind: 'dots' | 'churchy' }>;
 
-/** The group's games whose specials each golfer declares: Dots in any mode and enabled Churchie. */
-function specialsGames(round: RoundScores, groupNumber: number): readonly SpecialsGame[] {
+/** The hole facts that decide which choices it offers. */
+export interface AfterHoleFacts {
+  /** The captured hole par, which decides the category contests (KP on par 3s, Long Drive and Blue Plate on 5s). */
+  readonly par: number;
+  /** Whether the round's KP competition takes an entry on this hole. */
+  readonly kpEligible: boolean;
+}
+
+const callKinds: readonly DotsSpecialKind[] = ['paree', 'murphy', 'pully-murphy'];
+
+/** The par a category contest is played on, or undefined for a special that is not a contest. */
+function contestPar(kind: DotsSpecialKind): number | undefined {
+  if (kind === 'kp') return 3;
+  if (kind === 'long-drive' || kind === 'blue-plate') return 5;
+  return undefined;
+}
+
+/**
+ * Whether one of the game's switched-on specials is entered on this hole: a tap special, a call, or a category
+ * contest played on this par. Automatic awards (Birdie, String and the like) are never entered by hand.
+ */
+function offersEntry(game: SpecialsGame, par: number): boolean {
+  if (game.kind === 'churchy' && game.version !== 3) return game.version === 1 || game.enabledSpecials.length > 0;
+  const manual = game.kind === 'dots' ? dotsManualKindsFor(game) : dotsManualKindsFor({});
+  return game.specials.some(({ kind }) => {
+    if (manual.includes(kind) || callKinds.includes(kind)) return true;
+    return contestPar(kind) === par;
+  });
+}
+
+/** The group's games with specials to enter on this hole: Dots in any mode and enabled Churchie. */
+function specialsGames(round: RoundScores, groupNumber: number, par?: number): readonly SpecialsGame[] {
   const found: SpecialsGame[] = [];
   for (const game of round.games?.configuration.games ?? []) {
     const specials = game.kind === 'dots' || game.kind === 'churchy' && round.churchyEnabled === true;
-    if (specials && game.groupNumber === groupNumber) found.push(game);
+    if (!specials || game.groupNumber !== groupNumber) continue;
+    if (par !== undefined && !offersEntry(game, par)) continue;
+    found.push(game);
   }
   return found;
 }
@@ -35,8 +68,9 @@ function hasGroupChoices(round: RoundScores, groupNumber: number): boolean {
  * Decides whether this group's hole entry has a second step, and for whom. Returns null when the group
  * plays nothing that is called after the hole, so entry stays one step with Save & Next.
  */
-export function afterHoleStep(round: RoundScores, group: RoundGroup, kpEligible: boolean): AfterHoleStep | null {
-  const games = specialsGames(round, group.number);
+export function afterHoleStep(round: RoundScores, group: RoundGroup, hole: AfterHoleFacts): AfterHoleStep | null {
+  const games = specialsGames(round, group.number, hole.par);
+  const kpEligible = hole.kpEligible;
   const choices = hasGroupChoices(round, group.number);
   if (games.length === 0 && !kpEligible && !choices) return null;
   const golferIds = group.playerIds.filter((playerId) => games.some((game) => game.playerIds.includes(playerId)));
@@ -79,8 +113,10 @@ export function heldDotsSpecials(round: RoundScores, groupNumber: number, player
   if (games.length === 0 || games.some((game) => game.kind !== 'dots')) return undefined;
   const records: DotsHoleRecord[] = [];
   for (const game of games) {
+    if (game.kind !== 'dots') continue;
     const record = staged?.find((entry) => entry.gameId === game.id) ?? saved?.find((entry) => entry.gameId === game.id);
-    if (record) records.push(record);
+    // A switched-off special keeps its saved claim, but neither the controls nor the results count it.
+    if (record) records.push(countedDotsRecord(record, game));
   }
   return dotsSpecialsHeld(records, playerId);
 }

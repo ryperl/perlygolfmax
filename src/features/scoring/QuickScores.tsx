@@ -37,7 +37,7 @@ export function QuickScores({ displayName, par, score, disabled, onPick }: Quick
     .filter((choice) => choice.value > 0);
   return <div className="quick-scores" aria-label={`Quick scores for ${displayName}`}>{choices.map((choice) =>
     <button type="button" key={choice.name} aria-pressed={current === choice.value}
-      aria-label={`${prefix}${String(choice.value)} ${unit} for ${displayName}`}
+      aria-label={`${choice.name}: ${prefix}${String(choice.value)} ${unit} for ${displayName}`}
       disabled={disabled} onClick={() => { onPick(`${prefix}${String(choice.value)}`); }}>
       <span className="quick-score-value">{prefix}{choice.value}</span>
       <small>{choice.name}</small>

@@ -25,40 +25,43 @@ function record(players: DotsHoleRecord['players'], contests: DotsHoleRecord['co
   return { number: 1, gameId: dotsFixture().game.id, gameEtag: 'fictional-game-revision', players, contests };
 }
 
+const anyHole = { par: 4, kpEligible: false };
+const kpHole = { par: 3, kpEligible: true };
+
 describe('after-hole step', () => {
   it('keeps entry to one step when the group plays nothing called after the hole', () => {
     const { round } = dotsFixture();
-    expect(afterHoleStep(withGames(round, []), firstGroup(round), false)).toBeNull();
+    expect(afterHoleStep(withGames(round, []), firstGroup(round), anyHole)).toBeNull();
   });
 
   it('gives every Dots golfer a specials tab in playing-group order', () => {
     const { round, ids } = dotsFixture();
-    expect(afterHoleStep(round, firstGroup(round), false)).toEqual({ title: 'Specials', golferIds: ids });
+    expect(afterHoleStep(round, firstGroup(round), anyHole)).toEqual({ title: 'Specials', golferIds: ids });
   });
 
   it('ignores games saved for another group', () => {
     const { round, game } = dotsFixture();
     const elsewhere = withGames(round, [{ ...game, groupNumber: 2 }]);
-    expect(afterHoleStep(elsewhere, firstGroup(round), false)).toBeNull();
+    expect(afterHoleStep(elsewhere, firstGroup(round), anyHole)).toBeNull();
   });
 
   it('opens a specials step with no golfer tabs for KP alone', () => {
     const { round } = dotsFixture();
-    expect(afterHoleStep(withGames(round, []), firstGroup(round), true)).toEqual({ title: 'Specials', golferIds: [] });
+    expect(afterHoleStep(withGames(round, []), firstGroup(round), kpHole)).toEqual({ title: 'Specials', golferIds: [] });
   });
 
   it('names the step for game choices when the group plays only Nassau', () => {
     const f = matchGamesFixture();
     const round = f.round(undefined, [f.nassau]);
-    expect(afterHoleStep(round, firstGroup(round), false)).toEqual({ title: 'Game choices', golferIds: [] });
+    expect(afterHoleStep(round, firstGroup(round), anyHole)).toEqual({ title: 'Game choices', golferIds: [] });
   });
 
   it('includes Churchie golfers only while Churchie is enabled', () => {
     const f = churchieFixture();
     const enabled = f.round();
-    expect(afterHoleStep(enabled, firstGroup(enabled), false)?.golferIds).toEqual(f.game.playerIds);
+    expect(afterHoleStep(enabled, firstGroup(enabled), anyHole)?.golferIds).toEqual(f.game.playerIds);
     const disabled = f.round(undefined, false);
-    expect(afterHoleStep(disabled, firstGroup(disabled), false)).toBeNull();
+    expect(afterHoleStep(disabled, firstGroup(disabled), anyHole)).toBeNull();
   });
 
   it('counts each special, call and contest won, but not a second place', () => {
@@ -83,6 +86,30 @@ describe('after-hole step', () => {
     const churchie = { ...churchieFixture().game, playerIds: ids };
     const mixed = { ...withGames(round, [game, churchie]), churchyEnabled: true };
     expect(heldDotsSpecials(mixed, 1, first, staged, saved)).toBeUndefined();
+  });
+
+  it('keeps one step for Dots with nothing to enter by hand on this hole', () => {
+    const { round, game } = dotsFixture();
+    const noSpecials = withGames(round, [{ ...game, specials: [] }]);
+    expect(afterHoleStep(noSpecials, firstGroup(round), anyHole)).toBeNull();
+    const automaticOnly = withGames(round, [{ ...game, specials: [{ kind: 'birdie' as const, units: 1 }] }]);
+    expect(afterHoleStep(automaticOnly, firstGroup(round), anyHole)).toBeNull();
+  });
+
+  it('offers a category contest only on the par it is played on', () => {
+    const { round, game, ids } = dotsFixture();
+    const kpOnly = withGames(round, [{ ...game, specials: [{ kind: 'kp' as const, units: 1 }] }]);
+    expect(afterHoleStep(kpOnly, firstGroup(round), anyHole)).toBeNull();
+    expect(afterHoleStep(kpOnly, firstGroup(round), { par: 3, kpEligible: false })?.golferIds).toEqual(ids);
+  });
+
+  it('leaves a switched-off special out of the tab count', () => {
+    const { round, ids, game } = dotsFixture();
+    const [first] = ids;
+    if (!first) throw new Error('Missing fictional golfer.');
+    const sandyOff = withGames(round, [{ ...game, specials: game.specials.filter((entry) => entry.kind !== 'sandy') }]);
+    const saved = [record([{ playerId: first, counts: { sandy: 1 }, calls: [] }])];
+    expect(heldDotsSpecials(sandyOff, 1, first, undefined, saved)).toBe(0);
   });
 
   it('labels the tab count in words', () => {

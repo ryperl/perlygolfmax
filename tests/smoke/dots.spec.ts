@@ -257,7 +257,7 @@ test('two-step hole entry fits 320px: quick scores, golfer tabs and special chip
   try {
     await page.setViewportSize({ width: 320, height: 740 });
     const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
-    await form.getByRole('button', { name: /^4 strokes for Fictional golfer 1$/ }).click();
+    await form.getByRole('button', { name: /^\w+: 4 strokes for Fictional golfer 1$/ }).click();
     await expect(form.getByLabel('Fictional golfer 1 score', { exact: true })).toHaveValue('4');
     await expectTouchTargets(form.locator('.quick-scores button'));
     // Skipping specials stays one tap away on the scores step.

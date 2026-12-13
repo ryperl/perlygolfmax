@@ -259,9 +259,9 @@ describe('pure mobile group hole entry', () => {
     await user.click(screen.getByRole('button', { name: 'Decrease score for Fictional Player 2' }));
     expect(input.onEdit).toHaveBeenLastCalledWith(rows[1]?.playerId, '3');
     rerender(<GroupHoleEntry {...input} rows={[first]} />);
-    expect(screen.getByRole('button', { name: '5 strokes for Fictional Player 1' })).toHaveTextContent('Par');
-    expect(screen.queryByRole('button', { name: '3 strokes for Fictional Player 1' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '6 strokes for Fictional Player 1' }));
+    expect(screen.getByRole('button', { name: 'Par: 5 strokes for Fictional Player 1' })).toHaveTextContent('Par');
+    expect(screen.queryByRole('button', { name: /: 3 strokes for Fictional Player 1$/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Bogey: 6 strokes for Fictional Player 1' }));
     expect(input.onEdit).toHaveBeenLastCalledWith(first.playerId, '6');
     expect(input.onSave).not.toHaveBeenCalled();
   });
@@ -279,7 +279,7 @@ describe('pure mobile group hole entry', () => {
     expect(screen.getByRole('button', { name: 'Decrease score for Fictional Player 1' })).toBeEnabled();
     expect(screen.queryByText(/Other options|Number = strokes|Clear to unplayed|DNF for|Request ID|Base revision/)).not.toBeInTheDocument();
     // Every golfer gets Birdie, Par, Bogey and Double, and none is chosen for them.
-    expect(screen.getAllByRole('button', { name: /^4 strokes for/ })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: /^Par: 4 strokes for/ })).toHaveLength(4);
     for (const quick of screen.getAllByRole('button', { name: / strokes for / })) {
       expect(quick).toHaveAttribute('aria-pressed', 'false');
     }
@@ -292,7 +292,7 @@ describe('pure mobile group hole entry', () => {
     if (!first) throw new Error('Missing fictional row');
     const { rerender } = render(<GroupHoleEntry {...input} rows={[first]} />);
     const user = setupUser();
-    await user.click(screen.getByRole('button', { name: '4 strokes for Fictional Player 1' }));
+    await user.click(screen.getByRole('button', { name: 'Par: 4 strokes for Fictional Player 1' }));
     expect(input.onEdit).toHaveBeenLastCalledWith(first.playerId, '4');
     rerender(<GroupHoleEntry {...input} rows={[{ ...first, draft: { text: 'X7', baseEtag: null, status: 'draft' } }]} />);
     expect(screen.getByRole('textbox', { name: 'Fictional Player 1 score' })).toHaveValue('X7');
@@ -500,7 +500,7 @@ describe('pure mobile group hole entry', () => {
     pause();
     expect(increase).toHaveFocus();
     expect(fields()[0]).toHaveValue('5');
-    const quick = screen.getByRole('button', { name: '4 strokes for Fictional Player 1' });
+    const quick = screen.getByRole('button', { name: 'Par: 4 strokes for Fictional Player 1' });
     quick.focus();
     fireEvent.click(quick);
     pause();

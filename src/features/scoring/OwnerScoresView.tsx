@@ -585,7 +585,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           onChurchieChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
           onWolfChange={(records) => { editMatch({ wolf: records }); }} />}
         kpEligible={kpEligibleHole(round, hole.par)}
-        afterHole={afterHoleStep(round, group, kpEligibleHole(round, hole.par))}
+        afterHole={afterHoleStep(round, group, { par: hole.par, kpEligible: kpEligibleHole(round, hole.par) })}
         kpClosed={round.kp?.status === 'closed'}
         kpReopenable={canToggleKpEntries(round)}
         onKpEdit={editKp}

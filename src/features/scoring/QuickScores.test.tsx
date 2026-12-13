@@ -11,9 +11,9 @@ describe('quick scores', () => {
     const group = within(screen.getByLabelText('Quick scores for Fictional golfer'));
     const buttons = group.getAllByRole('button');
     expect(buttons.map((button) => button.textContent)).toEqual(['2Birdie', '3Par', '4Bogey', '5Double']);
-    expect(group.getByRole('button', { name: '3 strokes for Fictional golfer' })).toHaveAttribute('aria-pressed', 'true');
-    expect(group.getByRole('button', { name: '4 strokes for Fictional golfer' })).toHaveAttribute('aria-pressed', 'false');
-    await setupUser().click(group.getByRole('button', { name: '5 strokes for Fictional golfer' }));
+    expect(group.getByRole('button', { name: 'Par: 3 strokes for Fictional golfer' })).toHaveAttribute('aria-pressed', 'true');
+    expect(group.getByRole('button', { name: 'Bogey: 4 strokes for Fictional golfer' })).toHaveAttribute('aria-pressed', 'false');
+    await setupUser().click(group.getByRole('button', { name: 'Double: 5 strokes for Fictional golfer' }));
     expect(onPick).toHaveBeenCalledWith('5');
   });
 
@@ -21,7 +21,7 @@ describe('quick scores', () => {
     const onPick = vi.fn();
     const { rerender } = render(<QuickScores displayName="Fictional golfer" par={4} score={{ kind: 'picked-up' }}
       disabled={false} onPick={onPick} />);
-    await setupUser().click(screen.getByRole('button', { name: 'X6 pickup for Fictional golfer' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Double: X6 pickup for Fictional golfer' }));
     expect(onPick).toHaveBeenCalledWith('X6');
     rerender(<QuickScores displayName="Fictional golfer" par={4} score={{ kind: 'unplayed' }} disabled={false}
       onPick={onPick} />);
