@@ -18,6 +18,11 @@ export interface OtherScoreSheetProps {
   /** Receives the entry text for the draft: a number, X and a number for a pickup, or "" to clear. */
   readonly onApply: (text: string) => void;
   readonly onClose: () => void;
+  /**
+   * True while the group cannot take score changes (a save is running, or a refresh made it read-only).
+   * The sheet then keeps the typed number but cannot apply or clear it.
+   */
+  readonly unavailable?: boolean;
 }
 
 const focusableSelector = 'button:not([disabled]), input:not([disabled])';
@@ -53,8 +58,9 @@ function pickupHint(strokes: number | null, pickedUp: boolean): string {
  * switch that keeps the number as a pickup (X7). It only changes the draft; Save & Next saves it. Cancel and Esc
  * leave the score as it was. It never writes DNF, but says so when it would replace one.
  */
-export function OtherScoreSheet({ displayName, holeNumber, par, score, returnFocusTo, onApply, onClose }:
-  OtherScoreSheetProps) {
+export function OtherScoreSheet({
+  displayName, holeNumber, par, score, returnFocusTo, onApply, onClose, unavailable = false,
+}: OtherScoreSheetProps) {
   const [text, setText] = useState(() => String(initialOtherStrokes(score, par)));
   const [pickedUp, setPickedUp] = useState(() => initialPickedUp(score));
   const [problem, setProblem] = useState(false);
@@ -84,6 +90,7 @@ export function OtherScoreSheet({ displayName, holeNumber, par, score, returnFoc
     change(String(next));
   }
   function apply() {
+    if (unavailable) return;
     if (strokes === null) {
       setProblem(true);
       return;
@@ -92,6 +99,7 @@ export function OtherScoreSheet({ displayName, holeNumber, par, score, returnFoc
     onApply(otherScoreText(strokes, pickedUp));
   }
   function clear() {
+    if (unavailable) return;
     dialog.current?.close();
     onApply('');
   }
@@ -140,10 +148,14 @@ export function OtherScoreSheet({ displayName, holeNumber, par, score, returnFoc
         onChange={(event) => { setPickedUp(event.target.checked); }} />
     </label>
     {score?.kind === 'did-not-finish' && <p className="other-score-note">Now DNF. Using a number replaces it.</p>}
-    <button type="button" className="other-score-apply" onClick={apply}>
+    {unavailable && <p className="other-score-note" role="status">
+      Scores can&apos;t change right now. Your number stays here until you cancel.
+    </p>}
+    <button type="button" className="other-score-apply" disabled={unavailable} onClick={apply}>
       {applyLabel(displayName, strokes, pickedUp)}
     </button>
-    {clearable && <button type="button" className="other-score-clear" onClick={clear}>
+    {clearable && <button type="button" className="other-score-clear" disabled={unavailable}
+      onClick={clear}>
       Clear {displayName}&apos;s score
     </button>}
   </dialog>;

@@ -151,7 +151,7 @@
 .specials-tab-list [role="tab"][aria-selected="true"] .golfer-avatar { border-color: var(--cp-accent); }
 .specials-sides {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem .4rem;
-  margin: .35rem auto 0; padding: .2rem .6rem; width: fit-content; max-width: 100%;
+  position: relative; margin: .35rem auto 0; padding: .2rem .6rem; width: fit-content; max-width: 100%;
   border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-pill);
   background: var(--cp-surface); font-size: .75rem; font-weight: 700;
 }
@@ -159,6 +159,9 @@
 .specials-side-golfer { display: inline-flex; align-items: center; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
 .specials-sides .golfer-avatar { width: 1.3rem; height: 1.3rem; font-size: .55rem; }
 .specials-sides-vs { color: var(--cp-text-muted); font-weight: 600; }
+.specials-sides-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
 /* With Other, the quick row holds five equal buttons. */
 .quick-scores[data-other] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .quick-scores .quick-score-other small { font-weight: 700; color: var(--cp-text); }

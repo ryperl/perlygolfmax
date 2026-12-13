@@ -1,11 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { setupUser } from '../../test/user-event';
 import type { TestUser } from '../../test/user-event';
 import { dotsFixture } from '../dots/dots.test-support';
+import { fictionalKpRound } from '../kp/kp.test-support';
 import { stubModalDialogs } from '../dots/specials.test-support';
 import { OwnerScoresView } from './OwnerScoresView';
-import { backToScores, memoryScores, openGolferSpecials } from './scoring.test-support';
+import { backToScores, memoryScores, openGolferSpecials, openSpecialsStep } from './scoring.test-support';
 
 stubModalDialogs();
 
@@ -53,5 +54,37 @@ describe('Undo on the specials step', () => {
     await openGolferSpecials(user, golfer);
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
     expect(screen.getByRole('checkbox', { name: `Dime for ${golfer}` })).toBeChecked();
+  });
+});
+
+/** Opens the group's KP sheet on the specials step, picks the closest golfer and stages whole feet. */
+async function stageKpFeet(user: TestUser, name: string, feet: string) {
+  await openSpecialsStep(user);
+  await user.click(screen.getByRole('button', { name: /^KP · / }));
+  const sheet = within(screen.getByRole('dialog'));
+  await user.click(sheet.getByRole('radio', { name }));
+  await user.clear(sheet.getByLabelText('Feet'));
+  await user.type(sheet.getByLabelText('Feet'), feet);
+  await user.click(sheet.getByRole('button', { name: 'Save' }));
+}
+
+describe('Undo after a KP holder change', () => {
+  it('gives the KP back to the previous holder in one step', async () => {
+    const round = fictionalKpRound();
+    const [first, second] = round.cards;
+    if (!first || !second) throw new Error('Missing fictional golfers.');
+    const store = memoryScores(round);
+    render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId}
+      onSessionExpired={vi.fn()} />);
+    const user = setupUser();
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+    await stageKpFeet(user, first.displayName, '6');
+    // Choosing the second golfer stages their KP and removes the first golfer's: two drafts from one pick.
+    await stageKpFeet(user, second.displayName, '4');
+    expect(screen.getByRole('button', { name: /^KP · / })).toHaveTextContent(`KP · ${second.displayName} · 4 ft 0 in`);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('button', { name: /^KP · / })).toHaveTextContent(`KP · ${first.displayName} · 6 ft 0 in`);
+    expect(store.client.save).not.toHaveBeenCalled();
   });
 });

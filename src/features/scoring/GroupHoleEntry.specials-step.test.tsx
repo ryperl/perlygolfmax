@@ -30,6 +30,14 @@ function twoStep(overrides: Partial<GroupHoleEntryProps> = {}): GroupHoleEntryPr
   };
 }
 
+/** The text a screen reader reads: everything except aria-hidden parts, with spacing collapsed. */
+function spokenText(element: HTMLElement): string {
+  const copy = element.cloneNode(true);
+  if (!(copy instanceof HTMLElement)) throw new Error('Expected an element');
+  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+  return copy.textContent.replace(/\s+/g, ' ').trim();
+}
+
 function ids(): readonly string[] {
   return fictionalRoundScores.cards.map((card) => card.playerId);
 }
@@ -40,14 +48,16 @@ describe('specials step header and Undo', () => {
     if (!a || !b || !c || !d) throw new Error('Missing fictional golfers');
     render(<GroupHoleEntry {...twoStep({ sides: [[a, d], [b, c]] })} />);
     await setupUser().click(screen.getByRole('button', { name: 'Next: specials' }));
-    expect(screen.getByLabelText('Sides: Fictional Player 1 + Fictional Player 4 vs Fictional Player 2 + Fictional Player 3'))
-      .toHaveTextContent('F1Fictional Player 1');
+    const pill = screen.getByText(/^Sides:/).closest('p');
+    if (!pill) throw new Error('Missing sides pill');
+    expect(spokenText(pill)).toBe('Sides: Fictional Player 1 + Fictional Player 4 vs Fictional Player 2 + Fictional Player 3');
+    expect(within(pill).getByText('F1')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('shows no sides pill when the sides are unknown', async () => {
     render(<GroupHoleEntry {...twoStep({ sides: null })} />);
     await setupUser().click(screen.getByRole('button', { name: 'Next: specials' }));
-    expect(screen.queryByLabelText(/^Sides:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Sides:/)).not.toBeInTheDocument();
   });
 
   it('offers Undo only on the specials step, and only while there is a change to undo', async () => {
@@ -85,6 +95,33 @@ describe('specials step header and Undo', () => {
 });
 
 describe('Other score sheet', () => {
+  it('reports the open sheet’s golfer, then null when it closes', async () => {
+    const onOtherOpenChange = vi.fn();
+    render(<GroupHoleEntry {...twoStep({ onOtherOpenChange })} />);
+    const user = setupUser();
+    await user.click(screen.getByRole('button', { name: 'Other score for Fictional Player 2' }));
+    expect(onOtherOpenChange).toHaveBeenLastCalledWith(ids()[1]);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onOtherOpenChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('keeps the typed number when the group turns read-only, and cannot apply it', async () => {
+    const input = twoStep();
+    const { rerender } = render(<GroupHoleEntry {...input} />);
+    const user = setupUser();
+    await user.click(screen.getByRole('button', { name: 'Other score for Fictional Player 1' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Fictional Player 1 · hole 1' }));
+    await user.click(sheet.getByRole('button', { name: 'One stroke more' }));
+    rerender(<GroupHoleEntry {...input} readOnly />);
+    expect(sheet.getByRole('textbox', { name: 'Strokes for Fictional Player 1' })).toHaveValue('5');
+    expect(sheet.getByRole('status')).toHaveTextContent('Your number stays here until you cancel.');
+    expect(sheet.getByRole('button', { name: 'Use 5 for Fictional Player 1' })).toBeDisabled();
+    expect(sheet.getByRole('button', { name: "Clear Fictional Player 1's score" })).toBeDisabled();
+    await user.type(sheet.getByRole('textbox', { name: 'Strokes for Fictional Player 1' }), '{Enter}');
+    expect(input.onEdit).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('stages a pickup with its number (X7) and returns focus to Other', async () => {
     const input = twoStep();
     render(<GroupHoleEntry {...input} />);

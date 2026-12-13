@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fictionalChange, fictionalRoundScores, scoreResult } from '../../client/scoring.test-support';
-import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole, scoreLabel } from './entry-state';
+import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole, scoreLabel,
+  withSheetBaseline } from './entry-state';
 import { churchieFixture } from '../../domain/churchie.test-support';
 import type { DotsHoleRecord } from '../../domain/dots';
 import { fictionalId } from '../../client/catalog.test-support';
@@ -82,5 +83,24 @@ describe('hole entry state', () => {
     expect(entryKey(fictionalChange.playerId, 1)).not.toBe(entryKey(fictionalChange.playerId, 2));
     expect(savedHole(cardFor(fictionalRoundScores, fictionalChange.playerId), 1)).toEqual({ kind: 'unplayed' });
     expect(() => cardFor(fictionalRoundScores, 'missing')).toThrow('missing a scorecard');
+  });
+});
+
+describe('Other sheet baseline', () => {
+  const card = cardFor(fictionalRoundScores, fictionalChange.playerId);
+  const key = entryKey(card.playerId, 1);
+  // A background read brought a newer card after the sheet opened on 'sheet-opened-v1'.
+  const newer = { ...card, etag: 'newer-v2' };
+  const baseline = { key, etag: 'sheet-opened-v1' };
+
+  it('keeps the revision the sheet opened on, so a concurrent change goes to review', () => {
+    expect(editedDraft('X8', withSheetBaseline(newer, key, undefined, baseline)).baseEtag).toBe('sheet-opened-v1');
+  });
+
+  it('leaves the card alone for another golfer, an existing draft, or no open sheet', () => {
+    const existing = editedDraft('5', card);
+    expect(withSheetBaseline(newer, entryKey('another-golfer', 1), undefined, baseline)).toBe(newer);
+    expect(withSheetBaseline(newer, key, existing, baseline)).toBe(newer);
+    expect(withSheetBaseline(newer, key, undefined, null)).toBe(newer);
   });
 });

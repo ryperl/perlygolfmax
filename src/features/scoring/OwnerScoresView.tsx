@@ -20,8 +20,9 @@ import { afterHoleStep, countedClaimHolders, heldDotsSpecials } from './after-ho
 import { ScoreActionIcon } from './ScoreActionIcon';
 import type { ScoreFeedbackState } from './ScoreSaveIndicator';
 import { SavedScorecards } from './SavedScorecards';
-import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole, withoutDeletedGameRecords } from './entry-state';
-import type { HoleDraft } from './entry-state';
+import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole, withSheetBaseline,
+  withoutDeletedGameRecords } from './entry-state';
+import type { HoleDraft, SheetBaseline } from './entry-state';
 import { planGroup, saveGroupEntries } from './save-group';
 import type { ReplacedKp } from './kp-last-save';
 import type { KpCleanup, KpCleanups } from './kp-last-save';
@@ -139,11 +140,14 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
   const [refreshVersion, setRefreshVersion] = useState(0);
   const saving = useRef(false);
   const specialsStepOpen = useRef(false);
+  const undoBatch = useRef({ id: 0, open: false });
+  const [otherSheetOpen, setOtherSheetOpen] = useState(false);
+  const otherSheetBaseline = useRef<SheetBaseline | null>(null);
   const kpCleanups = useRef<KpCleanups>(new Map());
   const alive = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const { round, busy, error, stale, run, refresh, accept, pauseForEdit, currentRound } = useOwnerScores(
-    client, eventId, roundId, drafts.size > 0 || gamesDirty || kpDirty, onSessionExpired,
+    client, eventId, roundId, drafts.size > 0 || gamesDirty || kpDirty || otherSheetOpen, onSessionExpired,
   );
   useLayoutEffect(() => {
     onNavigationBlockedChange?.(busy || drafts.size > 0 || gamesDirty || kpDirty);
@@ -221,7 +225,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
   function updateSpecials(key: string, draft: HoleDraft | null) {
     const previous = currentDrafts.current.get(key);
     if (specialsStepOpen.current && group && hole) {
-      const entry: UndoEntry = { place: undoPlace(group.number, hole.number), key, previous };
+      const entry: UndoEntry = { place: undoPlace(group.number, hole.number), batch: undoBatchId(), key, previous };
       setUndoHistory((history) => [...history, entry]);
       update(key, draft, true);
       return;
@@ -232,10 +236,40 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     if (!group || !hole || busy || saving.current) return;
     const last = undoHistory.at(-1);
     if (last?.place !== undoPlace(group.number, hole.number)) return;
-    const rest = undoHistory.slice(0, -1);
-    update(last.key, last.previous ?? null, true);
+    // One action can change several drafts (a KP holder change also clears the previous holder); undo them all,
+    // newest first, so each draft ends as it was before the action.
+    let rest = undoHistory;
+    while (rest.at(-1)?.batch === last.batch) {
+      const entry = rest.at(-1);
+      if (entry) update(entry.key, entry.previous ?? null, true);
+      rest = rest.slice(0, -1);
+    }
     setUndoHistory(rest);
     setNotice(null);
+  }
+  /** The same id for every specials change made in one task, such as the several drafts one KP pick changes. */
+  function undoBatchId(): number {
+    const batch = undoBatch.current;
+    if (!batch.open) {
+      batch.id += 1;
+      batch.open = true;
+      queueMicrotask(() => { batch.open = false; });
+    }
+    return batch.id;
+  }
+  /**
+   * While a golfer's Other sheet is open, hold background reads and remember the card revision it started from,
+   * so a score applied after a concurrent change is saved against that revision and goes to review.
+   */
+  function otherSheetChanged(playerId: string | null) {
+    if (playerId === null || !round || !hole) {
+      otherSheetBaseline.current = null;
+      setOtherSheetOpen(false);
+      return;
+    }
+    otherSheetBaseline.current = { key: entryKey(playerId, hole.number), etag: cardFor(round, playerId).etag };
+    pauseForEdit();
+    setOtherSheetOpen(true);
   }
   function specialsStepChanged(open: boolean) {
     specialsStepOpen.current = open;
@@ -246,8 +280,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     if (currentDrafts.current.size === 0) draftAccess.current = scoreAccessKey(round);
     pauseForEdit();
     const key = entryKey(playerId, hole.number);
-    const card = cardFor(round, playerId);
     const previous = currentDrafts.current.get(key);
+    const card = withSheetBaseline(cardFor(round, playerId), key, previous, otherSheetBaseline.current);
     const saved = savedHole(card, hole.number);
     update(key, editedDraft(text, card, previous ?? (saved.churchy
       ? { text: scoreEntryText(saved), baseEtag: card.etag, status: 'draft', churchie: saved.churchy } : undefined)));
@@ -638,7 +672,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
         sides={holeSides(round, group.number, hole.number, stagedSides(drafts, group.playerIds[0], hole.number))}
         undoAvailable={undoHistory.at(-1)?.place === undoPlace(group.number, hole.number)}
         onUndo={undoSpecials}
-        onStepChange={specialsStepChanged}
+        onStepChange={specialsStepChanged} onOtherOpenChange={otherSheetChanged}
         rows={group.playerIds.map((playerId) => {
           const card = cardFor(round, playerId);
           const local = drafts.get(entryKey(playerId, hole.number));
@@ -740,6 +774,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
 interface UndoEntry {
   /** The group and hole the change was made on, as "group:hole"; Undo works only there. */
   readonly place: string;
+  /** Entries from one action share a batch, and one Undo reverses them together. */
+  readonly batch: number;
   readonly key: string;
   /** The draft before the change; undefined when there was none. */
   readonly previous: HoleDraft | undefined;

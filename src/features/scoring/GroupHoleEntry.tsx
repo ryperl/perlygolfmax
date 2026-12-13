@@ -78,6 +78,11 @@ export interface GroupHoleEntryProps {
   readonly onUndo?: () => void;
   /** Called when entry moves between the scores and specials steps, with whether specials now show. */
   readonly onStepChange?: (specialsOpen: boolean) => void;
+  /**
+   * Called with a golfer's id when their Other sheet opens, and with null when it closes, so the view can hold
+   * background reads and keep the card revision the sheet started from.
+   */
+  readonly onOtherOpenChange?: (playerId: string | null) => void;
   readonly groups: readonly RoundGroup[];
   readonly groupNumber: number;
   readonly layout: readonly CourseHole[];
@@ -102,7 +107,7 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
   onGroupChange, onHoleChange, onEdit, onReview, onDiscard, onDiscardAll, onSave, onRefresh, churchie, gameEtag, onDotsEdit,
   kpEligible, kpClosed, kpReopenable = false, onKpEdit, gameControls, playerGameControls, beforeScores, churchieV2Supported = false,
   afterHole, scoresPreview, sides = null, undoAvailable = false, onUndo,
-  onStepChange }: GroupHoleEntryProps) {
+  onStepChange, onOtherOpenChange }: GroupHoleEntryProps) {
   const previous = adjacentHole(layout, hole.number, -1);
   const next = adjacentHole(layout, hole.number, 1);
   const last = next?.number === groupStartingHole(groups.find((group) => group.number === groupNumber), layout);
@@ -146,6 +151,14 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
     stepChanged.current?.(specialsShown);
     return () => { stepChanged.current?.(false); };
   }, [specialsShown]);
+  const otherOpenChanged = useRef(onOtherOpenChange);
+  useLayoutEffect(() => { otherOpenChanged.current = onOtherOpenChange; });
+  const otherPlayerId = otherSheet !== null && !specialsShown ? otherSheet.playerId : null;
+  useLayoutEffect(() => {
+    if (otherPlayerId === null) return;
+    otherOpenChanged.current?.(otherPlayerId);
+    return () => { otherOpenChanged.current?.(null); };
+  }, [otherPlayerId]);
   const undoClicked = useRef(false);
   // The last Undo disables its own button, which would drop focus to the page; move it to Save instead.
   useLayoutEffect(() => {
@@ -398,7 +411,7 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
       </div>
     </form>
     {otherSheet && !specialsShown && <OtherSheetFor state={otherSheet} rows={rows} hole={hole}
-      onApply={(playerId, text) => { setOtherSheet(null); onEdit(playerId, text); }}
+      unavailable={disabled || groupConflict} onApply={(playerId, text) => { setOtherSheet(null); onEdit(playerId, text); }}
       onClose={() => { setOtherSheet(null); }} />}
   </section>;
 }
@@ -410,8 +423,9 @@ interface OtherSheetState {
 }
 
 /** The Other sheet for one golfer's row, or nothing when the row left the group meanwhile. */
-function OtherSheetFor({ state, rows, hole, onApply, onClose }: {
+function OtherSheetFor({ state, rows, hole, unavailable, onApply, onClose }: {
   readonly state: OtherSheetState;
+  readonly unavailable: boolean;
   readonly rows: readonly GroupHoleEntryRow[];
   readonly hole: CourseHole;
   readonly onApply: (playerId: string, text: string) => void;
@@ -422,19 +436,22 @@ function OtherSheetFor({ state, rows, hole, onApply, onClose }: {
   const text = row.draft?.text ?? scoreEntryText(row.saved);
   const playerHole = row.hole ?? hole;
   return <OtherScoreSheet displayName={row.displayName} holeNumber={hole.number} par={playerHole.par}
-    score={parseScoreEntry(text)} returnFocusTo={state.opener}
+    score={parseScoreEntry(text)} returnFocusTo={state.opener} unavailable={unavailable}
     onApply={(next) => { onApply(row.playerId, next); }} onClose={onClose} />;
 }
 
 /** "Riley + Jamie vs Sam + Avery" with initials avatars, for the specials step's header. */
 function SidesPill({ sides, rows }: { readonly sides: HoleSides; readonly rows: readonly GroupHoleEntryRow[] }) {
   const name = (playerId: string) => rows.find((row) => row.playerId === playerId)?.displayName ?? 'Golfer unavailable';
-  const label = sides.map((side) => side.map(name).join(' + ')).join(' vs ');
-  return <p className="specials-sides" aria-label={`Sides: ${label}`}>
-    {sides.map((side, index) => <span className="specials-side" key={side.join(':')} aria-hidden="true">
-      {index > 0 && <span className="specials-sides-vs">vs</span>}
-      {side.map((playerId) => <span className="specials-side-golfer" key={playerId}>
-        <span className="golfer-avatar">{golferInitials(name(playerId))}</span>{name(playerId)}
+  // The names stay readable to screen readers; only the initials avatars are decoration. The hidden words
+  // make it read as "Sides: A + B vs C + D", since each golfer sits on a line of their own.
+  return <p className="specials-sides">
+    <span className="specials-sides-hidden">Sides: </span>
+    {sides.map((side, index) => <span className="specials-side" key={side.join(':')}>
+      {index > 0 && <span className="specials-sides-vs">vs </span>}
+      {side.map((playerId, place) => <span className="specials-side-golfer" key={playerId}>
+        {place > 0 && <span className="specials-sides-hidden"> + </span>}
+        <span className="golfer-avatar" aria-hidden="true">{golferInitials(name(playerId))}</span>{name(playerId)}{' '}
       </span>)}
     </span>)}
   </p>;

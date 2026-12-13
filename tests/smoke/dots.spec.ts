@@ -349,8 +349,11 @@ test('the specials step at 320px shows the sides, chip headings and Undo; Other 
     if (process.env.ROW10_SHOTS) await page.screenshot({ path: testInfo.outputPath('scores.png'), fullPage: true });
     // Golfers 1 + 2 play golfers 3 + 4 all round.
     const specials = await openGolferSpecials(form, 'Fictional golfer 1');
-    await expect(page.getByLabel(
-      'Sides: Fictional golfer 1 + Fictional golfer 2 vs Fictional golfer 3 + Fictional golfer 4', { exact: true })).toBeVisible();
+    const sides = page.locator('.specials-sides');
+    await expect(sides).toBeVisible();
+    // Screen readers hear the names; the hidden words join them, and the initials avatars are left out.
+    await expect(sides).toHaveText(/^Sides: .*Fictional golfer 1.* \+ .*Fictional golfer 2.*vs .*Fictional golfer 3/);
+    await expect(sides.locator('.golfer-avatar').first()).toHaveAttribute('aria-hidden', 'true');
     const undo = form.getByRole('button', { name: 'Undo', exact: true });
     await expect(undo).toBeDisabled();
     await expect(specials.getByRole('group', { name: 'More than once', exact: true })).toBeVisible();
