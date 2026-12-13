@@ -32,3 +32,12 @@ export function formatMoney(minor: number | null, currency: PurseCurrency): stri
   // Format the whole units as a BigInt and splice in the exact cents, so no amount passes through floating point.
   return formatter.formatToParts(exact / 100n).map((part) => part.type === 'fraction' ? fraction : part.value).join('');
 }
+
+/**
+ * Which way a golfer's net amount goes: 'due' when they collect, 'owes' when they pay, and nothing when even
+ * or unknown. Pages color amounts by it.
+ */
+export function moneyDirection(minor: number | null): 'due' | 'owes' | undefined {
+  if (minor === null || minor === 0) return undefined;
+  return minor > 0 ? 'due' : 'owes';
+}

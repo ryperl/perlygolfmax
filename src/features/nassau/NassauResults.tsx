@@ -1,5 +1,6 @@
 import type { NassauBetResult, PressMatchGameDefinition, NassauResults as Results } from '../../domain/nassau';
 import { matchSideName } from './match-side-name';
+import { moneyDirection } from '../../domain/money';
 import { blockingStalePressCount, earlierSidesReview } from './earlier-sides-review';
 
 function money(value: number | null, pending = false): string {
@@ -38,7 +39,7 @@ export function NassauResults({ game, result, players = [] }: {
         <p>{result.settlement.status} · {result.settlement.resolvedBetCount} resolved bets · {result.settlement.pendingBetCount} pending bets</p>
         {result.settlement.status === 'partial' && <p>Partial amounts include resolved bets only, not a final settlement.</p>}
         <ul className="game-net-list">{result.settlement.players.map((player) => <li key={player.playerId}>
-          <span>{playerName(player.playerId)}</span><strong>{netMoney(player.netMinor, result.settlement.status === 'pending')}</strong>
+          <span>{playerName(player.playerId)}</span><strong data-money={moneyDirection(player.netMinor)}>{netMoney(player.netMinor, result.settlement.status === 'pending')}</strong>
         </li>)}</ul>
         {(result.settlement.unallocatedMinor !== 0 || result.settlement.status !== 'complete') && <p>
           Unallocated {money(result.settlement.unallocatedMinor, result.settlement.status === 'pending')}. Pending bets are not settled.

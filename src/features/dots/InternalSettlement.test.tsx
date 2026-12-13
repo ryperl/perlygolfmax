@@ -59,6 +59,16 @@ describe('internal settlement money wording', () => {
     expect(alex.getByText('Due $2.00 from Rory Pine')).toBeInTheDocument();
   });
 
+  it('marks paying amounts as owes and collecting ones as due, so pages color them red and green', () => {
+    render(<InternalSettlement settlement={pairSettlement()} />);
+    const rory = within(playerRow('Rory Pine'));
+    expect(rory.getByText('Owes $2.00', { selector: 'strong' })).toHaveAttribute('data-money', 'owes');
+    expect(rory.getByText('Owes Alex Quill $2.00')).toHaveAttribute('data-money', 'owes');
+    const alex = within(playerRow('Alex Quill'));
+    expect(alex.getByText('Due $2.00', { selector: 'strong' })).toHaveAttribute('data-money', 'due');
+    expect(alex.getByText('Due $2.00 from Rory Pine')).toHaveAttribute('data-money', 'due');
+  });
+
   it('shows the rate and total without the USD code', () => {
     const { container } = render(<InternalSettlement settlement={pairSettlement()} />);
     expect(screen.getByText('$1.00 per dot difference against each other golfer.')).toBeInTheDocument();
