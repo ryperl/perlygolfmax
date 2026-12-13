@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { calculateChurchieResults } from '../domain/churchie.js';
-import type { ChurchieGameDefinition } from '../domain/churchie.js';
 import { strokeGameFixture, strokeGameId, strokeGamesRound } from '../domain/stroke-games.test-support.js';
 import type { DotsGameDefinition } from '../domain/dots.js';
 import type { Scorecard } from '../domain/scoring.js';
@@ -251,30 +249,6 @@ describe('lean routine round scores', () => {
     expect(decodeRoundScores({ ...wire, version: 2 })).toBeNull();
     expect(decodeRoundScores({ ...wire, evidence: [] })).toBeNull();
     expect(decodeRoundScores(round)).toEqual(round);
-  });
-
-  it('omits Churchie award explanations but preserves per-hole numeric awards, lanes, carry and settlement', () => {
-    const base = leanScoresFixture();
-    for (const version of [1, 2] as const) {
-      const game: ChurchieGameDefinition = {
-        id: strokeGameId(970), name: 'Churchy Game', kind: 'churchy', basis: 'net',
-        groupNumber: 1, playerIds: base.cards.map((card) => card.playerId), currency: 'USD', amountPerDotMinor: 50,
-        ...(version === 1 ? { version: 1 } : { version: 2, enabledSpecials: ['birdie', 'eagle'] }),
-      };
-      const cards = base.cards.map((card) => ({ ...card, holes: card.holes.map((hole) => ({
-        ...hole, score: { kind: 'strokes' as const, strokes: 3 },
-      })) }));
-      const result = calculateChurchieResults(game, cards.map((card) => ({
-        playerId: card.playerId, displayName: card.displayName, layout: base.layout, handicap: 0,
-      })), cards);
-      const round = { ...base, cards, internalSettlements: [],
-        games: { configuration: { eventId: base.eventId, roundId: base.roundId, etag: 'fictional-v1', games: [game] }, results: [result] } };
-      expect(isRoundScores(round)).toBe(true);
-      const wire = leanRoundScores(round);
-      expect(JSON.stringify(wire)).not.toContain('"specials"');
-      expect(JSON.stringify(wire)).toContain('"awards"');
-      expect(decodeRoundScores(wire)).toEqual(round);
-    }
   });
 
   it('drops private historical award snapshots only from lean acknowledgements without mutating the stored receipt', () => {

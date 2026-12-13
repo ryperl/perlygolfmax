@@ -6,11 +6,8 @@ import { isDotsHoleRecord } from '../contracts/dots.js';
 import type { DotsGameDefinition, DotsHoleRecord, DotsSpecialKind } from './dots.js';
 import type { DotRoundInput } from './dot-context.js';
 import { countedChurchieSpecials, hasUncountedChurchieClaims, keepsUncountedChurchieClaims } from './churchie.js';
-import type { ChurchieGameDefinitionV2, ChurchieGameDefinitionV3, ChurchieSpecialsV3 } from './churchie.js';
-import { churchieV2Fixture } from './churchie-v2.test-support.js';
+import type { ChurchieGameDefinitionV3, ChurchieSpecialsV3 } from './churchie.js';
 import { churchieV3Fixture } from './churchie-v3.test-support.js';
-import { strokeGameCards } from './stroke-games.test-support.js';
-import { calculateGameResults } from './stableford.js';
 
 const golfers = ['A', 'B', 'C', 'D'];
 
@@ -139,42 +136,14 @@ describe('a Dots special switched off after scoring', () => {
 });
 
 describe('a Churchie special switched off after scoring', () => {
-  it('stops counting a version 2 claim on played holes, and counts it again when switched back on', () => {
-    const f = churchieV2Fixture();
-    const cards = strokeGameCards(f.cards, 1, [{ kind: 'strokes', strokes: 4, churchy: { ...f.extras, sticky: true, otherDots: 1 } }]);
-    const withoutSticky: ChurchieGameDefinitionV2 = { ...f.game, enabledSpecials: f.game.enabledSpecials.filter((key) => key !== 'sticky') };
-    const points = (game: ChurchieGameDefinitionV2) =>
-      calculateGameResults([game], f.snapshot, cards)[0]?.players.map((player) => player.totalPoints);
-    const switchedOff = calculateGameResults([withoutSticky], f.snapshot, cards)[0];
-    expect(switchedOff?.players.every((player) => player.status !== 'unavailable')).toBe(true);
-    const [withSticky, stickyOff] = [points(f.game), points(withoutSticky)];
-    // Sticky is one dot for golfer A and their partner, so both drop by one; the Other dot still counts.
-    expect(stickyOff?.[0]).toBe((withSticky?.[0] ?? 0) - 1);
-    expect(stickyOff?.[1]).toBe((withSticky?.[1] ?? 0) - 1);
-    expect(stickyOff?.[0]).toBeGreaterThan(0);
-  });
-
-  it('leaves out only the switched-off version 2 flags, and keeps or clears them on a write', () => {
-    const f = churchieV2Fixture();
-    const saved = { ...f.extras, murphy: true, murphyPresses: 1 as const, sticky: true };
-    const noMurphy: ChurchieGameDefinitionV2 = { ...f.game, enabledSpecials: ['sticky'] };
-    expect(hasUncountedChurchieClaims(saved, noMurphy)).toBe(true);
-    expect(countedChurchieSpecials(saved, noMurphy)).toMatchObject({ murphy: false, murphyPresses: 0, sticky: true });
-    expect(countedChurchieSpecials(saved, f.game)).toBe(saved);
-    expect(keepsUncountedChurchieClaims(saved, saved, noMurphy)).toBe(true);
-    expect(keepsUncountedChurchieClaims({ ...saved, murphy: false, murphyPresses: 0 }, saved, noMurphy)).toBe(true);
-    expect(keepsUncountedChurchieClaims({ ...saved, murphyPresses: 2 }, saved, noMurphy)).toBe(false);
-    expect(keepsUncountedChurchieClaims({ ...f.extras, paree: true }, f.extras, { ...f.game, enabledSpecials: [] })).toBe(false);
-  });
-
-  it('treats a version 3 record like Dots', () => {
-    const f = churchieV2Fixture();
-    const { enabledSpecials, ...common } = f.game;
-    expect(enabledSpecials.length).toBeGreaterThan(0);
-    const game: ChurchieGameDefinitionV3 = { ...common, version: 3, orderMode: 'tee', specials: [{ kind: 'other', units: 1 }] };
+  it('leaves the switched-off claim out of the count, like Dots, and keeps or clears it on a write', () => {
+    const f = churchieV3Fixture(18, 1, 'tee');
+    const game: ChurchieGameDefinitionV3 = { ...f.game, specials: [{ kind: 'other', units: 1 }] };
     const record: ChurchieSpecialsV3 = { version: 3, number: 1, gameId: game.id, gameEtag: 'revision-A', contests: [],
       players: [{ playerId: game.playerIds[0] ?? '', counts: { sandy: 1, other: 1 }, calls: [] }] };
+    expect(hasUncountedChurchieClaims(record, game)).toBe(true);
     expect(countedChurchieSpecials(record, game).players[0]?.counts).toEqual({ other: 1 });
+    expect(countedChurchieSpecials(record, f.game)).toBe(record);
     expect(keepsUncountedChurchieClaims(record, record, game)).toBe(true);
     expect(keepsUncountedChurchieClaims(record, undefined, game)).toBe(false);
   });

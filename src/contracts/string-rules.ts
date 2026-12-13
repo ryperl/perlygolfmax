@@ -16,7 +16,7 @@ export function stringRoundScores(round: RoundScores, negotiated = false): Round
   delete legacy.stringRulesVersion;
   const games = round.games?.configuration.games ?? [];
   if (round.stringRulesVersion !== 2 || !games.some((game) =>
-    (game.kind === 'dots' || game.kind === 'churchy' && game.version === 3)
+    (game.kind === 'dots' || game.kind === 'churchy')
       && game.specials.some((special) => special.kind === 'string' || special.kind === 'birdy-string'))) return legacy;
   const context = { ...round, stringRulesVersion: 1 as const, dotsCategorySweepsVersion: round.dotsCategorySweepsVersion ?? 0 as const };
   const internal = calculateInternalGameResults(games, context);
@@ -24,7 +24,7 @@ export function stringRoundScores(round: RoundScores, negotiated = false): Round
     const game = games.find((entry) => entry.id === result.gameId);
     if (game?.kind === 'dots' || game?.kind === 'wolf') {
       if (!sameJsonValue(result, internal.get(game.id))) throw new StringRulesClientUpdateRequired();
-    } else if (game?.kind === 'churchy' && game.version === 3) {
+    } else if (game?.kind === 'churchy') {
       const group = round.groups.find((entry) => entry.number === game.groupNumber);
       const expected = calculateChurchieResults(game, round.cards.map((card) => {
         const personal = round.playerTees?.find((entry) => entry.playerId === card.playerId)?.profile;

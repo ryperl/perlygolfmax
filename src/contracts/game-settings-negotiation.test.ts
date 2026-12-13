@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { containsUncountedSpecialClaim } from './game-settings-negotiation.js';
 import type { DotsGameDefinition } from '../domain/dots.js';
-import type { ChurchieGameDefinitionV2 } from '../domain/churchie.js';
+import type { ChurchieGameDefinition } from '../domain/churchie.js';
 
 const golfers = [
   '00000000-0000-4000-8000-000000036001', '00000000-0000-4000-8000-000000036002',
@@ -16,31 +16,31 @@ function dots(kinds: readonly ('sandy' | 'other')[]): DotsGameDefinition {
     mode: 'individual', stakeMinor: 100, specials: kinds.map((kind) => ({ kind, units: 1 })) };
 }
 
-function churchie(enabledSpecials: ChurchieGameDefinitionV2['enabledSpecials']): ChurchieGameDefinitionV2 {
-  return { id: churchieId, name: 'Churchie', kind: 'churchy', version: 2, basis: 'net', currency: 'USD', groupNumber: 2,
-    playerIds: golfers, amountPerDotMinor: 100, enabledSpecials };
+function churchie(kinds: readonly 'dime'[]): ChurchieGameDefinition {
+  return { id: churchieId, name: 'Churchie', kind: 'churchy', version: 3, basis: 'net', currency: 'USD', groupNumber: 2,
+    playerIds: golfers, amountPerDotMinor: 100, orderMode: 'tee', specials: kinds.map((kind) => ({ kind, units: 1 })) };
 }
 
-/** A round read with one hole score claiming a Dots Sandy and a Churchie Sticky. */
+/** A round read with one hole score claiming a Dots Sandy and a Churchie Dime. */
 function roundWith(games: readonly unknown[]) {
   const score = { kind: 'strokes', strokes: 4,
     dots: [{ number: 1, gameId: dotsId, gameEtag: revision, contests: [],
       players: [{ playerId: golfers[0], counts: { sandy: 1 }, calls: [] }] }],
-    churchy: { version: 2, gameId: churchieId, gameEtag: revision, paree: false, murphy: false, murphyPresses: 0,
-      pully: false, sandyCount: 0, sticky: true, otherDots: 0 } };
+    churchy: { version: 3, number: 1, gameId: churchieId, gameEtag: revision, contests: [],
+      players: [{ playerId: golfers[0], counts: { dime: 1 }, calls: [] }] } };
   return { games: { configuration: { games } }, cards: [{ playerId: golfers[0], holes: [{ number: 1, score }] }] };
 }
 
 describe('saved claims for switched-off specials', () => {
   it('finds nothing while every claimed special is still on', () => {
-    expect(containsUncountedSpecialClaim(roundWith([dots(['sandy']), churchie(['sticky'])]))).toBe(false);
+    expect(containsUncountedSpecialClaim(roundWith([dots(['sandy']), churchie(['dime'])]))).toBe(false);
   });
 
   it('finds a Dots claim for a switched-off special', () => {
-    expect(containsUncountedSpecialClaim(roundWith([dots(['other']), churchie(['sticky'])]))).toBe(true);
+    expect(containsUncountedSpecialClaim(roundWith([dots(['other']), churchie(['dime'])]))).toBe(true);
   });
 
-  it('finds a Churchie version 2 claim for a switched-off special', () => {
+  it('finds a Churchie claim for a switched-off special', () => {
     expect(containsUncountedSpecialClaim(roundWith([dots(['sandy']), churchie([])]))).toBe(true);
   });
 

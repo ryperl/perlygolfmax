@@ -259,28 +259,9 @@ describe('organizer round corrections', () => {
     })).rejects.toMatchObject({ status: 403, code: 'EVENT_MANAGEMENT_FORBIDDEN' });
   });
 
-  it('rejects fixed-roster/incompatible-tee changes and invalid Churchie grouping/order', async () => {
+  it('rejects fixed-roster and incompatible-tee changes', async () => {
     const f = await correctionFixture();
     const ids = f.ids;
-    const churchie = {
-      id: identifier(720),
-      name: 'Churchy Game',
-      kind: 'churchy' as const,
-      version: 1 as const,
-      basis: 'net' as const,
-      groupNumber: 1,
-      playerIds: ids,
-      currency: 'USD' as const,
-      amountPerDotMinor: 100,
-    };
-    await f.scores.saveGames(
-      creator,
-      event.id,
-      f.roundId,
-      [f.teamGame, churchie],
-      f.games.round.games?.configuration.etag ?? null,
-      identifier(602),
-    );
     const model = await f.workspace.correctionModel(creator, event.id, f.roundId);
     await expect(f.workspace.correctRound(creator, event.id, f.roundId, identifier(903), {
       expected: {
@@ -311,21 +292,6 @@ describe('organizer round corrections', () => {
         players: model.players.slice(0, 3).map((entry) => ({ playerId: entry.playerId, handicapIndexValue: entry.handicapIndex?.value ?? null })),
       },
     })).rejects.toMatchObject({ status: 400, code: 'ROUND_ROSTER_FIXED' });
-
-    await expect(f.workspace.correctRound(creator, event.id, f.roundId, identifier(905), {
-      expected: {
-        eventEtag: model.eventEtag,
-        roundEtag: model.roundEtag,
-        gamesEtag: model.gamesEtag ?? null,
-        inputRevision: model.inputRevision ?? null,
-      },
-      reason: 'Fictional changed Churchie order.',
-      correction: {
-        teeProfileId: model.teeProfileId,
-        groups: [{ number: 1, playerIds: [ids[1] ?? '', ids[0] ?? '', ids[2] ?? '', ids[3] ?? ''] }],
-        players: model.players.map((entry) => ({ playerId: entry.playerId, handicapIndexValue: entry.handicapIndex?.value ?? null })),
-      },
-    })).rejects.toMatchObject({ status: 409, code: 'CHURCHY_SETUP_CHANGED' });
   });
 
   it('uses conditional guards atomically, then supports replay after lost acknowledgement', async () => {

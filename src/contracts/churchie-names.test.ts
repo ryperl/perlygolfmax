@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { churchieFixture } from '../domain/churchie.test-support.js';
-import { churchieV2Fixture } from '../domain/churchie-v2.test-support.js';
 import { churchieV3Fixture } from '../domain/churchie-v3.test-support.js';
 import { isChurchieDefinition } from './churchie.js';
 import { ChurchieNamesClientUpdateRequired, churchieNamesRoundScores, requireChurchieNames, requireChurchieNamesInValue } from './churchie-names.js';
@@ -8,8 +7,8 @@ import { decodeRoundScores, isRoundScores } from './scoring.js';
 import { leanRoundScores } from './lean-round-scores.js';
 
 describe('Churchie custom-name compatibility', () => {
-  it('accepts bounded custom names in every unchanged rules version and retains all old literal names', () => {
-    for (const game of [churchieFixture().game, churchieV2Fixture().game, churchieV3Fixture().game]) {
+  it('accepts bounded custom names and retains the old saved default names', () => {
+    for (const game of [churchieFixture().game, churchieV3Fixture().game]) {
       expect(isChurchieDefinition(game)).toBe(true);
       expect(() => { requireChurchieNames([game], false); }).not.toThrow();
       const custom = { ...game, name: 'Fictional group challenge' };

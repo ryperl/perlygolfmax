@@ -52,11 +52,11 @@ describe('hole sides for the specials header', () => {
     expect(holeSides(f.round(), 1, 4)).toEqual([[a, c], [b, d]]);
   });
 
-  it('pairs legacy Churchie by printed hole number, and not at all while Churchie is switched off', () => {
+  it('pairs tee-order Churchie from the saved order, and not at all while Churchie is switched off', () => {
     const f = churchieFixture();
     const [a, b, c, d] = four(f.game.playerIds);
-    expect(holeSides(f.round(), 1, 1)).toEqual([[a, b], [c, d]]);
-    expect(holeSides(f.round(), 1, 4)).toEqual([[a, c], [b, d]]);
+    // Tee order pairs P1 with P4 against P2 with P3 on the first hole.
+    expect(holeSides(f.round(), 1, 1)).toEqual([[a, d], [b, c]]);
     expect(holeSides(f.round(f.cards, false), 1, 1)).toBeNull();
   });
 

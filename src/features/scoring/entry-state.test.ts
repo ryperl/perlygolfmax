@@ -37,20 +37,19 @@ describe('hole entry state', () => {
     expect(rawOnly.wolf).toBeUndefined();
     expect(rawOnly.nassau).toBeUndefined();
   });
-  it('retains Churchie selections and press intent when raw strokes change, fail, or need conflict review', () => {
+  it('retains Churchie selections and call intent when raw strokes change, fail, or need conflict review', () => {
     const f = churchieFixture();
     const card = f.cards[0];
     if (!card) throw new Error('Missing fictional golfer');
-    const original = { ...editedDraft('4', card), churchie: { ...f.extras, murphy: true, murphyPresses: 2 as const },
-      churchieCounts: { sandyCount: '2', otherDots: '-1.5' } };
+    const churchie = { ...f.extras, players: [{ playerId: card.playerId, counts: { sandy: 1 },
+      calls: [{ id: 'fictional-call', kind: 'murphy' as const, result: 'pending' as const, murphyPresses: 2 as const }] }] };
+    const original = { ...editedDraft('4', card), churchie };
     const edited = editedDraft('X7', card, original);
     expect(edited.churchie).toEqual(original.churchie);
-    expect(edited.churchieCounts).toEqual(original.churchieCounts);
     const score = entryScore(edited.text, edited.churchie);
     if (!score) throw new Error('Missing fictional disposition');
     expect(score).toMatchObject({ kind: 'picked-up', reportedStrokes: 7, churchy: original.churchie });
     expect(conflictedDraft(score, card, 1, edited).churchie).toEqual(original.churchie);
-    expect(conflictedDraft(score, card, 1, edited).churchieCounts).toEqual(original.churchieCounts);
   });
   it('captures a null baseline once and never silently adopts a later projection during further edits', () => {
     const original = cardFor(fictionalRoundScores, fictionalChange.playerId);

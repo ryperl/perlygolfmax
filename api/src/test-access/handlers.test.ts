@@ -38,27 +38,25 @@ async function fixture() {
 }
 
 describe('separate tester HTTP credential boundary', () => {
-  it.each([1, 3] as const)('negotiates names only when the tester projection exposes custom version-%i Churchie', async (version) => {
+  it('never asks a tester client to negotiate names, since its projection omits Churchie', async () => {
     const f = await fixture();
     const common = { id: identifier(3290), name: 'Fictional custom Churchie', kind: 'churchy' as const,
       basis: 'net' as const, groupNumber: 1, playerIds: f.input.playerIds.slice(0, 4), currency: 'USD' as const,
       amountPerDotMinor: 50 };
-    const game = version === 1 ? { ...common, version } : { ...common, version, orderMode: 'tee' as const, specials: [] };
+    const game = { ...common, version: 3 as const, orderMode: 'tee' as const, specials: [] };
     await f.scores.saveGames(creator, event.id, f.roundId, [game], null, identifier(3291));
     const old = await f.invoke('scores');
-    expect(old.status).toBe(version === 1 ? 426 : 200);
+    expect(old.status).toBe(200);
     const modern = await createTesterHandler(() => f.api, 'scores')(
       f.request('scores', undefined, {}, {}, '?churchyNames=1'), f.context);
     expect(modern.status).toBe(200);
     expect(isRoundScores(modern.jsonBody)).toBe(true);
-    const rows = new Map(f.rows);
     const request = f.request('score-hole', { score: { kind: 'strokes', strokes: 4 } },
       { 'Idempotency-Key': identifier(3292) });
     request.headers.delete('If-Match');
     request.headers.set('If-None-Match', '*');
     const writer = createTesterHandler(() => f.api, 'score-hole');
-    expect((await writer(request, f.context)).status).toBe(version === 1 ? 426 : 200);
-    if (version === 1) expect(f.rows).toEqual(rows);
+    expect((await writer(request, f.context)).status).toBe(200);
     const negotiated = f.request('score-hole', { score: { kind: 'strokes', strokes: 4 } },
       { 'Idempotency-Key': identifier(3292) }, {}, '?churchyNames=1');
     negotiated.headers.delete('If-Match');

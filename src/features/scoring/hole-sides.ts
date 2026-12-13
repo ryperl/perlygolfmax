@@ -1,4 +1,4 @@
-import { churchiePairs, churchyV3Context, churchyV3Records } from '../../domain/churchie';
+import { churchyV3Context, churchyV3Records } from '../../domain/churchie';
 import type { ChurchieSpecialsV3 } from '../../domain/churchie';
 import { dotsRotationContext } from '../../domain/dots';
 import type { DotsGameDefinition, DotsHoleRecord } from '../../domain/dots';
@@ -50,8 +50,6 @@ function dotsSides(round: RoundScores, game: DotsGameDefinition, holeNumber: num
 
 function churchieSides(round: RoundScores, game: Extract<RoundGameDefinition, { readonly kind: 'churchy' }>,
   holeNumber: number, staged: StagedSideRecords): HoleSides | null {
-  // Versions 1 and 2 pair the saved P1–P4 order by printed hole number, as their results do.
-  if (game.version !== 3) return churchiePairs(game.playerIds, holeNumber);
   const stagedRecord = staged.churchie?.gameId === game.id ? staged.churchie : undefined;
   const records = withStaged(churchyV3Records(game, round.groups, round.cards), stagedRecord, holeNumber);
   const context = churchyV3Context(game, round, records).contexts.find((entry) => entry.number === holeNumber);

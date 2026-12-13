@@ -205,8 +205,8 @@ function addWolf(draft: Draft, target: HoleTarget, definition: WolfGameDefinitio
 const churchieCallLabels: ReadonlySet<string> = new Set(['Paree', 'Murphy', 'Pully Murphy']);
 
 /**
- * Churchie v1/v2 mark a failed call as missed. Churchie v3 saves every award as made, so a failed call shows up
- * as a call award that went to the opponents instead of the golfer who called it.
+ * Churchie saves every award as made, so a failed call shows up as a call award that went to the opponents
+ * instead of the golfer who called it. A 'missed' outcome is still read as missed.
  */
 function isMissedChurchieCall(award: ChurchieAward): boolean {
   if (award.outcome === 'missed') return true;
@@ -219,7 +219,7 @@ const assassinLabel = awardLabel('assassin');
 /**
  * Churchie v3 hole specials carry only the saved special name, so each Assassin special is paired with the saved Assassin
  * award its golfer earned on that hole, in the same order, to tell a Long Drive Assassin apart. Without the saved
- * awards (Churchie v1 and v2 have none) every special shows under its on-screen name, so a saved Pully shows as Poley.
+ * awards every special shows under its on-screen name, so a saved Pully shows as Poley.
  */
 function churchieSpecialLabels(specials: readonly ChurchieAward[], holeNumber: number,
   awards: readonly DotAward[]): readonly string[] {

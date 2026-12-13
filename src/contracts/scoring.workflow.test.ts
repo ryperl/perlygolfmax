@@ -11,24 +11,24 @@ import { EventChangedError } from '../client/events';
 import { summarizeGross } from '../domain/scoring';
 import { stablefordPoints } from '../domain/stableford';
 import type { RoundGameDefinition } from '../domain/games';
-import type { ChurchieGameDefinitionV2 } from '../domain/churchie';
-import { emptyChurchieSpecials } from '../domain/churchie';
+import type { ChurchieGameDefinition, ChurchieSpecials } from '../domain/churchie';
 
 describe('owner scoring client/handler/storage workflow', () => {
-  it('acknowledges raw-only v2 Churchie saves and their immutable retries when a peer save conflicts', async () => {
+  it('acknowledges raw-only Churchie saves and their immutable retries when a peer save conflicts', async () => {
     const stored = await scoringFixture();
-    const game: ChurchieGameDefinitionV2 = { id: identifier(710), name: 'Churchy Game', kind: 'churchy',
-      version: 2, basis: 'net', groupNumber: 1, playerIds: stored.input.playerIds, currency: 'USD',
-      amountPerDotMinor: 50, enabledSpecials: ['sticky'] };
+    const game: ChurchieGameDefinition = { id: identifier(710), name: 'Churchie', kind: 'churchy',
+      version: 3, basis: 'net', groupNumber: 1, playerIds: stored.input.playerIds, currency: 'USD',
+      amountPerDotMinor: 50, orderMode: 'tee', specials: [{ kind: 'other', units: 1 }] };
     const configured = await stored.scores.saveGames(creator, event.id, stored.roundId, [game], null, identifier(810));
-    const empty = emptyChurchieSpecials(game, configured.round.games?.configuration.etag ?? '');
-    if (empty.version !== 2) throw new Error('Expected fictional v2 specials');
-    const churchie = { ...empty, sticky: true, otherDots: 2 };
+    // Tee-order extras live on the group's first card, for the hole they describe.
+    const churchie: ChurchieSpecials = { version: 3, gameId: game.id, number: 1,
+      gameEtag: configured.round.games?.configuration.etag ?? '', contests: [],
+      players: [{ playerId: stored.playerId, counts: { other: 2 }, calls: [] }] };
     const saved = await stored.scores.write(creator, event.id, stored.roundId, stored.playerId, 1,
       { kind: 'strokes', strokes: 4, churchy: churchie }, null, identifier(811));
     const api = { scores: stored.scores, verify: vi.fn().mockResolvedValue(creator),
       limiter: { check: vi.fn().mockResolvedValue(undefined) } };
-    const context = new InvocationContext({ invocationId: 'fictional-churchy-v2-workflow', logHandler: () => undefined });
+    const context = new InvocationContext({ invocationId: 'fictional-churchy-workflow', logHandler: () => undefined });
     const send = vi.fn<typeof fetch>().mockImplementation(async (target, options) => {
       const url = typeof target === 'string' ? target : target instanceof URL ? target.href : target.url;
       const parts = new URL(url).pathname.replace(/^\/api\//, '').split('/').map(decodeURIComponent);

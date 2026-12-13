@@ -115,8 +115,7 @@ function withNeutralDotsHighLow(game: DotsGameDefinition): DotsGameDefinition {
 /** Returns `game` with its specials and Sweep rules set to the same neutral values for every game. */
 function withNeutralSpecials(game: RoundGameDefinition): RoundGameDefinition {
   if (game.kind === 'dots') return { ...withNeutralDotsHighLow(game), specials: [], sweepRule: 'manual-v1' as const };
-  if (game.kind === 'churchy' && game.version === 2) return { ...game, enabledSpecials: [] };
-  if (game.kind === 'churchy' && game.version === 3) return { ...game, specials: [] };
+  if (game.kind === 'churchy') return { ...game, specials: [] };
   if (game.kind === 'wolf' && game.version === 2) return { ...game, highLowSweep: true as const };
   if (game.kind === 'sixes') return { ...game, highLowSweep: true };
   return game;
@@ -153,7 +152,7 @@ function withNeutralSixesOrder(game: RoundGameDefinition): RoundGameDefinition {
  */
 function withNeutralRotationOrder(game: RoundGameDefinition): RoundGameDefinition {
   if (game.kind === 'dots' && game.mode === 'rotating') return { ...game, playerIds: [...game.playerIds].sort(), earlierOrders: [] };
-  if (game.kind === 'churchy' && game.version === 3) return { ...game, playerIds: [...game.playerIds].sort(), earlierOrders: [] };
+  if (game.kind === 'churchy') return { ...game, playerIds: [...game.playerIds].sort(), earlierOrders: [] };
   return game;
 }
 

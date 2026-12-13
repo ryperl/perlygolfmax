@@ -29,8 +29,6 @@ import type { KpCleanup, KpCleanups } from './kp-last-save';
 import { kpRemovalDraft, nextKpCleanup, replacedGroupKps, replacedKpMessage, winnerSaved, withReplaced } from './kp-last-save';
 import './scoring.css';
 import type { ChurchieSpecials } from '../../domain/churchie';
-import { churchieSpecialsMatchGame, countedChurchieSpecials } from '../../domain/churchie';
-import type { ChurchieCountTexts } from '../churchie';
 import { savedGrossProgress } from './saved-gross-progress';
 import { groupHasUnplayedHole, resumedView } from './resume-view';
 import type { KpEntry, KpSelection } from '../../domain/kp';
@@ -287,23 +285,21 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       ? { text: scoreEntryText(saved), baseEtag: card.etag, status: 'draft', churchie: saved.churchy } : undefined)));
     setNotice(null);
   }
-  function editDots(playerId: string, churchie: ChurchieSpecials, counts?: ChurchieCountTexts) {
+  function editChurchie(playerId: string, churchie: ChurchieSpecials) {
     if (!round || !hole || round.churchyEnabled !== true || busy || saving.current || !canEditGroup) return;
     const game = round.games?.configuration.games.find((entry) => entry.kind === 'churchy' && entry.id === churchie.gameId
       && entry.groupNumber === group.number && entry.playerIds.includes(playerId));
-    if (game?.kind !== 'churchy' || game.version !== 1 && !round.churchyRulesVersions?.includes(game.version)
-      || (churchie.version === 3 ? game.version !== 3 || churchie.number !== hole.number
-        : !churchieSpecialsMatchGame(countedChurchieSpecials(churchie, game), game))) return;
+    if (game?.kind !== 'churchy' || !round.churchyRulesVersions?.includes(game.version)
+      || churchie.number !== hole.number) return;
     const card = cardFor(round, playerId);
     const key = entryKey(playerId, hole.number);
     const previous = currentDrafts.current.get(key);
-    if (churchie.version === 3 && !churchie.rotation && churchie.contests.length === 0
+    if (!churchie.rotation && churchie.contests.length === 0
       && !churchie.players.some((player) => player.calls.length > 0 || Object.values(player.counts).some((count) => count !== 0))
       && savedHole(card, hole.number).churchy === undefined) {
-      const { churchie: discarded, churchieCounts: discardedCounts, ...rest } = editedDraft(
+      const { churchie: discarded, ...rest } = editedDraft(
         previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false);
       void discarded;
-      void discardedCounts;
       const empty = rest.status === 'draft' && !rest.rawEdited && !rest.mustWrite && !rest.acknowledged
         && rest.kp === undefined && rest.nassau === undefined && rest.wolf === undefined && rest.dots === undefined;
       updateSpecials(key, empty ? null : rest);
@@ -312,8 +308,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     }
     if (currentDrafts.current.size === 0) draftAccess.current = scoreAccessKey(round);
     pauseForEdit();
-    updateSpecials(key, { ...editedDraft(previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false), churchie: churchie,
-      ...(counts ? { churchieCounts: counts } : {}) });
+    updateSpecials(key, { ...editedDraft(previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false),
+      churchie });
     setNotice(null);
   }
   function editKp(playerId: string, kp: KpEntry | null) {
@@ -383,9 +379,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       ? scoreEntryText(savedHole(currentCard, hole.number)) : local.text,
       baseEtag: currentCard.etag, status: 'draft', mustWrite: true,
       ...(local.rawEdited ? { rawEdited: true } : {}),
-      ...(local.churchie ? { churchie: local.churchie.version === 3 ? { ...local.churchie, gameEtag: gameEtag ?? local.churchie.gameEtag }
-        : local.churchie } : {}), ...(local.kp !== undefined ? { kp: local.kp } : {}),
-      ...(local.churchieCounts ? { churchieCounts: local.churchieCounts } : {}),
+      ...(local.churchie ? { churchie: { ...local.churchie, gameEtag: gameEtag ?? local.churchie.gameEtag } } : {}),
+      ...(local.kp !== undefined ? { kp: local.kp } : {}),
       ...(local.nassau ? { nassau: local.nassau.map((record) => ({ ...record, gameEtag: gameEtag ?? record.gameEtag })) } : {}),
       ...(local.dots ? { dots: local.dots.map((record) => ({ ...record, gameEtag: gameEtag ?? record.gameEtag })) } : {}),
       ...(local.sixes ? { sixes: local.sixes.map((record) => ({ ...record, gameEtag: gameEtag ?? record.gameEtag })) } : {}),
@@ -580,7 +575,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
   const feedbackState: ScoreFeedbackState = needsAttention ? 'attention' : drafts.size > 0 ? 'unsaved'
     : notice?.kind === 'saved' ? 'saved' : 'idle';
   const legacyStringRules = round?.stringRulesVersion !== 2 && round?.games?.configuration.games.some((game) =>
-    (game.kind === 'dots' || game.kind === 'churchy' && game.version === 3)
+    (game.kind === 'dots' || game.kind === 'churchy')
       && game.specials.some((special) => special.kind === 'string'));
   const legacyCategorySweeps = round?.dotsCategorySweepsVersion !== 1 && round?.games?.configuration.games.some((game) =>
     game.kind === 'dots' && game.specials.some((special) => special.kind === 'long-drive')
@@ -629,7 +624,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           disabled={busy || !canEditGroup || drafts.get(entryKey(group.playerIds[0], hole.number))?.status === 'conflict'}
           onNassauChange={(records) => { editMatch({ nassau: records }); }}
           onSpecialDotsChange={(records) => { editMatch({ dots: records }); }}
-          onChurchieChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
+          onChurchieChange={(record) => { if (group.playerIds[0]) editChurchie(group.playerIds[0], record); }}
           onWolfChange={(records) => { editMatch({ wolf: records }); }} />}
         playerGameControls={(playerId) => group.playerIds[0] && <RoundGameHoleControls round={round} groupNumber={group.number}
           playerScores={localPlayerScores}
@@ -640,7 +635,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           disabled={busy || !canEditGroup || drafts.get(entryKey(group.playerIds[0], hole.number))?.status === 'conflict'}
           onNassauChange={(records) => { editMatch({ nassau: records }); }}
           onSpecialDotsChange={(records) => { editMatch({ dots: records }); }}
-          onChurchieChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
+          onChurchieChange={(record) => { if (group.playerIds[0]) editChurchie(group.playerIds[0], record); }}
           onWolfChange={(records) => { editMatch({ wolf: records }); }} />}
         scoresPreview={group.playerIds[0] && <RoundGameHoleControls round={round} groupNumber={group.number}
           holeNumber={hole.number} placement="preview" playerScores={localPlayerScores}
@@ -654,7 +649,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           disabled={busy || !canEditGroup || drafts.get(entryKey(group.playerIds[0], hole.number))?.status === 'conflict'}
           onNassauChange={(records) => { editMatch({ nassau: records }); }}
           onSpecialDotsChange={(records) => { editMatch({ dots: records }); }}
-          onChurchieChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
+          onChurchieChange={(record) => { if (group.playerIds[0]) editChurchie(group.playerIds[0], record); }}
           onWolfChange={(records) => { editMatch({ wolf: records }); }} />}
         kpEligible={kpEligibleHole(round, hole.par)}
         afterHole={afterHoleStep(round, group, { number: hole.number, par: hole.par,
@@ -663,12 +658,6 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
         kpClosed={round.kp?.status === 'closed'}
         kpReopenable={canToggleKpEntries(round)}
         onKpEdit={editKp}
-        churchie={round.churchyEnabled === true ? round.games?.configuration.games.find((game) =>
-          game.kind === 'churchy' && game.groupNumber === group.number && group.playerIds.length === 4
-          && game.playerIds.every((id) => group.playerIds.includes(id))) : undefined}
-        gameEtag={round.games?.configuration.etag ?? null}
-        onDotsEdit={editDots}
-        churchieV2Supported={round.churchyRulesVersions?.includes(2) === true}
         sides={holeSides(round, group.number, hole.number, stagedSides(drafts, group.playerIds[0], hole.number))}
         undoAvailable={undoHistory.at(-1)?.place === undoPlace(group.number, hole.number)}
         onUndo={undoSpecials}

@@ -66,13 +66,6 @@ describe('after-hole step', () => {
     expect(afterHoleStep(disabled, firstGroup(disabled), anyHole)).toBeNull();
   });
 
-  it('keeps a legacy Churchie tab for Other dots with every named special off', () => {
-    const f = churchieFixture();
-    const round = f.round();
-    const noNamed = { ...withGames(round, [{ ...f.game, version: 2 as const, enabledSpecials: [] }]), churchyEnabled: true };
-    expect(afterHoleStep(noNamed, firstGroup(round), kpHole)?.golferIds).toEqual(f.game.playerIds);
-  });
-
   it('counts each special, call and contest won, but not a second place', () => {
     const { ids } = dotsFixture();
     const [first, second] = ids;

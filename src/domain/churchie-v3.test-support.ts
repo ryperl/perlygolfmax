@@ -23,7 +23,7 @@ export function churchieV3Fixture(count: 9 | 18 = 18, startingHole = 1, mode: 't
   function round(inputCards: readonly Scorecard[] = cards): RoundScores {
     const original = strokeGamesRound({ ...base, snapshot, cards: inputCards });
     return { ...original, cards: inputCards, groups: snapshot.groups, churchyEnabled: true,
-      churchyRulesVersions: [1, 2, 3], teeStrokeAllocation: true,
+      churchyRulesVersions: [3], teeStrokeAllocation: true,
       games: { configuration: { eventId: original.eventId, roundId: snapshot.id, etag: 'fictional-games-v3', games: [game] },
         results: calculateGameResults([game], snapshot, inputCards) } };
   }
@@ -46,7 +46,7 @@ export function churchieV3CategoryFixture(defaultPar: 3 | 4 | 5, personalPar: 3 
       score: { kind: 'strokes' as const, strokes: personalPar - 1, churchy: { ...f.declaration(1, f.ids),
         contests: [{ kind: category, status: 'awarded' as const, winnerId: card.playerId }] } } }) });
   const original = strokeGamesRound({ ...f, snapshot, cards });
-  const view: RoundScores = { ...original, cards, churchyEnabled: true, churchyRulesVersions: [1, 2, 3],
+  const view: RoundScores = { ...original, cards, churchyEnabled: true, churchyRulesVersions: [3],
     teeStrokeAllocation: true,
     games: { configuration: { eventId: original.eventId, roundId: snapshot.id, etag: 'fictional-games-v3', games: [game] },
       results: calculateGameResults([game], snapshot, cards) } };

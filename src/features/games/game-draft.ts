@@ -5,11 +5,10 @@ import type { GameTeam, RoundGameDefinition, StablefordPreset, CompetitionTeamFo
 import { defaultHandicapAllowancePercent, defaultTeamHandicapAllowancePercent, gameTeamsMatchRoster, isStablefordGame, isTeamGameDefinition, maximumPointsRows, teamSize } from '../../domain/games';
 import { stablefordPoints } from '../../domain/stableford';
 import type { NassauSide, NassauVariant } from '../../domain/nassau';
-import type { DotsGameDefinition, DotsSpecialKind, DotsSpecialSelection } from '../../domain/dots';
+import type { DotsGameDefinition, DotsSpecialSelection } from '../../domain/dots';
 import { isDotsDefinition } from '../../contracts/dots';
 import { moneyText, parseMoney } from '../../domain/money';
-import type { ChurchieSpecialKey } from '../../domain/churchie';
-import { defaultChurchieSpecials, defaultChurchieSpecialSelections } from '../../domain/churchie';
+import { defaultChurchieSpecialSelections } from '../../domain/churchie';
 import type { RoundGroup } from '../../domain/setup';
 import type { GameHandicapRule } from '../../domain/game-handicaps';
 import type { NinesGameDefinition } from '../../domain/nines';
@@ -61,8 +60,8 @@ export interface GameDraft {
   readonly automaticPresses?: boolean;
   readonly churchieGroup?: number;
   readonly churchiePlayers?: readonly string[];
-  readonly churchieVersion?: 1 | 2 | 3;
-  readonly churchieSpecials?: readonly ChurchieSpecialKey[];
+  /** Always 3: Churchie versions 1 and 2 were retired. Kept so saved game templates read unchanged. */
+  readonly churchieVersion?: 3;
   readonly churchieOrderMode?: 'tee' | 'approach';
   readonly churchieSpecialSelections?: readonly DotsSpecialSelection[];
   readonly amountPerDotMinor?: string;
@@ -112,8 +111,8 @@ function draftFromDefinition(game: RoundGameDefinition): GameDraft {
     automaticPresses: game.automaticPresses };
   if (game.kind === 'churchy') return { ...newGameDraft(), id: game.id, name: game.name, kind: 'churchy', basis: 'net',
     churchieGroup: game.groupNumber, churchiePlayers: game.playerIds, amountPerDotMinor: moneyText(game.amountPerDotMinor),
-    churchieVersion: game.version, ...(game.version === 2 ? { churchieSpecials: game.enabledSpecials }
-      : game.version === 3 ? { churchieOrderMode: game.orderMode, churchieSpecialSelections: game.specials.map((special) => ({ ...special })) } : {}) };
+    churchieVersion: game.version, churchieOrderMode: game.orderMode,
+    churchieSpecialSelections: game.specials.map((special) => ({ ...special })) };
   if (!isStablefordGame(game)) return {
     ...newGameDraft(), id: game.id, name: game.name, kind: game.kind, basis: game.basis,
     allowance: '100', allowanceConfigured: true,
@@ -261,20 +260,6 @@ function defaultNinesGroup(draft: GameDraft, groups: readonly RoundGroup[], pref
   return { ...draft, groupNumber: group.number, ninesPlayers: group.playerIds };
 }
 
-export function upgradeChurchieDraft(draft: GameDraft, startingHole = 1): GameDraft {
-  if (draft.kind !== 'churchy' || draft.churchieVersion !== 2) return draft;
-  const enabled = new Set<DotsSpecialKind>((draft.churchieSpecials ?? defaultChurchieSpecials)
-    .map((kind) => kind === 'sticky' ? 'dime' : kind));
-  const [a, b, c, d] = draft.churchiePlayers ?? [];
-  const block = Math.floor((startingHole - 1) / 3) % 3;
-  const order = a && b && c && d ? block === 0 ? [a, d, c, b] : block === 1 ? [a, b, d, c] : [a, c, b, d]
-    : draft.churchiePlayers ?? [];
-  return { ...draft, churchieVersion: 3, churchieOrderMode: 'tee',
-    churchiePlayers: order,
-    churchieSpecialSelections: defaultChurchieSpecialSelections.filter((special) => special.kind === 'other'
-      || enabled.has(special.kind)).map((special) => ({ ...special })) };
-}
-
 export function setNassauVariant(draft: GameDraft, variant: NassauVariant): GameDraft {
   const sizes = variant === 'singles' ? [1, 1] : variant === 'three-way' ? [1, 1, 1]
     : variant === 'one-v-two' ? [1, 2] : [2, 2];
@@ -358,12 +343,12 @@ export function buildGame(draft: GameDraft, playerIds: readonly string[] = []): 
     return isRoundGameDefinition(game) ? game : null;
   }
   if (draft.kind === 'churchy') {
-    const game = { ...rule, id: draft.id, name: draft.name.trim(), kind: 'churchy', version: draft.churchieVersion ?? 1, basis: 'net',
+    const game = { ...rule, id: draft.id, name: draft.name.trim(), kind: 'churchy', version: 3, basis: 'net',
       groupNumber: draft.churchieGroup, playerIds: draft.churchiePlayers, currency: 'USD',
-      amountPerDotMinor: draft.churchieVersion === 3 && !draft.amountPerDotMinor?.trim() ? 0 : parseMoney(draft.amountPerDotMinor ?? ''),
-      ...(draft.churchieVersion === 2 ? { enabledSpecials: draft.churchieSpecials ?? defaultChurchieSpecials }
-        : draft.churchieVersion === 3 ? { orderMode: draft.churchieOrderMode ?? 'approach',
-          specials: draft.churchieSpecialSelections ?? defaultChurchieSpecialSelections } : {}) };
+      // A blank rate means points only.
+      amountPerDotMinor: draft.amountPerDotMinor?.trim() ? parseMoney(draft.amountPerDotMinor) : 0,
+      orderMode: draft.churchieOrderMode ?? 'approach',
+      specials: draft.churchieSpecialSelections ?? defaultChurchieSpecialSelections };
     return isRoundGameDefinition(game) && game.kind === 'churchy'
       && game.playerIds.every((id) => playerIds.includes(id)) ? game : null;
   }

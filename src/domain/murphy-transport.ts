@@ -92,7 +92,7 @@ export function murphyRoundScores(round: RoundScores, negotiated = false, pareeT
       if (!dotsCalls && !sameTransportValue(projected, result)) throw new DotsCallsClientUpdateRequired();
       return projected;
     }
-    if (game?.kind !== 'churchy' || game.version !== 3) return result;
+    if (game?.kind !== 'churchy') return result;
     const group = round.groups.find((entry) => entry.number === game.groupNumber);
     return calculateChurchieResults(game, cards.map((card) => {
       const personal = round.playerTees?.find((entry) => entry.playerId === card.playerId)?.profile;

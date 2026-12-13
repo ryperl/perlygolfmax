@@ -11,7 +11,7 @@ import { decodeRoundScores } from '../../../src/contracts/scoring.js';
 import { leanRoundScores } from '../../../src/contracts/lean-round-scores.js';
 
 describe('organizer per-golfer captured tees', () => {
-  it.each(['skins', 'stroke-play', 'ball-drop', 'wolf', 'dots', 'churchy-1', 'churchy-2', 'churchy-3'] as const)(
+  it.each(['skins', 'stroke-play', 'ball-drop', 'wolf', 'dots', 'churchy'] as const)(
     'round-trips %s results and lean transport on printed back-nine holes', async (kind) => {
       const f = await teeFixture();
       const input = { ...f.input, rounds: f.input.rounds.map((round) => ({ ...round, roundSide: 'back' as const,
@@ -25,11 +25,8 @@ describe('organizer per-golfer captured tees', () => {
         : kind === 'ball-drop' ? { ...base, kind, format: 'ball-drop-net-gross', teams: [{ id: identifier(741), name: 'Fictional team', playerIds: ids }] }
         : kind === 'wolf' ? { ...base, kind, version: 2, groupNumber: 1, playerIds: ids, allowPig: true, stakeMinor: null }
         : kind === 'dots' ? { id: base.id, name: base.name, version: 1, kind, groupNumber: 1, playerIds: ids, mode: 'individual', stakeMinor: null, specials: [{ kind: 'birdie', units: 1 }] }
-        : kind === 'churchy-3' ? { ...base, name: 'Churchie', kind: 'churchy', version: 3, groupNumber: 1, playerIds: ids,
-          orderMode: 'approach', amountPerDotMinor: 0, currency: 'USD', specials: defaultChurchieSpecialSelections }
-        : { ...base, name: 'Churchy Game', kind: 'churchy', groupNumber: 1,
-          playerIds: ids, amountPerDotMinor: 0, currency: 'USD',
-          ...(kind === 'churchy-2' ? { version: 2 as const, enabledSpecials: ['birdie'] as const } : { version: 1 as const }) };
+        : { ...base, name: 'Churchie', kind: 'churchy', version: 3, groupNumber: 1, playerIds: ids,
+          orderMode: 'approach', amountPerDotMinor: 0, currency: 'USD', specials: defaultChurchieSpecialSelections };
       const configured = await f.scores.saveGames(creator, event.id, f.roundId, [game], null, identifier(742));
       expect(isRoundScores(configured.round)).toBe(true);
       let read = configured.round;
