@@ -45,6 +45,8 @@ test('organizer events list fits 320px with 125% text: segmented lists, pill lin
       });
       expect(contrastRatio(edge.border, edge.background), `${theme} pill edge`).toBeGreaterThanOrEqual(3);
     }
+    // Event cards sit 12px apart: tighter than other round lists.
+    expect(await page.locator('.event-list').evaluate((list) => getComputedStyle(list).rowGap)).toBe('12px');
     const archive = page.getByRole('button', { name: 'Archive Fictional Spring Classic', exact: true });
     expect((await archive.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }

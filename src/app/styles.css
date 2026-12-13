@@ -195,7 +195,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .pill-link:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
 /* Organizer events: compact cards; Active / Archived is a segmented control. */
 .event-list-toggle { max-width: 24rem; margin-bottom: 20px; }
-.event-list { gap: 12px; }
+/* Two classes, so the tighter card gap wins over the later shared .round-list rule. */
+.round-list.event-list { gap: 12px; }
 .event-list > .panel { min-width: 0; padding: 16px 20px; overflow-wrap: anywhere; }
 .event-list h2 { font-size: 1.15rem; }
 .event-list .event-card-actions { gap: 8px; margin-top: 12px; }
