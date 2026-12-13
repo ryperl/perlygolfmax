@@ -17,6 +17,9 @@ import { useQuickDirectory } from './use-quick-directory';
 import './quick-round.css';
 import { QuickRoundArchive } from './QuickRoundArchive';
 import { roundTee } from '../../domain/round-tee';
+import { addGolferToDraft } from './quick-draft';
+import { CopyFromQuickRound } from './CopyFromQuickRound';
+import { copyQuickRound, quickRoundCopyMessage, type QuickRoundRoster, type QuickRoundSource } from './recent-quick-rounds';
 
 interface SaveAttempt {
   readonly input: EventSetupInput;
@@ -51,13 +54,15 @@ function rosterOnlyPlayers(roster: readonly EventRosterPlayer[], listed: readonl
   }));
 }
 
-export function QuickRoundView({ client, scores, eventId: existingId, presetStore, openGames }: {
+export function QuickRoundView({ client, scores, eventId: existingId, presetStore, openGames, recentRounds }: {
   readonly client: QuickRoundClient;
   readonly scores: ScoresClient;
   readonly eventId?: string | undefined;
   readonly presetStore?: DotPresetStore | undefined;
   /** Open on the Games step once the saved round loads, as the scoring page's Edit games link asks. */
   readonly openGames?: boolean | undefined;
+  /** Offers "Copy from a recent round" on the Players step; nothing is read until it is opened. */
+  readonly recentRounds?: QuickRoundSource | undefined;
 }) {
   const [eventId, setEventId] = useState(() => existingId ?? crypto.randomUUID());
   const [draft, setDraft] = useState<EventSetupInput>(() => ({
@@ -86,6 +91,8 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   const focusStep = useRef(false);
   const [nextAction, setNextAction] = useState<'games' | 'scores' | undefined>(openGames === true ? 'games' : undefined);
   const [gameDirty, setGameDirty] = useState(false);
+  // A recent round's golfers are being read; saving waits so the copy can't land after the save.
+  const [copyBusy, setCopyBusy] = useState(false);
   const [scoreAttempt, setScoreAttempt] = useState(0);
   const [roundResult, setRoundResult] = useState<{ readonly workspace: EventWorkspace; readonly attempt: number; readonly round?: RoundScores; readonly error?: string }>();
   const [versionResult, setVersionResult] = useState<QuickCourseVersion>();
@@ -117,8 +124,8 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   // still needs their names and handicaps. They are never offered as new-player suggestions.
   const setupPlayers = [...directoryPlayers, ...rosterOnlyPlayers(workspace?.roster ?? [], directoryPlayers)];
   const setupBlocked = loading || working || gameDirty || Boolean(attempt) || conflict || Boolean(nextAction);
-  const canStart = Boolean(workspace && !changed && !attempt && !conflict && !captureGap && !setupRefreshError && !gameDirty && !working && !loading && !playerFormOpen && scoreRound);
-  const canSave = !loading && !working && !gameDirty && !conflict && !captureGap && !setupRefreshError && !nextAction && !playerFormOpen
+  const canStart = Boolean(workspace && !copyBusy && !changed && !attempt && !conflict && !captureGap && !setupRefreshError && !gameDirty && !working && !loading && !playerFormOpen && scoreRound);
+  const canSave = !loading && !copyBusy && !working && !gameDirty && !conflict && !captureGap && !setupRefreshError && !nextAction && !playerFormOpen
     && Boolean(attempt || changed && version && directoriesReady && problems.length === 0);
   useEffect(() => {
     if (!focusStep.current) return;
@@ -292,27 +299,40 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
       if (!controller.signal.aborted) setWorking(false);
     }
   }
+  /** The first hole of the selected tee and side, where a new playing group starts. */
+  function newGroupStartingHole(current: EventSetupInput): number | undefined {
+    const firstRound = current.rounds[0];
+    if (!firstRound) return undefined;
+    const profile = version?.data.teeProfiles.find((tee) => tee.id === firstRound.teeProfileId);
+    if (!profile) return undefined;
+    return roundTee(profile, firstRound.roundSide)?.holes[0]?.number;
+  }
+  function rosterLocked(): boolean {
+    return locked || creationRosterLocked.current;
+  }
   /** Adds a golfer to the first round's draft, joining the first group with room. */
   function selectPlayer(player: QuickPlayer, selectedMessage: string,
     lockedMessage = 'The round roster is locked; the golfer was not added to this round.') {
-    if (locked || creationRosterLocked.current) {
+    if (rosterLocked()) {
       setMessage(lockedMessage);
       return;
     }
-    setDraft((current) => {
-      const firstRound = current.rounds[0];
-      if (!firstRound || current.playerIds.includes(player.id)) return current;
-      const profile = version?.data.teeProfiles.find((tee) => tee.id === firstRound.teeProfileId);
-      const startingHole = profile ? roundTee(profile, firstRound.roundSide)?.holes[0]?.number : undefined;
-      const available = firstRound.groups.find((group) => group.playerIds.length < 4);
-      const groups = available
-        ? firstRound.groups.map((group) => group.number === available.number ? { ...group, playerIds: [...group.playerIds, player.id] } : group)
-        : [...firstRound.groups, { number: Math.max(0, ...firstRound.groups.map((group) => group.number)) + 1, playerIds: [player.id],
-          ...(startingHole === undefined ? {} : { startingHole }) }];
-      return { ...current, playerIds: [...current.playerIds, player.id], rounds: [{ ...firstRound, groups }] };
-    });
+    setDraft((current) => addGolferToDraft(current, player.id, newGroupStartingHole(current)));
     setMessage(selectedMessage);
     setReview(false);
+  }
+  /** Adds a recent round's golfers who can still be picked, and says what happened. */
+  function copyRecentRound(roster: QuickRoundRoster): string {
+    if (rosterLocked()) return 'The round roster is locked; no golfers were added to this round.';
+    // Only golfers the directory offers can be picked; archived ones are left out of it.
+    const selectable = new Set(directoryPlayers.map((player) => player.id));
+    const copy = copyQuickRound(draft, roster, selectable, newGroupStartingHole(draft));
+    if (copy.added > 0) {
+      setDraft(copy.draft);
+      setMessage('');
+      setReview(false);
+    }
+    return quickRoundCopyMessage(roster, copy);
   }
   function showSetupPart(part: QuickSetupPart) {
     if (gamesOpen) {
@@ -336,6 +356,9 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   const addGamesBlocked = Boolean(nextAction) || !canSave && !canStart || Boolean(attempt && attempt.next !== 'games');
   const startBlocked = Boolean(nextAction) || gamesOpen && !canStart || !canSave && !canStart
     || Boolean(attempt && attempt.next !== 'scores');
+  // Archiving leaves the page, so it waits for anything that could still change the draft, such as a copy read.
+  const archiveBlocked = working || gameDirty || changed || Boolean(attempt) || conflict || Boolean(setupRefreshError)
+    || Boolean(nextAction) || playerFormOpen || copyBusy;
   const currentStep: QuickStep = gamesOpen ? 'games' : step;
   const stepState = { savedGames, scoringStarted: locked };
   const stepItems = quickSteps.map((choice) => ({ ...choice, summary: quickStepSummary(choice.step, draft, stepState),
@@ -384,7 +407,10 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
         })}
         profiles={version?.data.teeProfiles ?? (savedRound && savedRound.courseId === round?.courseId && savedRound.courseVersionId === round.courseVersionId
           ? [savedRound.teeProfile, ...(savedRound.playerTees ?? []).map((entry) => entry.profile)].filter((profile, index, list) => list.findIndex((entry) => entry.id === profile.id) === index) : [])}
-        locked={locked} disabled={setupBlocked || playerFormOpen} full={full} part={step} onChange={(value) => { setDraft(value); setMessage(''); setReview(false); }} />}
+        locked={locked} disabled={setupBlocked || playerFormOpen} full={full} part={step}
+        playerShortcut={recentRounds && <CopyFromQuickRound currentId={eventId} source={recentRounds}
+          disabled={setupBlocked || playerFormOpen} onCopied={copyRecentRound} onBusyChange={setCopyBusy} />}
+        onChange={(value) => { setDraft(value); setMessage(''); setReview(false); }} />}
       {round?.courseVersionId && !version && !versionError && <p role="status">Loading selected course tees…</p>}
       {versionError && <><p role="alert">{versionError}</p><button disabled={working} onClick={() => { setVersionAttempt((value) => value + 1); }}>Retry course tees</button></>}
       </div>
@@ -468,7 +494,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
         {!gamesOpen && step === 'players' && changed && <small>Both actions save the round before continuing.</small>}
       </section>
       {workspace && <QuickRoundArchive client={client} event={workspace.event}
-          disabled={working || gameDirty || changed || Boolean(attempt) || conflict || Boolean(setupRefreshError) || Boolean(nextAction) || playerFormOpen}
+          disabled={archiveBlocked}
           onBusyChange={setWorking}
           onArchived={() => { window.location.hash = '#events?choose=1'; }} onRefresh={() => { void refresh(); }} />}
     </>}

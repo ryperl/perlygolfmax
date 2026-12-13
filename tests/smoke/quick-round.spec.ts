@@ -228,3 +228,46 @@ for (const width of [320, 1280]) {
     } finally { await server.close(); }
   });
 }
+
+test('Copy from a recent round lists rounds at 320px, wraps a long name and adds the golfers as one group',
+  async ({ page }, testInfo) => {
+    // The fixture lists six other Quick rounds only when this global exists before it loads.
+    await page.addInitScript(() => { Object.assign(window, { fictionalRecentRounds: true }); });
+    const server = await openFixture(page, testInfo, '#events?quick=1');
+    try {
+      await page.setViewportSize({ width: 320, height: 900 });
+      await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+      await page.getByLabel('Round / event name').fill('Fictional copied Saturday');
+      await page.getByRole('combobox', { name: 'Course', exact: true }).selectOption('ghin:301:302');
+      await page.getByLabel('Default tee').selectOption('901');
+      await page.getByRole('button', { name: 'Next: Players', exact: true }).click();
+      const trigger = page.getByRole('button', { name: 'Copy from a recent round', exact: true });
+      expect((await trigger.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await trigger.click();
+      const picker = page.getByRole('region', { name: 'Copy golfers from', exact: true });
+      const rounds = picker.getByRole('listitem').getByRole('button');
+      await expect(rounds).toHaveCount(5);
+      await expect(rounds.first()).toBeFocused();
+      await expect(rounds.first()).toContainText('December 11, 2026 · Latest');
+      for (const round of await rounds.all()) {
+        const box = await round.boundingBox();
+        if (!box) throw new Error('Missing fictional recent round');
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x + box.width).toBeLessThanOrEqual(320);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= 320)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath('quick-copy-round-picker.png'), fullPage: true });
+      // Six recent rounds plus the fixture's standing Quick round.
+      await picker.getByRole('button', { name: 'Show 2 more', exact: true }).click();
+      await expect(rounds).toHaveCount(7);
+      await rounds.first().click();
+      await expect(page.getByText('Added 3 golfers from FictionalFridayNineHoleScrambleWithAnUnbrokenName.',
+        { exact: false })).toBeVisible();
+      await expect(page.getByText(/1 golfer from that round is no longer available to pick/)).toBeVisible();
+      await expect(trigger).toBeFocused();
+      const group = page.getByRole('region', { name: 'Group 1', exact: true });
+      await expect(group.getByRole('listitem')).toHaveText([/^Fictional golfer 3/, /^Fictional golfer 1/, /^Fictional golfer 2/]);
+      await expect(page.getByRole('region', { name: 'Group 2', exact: true })).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= 320)).toBe(true);
+    } finally { await server.close(); }
+  });

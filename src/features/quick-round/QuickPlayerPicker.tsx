@@ -1,11 +1,13 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { comparePlayerNames } from '../../domain/player-order';
 
-export function QuickPlayerPicker({ players, selectedIds, disabled, onToggle }: {
+export function QuickPlayerPicker({ players, selectedIds, disabled, onToggle, shortcut }: {
   readonly players: readonly { readonly id: string; readonly displayName: string }[];
   readonly selectedIds: readonly string[];
   readonly disabled: boolean;
   readonly onToggle: (id: string) => void;
+  /** Another way to add golfers, such as copying a recent round, shown under the heading. */
+  readonly shortcut?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -22,6 +24,7 @@ export function QuickPlayerPicker({ players, selectedIds, disabled, onToggle }: 
         {open ? 'Done choosing golfers' : 'Add golfers'}
       </button>
     </div>
+    {shortcut}
     {open && <div id={id} className="quick-player-choices">
       <label>Find saved golfers<input type="search" value={query} disabled={disabled}
         onChange={(event) => { setQuery(event.target.value); setPage(0); }} /></label>
