@@ -159,3 +159,47 @@ test('theme supports system preference and explicit preview overrides', async ({
   await page.goto('/?clawpilotTheme=invalid');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
+
+test('main navigation wraps instead of overlapping at 320px with 200% text', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/#events?choose=1');
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const links = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link');
+  await expect(links).toHaveCount(4);
+  const boxes = [];
+  for (const link of await links.all()) {
+    expect(await link.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    const box = await link.boundingBox();
+    if (!box) throw new Error('Navigation link has no layout box.');
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    boxes.push(box);
+  }
+  for (const [index, first] of boxes.entries()) {
+    for (const second of boxes.slice(index + 1)) {
+      const apart = first.x + first.width <= second.x || second.x + second.width <= first.x
+        || first.y + first.height <= second.y || second.y + second.height <= first.y;
+      expect(apart).toBe(true);
+    }
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('checkboxes and radios keep their own size under the 44px field minimum', async ({ page }) => {
+  await page.goto('/#events?choose=1');
+  const sizes = await page.evaluate(() => {
+    const main = document.querySelector('main');
+    if (!main) throw new Error('Missing main region.');
+    // A fictional control sized the way Churchie choices size their inputs.
+    main.insertAdjacentHTML('beforeend', '<label>Fictional choice <input type="checkbox" style="width: 22px; height: 22px"></label>'
+      + '<label>Fictional option <input type="radio" style="width: 22px; height: 22px"></label><input aria-label="Fictional text">');
+    const box = (selector: string) => {
+      const element = main.querySelector(selector);
+      if (!element) throw new Error(`Missing ${selector}.`);
+      return element.getBoundingClientRect().height;
+    };
+    return { checkbox: box('input[type="checkbox"]'), radio: box('input[type="radio"]'), text: box('input[aria-label]') };
+  });
+  expect(sizes.checkbox).toBeLessThan(44);
+  expect(sizes.radio).toBeLessThan(44);
+  expect(sizes.text).toBeGreaterThanOrEqual(44);
+});

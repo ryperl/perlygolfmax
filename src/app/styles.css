@@ -96,7 +96,8 @@ button, input, select {
   background: var(--cp-surface);
   color: var(--cp-text);
 }
-input, select { min-height: 44px; }
+/* Checkboxes and radios keep their own size; their labels carry the 44px target. */
+input:not([type="checkbox"], [type="radio"]), select { min-height: 44px; }
 button {
   cursor: pointer;
   min-height: 44px;
@@ -201,8 +202,12 @@ h2 { font-size: 1.5rem; line-height: 1.25; letter-spacing: -0.02em; font-weight:
 .demo-banner strong { color: var(--cp-text); }
 .demo-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cp-accent); }
 /* Main navigation is a segmented control; the current page is a raised, bold pill. */
-.navigation { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; padding: 4px; margin: 12px 0 32px; border-radius: var(--cp-radius-pill); background: var(--cp-surface-soft); }
-.navigation a { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 44px; padding: 6px 10px; border: 1px solid transparent; border-radius: 18px; text-align: center; text-decoration: none; font-size: 0.9rem; font-weight: 600; line-height: 1.2; color: var(--cp-text-muted); }
+/*
+ * Links share the row and wrap onto more rows when enlarged text no longer fits,
+ * so a label is never squeezed narrower than its own words.
+ */
+.navigation { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 12px 0 32px; border-radius: var(--cp-radius-pill); background: var(--cp-surface-soft); }
+.navigation a { display: flex; flex: 1 0 auto; align-items: center; justify-content: center; min-height: 44px; white-space: nowrap; padding: 6px 10px; border: 1px solid transparent; border-radius: 18px; text-align: center; text-decoration: none; font-size: 0.9rem; font-weight: 600; line-height: 1.2; color: var(--cp-text-muted); }
 .navigation a:hover { color: var(--cp-text); }
 .navigation a[aria-current="page"] { border-color: var(--cp-card-border); background: var(--cp-segment-active); box-shadow: var(--cp-card-shadow); color: var(--cp-text); font-weight: 750; }
 main { min-height: 580px; padding-bottom: 56px; }
