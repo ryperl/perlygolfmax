@@ -126,6 +126,44 @@ describe('new golfer in the Players step', () => {
     expect(second?.[1]).not.toBe(first?.[1]);
   });
 
+  it('keeps the original request id when a retry is refused, since the first try may have created the golfer', async () => {
+    const { catalog, user } = renderForm();
+    vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new Error('network'))
+      .mockRejectedValueOnce(new PrivateRequestError(400, 'invalid'))
+      .mockResolvedValueOnce(created);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByLabelText('Name')).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    const ids = vi.mocked(catalog.createPlayer).mock.calls.map((call) => call[1]);
+    expect(new Set(ids).size).toBe(1);
+  });
+
+  it('keeps a golfer sent with an HI locked after a refusal, since the HI is confirmed by a second request', async () => {
+    const { catalog, user } = renderForm();
+    vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new PrivateRequestError(400, 'invalid'));
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.type(screen.getByLabelText('Handicap Index (optional)'), '8.4');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    expect(screen.getByLabelText('Name')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  });
+
+  it('disables picking a saved golfer while a create is unconfirmed', async () => {
+    const { catalog, onPickExisting, user } = renderForm();
+    vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new Error('network'));
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Player');
+    await user.click(screen.getByRole('checkbox', { name: 'Fictional Player is a different person' }));
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    const pick = screen.getByRole('button', { name: 'Add Fictional Player 2 (HI unknown)' });
+    expect(pick).toBeDisabled();
+    expect(onPickExisting).not.toHaveBeenCalled();
+  });
+
   it('says to wait when throttled', async () => {
     const { catalog, user } = renderForm();
     vi.mocked(catalog.createPlayer).mockRejectedValue(new PrivateRequestError(429, 'busy'));

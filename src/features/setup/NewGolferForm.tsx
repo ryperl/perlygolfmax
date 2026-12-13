@@ -122,18 +122,16 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
         expired.current(failure);
         return;
       }
-      const rejection = definiteRejection(failure);
-      if (rejection) {
-        // Refused before anything was created, so the entries may change and the next try is a new request.
+      if (provesNothingCreated(failure, current, unconfirmed)) {
+        // The only request for this golfer was refused, so the entries may change and the next try is new.
         attempt.current = undefined;
-        setUnconfirmed(false);
-        setError(rejection);
+        setError("Couldn't add the golfer. Check the name and HI.");
         return;
       }
       // The golfer may exist already. Until a retry confirms it, the entries stay exactly as sent, so the retry
       // reuses the same request id and the server returns that golfer instead of creating a second one.
       setUnconfirmed(true);
-      setError('The golfer may not have been created. Try again to confirm; the name and HI stay as sent.');
+      setError(unconfirmedMessage(failure));
     } finally {
       pending.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -153,6 +151,8 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
   }
 
   function pick(player: PlayerProfile) {
+    // Picking would drop an uncertain create's retry identity; the picks are disabled then, and this holds too.
+    if (unconfirmed) return;
     onPickExisting(player);
     finish();
   }
@@ -171,10 +171,11 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
         <ul>{similar.slice(0, maximumSuggestions).map((player) => <li key={player.id}>
           {selectedIds.includes(player.id)
             ? <span>{player.displayName} is already in this event</span>
-            : <button type="button" className="button-ghost" disabled={busy} onClick={() => { pick(player); }}>
+            : <button type="button" className="button-ghost" disabled={busy || unconfirmed}
+              onClick={() => { pick(player); }}>
               Add {player.displayName} ({indexText(player)})</button>}
         </li>)}</ul>
-        <label className="setup-check"><input type="checkbox" checked={differentGolfer} disabled={busy}
+        <label className="setup-check"><input type="checkbox" checked={differentGolfer} disabled={busy || unconfirmed}
           onChange={(event) => { setDifferentGolfer(event.target.checked); }} />
           {name.trim() || 'This golfer'} is a different person</label>
       </div>}
@@ -193,12 +194,22 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
   </div>;
 }
 
-/** Plain words for a refusal that proves nothing was created (bad input, too large, rate limited), else undefined. */
-function definiteRejection(failure: unknown): string | undefined {
-  if (!(failure instanceof PrivateRequestError)) return undefined;
-  if (failure.status === 429) return 'Too many requests. Wait a moment, then try again. Your entries are kept.';
-  if (failure.status === 400 || failure.status === 413) return "Couldn't add the golfer. Check the name and HI.";
-  return undefined;
+/**
+ * True only when this failure proves no golfer exists for the attempt: a 400 or 413 on its first try, for a golfer
+ * sent without an HI. With an HI, createPlayer makes a second request to confirm it, so a refusal may come after
+ * the golfer was created. A refusal of a retry says nothing about the earlier, uncertain try. A 429 never counts.
+ */
+function provesNothingCreated(failure: unknown, attempt: Attempt, earlierTryUncertain: boolean): boolean {
+  if (earlierTryUncertain || attempt.initialIndex !== undefined) return false;
+  if (!(failure instanceof PrivateRequestError)) return false;
+  return failure.status === 400 || failure.status === 413;
+}
+
+function unconfirmedMessage(failure: unknown): string {
+  if (failure instanceof PrivateRequestError && failure.status === 429) {
+    return 'Too many requests. Wait a moment, then try again; the name and HI stay as sent.';
+  }
+  return 'The golfer may not have been created. Try again to confirm; the name and HI stay as sent.';
 }
 
 function createLabel(busy: boolean, unconfirmed: boolean): string {

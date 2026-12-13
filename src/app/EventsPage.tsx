@@ -86,7 +86,8 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
   const [accountNotice, setAccountNotice] = useState('');
   const request = useRef<AbortController | null>(null);
   const directoryProgress = useRef<EventDirectoryProgress | undefined>(undefined);
-  // Directory pages read by "Same as last event", kept so a failed read resumes instead of starting over.
+  // Directory pages read by "Same as last event", kept so a failed read resumes instead of starting over. Reset
+  // with the main directory progress, so pages and cursors never carry over to another session or scope.
   const previousDirectory = useRef<DirectoryCheckpoint>({});
   const pendingCreate = useRef<{ readonly name: string; readonly id: string } | null>(null);
   const mounted = useRef(false);
@@ -103,6 +104,7 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
     running.current = false;
     pendingCreate.current = null;
     directoryProgress.current = undefined;
+    previousDirectory.current = {};
     if (testerMode) {
       setIdentity(undefined);
       setBusy(false);
@@ -143,6 +145,7 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
     setView('active');
     setState({ kind: 'loading' });
     directoryProgress.current = undefined;
+    previousDirectory.current = {};
     const controller = new AbortController();
     request.current = controller;
     void services.events.capabilities(controller.signal).then(async (capabilities) => {
@@ -395,6 +398,7 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
       setView(status);
       setState({ kind: 'loading' });
       directoryProgress.current = undefined;
+    previousDirectory.current = {};
       try {
         const page = await loadEventDirectory(service.events, signal, status,
           (progress) => { directoryProgress.current = progress; });
