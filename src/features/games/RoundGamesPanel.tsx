@@ -44,6 +44,8 @@ export interface RoundGamesPanelProps {
    * their results read-only, with an Edit games link.
    */
   readonly editHref?: string | undefined;
+  /** Unsaved or in-flight score work that leaving for the Games step would lose; the Edit games link waits for it. */
+  readonly editBlocked?: boolean | undefined;
 }
 
 interface Attempt {
@@ -123,18 +125,19 @@ function createEditor(round: RoundScores, game?: RoundGameDefinition, defaultGro
 }
 
 export function RoundGamesPanel({ round, busy, onDirtyChange, onSave, onRefresh, presetStore, initialAdd, defaultGroupNumber,
-  editHref }: RoundGamesPanelProps) {
+  editHref, editBlocked }: RoundGamesPanelProps) {
   const accessKey = JSON.stringify([scorePermissions(round), round.quickRound === true]);
   const [initial, setInitial] = useState(() => ({ accessKey, add: initialAdd === true }));
   if (initial.accessKey !== accessKey) setInitial({ accessKey, add: false });
   if (round.eventStatus === 'archived' && scorePermissions(round).role !== 'owner') return <p role="alert">Archived game results are available to the event owner only.</p>;
   return <RoundGamesController key={accessKey} round={round} busy={busy}
     onDirtyChange={onDirtyChange} onSave={onSave} onRefresh={onRefresh} presetStore={presetStore}
-    initialAdd={initial.accessKey === accessKey && initial.add} defaultGroupNumber={defaultGroupNumber} editHref={editHref} />;
+    initialAdd={initial.accessKey === accessKey && initial.add} defaultGroupNumber={defaultGroupNumber} editHref={editHref}
+    editBlocked={editBlocked} />;
 }
 
 function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, presetStore, initialAdd = false, defaultGroupNumber,
-  editHref }: RoundGamesPanelProps) {
+  editHref, editBlocked = false }: RoundGamesPanelProps) {
   const readOnly = editHref !== undefined;
   const [editor, setEditor] = useState<Editor | null>(() =>
     initialAdd && !readOnly && !busy && round.eventStatus !== 'archived' && canManageRoundGames(round)
@@ -176,7 +179,8 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     dirtyCallback.current(false);
   }, [pendingGameSaved, working]);
   useEffect(() => {
-    if (initiallyEditing.current) dirtyCallback.current(true);
+    // Report the starting state either way: a parent that opened this panel may have marked games dirty already.
+    dirtyCallback.current(initiallyEditing.current);
     return () => { dirtyCallback.current(false); };
   }, []);
 
@@ -564,7 +568,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         && <p className="game-hint">{scoredGamesHint(round)} Score entry retains hole declarations.</p>}
       {!editor && !archived && canManage && <button type="button" disabled={changesBlocked || games.length >= maximumGamesPerRound}
         onClick={() => { open(); }}>Add game</button>}
-      {readOnly && !archived && <a className="game-edit-link" href={editHref}>Edit games</a>}
+      {readOnly && !archived && <EditGamesLink href={editHref} blocked={editBlocked} />}
       {deletion && !working && <button type="button" onClick={() => {
         settleDeletion('Delete discarded. Refresh to see whether it was saved.');
       }}>Discard delete</button>}
@@ -649,4 +653,13 @@ function DeleteGameButton({ game, games, retry, disabled, onDelete }: DeleteGame
     {linked.length > 0 && <p id={noteId} className="game-hint">
       Also deletes {linked.map((entry) => gameDisplayName(entry)).join(', ')}.</p>}
   </>;
+}
+
+/** Opens the Games step, or explains what to finish first: following the link would drop unsaved score entries. */
+function EditGamesLink({ href, blocked }: { readonly href: string | undefined; readonly blocked: boolean }) {
+  if (!blocked) return <a className="game-edit-link" href={href}>Edit games</a>;
+  return <div className="game-edit-blocked">
+    <button type="button" className="game-edit-link" disabled>Edit games</button>
+    <p className="game-hint">Save or discard score changes before editing games.</p>
+  </div>;
 }

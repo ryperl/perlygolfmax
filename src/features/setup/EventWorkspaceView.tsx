@@ -19,7 +19,7 @@ import { SetupRoster } from './SetupRoster';
 import { NewGolferForm } from './NewGolferForm';
 import { SameAsLastEvent, type LoadPreviousEventRoster, type PreviousEventRoster } from './SameAsLastEvent';
 import { OverallCompetitionEditor } from './OverallCompetitionEditor';
-import { draftAfterGameSave, inputFrom, roundInput, sameIds, sameRoundInput, sameSetupInput, setupProblems }
+import { draftAfterGameSave, inputFrom, savedSetupChangedElsewhere, roundInput, sameIds, sameRoundInput, sameSetupInput, setupProblems }
   from './setup-draft';
 import './setup.css';
 
@@ -112,6 +112,11 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
+  // Rounds with an open game editor. A setup save or refresh reads the rounds again, which would drop that editor.
+  const [gameDrafts, setGameDrafts] = useState<ReadonlySet<string>>(new Set());
+  const gameDraftOpen = gameDrafts.size > 0;
+  // Refresh workspace reads every round's games again, even when only a game changed elsewhere.
+  const [gamesGeneration, setGamesGeneration] = useState(0);
   const [catalogError, setCatalogError] = useState('');
   const workspaceRequest = useMemo(() => ({ setup, eventId }), [setup, eventId]);
   const [settledWorkspace, setSettledWorkspace] = useState<object | null>(null);
@@ -141,6 +146,8 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   const roundChoices = editing && draft ? draft.rounds : workspace?.rounds ?? [];
   const selectedRound = roundChoices.find((round) => round.id === selectedRoundId) ?? roundChoices[0];
   const changed = workspace !== null && draft !== null && !sameSetupInput(draft, inputFrom(workspace));
+  const latestDraft = useRef(draft);
+  useEffect(() => { latestDraft.current = draft; }, [draft]);
   const stepItems = draft ? setupSteps.map((choice) => ({ ...choice, summary: setupStepSummary(choice.step, draft) })) : [];
   const problems = draft ? setupProblems(draft) : [];
   // The steps only split the editable form; read-only views keep every saved section in view.
@@ -298,13 +305,36 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
    * A game save also changes the event's revision, so the workspace is read again before the next setup save could
    * be refused as out of date. Edits made meanwhile are kept.
    */
-  function reloadAfterGameSave(before: EventWorkspace) {
+  function reloadAfterGameSave(before: EventWorkspace, roundId: string) {
     void run(async (signal) => {
       const value = await setup.load(eventId, signal);
       signal.throwIfAborted();
+      const latest = latestDraft.current;
+      const edited = latest !== null && !sameSetupInput(latest, inputFrom(before));
+      // Taking the newer revision under local edits would let the next save overwrite the other change unseen.
+      if (edited && savedSetupChangedElsewhere(before, value, roundId)) {
+        setConflict(true);
+        setNotice('Setup was also changed somewhere else. Refresh workspace to review it before saving.');
+        return;
+      }
       setWorkspace(value);
-      setDraft((latest) => latest ? draftAfterGameSave(latest, before, value) : latest);
+      setDraft((current) => current ? draftAfterGameSave(current, before, value) : current);
     });
+  }
+  const gameDraftChanged = useCallback((roundId: string, dirty: boolean) => {
+    setGameDrafts((previous) => {
+      if (previous.has(roundId) === dirty) return previous;
+      const next = new Set(previous);
+      if (dirty) next.add(roundId); else next.delete(roundId);
+      return next;
+    });
+  }, []);
+  function saveBarStatus(): string {
+    if (busy) return 'Working...';
+    if (notice) return notice;
+    if (gameDraftOpen) return 'Save or cancel the open game before saving setup.';
+    if (changed) return 'Unsaved changes across this event';
+    return 'Selections match saved setup';
   }
   const onVersionPending = useCallback((id: string, pending: boolean) => {
     setVersionPending((previous) => {
@@ -317,10 +347,12 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   return <section className="setup-view">
     <a href="#events">Back to events</a>
     <h1>Event setup</h1>
-    <button disabled={busy || shortcutPending || initialPending || editing && catalogPending || versionPending.size > 0} onClick={() => { void run(async (signal) => {
+    <button disabled={busy || shortcutPending || initialPending || editing && catalogPending || versionPending.size > 0
+      || gameDraftOpen} onClick={() => { void run(async (signal) => {
       const value = await setup.load(eventId, signal);
       signal.throwIfAborted();
       setWorkspace(value); setError(''); setConflict(false); setRefreshConfirmed(new Set());
+      setGamesGeneration((generation) => generation + 1);
       const superseded = preserveDraft(value);
       const draftNotice = superseded
         ? 'Scoring locked saved setup inputs. Locked form values now match the server; superseded local roster/round edits are retained below for read-only review. Your event name/location and unstarted-round drafts remain editable.'
@@ -381,11 +413,12 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
         <h3 id={stepHeadingIds.games} tabIndex={-1}>Games</h3>
         {/* Saved templates (row 9) will join the built-in ones inside the game settings, not here. */}
         {draft.rounds.map((round) => <div key={round.id} hidden={round.id !== selectedRound?.id}>
-          <SetupGamesStep eventId={eventId} roundId={round.id} savedKey={savedGamesKey(workspace, round.id)}
+          <SetupGamesStep eventId={eventId} roundId={round.id} savedKey={`${savedGamesKey(workspace, round.id)}#${String(gamesGeneration)}`}
             block={gamesBlock(workspace, round.id, scores)} setupChanged={changed}
             active={step === 'games' && round.id === selectedRound?.id} busy={busy || conflict}
             scores={scores} presetStore={presetStore}
-            onGamesSaved={() => { reloadAfterGameSave(workspace); }} onDenied={denyAccess} />
+            onGamesSaved={() => { reloadAfterGameSave(workspace, round.id); }} onDenied={denyAccess}
+            onDirtyChange={(dirty) => { gameDraftChanged(round.id, dirty); }} />
         </div>)}
         <p className="setup-games-optional">Games are optional and saved one at a time. Setup can be saved
           without them.</p>
@@ -478,7 +511,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
       event.preventDefault();
       // Enter in a field submits too, so the shortcut guard is repeated here, not only on the Save button.
       if (shortcutPending || catalogPending || catalogError !== '' || conflict || !isEventSetupInput(draft)
-        || versionPending.size > 0) return;
+        || versionPending.size > 0 || gameDraftOpen) return;
       void run(async (signal) => {
         const saved = await setup.save(eventId, workspace.etag, draft, signal);
         if (!signal.aborted) {
@@ -554,12 +587,13 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
         <ul>{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>
       </aside>}
       <div className="setup-save-bar">
-        <p role={conflict ? 'alert' : 'status'}>{busy ? 'Working...' : notice || (changed ? 'Unsaved changes across this event' : 'Selections match saved setup')}</p>
+        <p role={conflict ? 'alert' : 'status'}>{saveBarStatus()}</p>
         <div className="setup-save-actions">
           {next && <button type="button" className="button-tonal" onClick={() => { goToNextStep(next.step); }}>
             Next: {next.label}</button>}
           <button className="button-primary" disabled={busy || shortcutPending || conflict || catalogPending || catalogError !== ''
-            || versionPending.size > 0 || courses === null || players === null || !isEventSetupInput(draft)}>
+            || versionPending.size > 0 || courses === null || players === null || !isEventSetupInput(draft)
+            || gameDraftOpen}>
             Save event workspace</button>
         </div>
       </div>

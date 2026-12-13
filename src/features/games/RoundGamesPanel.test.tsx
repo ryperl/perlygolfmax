@@ -205,7 +205,9 @@ describe('RoundGamesPanel', () => {
     click('Retry save');
     await waitFor(() => { expect(view.onSave).toHaveBeenCalledTimes(2); });
     expect(view.onSave.mock.calls[1]).toEqual(first);
-    expect(view.onDirtyChange).not.toHaveBeenCalledWith(false);
+    // Mounting reports a clean list; once the editor opened, the unconfirmed draft never reads as clean.
+    const dirtyStates = view.onDirtyChange.mock.calls.map(([dirty]) => dirty);
+    expect(dirtyStates.slice(dirtyStates.indexOf(true))).not.toContain(false);
   });
   describe('Ball Drop 3 Net', () => {
     const supported: RoundScores = { ...fictionalRoundScores, gameHandicapRules: 1, ballDropThreeNet: true };
@@ -653,5 +655,30 @@ describe('read-only games list', () => {
     render(<RoundGamesPanel round={{ ...configured, eventStatus: 'archived' }} busy={false} onSave={vi.fn()}
       onDirtyChange={vi.fn()} onRefresh={vi.fn<RoundGamesPanelProps['onRefresh']>()} editHref="#fictional-games-step" />);
     expect(screen.queryByRole('link', { name: 'Edit games' })).not.toBeInTheDocument();
+  });
+
+  it('holds Edit games while score changes would be lost by leaving', () => {
+    render(<RoundGamesPanel round={configured} busy={false} onSave={vi.fn()} onDirtyChange={vi.fn()}
+      onRefresh={vi.fn<RoundGamesPanelProps['onRefresh']>()} editHref="#fictional-games-step" editBlocked />);
+    expect(screen.queryByRole('link', { name: 'Edit games' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit games' })).toBeDisabled();
+    expect(screen.getByText('Save or discard score changes before editing games.')).toBeVisible();
+  });
+});
+
+describe('starting dirty state', () => {
+  it('reports a clean list on mount, so a parent that opened games is not left blocked', () => {
+    const onDirtyChange = vi.fn();
+    render(<RoundGamesPanel round={configured} busy={false} onSave={vi.fn()} onDirtyChange={onDirtyChange}
+      onRefresh={vi.fn<RoundGamesPanelProps['onRefresh']>()} />);
+    expect(onDirtyChange).toHaveBeenCalledWith(false);
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true);
+  });
+
+  it('reports an editor opened on mount as dirty', () => {
+    const onDirtyChange = vi.fn();
+    render(<RoundGamesPanel round={fictionalRoundScores} busy={false} onSave={vi.fn()}
+      onDirtyChange={onDirtyChange} onRefresh={vi.fn<RoundGamesPanelProps['onRefresh']>()} initialAdd />);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
   });
 });

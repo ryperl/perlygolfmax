@@ -424,6 +424,9 @@ describe('public Quick round controller', () => {
     expect(await screen.findByRole('button', { name: 'Edit Fictional already saved game' })).toBeVisible();
     expect(screen.queryByRole('form', { name: 'Game settings' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Scores only')).not.toBeInTheDocument();
+    // A clean list leaves the way out open; nothing waits on a game save.
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Back to players' })).toBeEnabled(); });
+    expect(screen.getByRole('button', { name: 'Start scoring' })).toBeEnabled();
   });
 
   it('creates exactly one round, splits five golfers into groups, saves starting holes and keeps the full setup draft', async () => {

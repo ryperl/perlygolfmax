@@ -236,4 +236,16 @@ describe('Games tab with an Edit games link', () => {
     expect(screen.queryByRole('link', { name: 'Edit games' })).not.toBeInTheDocument();
     expect(gamesEditHref).not.toHaveBeenCalled();
   });
+
+  it('holds Edit games while a typed score is unsaved, since leaving would drop it', async () => {
+    const user = userEvent.setup();
+    mountWithLink();
+    await user.click(await screen.findByRole('button', { name: 'Enter scores' }));
+    const player = within(screen.getByRole('article', { name: 'Fictional Player 1 scorecard' }));
+    await user.clear(player.getByRole('textbox'));
+    await user.type(player.getByRole('textbox'), '5');
+    await user.click(screen.getByRole('button', { name: 'Games' }));
+    expect(screen.queryByRole('link', { name: 'Edit games' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit games' })).toBeDisabled();
+  });
 });

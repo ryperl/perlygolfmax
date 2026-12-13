@@ -348,6 +348,84 @@ describe('setup steps', () => {
     expect(screen.getByLabelText('Selected round')).toHaveValue(roundId);
   });
 
+  it('holds setup save and refresh while a game editor is open, so the game draft is never dropped', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
+      scores={fakeScores()} />);
+    await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
+    await user.click(stepButton('Games'));
+    await user.click(await screen.findByRole('button', { name: 'Add game' }));
+    expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refresh workspace' })).toBeDisabled();
+    expect(screen.getByText('Save or cancel the open game before saving setup.')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel editing' }));
+    expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Refresh workspace' })).toBeEnabled();
+  });
+
+  it('reads the shown round\'s games again on Refresh workspace, even when only a game changed', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const scores = fakeScores();
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
+      scores={scores} />);
+    await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
+    await user.click(stepButton('Games'));
+    await screen.findByRole('button', { name: 'Add game' });
+    expect(scores.load).toHaveBeenCalledOnce();
+
+    await user.click(screen.getByRole('button', { name: 'Refresh workspace' }));
+    await waitFor(() => { expect(scores.load).toHaveBeenCalledTimes(2); });
+  });
+
+  it('leaves setup when the session ends during a game save', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const scores = fakeScores();
+    vi.mocked(scores.saveGames).mockRejectedValue(new SessionExpiredError('Fictional session ended.'));
+    const onSessionExpired = vi.fn();
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
+      scores={scores} onSessionExpired={onSessionExpired} />);
+    await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
+    await user.click(stepButton('Games'));
+    await user.click(await screen.findByRole('button', { name: 'Add game' }));
+    await user.click(within(screen.getByRole('form', { name: 'Game settings' })).getByRole('button', { name: 'Save game' }));
+    await waitFor(() => { expect(onSessionExpired).toHaveBeenCalledWith('Fictional session ended.'); });
+    expect(screen.queryByRole('button', { name: 'Save event workspace' })).not.toBeInTheDocument();
+  });
+
+  it('asks for review when setup changed elsewhere while a game saved under local edits', async () => {
+    const setup = fakeSetup();
+    // Another organizer moved the event while this game was saving.
+    const elsewhere: EventWorkspace = { ...fictionalWorkspace, etag: 'fictional-elsewhere-v2', location: 'Fictional elsewhere' };
+    vi.mocked(setup.load).mockResolvedValueOnce(fictionalWorkspace).mockResolvedValue(elsewhere);
+    const scores = fakeScores();
+    const saveGames = scores.saveGames;
+    let release = () => { /* set below */ };
+    vi.mocked(scores.saveGames).mockImplementationOnce((...args) => new Promise((resolve) => {
+      release = () => { resolve(saveGames(...args)); };
+    }));
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
+      scores={scores} />);
+    await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
+    await user.click(stepButton('Games'));
+    await user.click(await screen.findByRole('button', { name: 'Add game' }));
+    await user.click(within(screen.getByRole('form', { name: 'Game settings' })).getByRole('button', { name: 'Save game' }));
+    await user.click(stepButton('Event'));
+    await user.type(screen.getByLabelText('Workspace name'), ' renamed');
+    await act(async () => { release(); await Promise.resolve(); });
+
+    expect(await screen.findByText(/Setup was also changed somewhere else/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeDisabled();
+    expect(screen.getByLabelText('Workspace name')).toHaveValue(`${fictionalWorkspace.event.name} renamed`);
+  });
+
   it('keeps setup saveable without games when this connection has no game client', async () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);

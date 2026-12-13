@@ -33,10 +33,9 @@ export interface SetupGamesStepProps {
   /** Runs after an acknowledged game save: the save also changes the event's revision. */
   readonly onGamesSaved: () => void;
   readonly onDenied: (failure: Error, expired: boolean) => void;
+  /** An open game editor: a setup save or refresh would read the round again and drop it, so setup waits. */
+  readonly onDirtyChange: (dirty: boolean) => void;
 }
-
-// Game drafts stay inside the panel and never block the setup save, which saves other parts of the event.
-function ignoreDirty() { /* nothing to track */ }
 
 function failureMessage(failure: unknown): string {
   if (failure instanceof Error) return failure.message;
@@ -92,7 +91,7 @@ export function SetupGamesStep(props: SetupGamesStepProps) {
 }
 
 function LoadedRoundGames({ eventId, roundId, round, setupChanged, busy, scores, presetStore, onGamesSaved,
-  onRound }: SetupGamesStepProps & {
+  onDenied, onDirtyChange, onRound }: SetupGamesStepProps & {
   readonly round: RoundScores;
   readonly onRound: (round: RoundScores) => void;
 }) {
@@ -102,11 +101,19 @@ function LoadedRoundGames({ eventId, roundId, round, setupChanged, busy, scores,
     return () => { for (const controller of active) controller.abort(); };
   }, []);
 
+  // Saves and refreshes leave setup on a lost session or access, like the first read; other failures stay in the panel.
   async function withSignal<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
     const controller = new AbortController();
     operations.current.add(controller);
-    try { return await work(controller.signal); }
-    finally { operations.current.delete(controller); }
+    try {
+      return await work(controller.signal);
+    } catch (failure) {
+      const denied = controller.signal.aborted ? null : deniedFailure(failure);
+      if (denied) onDenied(denied.failure, denied.expired);
+      throw failure;
+    } finally {
+      operations.current.delete(controller);
+    }
   }
 
   async function save(games: readonly RoundGameDefinition[], etag: string | null,
@@ -129,6 +136,6 @@ function LoadedRoundGames({ eventId, roundId, round, setupChanged, busy, scores,
     {setupChanged && <p className="setup-games-note">Save the event setup before changing games. Games use the
       saved golfers and groups.</p>}
     <RoundGamesPanel round={round} busy={busy || setupChanged} presetStore={presetStore}
-      onDirtyChange={ignoreDirty} onSave={save} onRefresh={refresh} />
+      onDirtyChange={onDirtyChange} onSave={save} onRefresh={refresh} />
   </>;
 }

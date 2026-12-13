@@ -660,7 +660,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
         onPendingChange={setKpDirty} /></div>}
       <div hidden={screen !== 'games'}>
         <RoundGamesPanel round={round} defaultGroupNumber={group?.number} busy={busy} onDirtyChange={gameDirtyChanged} presetStore={presetStore}
-          onSave={saveGameSettings} onRefresh={refreshSavedRound} editHref={gamesEditLink(round, gamesEditHref)} />
+          onSave={saveGameSettings} onRefresh={refreshSavedRound} editHref={gamesEditLink(round, gamesEditHref)}
+          editBlocked={busy || drafts.size > 0 || kpDirty} />
       </div>
       <div hidden={screen !== 'leaderboard'}>
         <RoundLeaderboard round={round} busy={busy} onManageGames={() => { setScreen('games'); }} />

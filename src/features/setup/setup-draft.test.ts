@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { fictionalId, fictionalSetup, fictionalWorkspace } from '../../client/catalog.test-support';
 import type { EventWorkspace } from '../../domain/setup';
-import { draftAfterGameSave, inputFrom, sameRoundInput, sameSetupInput, setupProblems } from './setup-draft';
+import {
+  draftAfterGameSave, inputFrom, sameRoundInput, sameSetupInput, savedSetupChangedElsewhere, setupProblems,
+} from './setup-draft';
 
 describe('setup draft presentation', () => {
   it('retains the captured side on reopen and distinguishes returning to a full round', () => {
@@ -168,6 +170,16 @@ describe('draft after a game save', () => {
     const result = draftAfterGameSave(edited, bound, unbound);
     expect(result.name).toBe('Fictional renamed event');
     expect(result.overallCompetition).toEqual(unbound.overallCompetition);
+  });
+
+  it('explains a dropped binding for the saved round by the game save alone', () => {
+    expect(savedSetupChangedElsewhere(bound, unbound, roundId)).toBe(false);
+  });
+
+  it('spots setup changes the game save cannot explain', () => {
+    expect(savedSetupChangedElsewhere(bound, { ...unbound, location: 'Fictional elsewhere' }, roundId)).toBe(true);
+    // Another round's binding is not this game save's to drop.
+    expect(savedSetupChangedElsewhere(bound, unbound, fictionalId(999))).toBe(true);
   });
 
   it('keeps an overall competition the organizer changed meanwhile', () => {
