@@ -36,7 +36,13 @@ function subscribe(change: () => void) {
 }
 function route() { return readEventRoute(window.location.hash); }
 
-export function PublicEventsPage({ services: override }: { readonly services?: PublicServices | undefined }) {
+interface PublicEventsPageProps {
+  readonly services?: PublicServices | undefined;
+  /** The app already shows the launch warning that the remembered place could not be read. */
+  readonly restoreWarningShown?: boolean | undefined;
+}
+
+export function PublicEventsPage({ services: override, restoreWarningShown }: PublicEventsPageProps) {
   const services = override ?? configured.services;
   const current = useSyncExternalStore(subscribe, route);
   const [unavailable, setUnavailable] = useState<{ readonly route: string; readonly message: string }>();
@@ -68,7 +74,8 @@ export function PublicEventsPage({ services: override }: { readonly services?: P
   if (kind === 'event' && eventId) return <SavedEventPage client={services.setup} scores={services.scores}
     eventId={eventId} view="overview" onSessionExpired={ended} />;
   if (kind?.startsWith('invalid')) return <section><p role="alert">This event or round link is invalid.</p><a href="#events?choose=1">Choose an event</a></section>;
-  return <PublicEventDirectory key={current} services={services} selection={kind === 'select' && isEventTab(eventId) ? eventId : undefined} />;
+  return <PublicEventDirectory key={current} services={services} restoreWarningShown={restoreWarningShown}
+    selection={kind === 'select' && isEventTab(eventId) ? eventId : undefined} />;
 }
 
 function PublicRoundPage({ services, eventId, roundId, onUnavailable }: {

@@ -201,6 +201,20 @@ describe('your events first', () => {
     expect(screen.queryByRole('list', { name: 'Your events' })).not.toBeInTheDocument();
   });
 
+  it('says when the remembered place cannot be read instead of silently dropping the resume card', async () => {
+    window.localStorage.setItem(rememberKey, '{not json');
+    render(<PublicEventsPage services={fakePublicServices()} />);
+    expect(await screen.findByText(/previous scoring place could not be restored/)).toBeVisible();
+    expect(screen.queryByText('Pick up where you left off')).not.toBeInTheDocument();
+  });
+
+  it('leaves the warning to the app when it already showed it at launch', async () => {
+    window.localStorage.setItem(rememberKey, '{not json');
+    render(<PublicEventsPage services={fakePublicServices()} restoreWarningShown />);
+    await screen.findByRole('list', { name: 'Active events' });
+    expect(screen.queryByText(/previous scoring place could not be restored/)).not.toBeInTheDocument();
+  });
+
   it('says plainly when the directory could not load', async () => {
     const services = fakePublicServices();
     vi.mocked(services.events.list).mockRejectedValue(new Error('Fictional outage'));

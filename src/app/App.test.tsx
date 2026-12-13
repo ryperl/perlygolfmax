@@ -343,3 +343,25 @@ describe('public app and organizer boundary', () => {
     expect(screen.queryByRole('form', { name: 'Group 2 hole 2 entry' })).not.toBeInTheDocument();
   });
 });
+
+describe('returning to the remembered place', () => {
+  const onCards: SavedScoreLocation = { ...position, view: 'cards' };
+
+  it('treats a reload at the remembered place as a resume and opens Score for an unfinished group', async () => {
+    saveScoreLocation(onCards);
+    // The address a reload or restored tab opens with: the remembered place, without the resume marker.
+    window.history.replaceState(null, '', `/${scoreLocationHref(onCards)}`);
+    render(<App publicServices={fakePublicServices()} />);
+    expect(await screen.findByRole('form', { name: 'Group 2 hole 2 entry' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Enter scores' })).toHaveAttribute('aria-pressed', 'true');
+    expect(window.location.hash).toBe(scoreLocationHref({ ...onCards, view: 'entry' }));
+  });
+
+  it('opens a different tab than the remembered one as named', async () => {
+    saveScoreLocation(onCards);
+    window.history.replaceState(null, '', `/${scoreLocationHref({ ...onCards, view: 'games' })}`);
+    render(<App publicServices={fakePublicServices()} />);
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Games' })).toHaveAttribute('aria-pressed', 'true'); });
+    expect(screen.getByRole('button', { name: 'Enter scores' })).toHaveAttribute('aria-pressed', 'false');
+  });
+});

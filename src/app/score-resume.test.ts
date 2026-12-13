@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SavedScoreLocation } from '../domain/score-location';
-import { clearScoreLocation, isSavedScoreLocation, loadScoreLocation, isResumeLink, readScoreLocation, saveScoreLocation, scoreLocationHref } from './score-resume';
+import { clearScoreLocation, isSavedScoreLocation, loadScoreLocation, isResumeLink, readScoreLocation, sameScoreLocation, saveScoreLocation, scoreLocationHref } from './score-resume';
 
 const key = 'perly-golf-max:last-score-location:v1';
 const location: SavedScoreLocation = {
@@ -100,5 +100,17 @@ describe('resume links', () => {
     expect(isResumeLink(`${href}&resume=1&resume=1`)).toBe(false);
     expect(isResumeLink(`${href}&resume=yes`)).toBe(false);
     expect(readScoreLocation(`${href}&resume=yes`)).toBeNull();
+  });
+});
+
+describe('sameScoreLocation', () => {
+  it('matches the same event, round, group, hole and tab', () => {
+    expect(sameScoreLocation(location, { ...location })).toBe(true);
+  });
+  it('differs when any part of the place differs', () => {
+    expect(sameScoreLocation(location, { ...location, view: 'cards' })).toBe(false);
+    expect(sameScoreLocation(location, { ...location, holeNumber: 3 })).toBe(false);
+    expect(sameScoreLocation(location, { ...location, groupNumber: 1 })).toBe(false);
+    expect(sameScoreLocation(location, { ...location, roundId: '00000000-0000-4000-8000-000000000003' })).toBe(false);
   });
 });

@@ -14,20 +14,22 @@ import { splitYourEvents } from './your-events';
 interface PublicEventDirectoryProps {
   readonly services: PublicServices;
   readonly selection?: EventTab | undefined;
+  readonly restoreWarningShown?: boolean | undefined;
 }
 
 /**
  * The public start page. The golfer's own event leads with a one-tap return to scoring; Quick round creation and
  * Refresh follow the lists because a returning golfer rarely needs them.
  */
-export function PublicEventDirectory({ services, selection }: PublicEventDirectoryProps) {
+export function PublicEventDirectory({ services, selection, restoreWarningShown }: PublicEventDirectoryProps) {
   const [attempt, setAttempt] = useState(0);
   const progress = useRef<EventDirectoryProgress | undefined>(undefined);
   const scope = useRef(services);
   const generation = useMemo(() => ({ services, attempt }), [services, attempt]);
   const [result, setResult] = useState<{ readonly generation: object; readonly page?: EventPage; readonly error?: string }>();
   // Reading the remembered place is local storage only; it adds no request.
-  const [remembered] = useState(() => loadScoreLocation().location);
+  const [saved] = useState(loadScoreLocation);
+  const remembered = saved.location;
   const page = result?.generation === generation ? result.page : undefined;
   const error = result?.generation === generation ? result.error : undefined;
   useEffect(() => {
@@ -54,6 +56,8 @@ export function PublicEventDirectory({ services, selection }: PublicEventDirecto
   const rowProps = { services, selection, onChanged: restart };
   return <section className="event-directory">
     <h1>{selection ? 'Choose an event' : 'Events'}</h1>
+    {/* Storage can fail after launch too; say so rather than silently dropping the resume card. */}
+    {saved.error && !restoreWarningShown && <p role="status">{saved.error}</p>}
     {!page && !error && <p role="status">Loading events…</p>}
     {error && <div className="event-directory-error">
       <p role="alert">{error}</p>
