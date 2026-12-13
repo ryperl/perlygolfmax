@@ -165,7 +165,8 @@ for (const scenario of ['rotating-v3-tee', 'rotating-v3-approach', 'rotating-v3-
       for (const [index, id] of dotsPlayers.entries()) {
         await form.getByLabel(`Fictional golfer ${String(index + 1)} score`, { exact: true }).fill(winners.includes(id) ? '3' : '5');
       }
-      await expect(form.getByText('Preview · Receives 0 strokes · Net 3')).toHaveCount(2);
+      // No golfer gets strokes on this hole, so no net line repeats the gross score.
+      await expect(form.locator('.entry-net-score')).toHaveCount(0);
       await expect(form.getByRole('region', { name: 'Fictional updated Dots net comparison', exact: true })).toContainText('Preview High/Low');
       await expect(form.getByRole('region', { name: 'Fictional updated Dots net comparison', exact: true })).toContainText('Automatic High/Low Sweep');
       expect(fixture.counters().writes).toBe(0);
