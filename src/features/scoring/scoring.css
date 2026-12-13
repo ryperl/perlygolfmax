@@ -112,6 +112,8 @@
 .specials-tab-score, .specials-tab-held { font-size: .7rem; opacity: .85; }
 .specials-tab-held[data-held] { font-weight: 800; opacity: 1; }
 .specials-tab-panel { min-width: 0; }
+/* One full-width column: a game with narrow specials (Churchie) must not shrink to its content beside empty space. */
+.specials-tab-panel .entry-player-actions { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
 .specials-tab-panel fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .specials-tab-panel fieldset > legend { padding: 0; font-size: .8rem; font-weight: 700; color: var(--cp-text-muted); }
 /* Specials as chips: three even columns, the name is the tap target and the transparent checkbox covers it. */
