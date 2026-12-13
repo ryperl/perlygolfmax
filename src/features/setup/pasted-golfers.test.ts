@@ -68,6 +68,17 @@ describe('previewing a pasted list', () => {
     ]);
   });
 
+  it('reads a comma or tab field as the HI before matching a whole saved name', () => {
+    const player = golfer(7, 'Fictional Player', '5.0');
+    const numbered = golfer(8, 'Fictional Player 2');
+    const preview = previewPastedGolfers('Fictional Player, 2\nFictional Player\t2\nFictional Player 2',
+      [player, numbered], []);
+    expect(preview.lines.map((line) => line.kind === 'matched' ? line.player.displayName : line.kind)).toEqual([
+      'Fictional Player', 'problem', 'Fictional Player 2',
+    ]);
+    expect(preview.lines[1]).toMatchObject({ reason: 'Listed twice: also on line 1.' });
+  });
+
   it('flags a whole name shared by several saved golfers instead of reading its last number as an HI', () => {
     const twins = [golfer(7, 'Fictional Player 2'), golfer(8, 'Fictional Player 2'), golfer(9, 'Fictional Player')];
     const [line] = previewPastedGolfers('Fictional Player 2', twins, []).lines;

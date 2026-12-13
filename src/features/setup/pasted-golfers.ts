@@ -170,13 +170,24 @@ function classify(base: LineBase, name: string, index: PastedIndex, players: rea
   return { ...base, kind: 'new', golfer };
 }
 
+/** True when the text after the last comma or tab is an HI or NH, such as the 8.4 in "Sam Ortiz, 8.4". */
+function hasIndexField(line: string): boolean {
+  const separator = Math.max(line.lastIndexOf(','), line.lastIndexOf('\t'));
+  if (separator < 0) return false;
+  const field = line.slice(separator + 1).trim();
+  return field !== '' && isIndexWord(field);
+}
+
 /**
  * A line that is a saved golfer's whole name stays whole, so "Golfer 2" is never read as "Golfer" with HI 2. When
  * several saved golfers share that name, `classify` then flags it rather than picking a shorter name.
  * Every other line is read as a name and an optional index.
  */
 function readWithSavedNames(raw: string, players: readonly PlayerProfile[]): ReadLine {
-  const line = cleanLine(raw).replace(/\t/g, ' ');
+  const cleaned = cleanLine(raw);
+  // "Name, 2" and "Name<tab>2" say the 2 is an HI, so only a line without such a field can be a whole name.
+  if (hasIndexField(cleaned)) return readPastedLine(raw);
+  const line = cleaned.replace(/\t/g, ' ');
   const key = sameNameKey(line);
   const named = players.some((player) => sameNameKey(player.displayName) === key);
   if (named) return { kind: 'read', name: line, index: { kind: 'not-given' } };
