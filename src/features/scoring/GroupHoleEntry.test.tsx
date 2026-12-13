@@ -50,17 +50,18 @@ describe('pure mobile group hole entry', () => {
     const field = fields()[0];
     if (!field) throw new Error('Missing fictional score field');
     fireEvent.change(field, { target: { value: '6' } });
-    expect(screen.getByText('Preview · Receives 1 stroke · Net 5')).toBeVisible();
+    expect(screen.getByText('Preview · Net 5')).toBeVisible();
     expect(input.onSave).not.toHaveBeenCalled();
     view.rerender(<GroupHoleEntry {...input} rows={rows.map((row, index) => index !== 0 ? row : {
       ...row, saved: { kind: 'strokes', strokes: 6 },
     })} />);
-    expect(screen.getByText('Receives 1 stroke · Net 5')).toBeVisible();
+    expect(screen.getByText('Net 5')).toBeVisible();
     expect(screen.queryByText(/Preview ·/)).not.toBeInTheDocument();
     view.rerender(<GroupHoleEntry {...input} rows={rows.map((row, index) => index !== 0 ? row : {
       ...row, saved: { kind: 'picked-up', reportedStrokes: 7 },
     })} />);
-    expect(screen.getByText('Receives 1 stroke · Net —')).toBeVisible();
+    // A pickup has no net score, so there is nothing to add under it.
+    expect(screen.queryByText(/^Net /)).not.toBeInTheDocument();
   });
   it('keeps missing allocation distinct from zero and labels plus-handicap strokes as given', () => {
     const input = props();
@@ -70,7 +71,14 @@ describe('pure mobile group hole entry', () => {
       }],
     }))} />);
     expect(screen.getByText('Stroke allocation unavailable · Net unavailable')).toBeVisible();
-    expect(screen.getByText('Gives 1 stroke · Net 6')).toBeVisible();
+    expect(screen.getByText('Net 6')).toBeVisible();
+  });
+  it('adds no net line for a golfer with no strokes on the hole, where net equals gross', () => {
+    const input = props();
+    render(<GroupHoleEntry {...input} rows={input.rows.slice(0, 1).map((row) => ({
+      ...row, saved: { kind: 'strokes', strokes: 5 }, netGames: [{ name: 'Fictional High/Low', strokesReceived: 0 }],
+    }))} />);
+    expect(screen.queryByText(/Net 5|Receives 0/)).not.toBeInTheDocument();
   });
   it('fills only pristine blanks with each personal par in one keyboard-free action without saving', async () => {
     const input = props();
