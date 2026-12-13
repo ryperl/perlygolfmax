@@ -155,7 +155,7 @@ describe('owner Games tab', () => {
 
   it('links an organizer who can open setup to the round\'s Games step', async () => {
     const roundId = mount(true);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Games' }));
     const link = screen.getByRole('link', { name: 'Edit games' });
@@ -166,7 +166,7 @@ describe('owner Games tab', () => {
 
   it('keeps game settings on the scoring page when setup is not available to this organizer', async () => {
     mount(false);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Games' }));
     expect(screen.getByRole('button', { name: 'Add game' })).toBeVisible();

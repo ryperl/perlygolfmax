@@ -217,7 +217,7 @@ describe('Games tab with an Edit games link', () => {
   }
 
   it('lists games read-only for the organizer and links to the setup Games step', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mountWithLink();
     await openGames(user);
     expect(screen.getByRole('link', { name: 'Edit games' })).toHaveAttribute('href', '#fictional-games-step');
@@ -225,7 +225,7 @@ describe('Games tab with an Edit games link', () => {
   });
 
   it('keeps in-place game settings for a public scorer who may add only their own games', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     // An unscored round: public scorers may add their own games only before the first score.
     const round = { ...fictionalRoundScores, internalGamesSupported: true,
       permissions: { role: 'public' as const, canManageGames: false, canManageInternalGames: true,
@@ -238,7 +238,7 @@ describe('Games tab with an Edit games link', () => {
   });
 
   it('holds Edit games while a typed score is unsaved, since leaving would drop it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mountWithLink();
     await user.click(await screen.findByRole('button', { name: 'Enter scores' }));
     const player = within(screen.getByRole('article', { name: 'Fictional Player 1 scorecard' }));

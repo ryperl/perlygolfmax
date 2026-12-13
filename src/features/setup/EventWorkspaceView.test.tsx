@@ -305,7 +305,7 @@ describe('setup steps', () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
     const scores = fakeScores();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
       scores={scores} />);
     await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
@@ -326,7 +326,7 @@ describe('setup steps', () => {
   it('asks for a setup save before games change while the draft has unsaved edits', async () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
       scores={fakeScores()} />);
     const name = await screen.findByLabelText('Round 1 name');
@@ -341,7 +341,7 @@ describe('setup steps', () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
     const scores = fakeScores();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
       scores={scores} />);
     await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
@@ -365,7 +365,7 @@ describe('setup steps', () => {
   it('holds setup save and refresh while a game editor is open, so the game draft is never dropped', async () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
       scores={fakeScores()} />);
     await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
@@ -384,7 +384,7 @@ describe('setup steps', () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
     const scores = fakeScores();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
       scores={scores} />);
     await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
@@ -402,7 +402,7 @@ describe('setup steps', () => {
     const scores = fakeScores();
     vi.mocked(scores.saveGames).mockRejectedValue(new SessionExpiredError('Fictional session ended.'));
     const onSessionExpired = vi.fn();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
       scores={scores} onSessionExpired={onSessionExpired} />);
     await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
@@ -424,7 +424,7 @@ describe('setup steps', () => {
     vi.mocked(scores.saveGames).mockImplementationOnce((...args) => new Promise((resolve) => {
       release = () => { resolve(saveGames(...args)); };
     }));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
       scores={scores} />);
     await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
@@ -443,7 +443,7 @@ describe('setup steps', () => {
   it('keeps setup saveable without games when this connection has no game client', async () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} />);
     await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
     await user.click(stepButton('Games'));
