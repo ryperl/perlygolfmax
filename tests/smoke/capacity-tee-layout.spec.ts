@@ -23,9 +23,10 @@ test('real large controls and mixed-tee cards retain choices at 390/320 and enla
     await page.goto(`${origin}/__capacity-fixture`);
     await expect(page.getByRole('heading', { name: 'Fictional large event and personal tees' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Fictional golfer 01 — round 1 tee', exact: true })).toBeEnabled();
-    await expect(page.getByText('Saved player roster (40 selected)', { exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Saved player roster (40 selected)', exact: true })).toBeAttached();
     await page.getByRole('button', { name: 'Next selected players' }).click();
-    await expect(page.getByLabel('Fictional golfer 13 — HI Unknown', { exact: true })).toBeChecked();
+    await expect(page.getByRole('list', { name: 'In this event' }).getByRole('button', { name: 'Remove Fictional golfer 13' }))
+      .toBeVisible();
     await page.getByRole('button', { name: 'Next round golfers' }).click();
     await expect(page.getByRole('combobox', { name: 'Fictional golfer 13 — round 1 group', exact: true })).toHaveValue('4');
     await page.getByLabel('Find round golfers', { exact: true }).fill('40');

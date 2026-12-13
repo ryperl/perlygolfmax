@@ -64,11 +64,22 @@ test('real setup controls preserve drafts and fit narrow, enlarged and dark layo
     await page.getByRole('button', { name: /^2\. Players/ }).click();
     const search = page.getByRole('searchbox', { name: 'Find players' });
     await search.fill('no matching fictional player');
-    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(4);
+    const chosen = page.getByRole('list', { name: 'In this event' });
+    await expect(chosen.getByRole('button', { name: /^Remove / })).toHaveCount(4);
     await search.press('Enter');
     await expect(page.getByText(/^Matches saved setup\./)).toBeVisible();
     await search.clear();
-    await page.getByRole('checkbox', { name: 'Fictional Player 5 — HI Unknown', exact: true }).check();
+    // Remove and add are one tap each, and every Players step control is a comfortable phone target.
+    const add = page.getByRole('button', { name: 'Add Fictional Player 5, HI unknown', exact: true });
+    for (const control of [chosen.getByRole('button', { name: 'Remove Fictional Player 1' }), add,
+      page.getByRole('button', { name: 'Same as last event' }), page.getByRole('button', { name: '+ New golfer' })]) {
+      const box = await control.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole('button', { name: 'Same as last event' }).click();
+    await expect(page.getByText('Everyone from Fictional Spring Trip is already in this event.')).toBeVisible();
+    await add.click();
+    await expect(chosen.getByRole('button', { name: 'Remove Fictional Player 5' })).toBeVisible();
     await page.getByRole('button', { name: 'Next: Groups' }).click();
     const fifthGroup = page.getByRole('combobox', { name: 'Fictional Player 5 — round 2 group', exact: true });
     await expect(fifthGroup.getByRole('option', { name: 'Group 1 (4/4, full)', exact: true })).toHaveJSProperty('disabled', true);

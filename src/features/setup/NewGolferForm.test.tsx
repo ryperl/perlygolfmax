@@ -1,0 +1,100 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { fakeCatalog, fictionalId, fictionalPlayers } from '../../client/catalog.test-support';
+import { PrivateRequestError } from '../../client/private-request';
+import type { PlayerProfile } from '../../domain/catalog';
+import { NewGolferForm } from './NewGolferForm';
+
+const created: PlayerProfile = { id: fictionalId(90), displayName: 'Fictional Newcomer', currentIndex: null,
+  etag: 'player-v1', createdAt: '2026-01-01T00:00:00Z' };
+
+function renderForm(players: readonly PlayerProfile[] = fictionalPlayers, selectedIds: readonly string[] = []) {
+  const catalog = fakeCatalog();
+  const onCreated = vi.fn();
+  const onPickExisting = vi.fn();
+  render(<NewGolferForm client={catalog} players={players} selectedIds={selectedIds} disabled={false} onCreated={onCreated}
+    onPickExisting={onPickExisting} />);
+  return { catalog, onCreated, onPickExisting, user: userEvent.setup() };
+}
+
+describe('new golfer in the Players step', () => {
+  it('creates a golfer with an unknown index and hands them to the roster', async () => {
+    const { catalog, onCreated, user } = renderForm();
+    vi.mocked(catalog.createPlayer).mockResolvedValue(created);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    expect(screen.getByRole('heading', { name: 'New golfer' })).toHaveFocus();
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    expect(catalog.createPlayer).toHaveBeenCalledWith('Fictional Newcomer', expect.any(String), expect.any(AbortSignal));
+    expect(onCreated).toHaveBeenCalledWith(created);
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+ New golfer' })).toHaveFocus();
+  });
+
+  it('sends a typed Handicap Index as a manual observation and rejects one that is not an index', async () => {
+    const { catalog, user } = renderForm();
+    vi.mocked(catalog.createPlayer).mockResolvedValue(created);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.type(screen.getByLabelText('Handicap Index (optional)'), '123');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a Handicap Index such as 12.4');
+    expect(catalog.createPlayer).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText('Handicap Index (optional)'));
+    await user.type(screen.getByLabelText('Handicap Index (optional)'), '+1.2');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    expect(catalog.createPlayer).toHaveBeenCalledWith('Fictional Newcomer', expect.any(String), expect.any(AbortSignal),
+      expect.objectContaining({ value: '+1.2' }));
+  });
+
+  it('keeps entries after an unconfirmed create and retries with the same request id', async () => {
+    const { catalog, onCreated, user } = renderForm();
+    vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(created);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer');
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('may not have been created');
+    expect(screen.getByLabelText('Name')).toHaveValue('Fictional Newcomer');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    const [first, second] = vi.mocked(catalog.createPlayer).mock.calls;
+    expect(second?.[1]).toBe(first?.[1]);
+    expect(onCreated).toHaveBeenCalledWith(created);
+  });
+
+  it('says to wait when throttled', async () => {
+    const { catalog, user } = renderForm();
+    vi.mocked(catalog.createPlayer).mockRejectedValue(new PrivateRequestError(429, 'busy'));
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Newcomer{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests');
+  });
+
+  it('offers a saved golfer with a similar name instead of creating a duplicate', async () => {
+    const { catalog, onPickExisting, user } = renderForm();
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Player 2');
+    expect(screen.getByRole('button', { name: 'Add golfer' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Add Fictional Player 2 (HI unknown)' }));
+    expect(onPickExisting).toHaveBeenCalledWith(fictionalPlayers[1]);
+    expect(catalog.createPlayer).not.toHaveBeenCalled();
+  });
+
+  it('notes a similar golfer already in the event instead of offering to add them again', async () => {
+    const { user } = renderForm(fictionalPlayers, [fictionalId(2)]);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Player 2');
+    expect(screen.getByText('Fictional Player 2 is already in this event')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Add Fictional Player 2/ })).not.toBeInTheDocument();
+  });
+
+  it('allows a different person with a similar name once confirmed', async () => {
+    const { catalog, user } = renderForm();
+    vi.mocked(catalog.createPlayer).mockResolvedValue(created);
+    await user.click(screen.getByRole('button', { name: '+ New golfer' }));
+    await user.type(screen.getByLabelText('Name'), 'Fictional Player');
+    await user.click(screen.getByRole('checkbox', { name: 'Fictional Player is a different person' }));
+    await user.click(screen.getByRole('button', { name: 'Add golfer' }));
+    expect(catalog.createPlayer).toHaveBeenCalledOnce();
+  });
+});

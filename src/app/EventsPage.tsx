@@ -7,7 +7,8 @@ import { EventChangedError, SessionExpiredError } from '../client/events';
 import { eventDirectoryFailure, loadEventDirectory } from '../client/event-directory';
 import type { EventDirectoryProgress } from '../client/event-directory';
 import { sortEventsByStartDate } from '../domain/event-schedule';
-import type { EventStatus } from '../domain/events';
+import { previousOwnedEvent } from './previous-event';
+import type { EventStatus, EventSummary } from '../domain/events';
 import type { EventSession } from '../client/identity';
 import { configuredEventServices } from './event-services';
 import type { CatalogClient } from '../client/catalog';
@@ -313,7 +314,8 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
           setup={services.setup} scores={services.scores} corrections={services.corrections} onSessionExpired={expire} />
         : route.startsWith('event:') ? <EventWorkspaceView key={route} eventId={route.slice(6)}
         canManageCatalog={state.capabilities.canManageCatalog} setup={services.setup} catalog={services.catalog}
-        scores={services.scores} onSessionExpired={expire} />
+        scores={services.scores} onSessionExpired={expire}
+        previousEvent={previousEventSource(state.page.events, route.slice(6), services.setup)} />
         : state.capabilities.canManageCatalog
           ? route === 'courses' ? <CoursesCatalog client={services.catalog} /> : <PlayersCatalog client={services.catalog} />
           : <p role="alert">Catalog access is restricted to the bootstrapped organizer. Event ownership does not grant catalog access.</p>}
@@ -412,4 +414,17 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
   />
     {administration && <QuickRoundAdministration client={administration} />}
   </>;
+}
+
+/** "Same as last event" for the setup Players step: the previous owned event, whose roster is read only on demand. */
+function previousEventSource(events: readonly EventSummary[], eventId: string, setup: SetupClient) {
+  const previous = previousOwnedEvent(events, eventId);
+  if (!previous) return undefined;
+  return {
+    name: previous.name,
+    loadPlayerIds: async (signal: AbortSignal) => {
+      const workspace = await setup.load(previous.id, signal);
+      return workspace.roster.map((player) => player.playerId);
+    },
+  };
 }

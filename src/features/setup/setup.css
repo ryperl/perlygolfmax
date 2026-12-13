@@ -76,3 +76,44 @@
 .setup-view > .setup-steps { padding: 12px; border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-card);
   background: var(--cp-surface); box-shadow: var(--cp-card-shadow); }
 .setup-form h3[tabindex="-1"]:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
+
+/* Players step: who is in first (one row each, with Remove), then golfers to add as pills. */
+.setup-roster-shortcuts { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.setup-roster-shortcuts p:empty { display: none; }
+.setup-same-as-last { display: grid; gap: 6px; min-width: 0; }
+/* The trigger sits beside Same as last event; the open form takes the full width below both. */
+.setup-new-golfer { display: contents; }
+.setup-new-golfer-form { flex: 1 1 100%; }
+.setup-similar li { overflow-wrap: anywhere; }
+.setup-form .setup-similar button { text-align: start; }
+.setup-form .setup-roster-shortcuts button { margin: 0; padding-inline: 14px; font-size: .9rem; }
+/* The step heading already says how many are selected; the legend stays for screen readers only. */
+.setup-roster > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; }
+.setup-roster { position: relative; }
+.setup-add-name { display: grid; line-height: 1.2; }
+.setup-add-name small { color: var(--cp-text-muted); font-size: .75rem; font-weight: 600; }
+.setup-new-golfer-form { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--cp-card-border);
+  border-radius: var(--cp-radius-card); background: var(--cp-surface); }
+.setup-new-golfer-form h4 { margin: 0; }
+.setup-new-golfer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.setup-similar ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.setup-hint { margin: 0; color: var(--cp-text-muted); font-size: .85rem; }
+.setup-roster-heading { margin: 0; color: var(--cp-text-muted); font-size: .8rem; font-weight: 700; }
+.setup-roster-list { display: grid; gap: 2px; margin: 0; padding: 4px 12px; list-style: none;
+  border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-card); background: var(--cp-surface); }
+.setup-roster-list:empty { display: none; }
+.setup-roster-list li { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.setup-roster-name { display: grid; flex: 1; min-width: 0; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.setup-roster-name small { color: var(--cp-text-muted); font-size: .8rem; font-weight: 500; }
+.setup-roster-name small[data-missing="true"] { color: var(--cp-text); font-weight: 700; }
+.setup-avatar { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border-radius: 50%; background: var(--cp-surface-soft); color: var(--cp-text); font-size: .7rem; font-weight: 800; }
+.setup-form .setup-remove { display: inline-flex; flex: none; align-items: center; justify-content: center;
+  width: 44px; min-width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  background: var(--cp-surface-soft); color: var(--cp-text-muted); font-size: 1.1rem; justify-self: auto; }
+.setup-add-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.setup-add-list:empty { display: none; }
+.setup-form .setup-add-list button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0;
+  padding: 4px 14px 4px 4px; border: 1px solid var(--cp-card-border); background: var(--cp-surface);
+  font-weight: 700; text-align: start; }

@@ -14,6 +14,8 @@ import { RoundEditor } from './RoundEditor';
 import { SetupSteps } from './SetupSteps';
 import { nextSetupStep, type SetupStep } from './setup-steps';
 import { SetupRoster } from './SetupRoster';
+import { NewGolferForm } from './NewGolferForm';
+import { SameAsLastEvent, type PreviousEventSource } from './SameAsLastEvent';
 import { OverallCompetitionEditor } from './OverallCompetitionEditor';
 import { inputFrom, roundInput, sameIds, sameRoundInput, sameSetupInput, setupProblems } from './setup-draft';
 import './setup.css';
@@ -77,13 +79,16 @@ function selectablePlayers(players: readonly PlayerProfile[], savedIds: readonly
   return players.filter((player) => player.archivedAt === undefined || keep.has(player.id));
 }
 
-export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, scores, onSessionExpired }: {
+export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, scores, onSessionExpired,
+  previousEvent }: {
   readonly eventId: string;
   readonly canManageCatalog: boolean;
   readonly setup: SetupClient;
   readonly catalog: CatalogClient;
   readonly scores?: ScoresClient;
   readonly onSessionExpired?: (message: string) => void;
+  /** The organizer's event before this one, offered as "Same as last event" on the Players step. */
+  readonly previousEvent?: PreviousEventSource | undefined;
 }) {
   const [workspace, setWorkspace] = useState<EventWorkspace | null>(null);
   const [draft, setDraft] = useState<EventSetupInput | null>(null);
@@ -190,6 +195,34 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   function editDraft(value: EventSetupInput) {
     setDraft(value);
     if (!conflict) setNotice('');
+  }
+  /** Changes who is in the event; golfers removed from it also leave every round's groups and tees. */
+  function changeRoster(ids: readonly string[]) {
+    if (!draft) return;
+    editDraft({ ...draft, playerIds: ids, rounds: draft.rounds.map((round) => ({
+      ...round,
+      groups: round.groups
+        .map((group) => ({ ...group, playerIds: group.playerIds.filter((id) => ids.includes(id)) }))
+        .filter((group) => group.playerIds.length > 0),
+      playerTeeSelections: (round.playerTeeSelections ?? []).filter((entry) => ids.includes(entry.playerId)),
+    })) });
+  }
+  function addGolfer(player: PlayerProfile) {
+    setPlayers((previous) => previous?.some((item) => item.id === player.id) ? previous : [...previous ?? [], player]);
+    if (draft && !draft.playerIds.includes(player.id)) changeRoster([...draft.playerIds, player.id]);
+  }
+  /** Adds the previous event's golfers who are still selectable here, and says what was added or left out. */
+  function addFromPreviousEvent(ids: readonly string[], eventName: string): string {
+    if (!draft) return '';
+    const selectable = new Set(selectablePlayers(players ?? [], [], []).map((player) => player.id));
+    const added = ids.filter((id) => selectable.has(id) && !draft.playerIds.includes(id));
+    const missing = ids.filter((id) => !selectable.has(id)).length;
+    if (added.length > 0) changeRoster([...draft.playerIds, ...added]);
+    const parts = [added.length > 0
+      ? `Added ${countGolfers(added.length)} from ${eventName}.`
+      : `Everyone from ${eventName} is already in this event.`];
+    if (missing > 0) parts.push(`${countGolfers(missing)} from that event ${missing === 1 ? 'is' : 'are'} no longer in your golfers.`);
+    return parts.join(' ');
   }
   function changeRound(updated: RoundSetupInput) {
     setDraft((previous) => previous ? { ...previous, rounds: previous.rounds.map((round) => round.id === updated.id ? updated : round) } : previous);
@@ -444,13 +477,15 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
         </section>
         <section className="setup-section" hidden={step !== 'players'} aria-labelledby={stepHeadingIds.players}>
           <h3 id={stepHeadingIds.players} tabIndex={-1}>Players ({draft.playerIds.length} selected)</h3>
-          <SetupRoster players={selectablePlayers(players ?? [], workspace.roster.map((entry) => entry.playerId), draft.playerIds)} selectedIds={draft.playerIds} savedRoster={workspace.roster} locked={rosterLocked}
-            onChange={(ids) => {
-              editDraft({ ...draft, playerIds: ids, rounds: draft.rounds.map((round) => ({
-                  ...round, groups: round.groups.map((group) => ({ ...group, playerIds: group.playerIds.filter((id) => ids.includes(id)) })).filter((group) => group.playerIds.length > 0),
-                  playerTeeSelections: (round.playerTeeSelections ?? []).filter((entry) => ids.includes(entry.playerId)),
-              })) });
-            }} />
+          {!rosterLocked && <div className="setup-roster-shortcuts">
+            {previousEvent && <SameAsLastEvent source={previousEvent} disabled={busy}
+              onLoaded={(ids) => addFromPreviousEvent(ids, previousEvent.name)} />}
+            <NewGolferForm client={catalog} players={selectablePlayers(players ?? [], [], [])}
+              selectedIds={draft.playerIds} disabled={busy}
+              onCreated={addGolfer} onPickExisting={addGolfer} />
+          </div>}
+          <SetupRoster players={selectablePlayers(players ?? [], workspace.roster.map((entry) => entry.playerId), draft.playerIds)}
+            selectedIds={draft.playerIds} savedRoster={workspace.roster} locked={rosterLocked} onChange={changeRoster} />
         </section>
         <h3 id={stepHeadingIds.groups} tabIndex={-1} hidden={step === 'players'}>
           {step === 'groups' ? 'Playing groups' : 'Rounds'}</h3>
@@ -495,6 +530,10 @@ const stepHeadingIds: Readonly<Record<SetupStep, string>> = {
   players: 'setup-players-heading',
   groups: 'setup-groups-heading',
 };
+
+function countGolfers(count: number): string {
+  return `${String(count)} ${count === 1 ? 'golfer' : 'golfers'}`;
+}
 
 function indexLabel(observation: IndexObservation | null | undefined): string {
   return observation ? `${observation.value} — effective ${observation.effectiveDate}; ${observation.source}` : 'Unknown — no handicap observation';
