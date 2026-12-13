@@ -3,7 +3,7 @@ import type { CatalogClient } from '../../client/catalog';
 import { SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
 import type { CourseCatalogEntry, CourseVersion, PlayerProfile, TeeProfile } from '../../domain/catalog';
-import { homeCourseFirst } from '../catalog/course-order';
+import { homeCourseFirst } from '../catalog';
 import type { RoundGroup, RoundSetupInput, RoundSnapshot } from '../../domain/setup';
 import { compatibleTeeLayouts } from '../../domain/tees';
 import { groupStartingHole } from '../../domain/round-navigation';

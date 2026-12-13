@@ -8,7 +8,7 @@ import { calculateCourseHandicap } from '../../domain/stableford';
 import { CourseHandicap } from '../scoring';
 import { roundTee } from '../../domain/round-tee';
 import { QuickPlayerPicker } from './QuickPlayerPicker';
-import { homeCourseFirst } from '../catalog/course-order';
+import { homeCourseFirst } from '../catalog';
 
 /** Which setup step is shown. Both parts stay mounted, so a search or an open group keeps its state. */
 export type QuickSetupPart = 'course' | 'players';
