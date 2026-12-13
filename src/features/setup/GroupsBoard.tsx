@@ -12,6 +12,8 @@ import { golferInitials } from './roster-labels';
 interface BulkChange {
   readonly label: string;
   readonly before: readonly RoundGroup[];
+  /** The groups the change produced. Undo is offered only while the round still has exactly these. */
+  readonly after: readonly RoundGroup[];
 }
 
 interface Golfer {
@@ -87,20 +89,24 @@ export function GroupsBoard({
       setStatus('No changes needed.');
       return;
     }
-    setLastBulk({ label, before: groups });
+    setLastBulk({ label, before: groups, after: next });
     setStatus(message);
     onChange(next);
   }
 
+  // Any later edit, such as a starting hole or a new layout that resets them, withdraws Undo, so it can never bring
+  // back a starting hole the round no longer has.
+  const undoable = lastBulk && sameGroups(groups, lastBulk.after) ? lastBulk : null;
+
   function undo() {
-    if (!lastBulk) return;
+    if (!undoable) return;
     // Golfers removed from the event since the change stay removed.
-    const restored = lastBulk.before
+    const restored = undoable.before
       .map((group) => ({ ...group, playerIds: group.playerIds.filter((id) => rosterIds.includes(id)) }))
       .filter((group) => group.playerIds.length > 0);
     setLastBulk(null);
     setSelectedId(null);
-    setStatus(`Undid ${lastBulk.label}.`);
+    setStatus(`Undid ${undoable.label}.`);
     onChange(restored);
   }
 
@@ -191,7 +197,7 @@ export function GroupsBoard({
         Shuffle</button>
       {copySource && <button type="button" className="button-tonal" onClick={() => { copyFirstRound(copySource); }}>
         Copy from round 1</button>}
-      {lastBulk && <button type="button" className="button-ghost" onClick={undo}>Undo {lastBulk.label}</button>}
+      {undoable && <button type="button" className="button-ghost" onClick={undo}>Undo {undoable.label}</button>}
     </div>}
     <p className="group-board-status" role="status">{status}</p>
     {selected && <div className="group-board-picked">

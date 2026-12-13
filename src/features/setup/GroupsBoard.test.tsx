@@ -126,6 +126,27 @@ describe('groups board', () => {
     expect(screen.queryByRole('button', { name: /^Undo/ })).not.toBeInTheDocument();
   });
 
+  it('withdraws Undo when the round changes after a shuffle, such as a new starting hole', async () => {
+    const changed = vi.fn<(groups: readonly RoundGroup[]) => void>();
+    // The parent edits a starting hole outside the board, as the Shotgun start section does.
+    function Fixture() {
+      const [groups, setGroups] = useState<readonly RoundGroup[]>([{ number: 1, playerIds: ids(1, 4) }]);
+      return <>
+        <GroupsBoard roundNumber={1} groups={groups} rosterIds={ids(1, 4)} players={players} locked={false}
+          onChange={(value) => { changed(value); setGroups(value); }} />
+        <button type="button" onClick={() => {
+          setGroups(groups.map((group) => ({ ...group, startingHole: 10 })));
+        }}>Start on hole 10</button>
+      </>;
+    }
+    render(<Fixture />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Shuffle' }));
+    expect(screen.getByRole('button', { name: 'Undo shuffle' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Start on hole 10' }));
+    expect(screen.queryByRole('button', { name: 'Undo shuffle' })).not.toBeInTheDocument();
+  });
+
   it('copies round 1\'s groups into a later round, leaving golfers round 1 has not placed', async () => {
     const roundOne: readonly RoundGroup[] = [{ number: 1, playerIds: ids(1, 4) }, { number: 2, playerIds: ids(5, 7) }];
     const { changed, user } = renderBoard([{ number: 1, playerIds: ['p9'], startingHole: 5 }],
