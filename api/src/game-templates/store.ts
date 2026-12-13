@@ -9,10 +9,9 @@ import { maximumGameTemplates } from '../../../src/domain/game-templates.js';
 import {
   gameTemplateNameKey, isDeletedGameTemplate, isGameTemplateInput, isSavedGameTemplate,
 } from '../../../src/contracts/game-templates.js';
-import { isRecord, isUuid } from '../../../src/contracts/events.js';
+import { isUuid } from '../../../src/contracts/events.js';
 import { canonical, decode, digest, isConflict, optionalRow, revision } from '../catalog/entities.js';
 import type { StoredRow } from '../catalog/entities.js';
-import { readEventAccess, requireEventOwner } from '../event-access.js';
 import { ApiError } from '../errors.js';
 
 /**
@@ -39,20 +38,34 @@ type WriteAction = 'create' | 'replace' | 'delete';
 /** Who may save templates: a catalog manager, or an owner of the event the template is saved from. */
 export type TemplateAuthor = (identity: AccountIdentity, eventId: string | undefined) => Promise<void>;
 
-/** The authority check used in production: catalog manager, or a current owner row in the named event. */
+/**
+ * The authority check used in production: catalog manager, or a current owner row in the named event. It reads
+ * only that event's own rows, never the caller's admission index: no admission can authorize a template write.
+ */
 export function eventOwnerAuthor(table: TableClient, canManageCatalog: (identity: AccountIdentity) => boolean): TemplateAuthor {
   return async (identity, eventId) => {
     if (canManageCatalog(identity)) return;
     if (eventId === undefined) throw new ApiError(403, 'GAME_TEMPLATE_FORBIDDEN');
-    let access;
-    try { access = await readEventAccess(table, identity, eventId); }
-    catch (error) {
-      if (error instanceof ApiError && error.status === 404) throw new ApiError(403, 'GAME_TEMPLATE_FORBIDDEN');
-      throw error;
-    }
-    try { requireEventOwner(access); }
-    catch { throw new ApiError(403, 'GAME_TEMPLATE_FORBIDDEN'); }
+    const event = await optionalRow(table, eventId, 'event');
+    if (!event || isDeletingEvent(event)) throw new ApiError(403, 'GAME_TEMPLATE_FORBIDDEN');
+    const member = await optionalRow(table, eventId, `member:${identity.objectId}`);
+    if (!member || !isCurrentOwner(member, identity)) throw new ApiError(403, 'GAME_TEMPLATE_FORBIDDEN');
   };
+}
+
+function isDeletingEvent(event: StoredRow): boolean {
+  return event.status === 'deleting' || event.status === 'deleted' || event.kind === 'event-deletion';
+}
+
+function isCurrentOwner(member: StoredRow, identity: AccountIdentity): boolean {
+  if (member.tenantId !== identity.tenantId || member.objectId !== identity.objectId) return false;
+  if (member.revoked !== undefined && member.revoked !== false) return false;
+  return member.role === 'owner';
+}
+
+/** Churchie templates while the Churchie switch is off: kept as stored, but neither listed nor written. */
+function isChurchieTemplate(content: GameTemplateInput['content']): boolean {
+  return content.kind === 'game' && content.game.kind === 'churchy';
 }
 
 interface StoredTemplate {
@@ -60,14 +73,26 @@ interface StoredTemplate {
   readonly template: SavedGameTemplate;
 }
 
-/** The template a row holds, with the row's own revision as its etag. */
+/**
+ * The template a row holds. Its etag is a server-generated revision stored in the row, not the table's own etag,
+ * so a write's acknowledgement (kept in its receipt) carries the exact revision that write produced.
+ */
 function templateFromRow(row: StoredRow): SavedGameTemplate {
   const stored = decode(row.content, isGameTemplateInput);
   const template: unknown = {
-    id: row.templateId, ...stored, createdAt: row.createdAt, updatedAt: row.updatedAt, etag: revision(row),
+    id: row.templateId, ...stored, createdAt: row.createdAt, updatedAt: row.updatedAt, etag: row.revision,
   };
-  if (!isSavedGameTemplate(template)) throw new ApiError(503, 'INVALID_STORED_GAME_TEMPLATE');
+  if (!isSavedGameTemplate(template) || !isUuid(template.etag)) throw new ApiError(503, 'INVALID_STORED_GAME_TEMPLATE');
   return template;
+}
+
+/** The stored row for a template as one write leaves it. */
+function templateRow(identity: AccountIdentity, template: SavedGameTemplate) {
+  return {
+    partitionKey, rowKey: templateKey(identity, template.id), templateId: template.id,
+    content: canonical(withoutRevision(template)), createdAt: template.createdAt, updatedAt: template.updatedAt,
+    revision: template.etag,
+  };
 }
 
 function storedCount(row: StoredRow | undefined): number {
@@ -110,23 +135,18 @@ function receiptAction(input: ReceiptInput): TransactionAction {
   }];
 }
 
-/** What a create or replace receipt keeps as its result: the template without its etag, which changes. */
-interface WrittenTemplate {
-  readonly id: string;
-}
-
-function isWrittenTemplate(value: unknown): value is WrittenTemplate {
-  return isRecord(value) && isUuid(value.id);
-}
-
 function withoutRevision(template: SavedGameTemplate): GameTemplateInput {
   return { name: template.name, content: template.content, usableInQuickRounds: template.usableInQuickRounds };
 }
 
 export class TableGameTemplateStore {
-  constructor(private readonly table: TableClient, private readonly author: TemplateAuthor) {}
+  constructor(private readonly table: TableClient, private readonly author: TemplateAuthor,
+    private readonly churchieEnabled: () => boolean = () => true) {}
 
-  /** Every template the account owns, by name. Anyone signed in may read their own list, even an empty one. */
+  /**
+   * Every template the account owns, by name. Anyone signed in may read their own list, even an empty one.
+   * With the Churchie switch off its templates stay stored but are left out.
+   */
   async list(identity: AccountIdentity): Promise<GameTemplateList> {
     const prefix = templatePrefix(identity);
     const filter = odata`PartitionKey eq ${partitionKey} and RowKey ge ${prefix} and RowKey lt ${`${prefix.slice(0, -1)};`}`;
@@ -139,85 +159,90 @@ export class TableGameTemplateStore {
       for (const row of page) templates.push(templateFromRow(row));
     }
     if (templates.length > maximumGameTemplates) throw new ApiError(503, 'INVALID_STORED_GAME_TEMPLATE');
-    templates.sort((left, right) => gameTemplateNameKey(left.name).localeCompare(gameTemplateNameKey(right.name)));
-    return { templates };
+    const listed = this.churchieEnabled()
+      ? templates
+      : templates.filter((template) => !isChurchieTemplate(template.content));
+    listed.sort((left, right) => gameTemplateNameKey(left.name).localeCompare(gameTemplateNameKey(right.name)));
+    return { templates: listed };
   }
 
   async create(identity: AccountIdentity, eventId: string | undefined, requestId: string,
     input: unknown): Promise<SavedGameTemplate> {
     if (!isUuid(requestId) || !isGameTemplateInput(input)) throw new ApiError(400, 'INVALID_GAME_TEMPLATE');
+    this.assertWritable(input.content);
     await this.author(identity, eventId);
     const requestDigest = digest({ action: 'create', input });
-    const replay = () => this.replay(identity, requestId, requestDigest, isWrittenTemplate);
+    const replay = () => this.replay(identity, requestId, requestDigest, isSavedGameTemplate);
     const earlier = await replay();
-    if (earlier) return this.stillSaved(identity, earlier);
+    if (earlier) return earlier;
     const id = randomUUID();
-    for (let attempt = 0; attempt < writeAttempts; attempt++) {
-      const counter = await optionalRow(this.table, partitionKey, ownerKey(identity));
-      const count = storedCount(counter);
-      if (count >= maximumGameTemplates) throw new ApiError(409, 'GAME_TEMPLATE_LIMIT_REACHED');
-      await this.assertNameFree(identity, input.name, null);
-      const now = new Date().toISOString();
-      const row = {
-        partitionKey, rowKey: templateKey(identity, id), templateId: id, content: canonical(input),
-        createdAt: now, updatedAt: now,
-      };
-      // The etag a client needs comes from the stored row, so the receipt keeps the template without it
-      // and a replay reads the current row.
-      const result = { id, ...input, createdAt: now, updatedAt: now };
-      try {
-        await this.table.submitTransaction([
-          ['create', row],
-          ['create', { partitionKey, rowKey: nameKey(identity, input.name), templateId: id }],
-          countAction(identity, counter, count + 1),
-          receiptAction({ identity, requestId, action: 'create', templateId: id, requestDigest, before: null,
-            after: input, result, recordedAt: now }),
-        ]);
-      } catch (error) {
-        if (!isConflict(error)) throw error;
-        const saved = await replay();
-        if (saved) return this.stillSaved(identity, saved);
-        continue;
+    return this.orReplay(replay, async () => {
+      for (let attempt = 0; attempt < writeAttempts; attempt++) {
+        const counter = await optionalRow(this.table, partitionKey, ownerKey(identity));
+        const count = storedCount(counter);
+        if (count >= maximumGameTemplates) throw new ApiError(409, 'GAME_TEMPLATE_LIMIT_REACHED');
+        await this.assertNameFree(identity, input.name, null);
+        const now = new Date().toISOString();
+        const result: SavedGameTemplate = { id, ...input, createdAt: now, updatedAt: now, etag: randomUUID() };
+        try {
+          await this.table.submitTransaction([
+            ['create', templateRow(identity, result)],
+            ['create', { partitionKey, rowKey: nameKey(identity, input.name), templateId: id }],
+            countAction(identity, counter, count + 1),
+            receiptAction({ identity, requestId, action: 'create', templateId: id, requestDigest, before: null,
+              after: input, result, recordedAt: now }),
+          ]);
+          return result;
+        } catch (error) {
+          if (!isConflict(error)) throw error;
+          const saved = await replay();
+          if (saved) return saved;
+        }
       }
-      return this.current(identity, id);
-    }
-    throw new ApiError(409, 'GAME_TEMPLATE_CHANGED');
+      throw new ApiError(409, 'GAME_TEMPLATE_CHANGED');
+    });
   }
 
   /** Renames or replaces a template at its revision. */
   async replace(identity: AccountIdentity, eventId: string | undefined, id: string, requestId: string,
     expected: string, input: unknown): Promise<SavedGameTemplate> {
     if (!isUuid(id) || !isUuid(requestId) || !isGameTemplateInput(input)) throw new ApiError(400, 'INVALID_GAME_TEMPLATE');
+    this.assertWritable(input.content);
     await this.author(identity, eventId);
     const requestDigest = digest({ action: 'replace', id, expected, input });
-    const replay = () => this.replay(identity, requestId, requestDigest, isWrittenTemplate);
-    for (let attempt = 0; attempt < writeAttempts; attempt++) {
-      const earlier = await replay();
-      if (earlier) return this.stillSaved(identity, earlier);
-      const { counter, before } = await this.writable(identity, id, expected);
-      const renamed = gameTemplateNameKey(before.name) !== gameTemplateNameKey(input.name);
-      if (renamed) await this.assertNameFree(identity, input.name, id);
-      const now = new Date().toISOString();
-      const result = { id, ...input, createdAt: before.createdAt, updatedAt: now };
-      const actions: TransactionAction[] = [
-        ['update', { partitionKey, rowKey: templateKey(identity, id), templateId: id, content: canonical(input),
-          createdAt: before.createdAt, updatedAt: now }, 'Replace', { etag: expected }],
-        countAction(identity, counter, storedCount(counter)),
-      ];
-      if (renamed) {
-        actions.push(['delete', { partitionKey, rowKey: nameKey(identity, before.name) }]);
-        actions.push(['create', { partitionKey, rowKey: nameKey(identity, input.name), templateId: id }]);
+    const replay = () => this.replay(identity, requestId, requestDigest, isSavedGameTemplate);
+    const earlier = await replay();
+    if (earlier) return earlier;
+    return this.orReplay(replay, async () => {
+      for (let attempt = 0; attempt < writeAttempts; attempt++) {
+        const { counter, row, before } = await this.writable(identity, id, expected);
+        const renamed = gameTemplateNameKey(before.name) !== gameTemplateNameKey(input.name);
+        if (renamed) await this.assertNameFree(identity, input.name, id);
+        const now = new Date().toISOString();
+        const result: SavedGameTemplate = {
+          id, ...input, createdAt: before.createdAt, updatedAt: now, etag: randomUUID(),
+        };
+        const actions: TransactionAction[] = [
+          ['update', templateRow(identity, result), 'Replace', { etag: revision(row) }],
+          countAction(identity, counter, storedCount(counter)),
+        ];
+        if (renamed) {
+          actions.push(['delete', { partitionKey, rowKey: nameKey(identity, before.name) }]);
+          actions.push(['create', { partitionKey, rowKey: nameKey(identity, input.name), templateId: id }]);
+        }
+        actions.push(receiptAction({ identity, requestId, action: 'replace', templateId: id, requestDigest, before,
+          after: input, result, recordedAt: now }));
+        try {
+          await this.table.submitTransaction(actions);
+          return result;
+        } catch (error) {
+          if (!isConflict(error)) throw error;
+          const saved = await replay();
+          if (saved) return saved;
+        }
       }
-      actions.push(receiptAction({ identity, requestId, action: 'replace', templateId: id, requestDigest, before,
-        after: input, result, recordedAt: now }));
-      try { await this.table.submitTransaction(actions); }
-      catch (error) {
-        if (!isConflict(error)) throw error;
-        continue;
-      }
-      return this.current(identity, id);
-    }
-    throw new ApiError(409, 'GAME_TEMPLATE_CHANGED');
+      throw new ApiError(409, 'GAME_TEMPLATE_CHANGED');
+    });
   }
 
   /**
@@ -230,27 +255,52 @@ export class TableGameTemplateStore {
     await this.author(identity, eventId);
     const requestDigest = digest({ action: 'delete', id, expected });
     const replay = () => this.replay(identity, requestId, requestDigest, isDeletedGameTemplate);
+    const earlier = await replay();
+    if (earlier) return earlier;
     const result: DeletedGameTemplate = { id, deleted: true };
-    for (let attempt = 0; attempt < writeAttempts; attempt++) {
-      const earlier = await replay();
-      if (earlier) return earlier;
-      const { counter, before } = await this.writable(identity, id, expected);
-      const count = storedCount(counter);
-      if (count < 1) throw new ApiError(503, 'INVALID_STORED_GAME_TEMPLATE');
-      try {
-        await this.table.submitTransaction([
-          ['delete', { partitionKey, rowKey: templateKey(identity, id) }],
-          ['delete', { partitionKey, rowKey: nameKey(identity, before.name) }],
-          countAction(identity, counter, count - 1),
-          receiptAction({ identity, requestId, action: 'delete', templateId: id, requestDigest, before,
-            after: null, result, recordedAt: new Date().toISOString() }),
-        ]);
-        return result;
-      } catch (error) {
-        if (!isConflict(error)) throw error;
+    return this.orReplay(replay, async () => {
+      for (let attempt = 0; attempt < writeAttempts; attempt++) {
+        const { counter, before } = await this.writable(identity, id, expected);
+        this.assertWritable(before.content);
+        const count = storedCount(counter);
+        if (count < 1) throw new ApiError(503, 'INVALID_STORED_GAME_TEMPLATE');
+        try {
+          await this.table.submitTransaction([
+            ['delete', { partitionKey, rowKey: templateKey(identity, id) }],
+            ['delete', { partitionKey, rowKey: nameKey(identity, before.name) }],
+            countAction(identity, counter, count - 1),
+            receiptAction({ identity, requestId, action: 'delete', templateId: id, requestDigest, before,
+              after: null, result, recordedAt: new Date().toISOString() }),
+          ]);
+          return result;
+        } catch (error) {
+          if (!isConflict(error)) throw error;
+          const saved = await replay();
+          if (saved) return saved;
+        }
       }
+      throw new ApiError(409, 'GAME_TEMPLATE_CHANGED');
+    });
+  }
+
+  /** The Churchie switch keeps Churchie templates as stored: no new ones, and no changes to saved ones. */
+  private assertWritable(content: GameTemplateInput['content']): void {
+    if (isChurchieTemplate(content) && !this.churchieEnabled()) throw new ApiError(403, 'CHURCHY_DISABLED');
+  }
+
+  /**
+   * Runs a write; if it ends in a conflict or a missing template, rechecks this request's receipt first. A
+   * concurrent retry of the same request may have committed meanwhile, and then its acknowledgement is the answer.
+   */
+  private async orReplay<T>(replay: () => Promise<T | undefined>, write: () => Promise<T>): Promise<T> {
+    try {
+      return await write();
+    } catch (error) {
+      if (!isPreconditionFailure(error)) throw error;
+      const saved = await replay();
+      if (saved) return saved;
+      throw error;
     }
-    throw new ApiError(409, 'GAME_TEMPLATE_CHANGED');
   }
 
   /**
@@ -263,27 +313,16 @@ export class TableGameTemplateStore {
     const stored = await this.stored(identity, id);
     if (stored.template.etag !== expected) throw new ApiError(409, 'GAME_TEMPLATE_CHANGED');
     if (counter === undefined) throw new ApiError(503, 'INVALID_STORED_GAME_TEMPLATE');
-    return { counter, before: stored.template };
+    return { counter, row: stored.row, before: stored.template };
   }
 
-  /** The earlier result of this request, or undefined; the same key with another payload is a conflict. */
+  /** The earlier acknowledgement of this request, or undefined; the same key with another payload is a conflict. */
   private async replay<T>(identity: AccountIdentity, requestId: string, requestDigest: string,
     validate: (value: unknown) => value is T): Promise<T | undefined> {
     const receipt = await optionalRow(this.table, partitionKey, receiptKey(identity, requestId));
     if (!receipt) return undefined;
     if (receipt.requestDigest !== requestDigest) throw new ApiError(409, 'GAME_TEMPLATE_REQUEST_CONFLICT');
     return decode(receipt.result, validate);
-  }
-
-  /** A replayed create or replace answers with the template as it is now, or says it was deleted since. */
-  private async stillSaved(identity: AccountIdentity, earlier: WrittenTemplate): Promise<SavedGameTemplate> {
-    const row = await optionalRow(this.table, partitionKey, templateKey(identity, earlier.id));
-    if (!row) throw new ApiError(409, 'GAME_TEMPLATE_DELETED');
-    return templateFromRow(row);
-  }
-
-  private async current(identity: AccountIdentity, id: string): Promise<SavedGameTemplate> {
-    return (await this.stored(identity, id)).template;
   }
 
   private async stored(identity: AccountIdentity, id: string): Promise<StoredTemplate> {
@@ -297,4 +336,11 @@ export class TableGameTemplateStore {
     const claim = await optionalRow(this.table, partitionKey, nameKey(identity, name));
     if (claim && claim.templateId !== except) throw new ApiError(409, 'GAME_TEMPLATE_NAME_TAKEN');
   }
+}
+
+/** A write that failed on what it found (taken name, full list, stale or missing template), not on its input. */
+function isPreconditionFailure(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  if (error.code === 'GAME_TEMPLATE_REQUEST_CONFLICT') return false;
+  return error.status === 409 || error.status === 404;
 }

@@ -137,9 +137,12 @@ function isSpecialSelection(value: unknown): value is DotsSpecialSelection {
     && typeof value.units === 'number' && Number.isSafeInteger(value.units) && value.units >= 1;
 }
 
-/** A specials-only template: at least one special, each listed once with positive whole-dot units. */
+/**
+ * A specials-only template: each special listed once with positive whole-dot units. An empty list is valid, as
+ * it is for device presets: applying it switches every special off.
+ */
 function isSpecialsList(value: unknown): value is readonly DotsSpecialSelection[] {
-  if (!Array.isArray(value) || value.length === 0 || value.length > dotsSpecialCatalog.length) return false;
+  if (!Array.isArray(value) || value.length > dotsSpecialCatalog.length) return false;
   if (!value.every(isSpecialSelection)) return false;
   const kinds = value.map((entry: DotsSpecialSelection) => entry.kind);
   return new Set(kinds).size === kinds.length;

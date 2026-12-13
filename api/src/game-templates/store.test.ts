@@ -16,6 +16,13 @@ const skins: GameTemplateInput = {
   usableInQuickRounds: false,
 };
 
+const churchieTemplate: GameTemplateInput = {
+  name: 'Fictional Churchie',
+  content: { kind: 'game', game: { kind: 'churchy', version: 3, basis: 'net', currency: 'USD', amountPerDotMinor: 50,
+    orderMode: 'approach', specials: [{ kind: 'birdie', units: 2 }] } },
+  usableInQuickRounds: false,
+};
+
 /** An event owned by `member`, who is not a catalog manager. */
 function fixture() {
   const memory = memoryTable();
@@ -79,8 +86,38 @@ describe('game template store', () => {
     await f.store.remove(member, event.id, created.id, identifier(2), created.etag);
     expect(await f.store.remove(member, event.id, created.id, identifier(2), created.etag))
       .toEqual({ id: created.id, deleted: true });
-    await expect(f.store.create(member, event.id, identifier(1), skins))
-      .rejects.toMatchObject({ status: 409, code: 'GAME_TEMPLATE_DELETED' });
+    // The acknowledgement is the one the first write returned, even after the template was deleted.
+    expect(await f.store.create(member, event.id, identifier(1), skins)).toEqual(created);
+  });
+
+  it('replays the exact acknowledgement of a write that later edits have overtaken', async () => {
+    const f = fixture();
+    const created = await f.store.create(member, event.id, identifier(1), skins);
+    const renamed = await f.store.replace(member, event.id, created.id, identifier(2), created.etag,
+      { ...skins, name: 'Fictional Later Name' });
+    expect(await f.store.create(member, event.id, identifier(1), skins)).toEqual(created);
+    await f.store.replace(member, event.id, created.id, identifier(3), renamed.etag, specials('Fictional Third'));
+    expect(await f.store.replace(member, event.id, created.id, identifier(2), created.etag,
+      { ...skins, name: 'Fictional Later Name' })).toEqual(renamed);
+  });
+
+  it('answers a retry that loses a race to its own original write with that write\'s acknowledgement', async () => {
+    const f = fixture();
+    const original = f.get.getMockImplementation();
+    if (!original) throw new Error('Expected the fictional table read');
+    let originalResult: unknown;
+    let raced = false;
+    // The original request commits after the retry found no receipt but before it checks the name.
+    f.get.mockImplementation(async (partition, row) => {
+      if (!raced && row.startsWith('name:')) {
+        raced = true;
+        originalResult = await f.store.create(member, event.id, identifier(1), skins);
+      }
+      return original(partition, row);
+    });
+    const retried = await f.store.create(member, event.id, identifier(1), skins);
+    expect(retried).toEqual(originalResult);
+    expect((await f.store.list(member)).templates).toHaveLength(1);
   });
 
   it('recovers a create whose acknowledgement was lost without saving it twice', async () => {
@@ -117,6 +154,34 @@ describe('game template store', () => {
     await expect(f.store.remove(member, event.id, created.id, identifier(2), created.etag))
       .rejects.toMatchObject({ status: 409, code: 'GAME_TEMPLATE_CHANGED' });
     expect((await f.store.list(member)).templates).toHaveLength(1);
+  });
+
+  it('keeps Churchie templates stored but unlisted and unwritable while Churchie is switched off', async () => {
+    const memory = memoryTable();
+    memory.seed({ partitionKey: event.id, rowKey: 'event', ...event, status: 'active' });
+    memory.seed({ partitionKey: event.id, rowKey: `member:${member.objectId}`, ...member, role: 'owner' });
+    let enabled = true;
+    const store = new TableGameTemplateStore(memory.table, eventOwnerAuthor(memory.table, () => false), () => enabled);
+    const churchie = await store.create(member, event.id, identifier(1), churchieTemplate);
+    await store.create(member, event.id, identifier(2), skins);
+    enabled = false;
+    expect((await store.list(member)).templates.map((template) => template.name)).toEqual([skins.name]);
+    await expect(store.create(member, event.id, identifier(3), { ...churchieTemplate, name: 'Fictional Other' }))
+      .rejects.toMatchObject({ status: 403, code: 'CHURCHY_DISABLED' });
+    await expect(store.remove(member, event.id, churchie.id, identifier(4), churchie.etag))
+      .rejects.toMatchObject({ status: 403, code: 'CHURCHY_DISABLED' });
+    enabled = true;
+    expect((await store.list(member)).templates).toContainEqual(churchie);
+  });
+
+  it('refuses a revoked or non-owner member row without reading anything else', async () => {
+    const f = fixture();
+    const viewer = { tenantId: member.tenantId, objectId: '00000000-0000-4000-8000-000000000098' };
+    f.seed({ partitionKey: event.id, rowKey: `member:${viewer.objectId}`, ...viewer, role: 'member' });
+    f.seed({ partitionKey: event.id, rowKey: `member:${member.objectId}`, ...member, role: 'owner', revoked: true });
+    await expect(f.store.create(viewer, event.id, identifier(1), skins)).rejects.toMatchObject({ status: 403 });
+    await expect(f.store.create(member, event.id, identifier(2), skins)).rejects.toMatchObject({ status: 403 });
+    expect(f.list).not.toHaveBeenCalled();
   });
 
   it('keeps names unique without case, and frees a name when its template is renamed or deleted', async () => {

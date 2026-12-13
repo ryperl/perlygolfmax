@@ -79,5 +79,9 @@ export function gameTemplateBlockReason(game: RoundGameDefinition): string | nul
   }
   if (game.kind === 'churchy' && game.version !== 3) return 'This Churchie game uses older rules.';
   if (game.kind === 'wolf' && game.version !== 2) return 'This Wolf game uses older rules.';
+  // New Skins carries need an explicit carry order; the API refuses printed-order carries in new games.
+  if (game.kind === 'skins' && game.carryovers && game.carryOrder === undefined) {
+    return 'This Skins game carries in printed hole order, which new games no longer use.';
+  }
   return null;
 }

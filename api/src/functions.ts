@@ -69,7 +69,8 @@ function resolveApi(): RuntimeApi {
     testers: new TableTesterAccessStore(table),
     administration: new TableEventAdministration(table, manager),
     playerRemoval: new TablePlayerRemoval(table, manager),
-    gameTemplates: new TableGameTemplateStore(table, eventOwnerAuthor(table, manager)),
+    gameTemplates: new TableGameTemplateStore(table, eventOwnerAuthor(table, manager),
+      () => churchieEnabled(process.env)),
   };
   return api;
 }
@@ -99,11 +100,11 @@ for (const item of catalogRoutes) {
 }
 app.http('gameTemplates', {
   route: 'organizer/game-templates', methods: ['GET', 'POST'], authLevel: 'anonymous',
-  handler: withGameNegotiation(createGameTemplateHandler(resolveApi, 'templates')),
+  handler: createGameTemplateHandler(resolveApi, 'templates'),
 });
 app.http('gameTemplate', {
   route: 'organizer/game-templates/{templateId}', methods: ['PUT', 'DELETE'], authLevel: 'anonymous',
-  handler: withGameNegotiation(createGameTemplateHandler(resolveApi, 'template')),
+  handler: createGameTemplateHandler(resolveApi, 'template'),
 });
 app.http('roundKp', {
   methods: ['PUT'], authLevel: 'anonymous', route: 'events/{id}/rounds/{roundId}/kp',

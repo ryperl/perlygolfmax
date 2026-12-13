@@ -1452,10 +1452,15 @@ actions without it. Every route needs a verified account token and the
   revision. Writes need a UUID `Idempotency-Key`, a 12 KiB body at most, and
   charge `catalog-write`. A missing limit configuration or limit-store failure
   fails closed.
-- Writes need catalog-manager authority or a current owner row in the event
-  named by `?event=<id>` (one point read). Ownership is checked before the
-  write; it lives in the event's partition, so it is not part of the template
-  transaction.
+- Writes need catalog-manager authority or a current, unrevoked owner row in
+  the event named by `?event=<id>` (two point reads: the event and the caller's
+  member row; admission indexes are never read). Ownership is checked before
+  the write; it lives in the event's partition, so it is not part of the
+  template transaction.
+- The routes negotiate only `gameTemplates=1`, not the round-game markers.
+  With `CHURCHY_GAME_ENABLED=false`, Churchie templates stay stored but are
+  left out of lists, and creating, replacing or deleting one gets 403
+  `CHURCHY_DISABLED`; other templates are unaffected.
 
 All templates share the `game-templates` partition of the existing events
 table, so no infrastructure or setting changes. Each accepted write is one
@@ -1463,8 +1468,12 @@ transaction: the template row, the owner's counter row (template count, changed
 at its revision by every write, which serializes one owner's writes and keeps
 deletes conditional), a case-insensitive name claim and an immutable receipt
 (action, template ID, request digest, before and after digests, actor and
-server time). A retry with the same key and payload answers with the template
-as it is now; another payload under that key gets 409. A stale revision gets
+server time). Each template row carries a server-generated
+revision, which is its `etag`. The receipt keeps the exact acknowledgement, so a
+retry with the same key and payload always gets the same result, even after
+later edits or a delete; another payload under that key gets 409. A write that
+fails a precondition or loses a race rechecks its receipt first, so a retry
+racing its own original write still gets that write's acknowledgement. A stale revision gets
 409 `GAME_TEMPLATE_CHANGED` for review. Deleting removes the template and its
 name claim; template IDs are server-assigned and never reused, so a late retry
 finds its receipt instead of recreating the template. Logs keep only operation,

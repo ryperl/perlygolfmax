@@ -116,7 +116,7 @@ describe('game template settings', () => {
     expect(isTemplateGameSettings(null)).toBe(false);
   });
 
-  it('never makes a template from older rule versions or linked Dots', () => {
+  it('never makes a template from older rule versions, printed-order Skins carries or linked Dots', () => {
     const legacyWolf: RoundGameDefinition = {
       id: gameId, name: 'Fictional Old Wolf', kind: 'wolf', version: 1, basis: 'net', groupNumber: 1,
       playerIds: foursome, allowPig: false,
@@ -129,7 +129,11 @@ describe('game template settings', () => {
       id: gameId, name: 'Fictional Linked Dots', kind: 'dots', version: 1, mode: 'linked', groupNumber: 1,
       playerIds: foursome, specials: [], linkedGameId: teamId(1),
     };
-    for (const game of [legacyWolf, legacyChurchie, linkedDots]) {
+    // Printed-order Skins carries are refused in new games, so they never become a template.
+    const legacySkinsCarry: RoundGameDefinition = {
+      id: gameId, name: 'Fictional Old Skins', kind: 'skins', version: 1, basis: 'gross', carryovers: true,
+    };
+    for (const game of [legacyWolf, legacyChurchie, linkedDots, legacySkinsCarry]) {
       expect(gameTemplateBlockReason(game)).not.toBeNull();
       expect(templateGameSettings(game)).toBeNull();
     }
@@ -158,10 +162,11 @@ describe('game template transport', () => {
     expect(isGameTemplateInput({ ...input, usableInQuickRounds: 'yes' })).toBe(false);
   });
 
-  it('accepts a specials list only with known specials, each once, with positive whole units', () => {
+  it('accepts a specials list, even empty, only with known specials, each once, with positive whole units', () => {
     const specials = (value: unknown) => isGameTemplateContent({ kind: 'specials', specials: value });
     expect(specials([{ kind: 'birdie', units: 1 }, { kind: 'sandy', units: 3 }])).toBe(true);
-    expect(specials([])).toBe(false);
+    // Device presets may switch every special off, so an empty list is a valid template too.
+    expect(specials([])).toBe(true);
     expect(specials([{ kind: 'birdie', units: 1 }, { kind: 'birdie', units: 2 }])).toBe(false);
     expect(specials([{ kind: 'birdie', units: 0 }])).toBe(false);
     expect(specials([{ kind: 'birdie', units: 1.5 }])).toBe(false);
