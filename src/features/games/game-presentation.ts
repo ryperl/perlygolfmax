@@ -48,7 +48,8 @@ export function gameDisplayName(game: RoundGameDefinition): string {
 function dotsScoringLabel(game: DotsGameDefinition): string {
   if (game.mode === 'individual') return 'Individual · Every golfer for themselves · Gross specials';
   if (game.mode === 'fixed') return 'Fixed partners · Shared gross specials';
-  if (game.mode === 'linked') return 'Linked · Teams from the linked game · Shared gross specials';
+  // Linked to Nines, every golfer is their own side, so the label names neither teams nor sharing.
+  if (game.mode === 'linked') return 'Linked · Sides from the linked game · Gross specials';
   const name = game.rotationHoles === 6 ? '6s' : '3s';
   if (!game.highLow) return `${name} · Partners change every ${String(game.rotationHoles)} · Shared gross specials`;
   const handicap = game.highLow.handicapRule === 'group-low-v1' ? 'Strokes off low' : 'Full handicap';

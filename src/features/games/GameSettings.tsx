@@ -318,7 +318,7 @@ export function GameSettings({
   const [templateNote, setTemplateNote] = useState<string | null>(null);
   function pickTemplate(template: GameTemplate) {
     setTemplateNote(null);
-    onChange(withDotsModeName(draft, applyGameTemplate(draft, template, templateContext), existing));
+    onChange(withDotsModeName(applyGameTemplate(draft, template, templateContext), existing));
   }
   function pickSavedTemplate(template: SavedGameSettingsTemplate) {
     const applied = applySavedGameTemplate(draft, template, templateContext);
@@ -576,7 +576,7 @@ export function GameSettings({
           nines={games.filter((game) => game.kind === 'nines')} ninesLinkSupported={ninesLinkedDotsSupported}
           sixes={games.filter((game) => game.kind === 'sixes')} sixesLinkSupported={sixesLinkedDotsSupported}
           advancedElsewhere stakeElsewhere firstStep={stakeAsked ? 3 : 2}
-          onChange={(patch) => { onChange(withDotsModeName(draft, { ...draft, ...patch }, existing)); }} />}
+          onChange={(patch) => { onChange(withDotsModeName({ ...draft, ...patch }, existing)); }} />}
         {draft.kind === 'churchy' && <section aria-label="Churchie setup">
           {draft.churchieGroup && <h3>Group {draft.churchieGroup} · Churchie</h3>}
           <label>Choose Churchie partners<select value={draft.churchieOrderMode ?? 'approach'} disabled={churchieLocked}

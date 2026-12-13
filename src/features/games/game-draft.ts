@@ -17,6 +17,7 @@ import { isNinesDefinition } from '../../contracts/nines';
 import type { SixesGameDefinition } from '../../domain/sixes';
 import { sixesGameName, sixesPlayerCount } from '../../domain/sixes';
 import { isSixesDefinition } from '../../contracts/sixes';
+import { isDefaultDotsName } from './dots-game-name';
 
 /** Re-exported for setup screens that name the game; it lives with the Sixes rules. */
 export { sixesGameName };
@@ -196,7 +197,9 @@ export function setGameKind(draft: GameDraft, kind: NonNullable<GameDraft['kind'
   const names = { stableford: 'Stableford', 'ball-drop': 'Ball Drop', skins: 'Skins', 'stroke-play': 'Stroke Play',
     wolf: 'Wolf', dots: 'Dots', nassau: 'Nassau', 'match-play': 'Match Play', churchy: 'Churchie', nines: 'Nines',
     sixes: sixesGameName(draft.sixesRotationHoles ?? 6) };
-  const name = draft.preserveName || draft.name !== names[draft.kind ?? 'stableford'] ? draft.name : names[kind];
+  // A generated Dots name ("Dots · 3s") is still a default, so a new kind replaces it.
+  const defaultName = draft.kind === 'dots' ? isDefaultDotsName(draft.name) : draft.name === names[draft.kind ?? 'stableford'];
+  const name = draft.preserveName || !defaultName ? draft.name : names[kind];
   const reset = { ...setFormat(draft, undefined, rosterCount), name };
   if (kind === 'wolf') return { ...reset, kind, basis: 'net', wolfPlayers: [], allowPig: false, wolfVersion: 2, wolfHighLowSweep: false, wolfOrderMode: 'first-tee-v1', stake: '' };
   if (kind === 'nines') return { ...reset, kind, basis: 'gross', ninesPlayers: [], stake: '' };

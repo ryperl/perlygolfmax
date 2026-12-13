@@ -119,10 +119,11 @@ function dotsModeChoiceDisabled(value: string, limits: ModeLimits): boolean {
 }
 
 /** One line on what the chosen mode means for whose dots count together. */
-function dotsModeHint(mode: DotsGameDefinition['mode'], rotationHoles: 3 | 6): string {
+function dotsModeHint(mode: DotsGameDefinition['mode'], rotationHoles: 3 | 6, linkedToNines: boolean): string {
   if (mode === 'rotating') return `Partners change every ${String(rotationHoles)} holes, and you share dots with your partner.`;
   if (mode === 'fixed') return 'The same partners all round, and you share dots with your partner.';
-  if (mode === 'linked') return 'Teams come from the linked game, and dots follow its sides.';
+  if (mode === 'linked' && linkedToNines) return 'Linked to Nines: every golfer is their own side, and nothing is shared.';
+  if (mode === 'linked') return 'Sides come from the linked game, and dots follow them.';
   return 'Every golfer for themselves: each keeps their own dots, and nothing is shared.';
 }
 
@@ -257,7 +258,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
         <span>{choice.label}</span>
       </label>)}
     </div>
-    <small id={modeHintId}>{dotsModeHint(mode, rotationHoles)} Changing mode clears specials that don&apos;t fit it.</small>
+    <small id={modeHintId}>{dotsModeHint(mode, rotationHoles, linkedToNines)} Changing mode clears specials that don&apos;t fit it.</small>
     {mode === 'individual' && smallGroup && !supportsGroup(mode, group.playerIds.length, individualPlayerCounts)
       && <p role="alert">Individual Dots for this group size is temporarily unavailable in this app version. Your draft is retained.</p>}
     {smallGroup && <small>Partner modes require four players.{ninesTrio && ' A group of three may link to its Nines game.'}</small>}
