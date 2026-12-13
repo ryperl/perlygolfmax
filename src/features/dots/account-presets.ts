@@ -7,6 +7,8 @@ import { gameTemplateNameKey } from '../../contracts/game-templates';
  */
 export interface AccountSpecialsPresets {
   readonly presets: readonly DotPreset[];
+  /** Every account template's name, whole games too: the server keeps one template per name. */
+  readonly takenNames: readonly string[];
   /** Resolves once the server acknowledged the copy; rejects with a message the form can show. */
   readonly saveToAccount: (preset: DotPreset) => Promise<void>;
 }
@@ -15,7 +17,7 @@ export interface AccountSpecialsPresets {
  * Device presets whose name has no account template yet, comparing names as the server does: the ones
  * still offered for a one-time copy.
  */
-export function devicePresetsToCopy(device: readonly DotPreset[], account: readonly DotPreset[]): readonly DotPreset[] {
-  const taken = new Set(account.map((preset) => gameTemplateNameKey(preset.name)));
+export function devicePresetsToCopy(device: readonly DotPreset[], takenNames: readonly string[]): readonly DotPreset[] {
+  const taken = new Set(takenNames.map((name) => gameTemplateNameKey(name)));
   return device.filter((preset) => !taken.has(gameTemplateNameKey(preset.name)));
 }

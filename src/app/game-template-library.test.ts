@@ -57,6 +57,7 @@ describe('game template cache', () => {
     expect(await library.load(signal())).toHaveLength(1);
     expect(client.list).toHaveBeenCalledTimes(2);
   });
+
   it('reads shared Quick round templates once per page view and retries after a failure', async () => {
     const read = vi.fn((signal: AbortSignal) => {
       void signal;
@@ -69,5 +70,35 @@ describe('game template cache', () => {
     expect(first.map((entry) => entry.name)).toEqual(['Alpha', 'Zed']);
     expect(second).toBe(first);
     expect(read).toHaveBeenCalledTimes(2);
+    // The shared read outlives the form that started it.
+    expect(read.mock.calls[1]?.[0].aborted).toBe(false);
+  });
+
+  it('keeps the shared read going when the form that started it closes', async () => {
+    const client = fakeClient([template(1, 'Fictional')]);
+    const library = createGameTemplateCache(client)(id(50));
+    const closed = new AbortController();
+    const first = library.load(closed.signal);
+    closed.abort();
+    expect(await library.load(signal())).toHaveLength(1);
+    expect(await first).toHaveLength(1);
+    expect(client.list.mock.calls[0]?.[0].aborted).toBe(false);
+  });
+
+  it('tells every open form about a write from any event, and rereads only after a refresh', async () => {
+    const client = fakeClient([template(1, 'Fictional')]);
+    const cache = createGameTemplateCache(client);
+    const onChange = vi.fn();
+    const unsubscribe = cache(id(51)).subscribe(onChange);
+    await cache(id(50)).load(signal());
+    await cache(id(50)).remove(template(1, 'Fictional'), id(4), signal());
+    expect(onChange).toHaveBeenCalledOnce();
+    cache(id(50)).refresh();
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(await cache(id(51)).load(signal())).toHaveLength(1);
+    expect(client.list).toHaveBeenCalledTimes(2);
+    unsubscribe();
+    cache(id(50)).refresh();
+    expect(onChange).toHaveBeenCalledTimes(2);
   });
 });

@@ -10,4 +10,11 @@ export interface GameTemplateLibrary {
   readonly replace: (template: SavedGameTemplate, input: GameTemplateInput, requestId: string,
     signal: AbortSignal) => Promise<SavedGameTemplate>;
   readonly remove: (template: SavedGameTemplate, requestId: string, signal: AbortSignal) => Promise<void>;
+  /**
+   * Calls `onChange` whenever the list changes: after any form's acknowledged write, or a refresh. Every open
+   * game form then shows the same list. Returns the unsubscribe function.
+   */
+  readonly subscribe: (onChange: () => void) => () => void;
+  /** Forgets the list, so the next load reads it again; for a template changed on another device. */
+  readonly refresh: () => void;
 }

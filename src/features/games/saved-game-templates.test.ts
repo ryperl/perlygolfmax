@@ -6,7 +6,7 @@ import { stablefordPoints } from '../../domain/stableford';
 import type { TemplateGameSettings } from '../../domain/game-templates';
 import type { RoundGroup } from '../../domain/setup';
 import type { GameDraft } from './game-draft';
-import { buildGame, newGameDraft, setGameKind } from './game-draft';
+import { buildGame, draftFromGame, newGameDraft, setFormat, setGameKind } from './game-draft';
 import type { TemplateAvailability, TemplateContext } from './game-templates';
 import type { SavedGameSettingsTemplate } from './saved-game-templates';
 import { applySavedGameTemplate, savedTemplateAvailable } from './saved-game-templates';
@@ -111,6 +111,41 @@ describe('applying a saved game template', () => {
       context({ dotsSpecialKinds: ['birdie'] }));
     expect(applied.draft.dotsSpecials).toEqual([{ kind: 'birdie', units: 2 }]);
     expect(applied.leftOut).toEqual([{ kind: 'sandy', reason: 'api' }]);
+  });
+
+  it('clears settings the template leaves out, even when the form held the same game type', () => {
+    // The form holds rotating Dots with High/Low; the template is individual Dots without it.
+    const form = draftFromGame(savedGames['rotating dots']);
+    const applied = applySavedGameTemplate(form, saved(savedGames['individual dots']), context());
+    expect(applied.draft.dotsHighLow).toBeUndefined();
+    expect(applied.draft.dotsHighLowHandicapRule).toBeUndefined();
+    expect(buildGame(applied.draft, roster)).toMatchObject({ kind: 'dots', mode: 'individual' });
+  });
+
+  it('turns a team Stableford form back into the individual game the template saved', () => {
+    const team = setFormat(newGameDraft(true), 'two-net-better-ball', roster.length);
+    expect(team.format).toBe('two-net-better-ball');
+    const applied = applySavedGameTemplate(team, saved(savedGames['net stableford']), context());
+    expect(applied.draft.format).toBeUndefined();
+    expect(applied.draft.teams).toBeUndefined();
+  });
+
+  it('gives a partnered Dots template a foursome even when a threesome was the group in use', () => {
+    const applied = applySavedGameTemplate(newGameDraft(true), saved(savedGames['rotating dots']),
+      context({ preferredGroupNumber: 2 }));
+    expect(applied.draft).toMatchObject({ groupNumber: 1, dotsPlayerIds: foursome });
+  });
+
+  it('keeps a manual Sweep chosen next to High/Low, and Churchie specials outside the Dots flags', () => {
+    const sweep = { ...savedGames['rotating dots'], sweepRule: 'manual-v1' as const,
+      specials: [{ kind: 'birdie' as const, units: 1 }, { kind: 'sweep' as const, units: 1 }] };
+    const dots = applySavedGameTemplate(newGameDraft(true), saved(sweep), context());
+    expect(dots.draft.dotsSpecials?.map((special) => special.kind)).toEqual(['birdie', 'sweep']);
+    const churchie = { ...savedGames.churchie, specials: [{ kind: 'other' as const, units: 1 }] };
+    const applied = applySavedGameTemplate(newGameDraft(true), saved(churchie),
+      context({ dotsSpecialKinds: ['birdie'], dotsManualSweepSupported: false }));
+    expect(applied.draft.churchieSpecialSelections).toEqual([{ kind: 'other', units: 1 }]);
+    expect(applied.leftOut).toEqual([]);
   });
 
   it('drops the explicit handicap rule for an API that saves only the legacy rule', () => {

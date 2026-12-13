@@ -36,6 +36,8 @@ function library(templates: readonly SavedGameTemplate[]) {
     replace: vi.fn<GameTemplateLibrary['replace']>((template, input) =>
       Promise.resolve({ ...template, ...input, etag: id(102) })),
     remove: vi.fn<GameTemplateLibrary['remove']>(() => Promise.resolve()),
+    subscribe: vi.fn<GameTemplateLibrary['subscribe']>(() => () => undefined),
+    refresh: vi.fn<GameTemplateLibrary['refresh']>(),
   } satisfies GameTemplateLibrary;
 }
 

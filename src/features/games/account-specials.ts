@@ -25,6 +25,7 @@ export function useAccountSpecials(saved: SavedTemplates,
   return useMemo(() => {
     if (library === undefined || state.status !== 'ready') return undefined;
     const presets: DotPreset[] = [];
+    const takenNames = state.templates.map((template) => template.name);
     for (const template of state.templates) {
       if (template.content.kind !== 'specials') continue;
       presets.push({ id: template.id, name: template.name, specials: template.content.specials });
@@ -38,6 +39,6 @@ export function useAccountSpecials(saved: SavedTemplates,
       attempts.current.delete(preset.id);
       remember(template);
     }
-    return { presets, saveToAccount };
+    return { presets, takenNames, saveToAccount };
   }, [library, state, remember]);
 }

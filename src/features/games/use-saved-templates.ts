@@ -35,11 +35,12 @@ function messageOf(error: unknown): string {
  * doesn't advertise templates) nothing is read and the state stays unavailable.
  */
 export function useSavedTemplates(library: GameTemplateLibrary | undefined): SavedTemplates {
-  return useTemplateList(library?.load);
+  return useTemplateList(library?.load, library?.subscribe);
 }
 
 /** One template list for a game form: read once when there is a loader, and kept current from acknowledgements. */
-export function useTemplateList<T extends GameTemplateSummary>(load: LoadTemplates<T> | undefined): TemplateList<T> {
+export function useTemplateList<T extends GameTemplateSummary>(load: LoadTemplates<T> | undefined,
+  subscribe?: (onChange: () => void) => () => void): TemplateList<T> {
   const [attempt, setAttempt] = useState(0);
   // The latest settled read, tagged with what it read, so a new loader or retry shows loading until it settles.
   const [settled, setSettled] = useState<SettledRead<T> | null>(null);
@@ -56,6 +57,12 @@ export function useTemplateList<T extends GameTemplateSummary>(load: LoadTemplat
     });
     return () => { controller.abort(); };
   }, [load, attempt]);
+  // Another form's acknowledged write, or a refresh, changed the shared list: load it again. The cache answers
+  // a write without a request; only a refresh reads, once for every open form.
+  useEffect(() => {
+    if (subscribe === undefined) return undefined;
+    return subscribe(() => { setAttempt((value) => value + 1); });
+  }, [subscribe]);
   const retry = useCallback(() => { setAttempt((value) => value + 1); }, []);
   const saved = useCallback((template: T) => {
     setSettled((current) => withReadyList(current, (templates) => [
@@ -77,7 +84,9 @@ interface SettledRead<T extends GameTemplateSummary> {
 function currentState<T extends GameTemplateSummary>(load: LoadTemplates<T> | undefined, attempt: number,
   settled: SettledRead<T> | null): TemplateListState<T> {
   if (load === undefined) return { status: 'unavailable' };
-  if (settled === null || settled.load !== load || settled.attempt !== attempt) return { status: 'loading' };
+  if (settled === null || settled.load !== load) return { status: 'loading' };
+  // While the list loads again after a change, keep showing the last list rather than flashing "Loading".
+  if (settled.attempt !== attempt && settled.state.status !== 'ready') return { status: 'loading' };
   return settled.state;
 }
 
