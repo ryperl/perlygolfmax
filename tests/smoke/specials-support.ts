@@ -20,3 +20,45 @@ export async function setSpecialUnits(page: Page, scope: Locator, label: string,
   await sheet.getByRole('button', { name: /^(Use|Turn on) / }).click();
   await expect(sheet).toBeHidden();
 }
+
+function pageOf(scope: Page | Locator): Page {
+  if ('mouse' in scope) return scope;
+  return scope.page();
+}
+
+/** Escapes text for a regular expression. */
+function escaped(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Moves hole entry to its specials step when it is still on the scores, waiting for either screen first so a
+ * slow WebKit render never skips the move.
+ */
+export async function openSpecialsStep(form: Page | Locator, step = 'specials') {
+  const next = form.getByRole('button', { name: `Next: ${step}`, exact: true });
+  const heading = pageOf(form).getByRole('heading', { name: new RegExp(` · ${step}$`, 'u') });
+  await expect(next.or(heading)).toBeVisible();
+  if (await next.isVisible()) await next.click();
+  await expect(heading).toBeVisible();
+}
+
+/** Opens the specials step and selects a golfer's tab. */
+export async function openGolferTab(form: Page | Locator, golfer: string) {
+  await openSpecialsStep(form);
+  const tab = form.getByRole('tab', { name: new RegExp(`^${escaped(golfer)} ·`, 'u') });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+/** Opens the specials step and a golfer's tab; returns that golfer's in-place Dots entry. */
+export async function openGolferSpecials(form: Page | Locator, golfer: string): Promise<Locator> {
+  await openGolferTab(form, golfer);
+  return form.getByRole('group', { name: new RegExp(`^Dots · ${escaped(golfer)}( · |$)`, 'u') });
+}
+
+/** Moves hole entry from the specials step back to everyone's scores. */
+export async function backToScores(form: Page | Locator) {
+  await pageOf(form).getByRole('button', { name: 'Back to scores', exact: true }).click();
+  await expect(form.getByRole('button', { name: /^Next: / })).toBeVisible();
+}

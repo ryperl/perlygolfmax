@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
 import { contrastRatio } from './contrast';
 import { openChurchieV2Fixture } from './churchie-v2-fixture';
+import { backToScores, openGolferTab } from './specials-support';
 
 async function fits(page: Page, scope: Locator) {
   for (const select of await scope.getByRole('combobox').all()) {
@@ -30,7 +31,8 @@ for (const theme of ['light', 'dark'] as const) {
       let form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
       const first = page.getByRole('article', { name: 'Fictional golfer 1 scorecard', exact: true });
       await expect(first.locator('.entry-heading')).toContainText('Thru 0');
-      await first.getByRole('button', { name: 'Dots for Fictional golfer 1', exact: true }).click();
+      await openGolferTab(form, 'Fictional golfer 1');
+      await page.getByRole('button', { name: 'Dots for Fictional golfer 1', exact: true }).click();
       let dialog = page.getByRole('dialog', { name: 'Fictional golfer 1 · Hole 1 dots', exact: true });
       await dialog.getByLabel(/Sticky/).check();
       for (let count = 0; count < 2; count++) await dialog.getByRole('button', { name: 'Increase Sandy for Fictional golfer 1', exact: true }).click();
@@ -47,6 +49,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
       if (testInfo.project.name === 'iphone-16-pro-webkit') await dialog.screenshot({ path: `coverage/mobile-churchy-${theme}.png` });
       await dialog.getByRole('button', { name: 'Return to score entry', exact: true }).click();
+      await backToScores(form);
       await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
       await expect(first.locator('.entry-heading')).toContainText('Thru 0');
       fixture.pauseNextFailure();
@@ -56,7 +59,8 @@ for (const theme of ['light', 'dark'] as const) {
       expect(fixture.counters().writes).toBe(0);
       fixture.releaseFailure();
       await expect(form.getByRole('button', { name: 'Save & Next Hole', exact: true })).toBeEnabled();
-      await first.getByRole('button', { name: 'Dots for Fictional golfer 1', exact: true }).click();
+      await openGolferTab(form, 'Fictional golfer 1');
+      await page.getByRole('button', { name: 'Dots for Fictional golfer 1', exact: true }).click();
       dialog = page.getByRole('dialog', { name: 'Fictional golfer 1 · Hole 1 dots', exact: true });
       await expect(dialog.getByLabel(/Sticky/)).toBeChecked();
       await expect(dialog.getByLabel('Sandy count for Fictional golfer 1', { exact: true })).toHaveText('2');
@@ -84,12 +88,14 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('combobox', { name: 'View group', exact: true }).selectOption('2');
       const second = page.getByRole('article', { name: 'Fictional golfer 5 scorecard', exact: true });
       await expect(second.locator('.entry-heading')).toContainText('Thru 0');
-      await second.getByRole('button', { name: 'Dots for Fictional golfer 5', exact: true }).click();
+      form = page.getByRole('form', { name: /Group 2 hole \d+ entry/ });
+      await openGolferTab(form, 'Fictional golfer 5');
+      await page.getByRole('button', { name: 'Dots for Fictional golfer 5', exact: true }).click();
       dialog = page.getByRole('dialog', { name: /Fictional golfer 5 · Hole \d+ dots/ });
       await expect(dialog.getByLabel(/Sticky/)).toHaveCount(0);
       for (let count = 0; count < 2; count++) await dialog.getByRole('button', { name: 'Increase Other dots for Fictional golfer 5', exact: true }).click();
       await dialog.getByRole('button', { name: 'Return to score entry', exact: true }).click();
-      form = page.getByRole('form', { name: /Group 2 hole \d+ entry/ });
+      await backToScores(form);
       await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
       await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
       await expect.poll(() => fixture.counters().writes).toBe(9);

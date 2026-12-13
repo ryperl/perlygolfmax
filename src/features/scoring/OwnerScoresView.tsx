@@ -15,6 +15,7 @@ import { scoreAccessKey, writablePlayerIds } from './score-access';
 import { scorecardHoles, scorecardTee } from '../../domain/tees';
 import { useOwnerScores } from './useOwnerScores';
 import { GroupHoleEntry } from './GroupHoleEntry';
+import { afterHoleStep, heldDotsSpecials } from './after-hole-step';
 import { ScoreActionIcon } from './ScoreActionIcon';
 import type { ScoreFeedbackState } from './ScoreSaveIndicator';
 import { SavedScorecards } from './SavedScorecards';
@@ -569,6 +570,11 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           onSpecialDotsChange={(records) => { editMatch({ dots: records }); }}
           onChurchieChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
           onWolfChange={(records) => { editMatch({ wolf: records }); }} />}
+        scoresPreview={group.playerIds[0] && <RoundGameHoleControls round={round} groupNumber={group.number}
+          holeNumber={hole.number} placement="preview" playerScores={localPlayerScores}
+          saved={savedHole(cardFor(round, group.playerIds[0]), hole.number)}
+          draft={drafts.get(entryKey(group.playerIds[0], hole.number))} disabled={true}
+          onNassauChange={() => undefined} onWolfChange={() => undefined} />}
         gameControls={group.playerIds[0] && <RoundGameHoleControls round={round} groupNumber={group.number} holeNumber={hole.number} placement="other"
           playerScores={localPlayerScores}
           saved={savedHole(cardFor(round, group.playerIds[0]), hole.number)}
@@ -578,7 +584,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           onSpecialDotsChange={(records) => { editMatch({ dots: records }); }}
           onChurchieChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
           onWolfChange={(records) => { editMatch({ wolf: records }); }} />}
-        kpEligible={round.kpEnabled === true && calculateKp(round).status !== 'unavailable' && hole.par === 3}
+        kpEligible={kpEligibleHole(round, hole.par)}
+        afterHole={afterHoleStep(round, group, kpEligibleHole(round, hole.par))}
         kpClosed={round.kp?.status === 'closed'}
         kpReopenable={canToggleKpEntries(round)}
         onKpEdit={editKp}
@@ -606,8 +613,12 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           const relative = groupLowGame ? gameHandicap('group-low-v1', playerId,
             round.courseHandicaps?.map((entry) => ({ playerId: entry.playerId,
               handicap: entry.courseHandicap ?? entry.unavailableReason ?? null })) ?? [], round.groups) : null;
+          const anchorId = group.playerIds[0] ?? playerId;
+          const specialsHeld = heldDotsSpecials(round, group.number, playerId,
+            drafts.get(entryKey(anchorId, hole.number))?.dots, savedHole(cardFor(round, anchorId), hole.number).dots);
           return {
             playerId, displayName: card.displayName, saved: savedHole(card, hole.number),
+            ...(specialsHeld === undefined ? {} : { specialsHeld }),
             holeStrokes: holeStrokeSummary(holeStrokeGames(round, playerId, hole.number)),
             netGames: (round.games?.configuration.games ?? []).filter((game) =>
               game.kind === 'dots' && game.highLow !== undefined && game.groupNumber === group.number
@@ -674,4 +685,9 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     </span>
     {(screen !== 'entry' || !group || !hole) && drafts.size > 0 && <button disabled={busy} onClick={discardAll}>Discard unsaved scores</button>}
   </section>;
+}
+
+/** KP is entered on par 3s while the round plays it and its calculation is available. */
+function kpEligibleHole(round: RoundScores, par: number): boolean {
+  return round.kpEnabled === true && calculateKp(round).status !== 'unavailable' && par === 3;
 }

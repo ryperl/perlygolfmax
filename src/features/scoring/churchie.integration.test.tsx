@@ -4,7 +4,7 @@ import { setupUser } from '../../test/user-event';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { OwnerScoresView } from './OwnerScoresView';
 import { churchieFixture } from '../../domain/churchie.test-support';
-import { memoryScores, deferred } from './scoring.test-support';
+import { backToScores, memoryScores, deferred, openGolferSpecials } from './scoring.test-support';
 import { RoundGamesPanel } from '../games';
 import { RoundLeaderboard } from '../leaderboard';
 import { SavedScorecards } from './SavedScorecards';
@@ -45,6 +45,7 @@ describe('Churchie workflow integration', () => {
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Fictional golfer 2 score' }), { target: { value: '6' } });
+    await openGolferSpecials(user, 'Fictional golfer 1');
     await user.click(screen.getByRole('button', { name: 'Dots for Fictional golfer 1' }));
     let dialog = within(screen.getByRole('dialog'));
     await user.click(dialog.getByText('Edit counts'));
@@ -56,7 +57,8 @@ describe('Churchie workflow integration', () => {
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     expect(store.client.save).not.toHaveBeenCalled();
     expect(screen.getByText(/Nothing sent. Check every intended entry/)).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Hole 1' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Hole 1 · specials' })).toBeVisible();
+    await openGolferSpecials(user, 'Fictional golfer 1');
     await user.click(screen.getByRole('button', { name: 'Dots for Fictional golfer 1' }));
     dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByLabelText('Other dots')).toHaveValue('-1.5');
@@ -94,7 +96,9 @@ describe('Churchie workflow integration', () => {
     const entry = within(screen.getByRole('article', { name: 'Fictional golfer 5 scorecard' }));
     expect(entry.getByLabelText('Strokes off the low player: 0')).toHaveTextContent(', SO 0');
     expect(entry.queryByText(/Churchie relative handicap|Relative strokes this hole/)).not.toBeInTheDocument();
-    await userEvent.click(entry.getByRole('button', { name: 'Dots for Fictional golfer 5' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next: specials' }));
+    await userEvent.click(screen.getByRole('tab', { name: /^Fictional golfer 5 ·/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Dots for Fictional golfer 5' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByLabelText(/Sticky confirmed/));
     await userEvent.click(screen.getByRole('button', { name: 'Return to score entry' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
@@ -152,6 +156,7 @@ describe('Churchie workflow integration', () => {
     const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+    await openGolferSpecials(user, 'Fictional golfer 1');
     await user.click(screen.getByRole('button', { name: 'Dots for Fictional golfer 1' }));
     const dialog = within(screen.getByRole('dialog'));
     await user.click(dialog.getByLabelText(/Murphy called/));
@@ -159,6 +164,7 @@ describe('Churchie workflow integration', () => {
     await user.click(dialog.getByRole('button', { name: /Calling team presses back/ }));
     await user.click(dialog.getByRole('button', { name: 'Return to score entry' }));
     expect(screen.getByRole('button', { name: 'Discard unsaved scores' })).toBeEnabled();
+    await backToScores(user);
     await user.click(screen.getByRole('button', { name: 'Next hole' }));
     expect(screen.getByRole('heading', { name: 'Hole 1' })).toBeVisible();
     const pending = deferred<Awaited<ReturnType<typeof store.client.save>>>();
@@ -180,6 +186,7 @@ describe('Churchie workflow integration', () => {
     const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+    await openGolferSpecials(user, 'Fictional golfer 1');
     await user.click(screen.getByRole('button', { name: 'Dots for Fictional golfer 1' }));
     await user.click(within(screen.getByRole('dialog')).getByLabelText(/Murphy called/));
     await user.click(screen.getByRole('button', { name: 'Return to score entry' }));

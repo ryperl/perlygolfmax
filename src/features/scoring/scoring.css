@@ -42,9 +42,16 @@
 .entry-value input { display: block; width: 100%; min-width: 0; min-height: 44px; height: 2.4em; text-align: center; font-size: 1.25rem; font-weight: 650; line-height: 1.1; padding: .1rem; }
 .entry-value button { margin: 0; padding: .1rem; min-width: 44px; min-height: 44px; font-size: 1.3rem; line-height: 1.1; }
 .pickup-button[aria-pressed="true"] { background: var(--cp-accent-soft); color: var(--cp-accent); border-color: var(--cp-accent); }
-.quick-scores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
-.quick-scores button { display: flex; align-items: baseline; justify-content: center; gap: .3rem; margin: 0; min-height: 48px; padding: .4rem; font-size: 1.25rem; }
-.quick-scores small { font-size: .65rem; color: var(--cp-text-muted); }
+.quick-scores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
+.quick-scores button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0;
+  margin: 0; min-height: 44px; padding: .15rem; line-height: 1.05; border-radius: var(--cp-radius-tile);
+}
+.quick-score-value { font-size: 1.05rem; font-weight: 800; }
+.quick-scores small { font-size: .65rem; color: var(--cp-text-muted); overflow-wrap: anywhere; }
+/* The chosen score reads as selected without color alone: aria-pressed, a filled tile and a heavier edge. */
+.quick-scores button[aria-pressed="true"] { background: var(--cp-band-solid); color: var(--cp-band-fg); border-color: var(--cp-accent); }
+.quick-scores button[aria-pressed="true"] small { color: inherit; }
 .entry-conflict { font-size: .85rem; }
 .entry-conflict button { font-size: .85rem; min-height: 44px; margin-block: .25rem; }
 .entry-conflict { padding: .65rem; border-left: 3px solid var(--cp-danger); background: var(--cp-surface-soft); }
@@ -85,3 +92,49 @@
 .entry-net-score { margin: .25rem 0; color: var(--cp-text-muted); font-size: .8rem; }
 .entry-net-comparison { margin-block: .5rem; font-size: .85rem; }
 .entry-net-comparison p { margin: .2rem 0; }
+
+/* Two-step hole entry: scores first, then the specials step. */
+.group-save-primary-actions[data-single] { grid-template-columns: minmax(0, 1fr); }
+.group-save-actions .skip-specials-action { grid-column: 1 / -1; min-height: 44px; font-size: .85rem; }
+.specials-heading h2 { font-size: 1.25rem; }
+.specials-tabs { display: grid; gap: .5rem; padding: .5rem .75rem; }
+.specials-tab-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .35rem; }
+.specials-tab-list [role="tab"] {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-width: 0;
+  min-height: 44px; margin: 0; padding: .35rem .2rem; line-height: 1.1; text-align: center;
+  border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-tile);
+  background: var(--cp-surface); color: var(--cp-text);
+}
+.specials-tab-list [role="tab"][aria-selected="true"] {
+  background: var(--cp-band-solid); color: var(--cp-band-fg); border-color: var(--cp-accent); border-width: 2px;
+}
+.specials-tab-name { max-width: 100%; font-size: .85rem; font-weight: 800; overflow-wrap: anywhere; }
+.specials-tab-score, .specials-tab-held { font-size: .7rem; opacity: .85; }
+.specials-tab-held[data-held] { font-weight: 800; opacity: 1; }
+.specials-tab-panel { min-width: 0; }
+.specials-tab-panel fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.specials-tab-panel fieldset > legend { padding: 0; font-size: .8rem; font-weight: 700; color: var(--cp-text-muted); }
+/* Specials as chips: three even columns, the name is the tap target and the transparent checkbox covers it. */
+.specials-tab-panel .dots-quick-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+.specials-tab-panel .dots-quick-choices .dots-special-choice {
+  position: relative; justify-content: center; min-height: 44px; padding: .35rem .25rem; text-align: center;
+  border-color: var(--cp-border-strong); border-radius: var(--cp-radius-tile); font-size: .8rem; font-weight: 700;
+}
+.specials-tab-panel .dots-quick-choices .dots-special-choice:has(input:checked) {
+  background: var(--cp-band-solid); color: var(--cp-band-fg); border-color: var(--cp-accent);
+}
+.specials-tab-panel .dots-quick-choices .dots-special-choice:has(input:checked)::before {
+  content: ""; flex: none; width: 9px; height: 5px; margin: -3px 2px 0 0;
+  border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(-45deg);
+}
+.specials-tab-panel .dots-quick-choices .dots-special-choice:has(input:disabled) { opacity: .6; }
+.specials-tab-panel .dots-player-controls .dots-quick-choices .dots-special-choice input[type="checkbox"] {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; min-width: 0; min-height: 0;
+  margin: 0; border-radius: inherit; opacity: 0; cursor: pointer;
+}
+.specials-tab-panel .dots-special-choice:has(input:focus-visible) { outline: 3px solid currentColor; outline-offset: -3px; }
+/* Counted specials (Sandy, Other) keep the compact stepper they had in the old per-golfer dialog. */
+.specials-tab-panel .dots-count-control { justify-content: space-between; }
+.specials-tab-panel .dots-count-stepper { flex-shrink: 0; gap: .25rem; }
+.specials-tab-panel .dots-count-stepper button { width: 44px; height: 44px; min-width: 44px; padding: 0; margin: 0; }
+.specials-tab-panel .dots-count-stepper input { width: 3rem; min-width: 44px; padding: .3rem; text-align: center; }

@@ -1,5 +1,6 @@
 import { test, expect } from './test';
 import { createServer } from 'vite';
+import { backToScores, openGolferTab } from './specials-support';
 
 test('legacy Churchie dialog and acknowledged save retain old rules at 320px/125%; explicit off hides every surface', async ({ page }, testInfo) => {
   const server = await createServer({
@@ -22,6 +23,7 @@ test('legacy Churchie dialog and acknowledged save retain old rules at 320px/125
     await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
     await page.getByRole('button', { name: 'Open fictional saved round' }).click();
     await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
+    await openGolferTab(page, 'Fictional golfer 1');
     const trigger = page.getByRole('button', { name: 'Dots for Fictional golfer 1' });
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: 'Fictional golfer 1 · Hole 1 dots' });
@@ -43,6 +45,7 @@ test('legacy Churchie dialog and acknowledged save retain old rules at 320px/125
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
     await expect(trigger).toBeFocused();
+    await backToScores(page);
     await page.getByRole('button', { name: 'Next hole', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Hole 1', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Save & Next Hole' }).click();
