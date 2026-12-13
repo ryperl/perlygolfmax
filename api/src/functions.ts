@@ -37,8 +37,11 @@ import { TableEventAdministration } from './event-administration/store.js';
 import { registerEventAdministration } from './event-administration/handlers.js';
 import { TablePlayerRemoval } from './catalog/player-removal.js';
 import { registerPlayerRemoval } from './catalog/player-removal-handlers.js';
+import { TableGameTemplateStore, eventOwnerAuthor } from './game-templates/store.js';
+import { createGameTemplateHandler } from './game-templates/handlers.js';
+import type { GameTemplateApi } from './game-templates/handlers.js';
 
-type RuntimeApi = EventApi & CatalogSetupApi & ScoringApi & PurseApi & {
+type RuntimeApi = EventApi & CatalogSetupApi & ScoringApi & PurseApi & GameTemplateApi & {
   readonly admissions: AdmissionStore;
   readonly testers: TableTesterAccessStore;
   readonly administration: TableEventAdministration;
@@ -66,6 +69,7 @@ function resolveApi(): RuntimeApi {
     testers: new TableTesterAccessStore(table),
     administration: new TableEventAdministration(table, manager),
     playerRemoval: new TablePlayerRemoval(table, manager),
+    gameTemplates: new TableGameTemplateStore(table, eventOwnerAuthor(table, manager)),
   };
   return api;
 }
@@ -93,6 +97,14 @@ const catalogRoutes: readonly { readonly action: CatalogAction; readonly route: 
 for (const item of catalogRoutes) {
   app.http(`setup-${item.action}`, { route: item.route, methods: item.methods, authLevel: 'anonymous', handler: withGameNegotiation(createCatalogHandler(resolveApi, item.action)) });
 }
+app.http('gameTemplates', {
+  route: 'organizer/game-templates', methods: ['GET', 'POST'], authLevel: 'anonymous',
+  handler: withGameNegotiation(createGameTemplateHandler(resolveApi, 'templates')),
+});
+app.http('gameTemplate', {
+  route: 'organizer/game-templates/{templateId}', methods: ['PUT', 'DELETE'], authLevel: 'anonymous',
+  handler: withGameNegotiation(createGameTemplateHandler(resolveApi, 'template')),
+});
 app.http('roundKp', {
   methods: ['PUT'], authLevel: 'anonymous', route: 'events/{id}/rounds/{roundId}/kp',
   handler: withGameNegotiation(createScoringHandler(resolveApi, 'round-kp')),

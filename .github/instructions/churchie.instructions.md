@@ -86,6 +86,9 @@ How each version is played is in `docs/game-rules.md` ("How each game scores").
 - Shared presets copy configuration into games, never bind live settings.
 - Custom presets are device-local configuration and units only, injected from
   app or client adapters, with explicit storage errors and kept drafts.
+- Saved game templates (`/api/organizer/game-templates`) are the account-owned
+  successor: configuration only, never golfers, groups, sides, order, scores or
+  balances. They follow the shared write rules; see `docs/operations.md`.
 - No public preset catalog; no scores, identities or money in preset storage;
   no implied offline scoring.
 - A new Other in ordinary Dots needs explicit `dotsSpecialKinds` support;
