@@ -230,11 +230,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
     const added = roster.playerIds.filter((id) => selectable.has(id) && !draft.playerIds.includes(id));
     const missing = roster.playerIds.filter((id) => !selectable.has(id)).length;
     addToLatestDraft(added);
-    const parts = [added.length > 0
-      ? `Added ${countGolfers(added.length)} from ${roster.name}.`
-      : `Everyone from ${roster.name} is already in this event.`];
-    if (missing > 0) parts.push(`${countGolfers(missing)} from that event ${missing === 1 ? 'is' : 'are'} no longer in your golfers.`);
-    return parts.join(' ');
+    return previousEventMessage(roster, added.length, missing);
   }
   const expireSession = useCallback((failure: Error) => { denyAccess(failure, true); }, [denyAccess]);
   function changeRound(updated: RoundSetupInput) {
@@ -556,6 +552,21 @@ function withRoster(draft: EventSetupInput, ids: readonly string[]): EventSetupI
       .filter((group) => group.playerIds.length > 0),
     playerTeeSelections: (round.playerTeeSelections ?? []).filter((entry) => ids.includes(entry.playerId)),
   })) };
+}
+
+/** What "Same as last event" did: how many it added, and how many it could not because they are archived. */
+function previousEventMessage(roster: PreviousEventRoster, added: number, missing: number): string {
+  if (roster.playerIds.length === 0) return `${roster.name} has no golfers to copy.`;
+  const parts: string[] = [];
+  if (added > 0) parts.push(`Added ${countGolfers(added)} from ${roster.name}.`);
+  else if (missing === 0) parts.push(`Everyone from ${roster.name} is already in this event.`);
+  else if (missing < roster.playerIds.length) parts.push(`Everyone else from ${roster.name} is already in this event.`);
+  else parts.push(`No golfers added from ${roster.name}.`);
+  if (missing > 0) {
+    const verb = missing === 1 ? 'is' : 'are';
+    parts.push(`${countGolfers(missing)} from that event ${verb} archived or no longer in your golfers.`);
+  }
+  return parts.join(' ');
 }
 
 function countGolfers(count: number): string {

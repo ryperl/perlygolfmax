@@ -135,7 +135,7 @@ describe('players step shortcuts', () => {
     await user.click(screen.getByRole('button', { name: /^Add Fictional Player 2,/ }));
     await user.click(screen.getByRole('button', { name: 'Same as last event' }));
     expect(await screen.findByText(
-      'Added 1 golfer from Fictional Spring. 1 golfer from that event is no longer in your golfers.')).toBeVisible();
+      'Added 1 golfer from Fictional Spring. 1 golfer from that event is archived or no longer in your golfers.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Remove Fictional Player 1' })).toBeVisible();
     expect(screen.getByText('In this event · 2')).toBeVisible();
     expect(loadPlayerIds).toHaveBeenCalledOnce();
@@ -195,6 +195,20 @@ describe('players step shortcuts', () => {
     await user.click(screen.getByRole('button', { name: 'Same as last event' }));
     await waitFor(() => { expect(onSessionExpired).toHaveBeenCalledWith('Your session expired. Sign in again.'); });
     expect(screen.queryByRole('group', { name: /Saved player roster/ })).not.toBeInTheDocument();
+  });
+
+  it('does not claim everyone is already here when every golfer from last event is archived', async () => {
+    const { user } = await openPlayersStep(() => Promise.resolve(
+      { name: 'Fictional Spring', playerIds: [fictionalId(98), fictionalId(99)] }));
+    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    expect(await screen.findByText('No golfers added from Fictional Spring. '
+      + '2 golfers from that event are archived or no longer in your golfers.')).toBeVisible();
+  });
+
+  it('says so when last event had no golfers', async () => {
+    const { user } = await openPlayersStep(() => Promise.resolve({ name: 'Fictional Spring', playerIds: [] }));
+    await user.click(screen.getByRole('button', { name: 'Same as last event' }));
+    expect(await screen.findByText('Fictional Spring has no golfers to copy.')).toBeVisible();
   });
 
   it('says so when there is no earlier event', async () => {

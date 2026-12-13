@@ -78,6 +78,24 @@ test('real setup controls preserve drafts and fit narrow, enlarged and dark layo
     }
     await page.getByRole('button', { name: 'Same as last event' }).click();
     await expect(page.getByText('Everyone from Fictional Spring Trip is already in this event.')).toBeVisible();
+    // A long name in an Add pill must stay inside a 320px screen at enlarged text. The
+    // pill's name text is swapped in place, so the roster and its groups stay unchanged for later checks.
+    await page.setViewportSize({ width: 320, height: 844 });
+    const pillFits = await page.evaluate(() => {
+      document.documentElement.style.fontSize = '125%';
+      const name = document.querySelector('.setup-add-list .setup-add-name')?.firstChild;
+      const pill = name?.parentElement?.closest('button');
+      if (!name || !pill) return false;
+      const original = name.nodeValue;
+      name.nodeValue = 'Fictional Player with a long display name for narrow screens';
+      const fits = pill.getBoundingClientRect().right <= window.innerWidth
+        && document.documentElement.scrollWidth <= window.innerWidth;
+      name.nodeValue = original;
+      document.documentElement.style.fontSize = '';
+      return fits;
+    });
+    expect(pillFits).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
     await add.click();
     await expect(chosen.getByRole('button', { name: 'Remove Fictional Player 5' })).toBeVisible();
     await page.getByRole('button', { name: 'Next: Groups' }).click();
