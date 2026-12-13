@@ -144,6 +144,17 @@ describe('shared specials setup and presets', () => {
     expect(screen.getByLabelText('Manual Sweep')).toBeEnabled();
   });
 
+  it('leaves Sweep out of Dots common when High/Low already adds it, keeping custom units', () => {
+    const onChange = vi.fn<DotSpecialsSettingsProps['onChange']>();
+    render(<Editor mode="rotating" supportedKinds={allKinds} manualSweep highLowSweep onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:dots-common' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply preset' }));
+    const applied = onChange.mock.lastCall?.[0] ?? [];
+    expect(applied.some((special) => special.kind === 'sweep')).toBe(false);
+    expect(applied.find((special) => special.kind === 'sandy')?.units).toBe(7);
+    expect(screen.getByRole('status')).toHaveTextContent('Left out: Sweep (High/Low already adds Sweep).');
+  });
+
   it('saves device-only snapshots and reuses them after remount without applying during reads', () => {
     let value: string | null = null;
     const store = createLocalDotPresetStore({ getItem: () => value, setItem: (_key, next) => { value = next; } });

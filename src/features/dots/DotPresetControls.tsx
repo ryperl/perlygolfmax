@@ -42,11 +42,23 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
     ? builtInDotPresets.find((preset) => `built-in:${preset.id}` === selected)
     : custom.find((preset) => `device:${preset.id}` === selected);
   const common = selected === 'built-in:dots-common';
+  /** Dots common adds every special the game can use and keeps custom units on those already chosen. */
+  function applyCommon() {
+    const all = allDotSelections(specials, mode, supportedKinds, context, manualSweep);
+    // As with other presets, High/Low already adds Sweep; a Sweep the scorer chose by hand stays.
+    const addsSweep = highLowSweep && !specials.some((special) => special.kind === 'sweep');
+    if (!addsSweep || !all.some((special) => special.kind === 'sweep')) {
+      onChange(all);
+      setAppliedNote(null);
+      return;
+    }
+    onChange(all.filter((special) => special.kind !== 'sweep'));
+    setAppliedNote(leftOutNote([{ kind: 'sweep', reason: 'high-low-sweep' }], context));
+  }
   function applyPreset() {
     if (!selectedPreset) return;
     if (common) {
-      onChange(allDotSelections(specials, mode, supportedKinds, context, manualSweep));
-      setAppliedNote(null);
+      applyCommon();
       return;
     }
     const fit = fitPresetSpecials(selectedPreset.specials, { mode, supportedKinds, manualSweep, highLowSweep });
