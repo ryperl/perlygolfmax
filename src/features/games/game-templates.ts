@@ -1,3 +1,4 @@
+import { defaultChurchieSpecialSelections } from '../../domain/churchie';
 import type { DotsSpecialKind } from '../../domain/dots';
 import type { RoundGameKind } from '../../domain/games';
 import type { RoundGroup } from '../../domain/setup';
@@ -195,6 +196,15 @@ function dotsThreesTemplate(draft: GameDraft, context: TemplateContext): GameDra
   return withCommonSpecials(threes, context);
 }
 
+/**
+ * Version 3 Churchie with partners after approaches and the familiar specials. Picked again on a changed
+ * Churchie draft, it restores those, keeping the chosen group and name.
+ */
+function churchieTemplate(draft: GameDraft): GameDraft {
+  return { ...draft, basis: 'net', churchieVersion: 3, churchieOrderMode: 'approach',
+    churchieSpecialSelections: defaultChurchieSpecialSelections.map((special) => ({ ...special })) };
+}
+
 /** Fills a new game's form from a built-in template. Saved games are never passed here. */
 export function applyGameTemplate(draft: GameDraft, template: GameTemplate, context: TemplateContext): GameDraft {
   const kinded = draftOfKind(draft, template.kind, context);
@@ -215,8 +225,7 @@ export function applyGameTemplate(draft: GameDraft, template: GameTemplate, cont
     case 'nines': return withBasis(kinded, 'gross');
     case 'dots': return dotsTemplate(kinded, context);
     case 'dots-threes': return dotsThreesTemplate(kinded, context);
-    // Choosing Churchie already fills version 3 with approach order and the familiar specials.
-    case 'churchie': return kinded;
+    case 'churchie': return churchieTemplate(kinded);
     default: return kinded;
   }
 }

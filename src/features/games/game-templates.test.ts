@@ -242,6 +242,15 @@ describe('templates for Dots and Churchie', () => {
     expect(draft.churchieSpecialSelections?.find((special) => special.kind === 'birdie')?.units).toBe(2);
   });
 
+  it('restores approach order and the familiar specials when Churchie is picked again', () => {
+    const first = applyGameTemplate(newGameDraft(true), template('churchie'), context());
+    const changed = { ...first, churchieOrderMode: 'tee' as const,
+      churchieSpecialSelections: [{ kind: 'kp' as const, units: 3 }] };
+    const draft = applyGameTemplate(changed, template('churchie'), context());
+    expect(draft).toMatchObject({ churchieVersion: 3, churchieOrderMode: 'approach', churchieGroup: 1 });
+    expect(draft.churchieSpecialSelections).toEqual(first.churchieSpecialSelections);
+  });
+
   it('offers 3s only with version 3 Dots support, and Churchie only when it can be created', () => {
     expect(availableIds({ ...openRound(), dotsV3Supported: false })).not.toContain('dots-threes');
     expect(availableIds({ ...openRound(), dotsV3Supported: false })).toContain('dots');
