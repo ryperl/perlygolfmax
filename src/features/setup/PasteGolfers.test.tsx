@@ -162,6 +162,21 @@ describe('pasting a list of golfers in the Players step', () => {
     expect(screen.getByRole('button', { name: 'Edit list' })).toBeEnabled();
   });
 
+  it('drops a refusal once the organizer picks the saved golfer instead', async () => {
+    const { catalog, onAddSaved, user } = renderPaste();
+    vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new PrivateRequestError(400, 'invalid'));
+    await pasteAndCheck(user, 'Rob Fictional NH');
+    const choice = () => screen.getByRole('group', { name: 'Line 1: Rob Fictional' });
+    await user.click(within(choice()).getByRole('radio', { name: 'New golfer Rob Fictional (NH)' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 golfer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not every golfer was added');
+    await user.click(within(choice()).getByRole('radio', { name: 'Use saved Robert Fictional (HI unknown)' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add 1 golfer' }));
+    expect(onAddSaved).toHaveBeenCalledWith([robertFictional.id]);
+    expect(await screen.findByRole('status')).toHaveTextContent('Added 1 golfer.');
+  });
+
   it('goes on past a golfer the catalog refused, and lets the list be edited', async () => {
     const { catalog, user } = renderPaste();
     vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new PrivateRequestError(400, 'invalid'))

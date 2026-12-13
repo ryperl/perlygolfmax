@@ -191,6 +191,11 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
 
   function choose(line: SimilarLine, value: string) {
     setChoices((previous) => new Map(previous).set(lineKey(line), choiceFrom(value)));
+    // A refused new golfer the organizer no longer wants to create is nothing left to correct.
+    if (value === 'new' || !line.golfer) return;
+    const key = newGolferKey(line.golfer);
+    refused.current.delete(key);
+    setProblems((previous) => withoutKey(previous, key));
   }
 
   async function createGolfer(golfer: NewGolferEntry, signal: AbortSignal): Promise<CreateOutcome> {
