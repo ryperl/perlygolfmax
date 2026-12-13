@@ -37,7 +37,7 @@ import { applySavedGameTemplate, savedTemplateAvailable } from './saved-game-tem
 import type { GameTemplateLibrary } from './template-library';
 import { useSavedTemplates } from './use-saved-templates';
 import { useAccountSpecials } from './account-specials';
-import { YourTemplates } from './YourTemplates';
+import { TemplatesLoadError, YourTemplates } from './YourTemplates';
 import { ChurchieLegacySettings } from './ChurchieLegacySettings';
 import { advancedOptionsInUse, hasAdvancedSettings, usesAdvancedSection } from './game-advanced';
 import type { GameTemplate } from './game-templates';
@@ -759,6 +759,9 @@ export function GameSettings({
         <button type="button" disabled={cancelDisabled} onClick={onCancel}>Cancel editing</button>
       </div>
       {templateLibrary !== undefined && <div className="game-templates-account">
+        {/* An existing game has no template picker, so a failed read is shown here, where it matters. */}
+        {existing && savedTemplates.state.status === 'error' && <TemplatesLoadError
+          message={savedTemplates.state.message} retry={savedTemplates.retry} />}
         <SaveAsTemplate game={buildGame(draft, rosterIds)} suggestedName={draft.name}
           library={templateLibrary} saved={savedTemplates} />
         <ManageTemplates saved={savedTemplates} library={templateLibrary} />

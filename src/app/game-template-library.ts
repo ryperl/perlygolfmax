@@ -18,24 +18,46 @@ function withTemplate(templates: readonly SavedGameTemplate[], template: SavedGa
  */
 export function createGameTemplateCache(client: GameTemplateClient) {
   let cached: readonly SavedGameTemplate[] | undefined;
-  let reading: Promise<readonly SavedGameTemplate[]> | undefined;
+  type Change = (templates: readonly SavedGameTemplate[]) => readonly SavedGameTemplate[];
+  /**
+   * The list read in flight. Writes acknowledged meanwhile may be missing from its answer, so they are replayed
+   * over it; each replaces or removes one template by ID, so replaying one the answer already holds is harmless.
+   */
+  interface ListRead {
+    readonly done: Promise<readonly SavedGameTemplate[]>;
+    readonly replay: Change[];
+  }
+  let current: ListRead | undefined;
   const listeners = new Set<() => void>();
   function notify() {
     for (const listener of listeners) listener();
   }
-  function update(change: (templates: readonly SavedGameTemplate[]) => readonly SavedGameTemplate[]) {
+  function update(change: Change) {
     if (cached !== undefined) cached = change(cached);
+    current?.replay.push(change);
     notify();
+  }
+  function startRead(): ListRead {
+    const replay: Change[] = [];
+    // Forms that open together share one read, so it has its own lifetime: closing the form that started it
+    // must not abort it for the others.
+    const done = client.list(new AbortController().signal).then((templates) => {
+      let list = byName(templates);
+      for (const change of replay) list = change(list);
+      // A refresh meanwhile started a newer read, whose answer is the one to keep.
+      if (current === read) cached = list;
+      return list;
+    }).finally(() => {
+      // A failed read is forgotten so the next one retries.
+      if (current === read) current = undefined;
+    });
+    const read: ListRead = { done, replay };
+    return read;
   }
   async function load(): Promise<readonly SavedGameTemplate[]> {
     if (cached !== undefined) return cached;
-    // Forms that open together share one read, so it has its own lifetime: closing the form that started it
-    // must not abort it for the others. A failed read is forgotten so the next one retries.
-    reading ??= client.list(new AbortController().signal).then((templates) => {
-      cached = byName(templates);
-      return cached;
-    }).finally(() => { reading = undefined; });
-    return reading;
+    current ??= startRead();
+    return current.done;
   }
   function subscribe(onChange: () => void) {
     listeners.add(onChange);
@@ -43,6 +65,7 @@ export function createGameTemplateCache(client: GameTemplateClient) {
   }
   function refresh() {
     cached = undefined;
+    current = undefined;
     notify();
   }
   // One library per event, so a form keeps the same library object across renders.

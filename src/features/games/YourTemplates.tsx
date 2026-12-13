@@ -21,6 +21,14 @@ function TemplateButton({ template, available, onPick }: {
   </button>;
 }
 
+/** A failed template list read, with its retry; built-in templates keep working meanwhile. */
+export function TemplatesLoadError({ message, retry }: { readonly message: string; readonly retry: () => void }) {
+  return <div className="game-templates-error">
+    <p role="alert">{message}</p>
+    <button type="button" onClick={retry}>Retry loading templates</button>
+  </div>;
+}
+
 /**
  * The organizer's own game templates, listed above the built-in ones. Picking one fills the form below, as a
  * built-in template does; nothing is saved and nothing stays linked to the template.
@@ -29,12 +37,7 @@ export function YourTemplates({ saved, available, onPick }: YourTemplatesProps) 
   const { state } = saved;
   if (state.status === 'unavailable') return null;
   if (state.status === 'loading') return <p role="status">Loading your templates…</p>;
-  if (state.status === 'error') {
-    return <div className="game-templates-error">
-      <p role="alert">{state.message}</p>
-      <button type="button" onClick={saved.retry}>Retry loading templates</button>
-    </div>;
-  }
+  if (state.status === 'error') return <TemplatesLoadError message={state.message} retry={saved.retry} />;
   const games = state.templates.filter(isGameSettingsTemplate);
   if (games.length === 0) return null;
   const sorted = [...games].sort((left, right) => left.name.localeCompare(right.name));

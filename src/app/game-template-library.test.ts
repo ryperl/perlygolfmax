@@ -85,4 +85,21 @@ describe('game template cache', () => {
     cache(id(50)).refresh();
     expect(onChange).toHaveBeenCalledTimes(2);
   });
+
+  it('keeps a write acknowledged while a refresh reads, and only the newest read', async () => {
+    const client = fakeClient([template(1, 'Fictional')]);
+    let answer: (templates: readonly SavedGameTemplate[]) => void = () => undefined;
+    const library = createGameTemplateCache(client)(id(50));
+    await library.load(signal());
+    library.refresh();
+    // The refresh's read answers only after a create is acknowledged, with a list that predates it.
+    client.list.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    const reading = library.load(signal());
+    const input: GameTemplateInput = { name: 'Created', content: template(2, 'Created').content,
+      usableInQuickRounds: false };
+    const created = await library.create(input, id(5), signal());
+    answer([template(1, 'Fictional')]);
+    expect((await reading).map((entry) => entry.id)).toEqual([created.id, id(1)]);
+    expect(await library.load(signal())).toHaveLength(2);
+  });
 });
