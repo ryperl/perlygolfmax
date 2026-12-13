@@ -2,7 +2,33 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
 import { contrastRatio } from './contrast';
 import { dotsPlayers, openDotsFixture } from './dots-fixture-data';
+import { expectSpecialUnits, setSpecialUnits, specialUnitsButton } from './specials-support';
 import { dotsSpecialCatalog } from '../../src/domain/dots';
+
+/** Measures every visible specials chip and the first grid's right edge. */
+async function specialsGridLayout(scope: Locator) {
+  const right = await scope.locator('.dots-specials-grid').first().evaluate((grid) => grid.getBoundingClientRect().right);
+  const chips = await scope.locator('.dots-chip').evaluateAll((elements) => elements.map((chip) => {
+    // Every line of the name sits inside the name's tap area: nothing is clipped or spills out.
+    const labelInside = (label: Element, name: Element) => {
+      const area = name.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return [...range.getClientRects()].every((line) => line.top >= area.top - 0.5 && line.bottom <= area.bottom + 0.5);
+    };
+    const name = chip.querySelector('.dots-chip-name');
+    const label = chip.querySelector('.dots-chip-label');
+    const units = chip.querySelector('.dots-chip-units');
+    if (!name || !label || !units) throw new Error('Missing specials chip parts.');
+    const box = chip.getBoundingClientRect();
+    return { text: label.textContent, left: box.left, right: box.right, width: box.width,
+      height: box.height, labelFits: label.scrollWidth <= label.clientWidth + 0.5,
+      labelShown: labelInside(label, name),
+      name: { height: name.getBoundingClientRect().height },
+      units: { width: units.getBoundingClientRect().width, height: units.getBoundingClientRect().height } };
+  }));
+  return { right, chips };
+}
 
 async function narrowControls(page: Page, scope: Locator) {
   for (const select of await scope.getByRole('combobox').all()) {
@@ -278,7 +304,7 @@ test('Dots common selects all available specials and a standalone manual Sweep w
     const form = page.getByRole('form', { name: 'Game settings', exact: true });
     await expect(form.getByRole('combobox', { name: 'Dots playing group', exact: true })).toHaveValue('1');
     await form.getByLabel('Sandy', { exact: true }).check();
-    await form.getByLabel('Sandy units', { exact: true }).fill('3');
+    await setSpecialUnits(page, form, 'Sandy', '3');
     await form.getByRole('combobox', { name: 'Specials preset', exact: true }).selectOption('built-in:dots-common');
     await form.getByRole('button', { name: 'Apply preset', exact: true }).click();
     const specials = form.getByRole('group', { name: 'Enabled specials and whole-dot units', exact: true });
@@ -288,7 +314,7 @@ test('Dots common selects all available specials and a standalone manual Sweep w
     await expect(form.getByLabel('Manual Sweep', { exact: true })).toBeChecked();
     await expect(form.getByLabel('Sweep · Automatic', { exact: true })).toHaveCount(0);
     await expect(form.getByLabel('Assassin · Automatic', { exact: true })).not.toBeChecked();
-    await expect(form.getByLabel('Sandy units', { exact: true })).toHaveValue('3');
+    await expectSpecialUnits(form, 'Sandy', 3);
     await form.getByRole('button', { name: 'Save game', exact: true }).click();
     await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
     const game = fixture.counters().configurations[0]?.find((game) => game.kind === 'dots');
@@ -594,10 +620,10 @@ test('Dots setup stays compact and selects all compatible specials without losin
     const editor = page.getByRole('form', { name: 'Game settings', exact: true });
     await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
     await editor.getByLabel('Sandy', { exact: true }).check();
-    await editor.getByLabel('Sandy units', { exact: true }).fill('3');
+    await setSpecialUnits(page, editor, 'Sandy', '3');
     await editor.getByRole('button', { name: 'Select all', exact: true }).click();
     await expect(editor.getByRole('button', { name: 'Select all', exact: true })).toBeDisabled();
-    await expect(editor.getByLabel('Sandy units', { exact: true })).toHaveValue('3');
+    await expectSpecialUnits(editor, 'Sandy', 3);
     await expect(editor.getByLabel('Sweep · Automatic', { exact: true })).not.toBeChecked();
     await expect(editor.getByLabel('Assassin · Automatic', { exact: true })).not.toBeChecked();
     for (const theme of ['light', 'dark']) {
@@ -608,34 +634,20 @@ test('Dots setup stays compact and selects all compatible specials without losin
       for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 900 });
         await narrowControls(page, editor);
-        const layout = await editor.locator('.dots-special-row').evaluateAll((rows) => rows.map((row) => {
-          const label = row.querySelector('.dots-special-toggle'), checkbox = row.querySelector('input[type="checkbox"]');
-          const number = row.querySelector('input[type="number"]'), info = row.querySelector('button');
-          if (!label || !checkbox || !info) throw new Error('Missing Dots setup controls.');
-          const rowBox = row.getBoundingClientRect(), labelBox = label.getBoundingClientRect(), checkBox = checkbox.getBoundingClientRect();
-          return { row: { top: rowBox.top, left: rowBox.left, right: rowBox.right, height: rowBox.height },
-            label: { height: labelBox.height, fits: label.scrollWidth <= label.clientWidth },
-            checkbox: { width: checkBox.width, height: checkBox.height, left: checkBox.left },
-            number: number ? { left: number.getBoundingClientRect().left, width: number.getBoundingClientRect().width } : null,
-            info: { left: info.getBoundingClientRect().left, width: info.getBoundingClientRect().width, height: info.getBoundingClientRect().height } };
-        }));
-        for (const item of layout) {
-          expect(item.label.height).toBeGreaterThanOrEqual(44);
-          expect(item.label.fits).toBe(true);
-          expect(item.checkbox.width).toBeLessThanOrEqual(28);
-          expect(item.checkbox.height).toBeLessThanOrEqual(28);
-          expect(item.checkbox.left - item.row.left).toBeLessThanOrEqual(1);
-          expect(item.info.width).toBeGreaterThanOrEqual(44);
-          expect(item.info.height).toBeGreaterThanOrEqual(44);
-          expect(item.row.height).toBeLessThanOrEqual(90);
-          if (item.number) {
-            expect(item.number.width).toBeGreaterThanOrEqual(44);
-            expect(item.number.left + item.number.width).toBeLessThanOrEqual(item.info.left);
-          }
+        const grid = await specialsGridLayout(editor);
+        for (const chip of grid.chips) {
+          expect(chip.name.height).toBeGreaterThanOrEqual(44);
+          expect(chip.units.width).toBeGreaterThanOrEqual(44);
+          expect(chip.units.height).toBeGreaterThanOrEqual(44);
+          expect(chip.labelFits, chip.text).toBe(true);
+          expect(chip.right).toBeLessThanOrEqual(grid.right + 0.5);
         }
-        if (width === 1280) {
-          expect(new Set(layout.map((item) => Math.round(item.row.left))).size).toBe(2);
-        }
+        // Three even columns at every width, and every chip the same size. Only enlarged text on the narrowest
+        // screen may let a long name take a third line, and then the whole name still shows.
+        expect(new Set(grid.chips.map((chip) => Math.round(chip.left))).size).toBe(3);
+        expect(new Set(grid.chips.map((chip) => Math.round(chip.width))).size).toBe(1);
+        for (const chip of grid.chips) expect(chip.labelShown, chip.text).toBe(true);
+        if (width !== 320) expect(new Set(grid.chips.map((chip) => Math.round(chip.height))).size).toBe(1);
         if (testInfo.project.name === 'desktop-chromium' && width !== 320) {
           await editor.locator('.dots-settings').screenshot({
             path: `coverage/dots-setup-${theme}-${width === 390 ? 'phone' : 'desktop'}.png`,
@@ -643,16 +655,77 @@ test('Dots setup stays compact and selects all compatible specials without losin
         }
       }
     }
-    await editor.getByRole('button', { name: 'About Hogan', exact: true }).click();
-    await expect(editor.locator('.dots-special-description')).toHaveCount(1);
-    await editor.getByRole('button', { name: 'About Hogan', exact: true }).click();
-    await expect(editor.locator('.dots-special-description')).toHaveCount(0);
+    const hogan = dotsSpecialCatalog.find((special) => special.kind === 'hogan');
+    await editor.getByText('What each special means', { exact: true }).click();
+    await expect(editor.getByText(hogan?.description ?? 'Missing Hogan', { exact: true })).toBeVisible();
     expect(fixture.counters().configWrites).toBe(0);
     await editor.getByRole('button', { name: 'Save game', exact: true }).click();
     await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
     const game = fixture.counters().configurations[0]?.find((game) => game.kind === 'dots');
     expect(game?.specials.find((special) => special.kind === 'sandy')?.units).toBe(3);
     expect(fixture.counters().configWrites).toBe(1);
+    expect(fixture.counters().pageErrors).toEqual([]);
+  } finally { await fixture.close(); }
+});
+
+test('the specials value sheet works from the keyboard at 320px and 125% text', async ({ page }, testInfo) => {
+  const fixture = await openDotsFixture(page, testInfo);
+  try {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+    await page.getByRole('button', { name: 'Games', exact: true }).click();
+    await page.getByRole('button', { name: 'Add game', exact: true }).click();
+    const editor = page.getByRole('form', { name: 'Game settings', exact: true });
+    await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
+    await editor.getByLabel('Birdie · Automatic', { exact: true }).check();
+    const number = specialUnitsButton(editor, 'Birdie');
+    await number.focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog', { name: 'Birdie pays', exact: true });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('heading', { name: 'Birdie pays', exact: true })).toBeFocused();
+    // Every sheet control is a 44px target and the sheet never widens the page.
+    const sizes = await sheet.getByRole('button').evaluateAll((buttons) => buttons.map((button) => {
+      const box = button.getBoundingClientRect();
+      return { name: button.textContent, width: box.width, height: box.height, right: box.right };
+    }));
+    for (const size of sizes) {
+      expect(size.height, size.name).toBeGreaterThanOrEqual(44);
+      expect(size.width, size.name).toBeGreaterThanOrEqual(44);
+      expect(size.right, size.name).toBeLessThanOrEqual(320);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    // Tab stays inside the sheet, and the focused control shows a ring.
+    const reset = sheet.getByRole('button', { name: 'Reset to 2', exact: true });
+    await reset.focus();
+    await page.keyboard.press('Tab');
+    const cancel = sheet.getByRole('button', { name: 'Cancel', exact: true });
+    await expect(cancel).toBeFocused();
+    expect(await cancel.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe('none');
+    // The sheet moves Tab itself, so WebKit, which leaves buttons out of its own Tab order, still reaches +.
+    await sheet.getByLabel('Birdie dots', { exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(sheet.getByRole('button', { name: 'One dot more', exact: true })).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(sheet.getByLabel('Birdie dots', { exact: true })).toHaveValue('3');
+    if (testInfo.project.name !== 'desktop-chromium') await page.screenshot({ path: testInfo.outputPath('specials-sheet-320.png') });
+    // Esc leaves the value as it was and returns focus to the number.
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(number).toBeFocused();
+    await expectSpecialUnits(editor, 'Birdie', 2);
+    await setSpecialUnits(page, editor, 'Birdie', '3');
+    await expectSpecialUnits(editor, 'Birdie', 3);
+    // A very large but valid value stays inside its chip.
+    await setSpecialUnits(page, editor, 'Birdie', '1000000');
+    const chip = editor.locator('.dots-chip').filter({ has: page.getByRole('button', { name: /^Change Birdie dots/ }) });
+    const fits = await chip.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const number = element.querySelector('.dots-chip-number')?.getBoundingClientRect();
+      return number !== undefined && number.left >= box.left - 0.5 && number.right <= box.right + 0.5;
+    });
+    expect(fits).toBe(true);
+    expect(fixture.counters().configWrites).toBe(0);
     expect(fixture.counters().pageErrors).toEqual([]);
   } finally { await fixture.close(); }
 });

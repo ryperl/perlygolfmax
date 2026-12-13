@@ -35,6 +35,8 @@
   /* Header band and the lime highlight that only appears on it or on dark fills. */
   --cp-band: linear-gradient(160deg, #123826, #0e2a1e);
   --cp-band-solid: #123826;
+  /* Text on the band fill; white in both themes, like the header. */
+  --cp-band-fg: #ffffff;
   --cp-lime: #c8f26b;
   --cp-lime-fg: #0f1712;
   --cp-card-border: #e3e8e2;

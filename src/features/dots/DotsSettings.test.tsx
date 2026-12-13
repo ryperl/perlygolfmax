@@ -5,6 +5,9 @@ import { DotsSettings } from './DotsSettings';
 import type { DotsSetupDraft } from './DotsSettings';
 import { dotsFixture } from './dots.test-support';
 import { dotsSpecialCatalog } from '../../domain/dots';
+import { setSpecialUnits, specialUnits, specialUnitsButton, stubModalDialogs } from './specials.test-support';
+
+stubModalDialogs();
 
 describe('Dots special mode compatibility', () => {
   it('explains the selected draft without saving or changing its special values', () => {
@@ -18,7 +21,7 @@ describe('Dots special mode compatibility', () => {
     const lists = within(help).getAllByRole('list');
     expect(lists[0]).toHaveTextContent('Manual Sweep:');
     expect(lists[1]).toHaveTextContent('Birdie:');
-    expect(screen.getByLabelText('Manual Sweep units')).toHaveValue(3);
+    expect(specialUnits('Manual Sweep')).toBe(3);
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -28,12 +31,12 @@ describe('Dots special mode compatibility', () => {
     const props = { draft, groups: f.round.groups, players: f.round.cards, wolves: [], onChange };
     const view = render(<DotsSettings {...props} />);
     expect(screen.getByLabelText('Other')).toBeChecked();
-    expect(screen.getByLabelText('Other units')).toBeDisabled();
-    expect(screen.getByLabelText('Other units')).toHaveValue(3);
+    expect(specialUnitsButton('Other')).toBeDisabled();
+    expect(specialUnits('Other')).toBe(3);
     expect(onChange).not.toHaveBeenCalled();
     view.rerender(<DotsSettings {...props} supportedKinds={dotsSpecialCatalog.map((entry) => entry.kind)} />);
-    expect(screen.getByLabelText('Other units')).toBeEnabled();
-    fireEvent.change(screen.getByLabelText('Other units'), { target: { value: '5' } });
+    expect(specialUnitsButton('Other')).toBeEnabled();
+    setSpecialUnits('Other', '5');
     expect(onChange).toHaveBeenLastCalledWith({ dotsSpecials: [{ kind: 'other', units: 5 }] });
   });
 
@@ -95,7 +98,7 @@ describe('Dots special mode compatibility', () => {
     expect(screen.getByLabelText('Assassin · Automatic')).toBeEnabled();
     expect(screen.getByLabelText('Sweep · Automatic')).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
-    expect(screen.getByLabelText('Sandy units')).toHaveValue(3);
+    expect(specialUnits('Sandy')).toBe(3);
     expect(screen.getByLabelText('Sweep · Automatic')).not.toBeChecked();
     fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'rotating-6' } });
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ dotsMode: 'rotating', dotsRotationHoles: 6 });
@@ -131,29 +134,24 @@ describe('Dots special mode compatibility', () => {
       && (special.kind !== 'sweep' || mode === 'linked')
       && (special.kind !== 'assassin' || mode !== 'individual')).map((special) => special.kind);
     expect(selected?.map((special) => special.kind).sort()).toEqual([...expected].sort());
-    expect(screen.getByLabelText('Sandy units')).toHaveValue(3);
-    expect(screen.getByLabelText('Eagle units')).toHaveValue(5);
+    expect(specialUnits('Sandy')).toBe(3);
+    expect(specialUnits('Eagle')).toBe(5);
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(onChange).toHaveBeenCalledOnce();
   });
 
-  it('reveals one rule description on demand without changing selections or values', () => {
+  it('lists every rule description on demand without changing selections or values', () => {
     const f = dotsFixture(), onChange = vi.fn();
     render(<DotsSettings draft={{ dotsSpecials: [{ kind: 'sandy', units: 2 }] }}
       groups={f.round.groups} players={f.round.cards} wolves={[]} onChange={onChange} />);
     const hogan = dotsSpecialCatalog.find((special) => special.kind === 'hogan');
     const seve = dotsSpecialCatalog.find((special) => special.kind === 'seve');
     if (!hogan || !seve) throw new Error('Missing fictional test specials.');
-    expect(screen.queryByText(hogan.description)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'About Hogan' }));
+    fireEvent.click(screen.getByText('What each special means'));
     expect(screen.getByText(hogan.description)).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'About Seve' }));
-    expect(screen.queryByText(hogan.description)).not.toBeInTheDocument();
     expect(screen.getByText(seve.description)).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'About Seve' }));
-    expect(screen.queryByText(seve.description)).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Sandy units')).toHaveValue(2);
+    expect(specialUnits('Sandy')).toBe(2);
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -181,7 +179,7 @@ describe('Dots special mode compatibility', () => {
     expect(onChange.mock.lastCall?.[0].dotsSpecials).toEqual([{ kind: 'sandy', units: 2 }, { kind: 'assassin', units: 1 }]);
     fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'individual' } });
     expect(onChange.mock.lastCall?.[0].dotsSpecials).toEqual([{ kind: 'sandy', units: 2 }]);
-    expect(screen.getByLabelText('Sandy units')).toHaveValue(2);
+    expect(specialUnits('Sandy')).toBe(2);
   });
 
   it('retains incompatible loaded selections across rendering and unrelated edits for explicit review', () => {
@@ -194,8 +192,8 @@ describe('Dots special mode compatibility', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Sweep · Automatic')).toBeChecked();
     expect(screen.getByLabelText('Assassin · Automatic')).toBeChecked();
-    expect(screen.getByLabelText('Sweep units')).toBeDisabled();
-    expect(screen.getByLabelText('Assassin units')).toHaveValue(3);
+    expect(specialUnitsButton('Sweep')).toBeDisabled();
+    expect(specialUnits('Assassin')).toBe(3);
     expect(screen.getAllByText(/This saved selection is retained for review/)).toHaveLength(2);
     fireEvent.change(screen.getByLabelText('$ per dot difference'), { target: { value: '0' } });
     expect(onChange).toHaveBeenLastCalledWith({ stake: '0' });
