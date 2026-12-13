@@ -5,11 +5,12 @@ export function dotsModeName(draft: Pick<GameDraft, 'dotsMode' | 'dotsRotationHo
   const mode = draft.dotsMode ?? 'individual';
   if (mode === 'rotating') return draft.dotsRotationHoles === 6 ? 'Dots · 6s' : 'Dots · 3s';
   if (mode === 'fixed') return 'Dots · Fixed partners';
-  if (mode === 'linked') return 'Dots · Linked';
+  // A linked game reads as one with its partner game ("Nines + Dots"), so it keeps the plain name.
+  if (mode === 'linked') return 'Dots';
   return 'Dots · Individual';
 }
 
-const defaultNames = new Set(['', 'Dots', 'Dots · 3s', 'Dots · 6s', 'Dots · Individual', 'Dots · Fixed partners', 'Dots · Linked']);
+const defaultNames = new Set(['', 'Dots', 'Dots · 3s', 'Dots · 6s', 'Dots · Individual', 'Dots · Fixed partners']);
 
 /**
  * Keeps a new Dots game's default name in step with its mode. A name the organizer typed stays as it is,

@@ -28,7 +28,7 @@ test('Dots can be linked to 3s through the form and settle once with it on a nar
     const editor = page.getByRole('form', { name: 'Game settings' });
     await editor.getByLabel('Game type').selectOption('dots');
     await editor.getByLabel('Dots playing group').selectOption('1');
-    await editor.getByLabel('Dots mode').selectOption({ label: 'Link to earned Wolf, Sixes or 3s' });
+    await editor.getByRole('radio', { name: 'Link to a game', exact: true }).check();
     await editor.getByLabel('Linked game').selectOption({ label: '3s' });
     await expect(editor.getByText('3s: current partners from the saved order · $0.50 per point difference')).toBeVisible();
     await expect(editor.getByLabel('$ per dot difference')).toHaveCount(0);
