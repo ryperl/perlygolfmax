@@ -19,7 +19,11 @@
 .catalog-count, .catalog-hint { color: var(--cp-text-muted); font-size: .8rem; }
 .catalog-count { margin-bottom: .5rem; }
 .catalog-list { display: grid; gap: .5rem; list-style: none; padding: 0; margin: 0; }
-.catalog-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem; min-width: 0; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-tile); background: var(--cp-surface); }
+.catalog-row {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem; min-width: 0;
+  border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-tile); background: var(--cp-surface);
+  box-shadow: var(--cp-card-shadow);
+}
 .catalog-row > div:first-child { min-width: 0; }
 .catalog-row h2 { font-size: 1rem; line-height: 1.35; letter-spacing: normal; }
 .catalog-row p { margin-top: .25rem; color: var(--cp-text-muted); font-size: .8rem; }
@@ -30,9 +34,18 @@
 .catalog-editor-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: .75rem; }
 .catalog-editor-heading :is(h2, h3) { min-width: 0; margin: 0; font-size: 1.15rem; line-height: 1.4; }
 .catalog-editor-heading :is(h2, h3):focus { outline: 3px solid var(--cp-accent); outline-offset: 3px; border-radius: .25rem; }
-.catalog-editor-tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
-.catalog-view .catalog-editor-tabs button { flex: 1; padding: .5rem .25rem; font-size: .75rem; white-space: nowrap; }
-.catalog-editor-tabs [aria-pressed="true"] { border-color: var(--cp-accent); background: var(--cp-accent); color: var(--cp-accent-fg); font-weight: 750; }
+/* Editor tabs are a segmented control: a tonal track with the chosen tab raised, never a lime fill. */
+.catalog-editor-tabs {
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--cp-radius-pill); background: var(--cp-surface-soft);
+}
+.catalog-view .catalog-editor-tabs button {
+  flex: 1; padding: .5rem .25rem; border-color: transparent; border-radius: 18px; background: transparent;
+  box-shadow: none; color: var(--cp-text-muted); font-size: .8rem; font-weight: 600; white-space: nowrap;
+}
+.catalog-view .catalog-editor-tabs [aria-pressed="true"] {
+  border-color: var(--cp-card-border); background: var(--cp-segment-active); box-shadow: var(--cp-card-shadow);
+  color: var(--cp-text); font-weight: 750;
+}
 .catalog-steps { display: flex; flex-wrap: wrap; gap: .5rem .75rem; margin: 0; padding: 0; list-style: none; counter-reset: catalog-step; color: var(--cp-text-muted); font-size: .8rem; }
 .catalog-steps li { display: flex; align-items: center; gap: .375rem; }
 .catalog-steps li::before { counter-increment: catalog-step; content: counter(catalog-step); display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; flex: none; border: 1px solid var(--cp-border-strong); border-radius: 50%; background: var(--cp-surface-soft); color: var(--cp-text); }
@@ -48,7 +61,11 @@
 .catalog-form { display: grid; gap: 16px; }
 .catalog-form fieldset { display: grid; gap: 16px; min-width: 0; border: 1px solid var(--cp-border); padding: 16px; border-radius: var(--cp-radius-tile); }
 .catalog-form label { display: grid; gap: 6px; min-width: 0; }
-.catalog-form input, .catalog-form select { width: 100%; min-width: 0; color: var(--cp-text); background: var(--cp-bg); border: 1px solid var(--cp-border); border-radius: var(--cp-radius-field); padding: 10px; font: inherit; }
+/* Fields keep a 3:1 edge so they read as fields in both themes. */
+.catalog-form input, .catalog-form select {
+  width: 100%; min-width: 0; color: var(--cp-text); background: var(--cp-surface); border: 1px solid var(--cp-border-strong);
+  border-radius: var(--cp-radius-field); padding: 10px; font: inherit;
+}
 .catalog-form .catalog-check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .catalog-check input { flex: 0 0 1.25rem; width: 1.25rem; height: 1.25rem; padding: 0; }
 .catalog-version { overflow-wrap: anywhere; font-size: .8rem; }

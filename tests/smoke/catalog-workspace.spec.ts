@@ -157,6 +157,17 @@ test(`compact catalog ${workflow} workflow preserves complete search and focused
           text: getComputedStyle(element).color, background: getComputedStyle(element).backgroundColor,
         }));
         expect(contrastRatio(colors.text, colors.background)).toBeGreaterThanOrEqual(4.5);
+        // The chosen editor tab is a raised segment, never a lime fill.
+        expect(colors.background).not.toBe('rgb(200, 242, 107)');
+        // Editor fields keep a 3:1 edge against the editor card.
+        for (const field of await editor.locator('.catalog-form input:not([type="checkbox"]), .catalog-form select').all()) {
+          if (!await field.isVisible()) continue;
+          const edge = await field.evaluate((element) => ({
+            border: getComputedStyle(element).borderTopColor,
+            background: getComputedStyle(element.closest('.catalog-editor') ?? element).backgroundColor,
+          }));
+          expect(contrastRatio(edge.border, edge.background), `${theme} field edge`).toBeGreaterThanOrEqual(3);
+        }
       }
     }
     await capture(page.locator('.catalog-view'), 'compact-player-editor.png');
