@@ -702,14 +702,18 @@ describe('starting dirty state', () => {
     const tapped = tapAsSoonAsDrawn(root.container, 'Add game');
     const panel = <RoundGamesPanel round={fictionalRoundScores} busy={false} onSave={vi.fn()}
       onDirtyChange={onDirtyChange} onRefresh={vi.fn<RoundGamesPanelProps['onRefresh']>()} />;
-    root.render(strict ? <StrictMode>{panel}</StrictMode> : panel);
-    const callsBeforeTap = await tapped;
-    await nextTask();
+    // Testing Library does not own this root, so it is cleaned up here even when an assertion fails.
+    try {
+      root.render(strict ? <StrictMode>{panel}</StrictMode> : panel);
+      const callsBeforeTap = await tapped;
+      await nextTask();
 
-    expect(callsBeforeTap).toBe(0);
-    expect(onDirtyChange.mock.calls.length).toBeGreaterThan(0);
-    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
-    root.unmount();
+      expect(callsBeforeTap).toBe(0);
+      expect(onDirtyChange.mock.calls.length).toBeGreaterThan(0);
+      expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    } finally {
+      root.unmount();
+    }
 
     /** Clicks the named button in the DOM-change callback right after it is drawn, before React's next task. */
     function tapAsSoonAsDrawn(container: HTMLElement, name: string) {
