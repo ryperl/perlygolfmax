@@ -16,6 +16,7 @@ async function specialsGridLayout(scope: Locator) {
     const box = chip.getBoundingClientRect();
     return { text: label.textContent, left: box.left, right: box.right, width: box.width,
       height: box.height, labelFits: label.scrollWidth <= label.clientWidth + 0.5,
+      labelShown: label.scrollHeight <= label.clientHeight + 0.5 && name.scrollHeight <= name.clientHeight + 0.5,
       name: { height: name.getBoundingClientRect().height },
       units: { width: units.getBoundingClientRect().width, height: units.getBoundingClientRect().height } };
   }));
@@ -634,10 +635,12 @@ test('Dots setup stays compact and selects all compatible specials without losin
           expect(chip.labelFits, chip.text).toBe(true);
           expect(chip.right).toBeLessThanOrEqual(grid.right + 0.5);
         }
-        // Three even columns at every width, and every chip the same size.
+        // Three even columns at every width, and every chip the same size. Only enlarged text on the narrowest
+        // screen may let a long name take a third line, and then the whole name still shows.
         expect(new Set(grid.chips.map((chip) => Math.round(chip.left))).size).toBe(3);
         expect(new Set(grid.chips.map((chip) => Math.round(chip.width))).size).toBe(1);
-        expect(new Set(grid.chips.map((chip) => Math.round(chip.height))).size).toBe(1);
+        for (const chip of grid.chips) expect(chip.labelShown, chip.text).toBe(true);
+        if (width !== 320) expect(new Set(grid.chips.map((chip) => Math.round(chip.height))).size).toBe(1);
         if (testInfo.project.name === 'desktop-chromium' && width !== 320) {
           await editor.locator('.dots-settings').screenshot({
             path: `coverage/dots-setup-${theme}-${width === 390 ? 'phone' : 'desktop'}.png`,
@@ -692,8 +695,10 @@ test('the specials value sheet works from the keyboard at 320px and 125% text', 
     const cancel = sheet.getByRole('button', { name: 'Cancel', exact: true });
     await expect(cancel).toBeFocused();
     expect(await cancel.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe('none');
-    // WebKit, like Safari, leaves buttons out of the Tab order, so step to + directly and press it with the keyboard.
-    await sheet.getByRole('button', { name: 'One dot more', exact: true }).focus();
+    // The sheet moves Tab itself, so WebKit, which leaves buttons out of its own Tab order, still reaches +.
+    await sheet.getByLabel('Birdie dots', { exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(sheet.getByRole('button', { name: 'One dot more', exact: true })).toBeFocused();
     await page.keyboard.press('Space');
     await expect(sheet.getByLabel('Birdie dots', { exact: true })).toHaveValue('3');
     if (testInfo.project.name !== 'desktop-chromium') await page.screenshot({ path: testInfo.outputPath('specials-sheet-320.png') });
@@ -704,6 +709,15 @@ test('the specials value sheet works from the keyboard at 320px and 125% text', 
     await expectSpecialUnits(editor, 'Birdie', 2);
     await setSpecialUnits(page, editor, 'Birdie', '3');
     await expectSpecialUnits(editor, 'Birdie', 3);
+    // A very large but valid value stays inside its chip.
+    await setSpecialUnits(page, editor, 'Birdie', '1000000');
+    const chip = editor.locator('.dots-chip').filter({ has: specialUnitsButton(editor, 'Birdie') });
+    const fits = await chip.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const number = element.querySelector('.dots-chip-number')?.getBoundingClientRect();
+      return number !== undefined && number.left >= box.left - 0.5 && number.right <= box.right + 0.5;
+    });
+    expect(fits).toBe(true);
     expect(fixture.counters().configWrites).toBe(0);
     expect(fixture.counters().pageErrors).toEqual([]);
   } finally { await fixture.close(); }

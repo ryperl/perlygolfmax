@@ -31,22 +31,22 @@ function applyLabel(label: string, units: number | null, on: boolean): string {
 }
 
 /**
- * Keeps Tab inside the sheet. The modal <dialog> already makes the page behind it inert; wrapping here also
- * stops Tab from leaving through the browser's own controls.
+ * Moves Tab and Shift+Tab through the sheet's enabled controls, wrapping at either end. Every press is handled
+ * here, not only at the ends: Safari and WebKit leave buttons out of their own Tab order, so native traversal
+ * could leave the sheet from the number box.
  */
-function wrapTab(event: KeyboardEvent<HTMLDialogElement>) {
+function moveTab(event: KeyboardEvent<HTMLDialogElement>) {
   if (event.key !== 'Tab') return;
   const focusable = [...event.currentTarget.querySelectorAll<HTMLElement>(focusableSelector)];
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  if (first === undefined || last === undefined) return;
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
+  if (focusable.length === 0) return;
+  event.preventDefault();
+  const active = document.activeElement;
+  const current = focusable.findIndex((element) => element === active);
+  const step = event.shiftKey ? -1 : 1;
+  // From the heading (focused on open) or anywhere else outside the list, Tab starts at the first control.
+  const from = current === -1 && event.shiftKey ? 0 : current;
+  const next = (from + step + focusable.length) % focusable.length;
+  focusable[next]?.focus();
 }
 
 /**
@@ -90,7 +90,7 @@ export function SpecialValueSheet({ label, units, defaultUnits, on, returnFocusT
     onClose();
   }
 
-  return <dialog ref={dialog} className="special-sheet" aria-labelledby={`${id}-title`} onKeyDown={wrapTab}
+  return <dialog ref={dialog} className="special-sheet" aria-labelledby={`${id}-title`} onKeyDown={moveTab}
     onCancel={(event) => {
       event.preventDefault();
       cancel();

@@ -110,4 +110,19 @@ describe('special value sheet', () => {
     await user.tab({ shift: true });
     expect(reset).toHaveFocus();
   });
+
+  it('moves Tab from the number box to + rather than out of the sheet', async () => {
+    const user = setupUser();
+    const { sheet, number } = renderSheet();
+    number.focus();
+    await user.tab();
+    expect(within(sheet).getByRole('button', { name: 'One dot more' })).toHaveFocus();
+  });
+
+  it('starts Tab at the first control after opening on the heading', async () => {
+    const user = setupUser();
+    const { sheet } = renderSheet();
+    await user.tab();
+    expect(within(sheet).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
 });
