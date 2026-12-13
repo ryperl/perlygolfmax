@@ -52,6 +52,21 @@ describe('setup roster selection', () => {
     expect(screen.getByText('Saved player roster (1 selected)')).toBeInTheDocument();
   });
 
+  it('keeps keyboard focus in the list after Remove and Add, not back at the top of the page', async () => {
+    renderRoster([fictionalId(1), fictionalId(2)]);
+    const user = userEvent.setup();
+    await user.click(inEvent().getByRole('button', { name: 'Remove Fictional Player 1' }));
+    expect(inEvent().getByRole('button', { name: 'Remove Fictional Player 2' })).toHaveFocus();
+    await user.click(toAdd().getByRole('button', { name: /^Add Fictional Player 3,/ }));
+    expect(toAdd().getByRole('button', { name: /^Add Fictional Player 4,/ })).toHaveFocus();
+  });
+
+  it('moves focus to the search box when the last golfer to add is added', async () => {
+    renderRoster([fictionalId(1), fictionalId(2), fictionalId(3)]);
+    await userEvent.setup().click(toAdd().getByRole('button', { name: /^Add Fictional Player 4,/ }));
+    expect(screen.getByRole('searchbox', { name: 'Find players' })).toHaveFocus();
+  });
+
   it('shows a saved Handicap Index and marks a missing one as unknown, never zero', () => {
     const index: IndexObservation = { id: fictionalId(301), value: '8.4', effectiveDate: '2026-01-01',
       source: 'Fictional manual report', recordedAt: '2026-01-01T00:00:00Z',
