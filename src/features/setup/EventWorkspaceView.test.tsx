@@ -90,9 +90,15 @@ async function openSetupSections(user = userEvent.setup()) {
 
 /** The Players step button that adds or removes one golfer, as the old checkbox toggled them. */
 async function golferToggle(name: string) {
-  const remove = screen.queryByRole('button', { name: `Remove ${name}`, hidden: true });
-  if (remove) return remove;
-  return screen.findByRole('button', { name: new RegExp(`^Add ${name},`), hidden: true });
+  // Searching only the roster keeps this fast: a role query over the whole setup form, with its hidden steps
+  // and rounds, made the longer flows time out on CI. The roster may be hidden while another step shows.
+  return waitFor(() => {
+    const roster = document.querySelector<HTMLElement>('fieldset.setup-roster');
+    if (!roster) throw new Error('The Players roster is not on the page yet.');
+    const remove = within(roster).queryByRole('button', { name: `Remove ${name}`, hidden: true });
+    if (remove) return remove;
+    return within(roster).getByRole('button', { name: new RegExp(`^Add ${name},`), hidden: true });
+  });
 }
 
 /** Any add or remove control for the fictional golfers, to check the catalog-dependent list is absent. */
@@ -1106,7 +1112,8 @@ describe('saved event workspace', () => {
       currentIndex: null, etag: 'player-v1', createdAt: '2026-01-01',
     }));
     vi.mocked(catalog.players).mockResolvedValue({ players });
-    const user = userEvent.setup();
+    // Many board clicks: skip userEvent's per-event timer pause, as in the multi-round flow below.
+    const user = userEvent.setup({ delay: null });
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     for (const player of players.slice(0, 8)) await user.click(await golferToggle(player.displayName));
     expect(await golferToggle('Fictional Player 9')).toBeEnabled();
