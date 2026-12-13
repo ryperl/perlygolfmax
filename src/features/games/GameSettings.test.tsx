@@ -162,16 +162,25 @@ describe('GameSettings', () => {
     const onCancel = vi.fn();
     const view = render(<GameSettings draft={newGameDraft()} onChange={vi.fn()} onSave={vi.fn()} onCancel={onCancel}
       disabled={false} saveDisabled={false} cancelDisabled={false} retry={false} />);
+    // Built-in templates come first on a new game; Nassau is not offered without advertised support.
+    for (const name of [/^Net Stableford/, /^Gross Stableford/, /^Net Skins/, /^Gross Skins/]) {
+      await user.tab();
+      expect(screen.getByRole('button', { name })).toHaveFocus();
+    }
     await user.tab();
     expect(screen.getByLabelText('Game type')).toHaveFocus();
     await user.tab();
     expect(screen.getByLabelText('Game name')).toHaveFocus();
     await user.tab();
-    expect(screen.getByLabelText('Points preset')).toHaveFocus();
-    await user.tab();
     expect(screen.getByLabelText('Game format')).toHaveFocus();
     await user.tab();
     expect(screen.getByLabelText('Score basis')).toHaveFocus();
+    // jsdom does not hide a closed <details>, so the summary's own keyboard access is checked in smoke tests.
+    const advanced = screen.getByText('Advanced settings').closest('details');
+    expect(advanced).not.toHaveAttribute('open');
+    await user.click(screen.getByText('Advanced settings'));
+    expect(advanced).toHaveAttribute('open');
+    screen.getByLabelText('Points preset').focus();
     await user.tab();
     expect(screen.getByRole('region', { name: 'Editable points table' })).toHaveFocus();
     view.rerender(<GameSettings draft={newGameDraft()} onChange={vi.fn()} onSave={vi.fn()} onCancel={onCancel}

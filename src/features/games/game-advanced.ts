@@ -1,0 +1,60 @@
+import { defaultHandicapAllowancePercent, defaultTeamHandicapAllowancePercent } from '../../domain/games';
+import { stablefordPoints } from '../../domain/stableford';
+import type { GameDraft } from './game-draft';
+
+/** Game types whose rarely used options sit in the collapsed Advanced section. */
+export function hasAdvancedSettings(draft: GameDraft): boolean {
+  const kind = draft.kind ?? 'stableford';
+  return kind === 'stableford' || kind === 'nassau' || kind === 'skins';
+}
+
+function netRuleInUse(draft: GameDraft): string | null {
+  if (draft.basis !== 'net') return null;
+  if (draft.handicapRule === 'group-low-v1') return 'SO handicap';
+  if (draft.handicapRule === undefined) return 'Saved legacy net rule';
+  return null;
+}
+
+/** True when the points table differs from its preset's standard table. */
+function customPoints(draft: GameDraft): boolean {
+  const standard = stablefordPoints(draft.preset);
+  if (draft.better !== String(standard.betterScorePoints)) return true;
+  if (draft.worse !== String(standard.worseScorePoints)) return true;
+  if (draft.rows.length !== standard.rows.length) return true;
+  return draft.rows.some((row, index) => {
+    const expected = standard.rows[index];
+    return expected === undefined || row.scoreToPar !== expected.scoreToPar || row.points !== String(expected.points);
+  });
+}
+
+/** The allowance a new game of this format gets, so only other values count as an Advanced choice. */
+function defaultAllowance(draft: GameDraft): string {
+  if (draft.format === undefined) return String(defaultHandicapAllowancePercent);
+  return String(defaultTeamHandicapAllowancePercent);
+}
+
+function stablefordInUse(draft: GameDraft): readonly string[] {
+  const used: string[] = [];
+  if (draft.preset === 'modified') used.push('Modified points');
+  if (customPoints(draft)) used.push('Custom points');
+  const allowanceApplies = draft.basis === 'net' && draft.handicapRule !== 'group-low-v1';
+  if (allowanceApplies && draft.allowance !== defaultAllowance(draft)) used.push(`${draft.allowance}% allowance`);
+  return used;
+}
+
+/**
+ * The Advanced options this draft uses that differ from a new game's defaults, named for the
+ * section's summary. A saved game that uses any of them opens with Advanced expanded, so nothing
+ * that changes how it scores is hidden from the person editing it.
+ */
+export function advancedOptionsInUse(draft: GameDraft): readonly string[] {
+  if (!hasAdvancedSettings(draft)) return [];
+  const used: string[] = [];
+  const netRule = netRuleInUse(draft);
+  if (netRule) used.push(netRule);
+  const kind = draft.kind ?? 'stableford';
+  if (kind === 'stableford') used.push(...stablefordInUse(draft));
+  if (kind === 'nassau' && draft.playOrder === undefined) used.push('Printed hole order');
+  if (kind === 'skins' && draft.carryovers === true && draft.carryOrder === undefined) used.push('Printed carry order');
+  return used;
+}
