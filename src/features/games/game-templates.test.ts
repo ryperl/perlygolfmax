@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { churchieFixture } from '../../domain/churchie.test-support';
 import type { RoundGameKind } from '../../domain/games';
-import { buildGame, newGameDraft, setFormat, setGameKind } from './game-draft';
+import { buildGame, newGameDraft, setFormat, setGameKind, setNassauVariant } from './game-draft';
 import type { GameTemplate, TemplateAvailability, TemplateContext } from './game-templates';
 import { applyGameTemplate, gameTemplates, templateAvailable } from './game-templates';
 
@@ -143,6 +143,21 @@ describe('templates for Ball Drop, Stroke Play and Match Play', () => {
       nassauVariant: 'singles', groupNumber: 1, automaticPresses: false });
     // Match Play has no starting-hole order of its own; only Nassau saves one.
     expect(draft.playOrder).toBeUndefined();
+  });
+
+  it('returns a customized three-way Match Play with presses to one singles match when picked again', () => {
+    const custom = { ...setNassauVariant(setGameKind(newGameDraft(true), 'match-play', 4), 'three-way'),
+      automaticPresses: true, nassauStakes: ['0', '0', '20'] };
+    const draft = applyGameTemplate(custom, template('match-play-5-net'), context());
+    expect(draft).toMatchObject({ nassauVariant: 'singles', automaticPresses: false, nassauStakes: ['0', '0', '5'] });
+    expect(draft.nassauSides).toHaveLength(2);
+  });
+
+  it('keeps singles golfers already chosen when the Match Play template is picked again', () => {
+    const singles = setGameKind(newGameDraft(true), 'match-play', 4);
+    const sides = (singles.nassauSides ?? []).map((side, index) => ({ ...side, playerIds: [`fictional-${String(index)}`] }));
+    const draft = applyGameTemplate({ ...singles, nassauSides: sides }, template('match-play-5-net'), context());
+    expect(draft.nassauSides).toEqual(sides);
   });
 });
 

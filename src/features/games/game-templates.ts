@@ -1,7 +1,7 @@
 import type { RoundGameKind } from '../../domain/games';
 import type { RoundGroup } from '../../domain/setup';
 import type { GameDraft } from './game-draft';
-import { defaultGameGroup, setFormat, setGameKind, setPreset, setSixesRotation } from './game-draft';
+import { defaultGameGroup, setFormat, setGameKind, setNassauVariant, setPreset, setSixesRotation } from './game-draft';
 
 /** Kinds that have built-in templates. Dots and Churchie keep their plain form for now. */
 export type TemplateGameKind =
@@ -38,7 +38,7 @@ export const gameTemplates: readonly GameTemplate[] = [
   { id: 'net-stableford', kind: 'stableford', label: 'Net Stableford', detail: 'Full handicap · standard points' },
   { id: 'gross-stableford', kind: 'stableford', label: 'Gross Stableford', detail: 'No handicap · standard points' },
   { id: 'nassau-5-net', kind: 'nassau', label: '$5 Nassau', detail: 'Net · front, back, overall' },
-  { id: 'match-play-5-net', kind: 'match-play', label: '$5 Match Play', detail: 'Net · one match over the round' },
+  { id: 'match-play-5-net', kind: 'match-play', label: '$5 Match Play', detail: 'Net singles · one match, no auto presses' },
   { id: 'net-skins', kind: 'skins', label: 'Net Skins', detail: 'Full handicap · no carry' },
   { id: 'gross-skins', kind: 'skins', label: 'Gross Skins', detail: 'No handicap · no carry' },
   { id: 'ball-drop', kind: 'ball-drop', label: 'Ball Drop', detail: 'Foursome teams · 1 net + 1 gross' },
@@ -115,9 +115,14 @@ function nassauTemplate(draft: GameDraft): GameDraft {
   return { ...withBasis(draft, 'net'), nassauStakes: stakes };
 }
 
-/** Match Play keeps its one stake in the overall slot; front and back stay at an explicit zero. */
+/**
+ * Match Play keeps its one stake in the overall slot; front and back stay at an explicit zero.
+ * Picking the template again on a customized Match Play draft returns it to one singles match without
+ * automatic presses, but keeps singles golfers already chosen.
+ */
 function matchPlayTemplate(draft: GameDraft): GameDraft {
-  return { ...withBasis(draft, 'net'), nassauStakes: ['0', '0', matchPlayTemplateStake] };
+  const singles = draft.nassauVariant === 'singles' ? draft : setNassauVariant(draft, 'singles');
+  return { ...withBasis(singles, 'net'), nassauStakes: ['0', '0', matchPlayTemplateStake], automaticPresses: false };
 }
 
 function skinsTemplate(draft: GameDraft, net: boolean): GameDraft {
