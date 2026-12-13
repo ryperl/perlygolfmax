@@ -49,6 +49,8 @@ export function DotsResults({ game, result, highLow, players, stringRulesVersion
   const label = (kind: string) => dotsSpecialCatalog.find((special) => special.kind === kind)?.label ?? 'Special';
   const pending = result?.holes.filter((hole) => hole.status === 'pending').map((hole) => hole.number) ?? [];
   const unavailable = result?.holes.filter((hole) => hole.status === 'unavailable').map((hole) => hole.number) ?? [];
+  // With hole pars the list explains each hole and skips holes not reached; its count must match what it shows.
+  const pendingNotes = result && layout ? dotsPendingNotes(result, layout, playedHoles) : null;
   const roundBonuses = result?.awards.filter((award) => award.number === null) ?? [];
   const status = !game.highLow ? result?.status : !highLow || highLow.status === 'unavailable' || result?.status === 'unavailable'
     || players?.some((player) => player.status === 'unavailable')
@@ -101,9 +103,10 @@ export function DotsResults({ game, result, highLow, players, stringRulesVersion
       </details>}
       {result.unawarded.map((entry, index) => <p key={`${entry.kind}:${String(index)}`}>Unawarded {label(entry.kind)}: {entry.units} units · Holes {entry.sourceHoles.join(', ')}.
         No rollover or retroactive winner.</p>)}
-      {pending.length > 0 && <details><summary>Pending holes ({pending.length})</summary>
-        {layout ? dotsPendingNotes(result, layout, playedHoles).map((note) => <p key={note.number}>{note.text}</p>)
-          : <p>Saved scores or declarations pending: {pending.join(', ')}.</p>}</details>}
+      {pendingNotes ? pendingNotes.length > 0 && <details><summary>Pending holes ({pendingNotes.length})</summary>
+        {pendingNotes.map((note) => <p key={note.number}>{note.text}</p>)}</details>
+        : pending.length > 0 && <details><summary>Pending holes ({pending.length})</summary>
+          <p>Saved scores or declarations pending: {pending.join(', ')}.</p></details>}
       {unavailable.length > 0 && <p role="alert">Review saved inputs on {unavailable.length === 1 ? 'hole' : 'holes'} {unavailable.join(', ')}.</p>}
       {result.issues.length > 0 && <p>Some saved inputs need review before all awards are available.</p>}
     </>}

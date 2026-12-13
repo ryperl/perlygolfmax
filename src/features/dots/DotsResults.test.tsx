@@ -223,5 +223,10 @@ describe('pending Dots holes', () => {
     expect(screen.getByText("Hole 7: waiting on hole 3's KP, which carries to this hole.")).toBeVisible();
     rerender(<DotsResults game={f.game} result={result} />);
     expect(screen.getByText('Saved scores or declarations pending: 3, 4, 7.')).toBeInTheDocument();
+    // Only the holes the list shows are counted, and a round nobody has reached shows no list at all.
+    rerender(<DotsResults game={f.game} result={result} layout={layout} playedHoles={new Set([3])} />);
+    expect(screen.getByText('Pending holes (1)')).toBeInTheDocument();
+    rerender(<DotsResults game={f.game} result={result} layout={layout} playedHoles={new Set()} />);
+    expect(screen.queryByText(/Pending holes/)).not.toBeInTheDocument();
   });
 });
