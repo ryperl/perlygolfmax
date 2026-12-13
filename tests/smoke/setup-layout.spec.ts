@@ -234,3 +234,60 @@ test('the Games step opens the round\'s games and fits 320px at enlarged text in
     await server.close();
   }
 });
+
+test('Paste a list previews golfers and fits 320px at enlarged text in light and dark', async ({ page }, testInfo) => {
+  const server = await createServer({
+    configFile: false, cacheDir: testInfo.outputPath('vite-cache'),
+    server: { host: '127.0.0.1', port: 0, hmr: false },
+    esbuild: { jsx: 'automatic' },
+    optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] },
+    logLevel: 'error',
+  });
+  try {
+    await server.listen();
+    const address = server.httpServer?.address();
+    if (!address || typeof address === 'string') throw new Error('Fictional setup server did not start.');
+    const origin = `http://127.0.0.1:${String(address.port)}`;
+    await page.route(`${origin}/__setup-fixture`, (route) => route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+        <body><div id="setup-fixture"></div><script type="module" src="/tests/smoke/setup-fixture.tsx"></script></body></html>`,
+    }));
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto(`${origin}/__setup-fixture`);
+    await expect(page.getByRole('textbox', { name: 'Round 1 name', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Next: Players' }).click();
+    await page.getByRole('button', { name: 'Paste a list' }).click();
+    await page.getByLabel('One golfer per line').fill([
+      'Fictional Player 5',
+      'Fictional Newcomer, 9.9',
+      'FictionalGolferWithAnUnbrokenDisplayNameForNarrowScreens NH',
+      'Fictional Play 5, 12.0',
+      'Fictional Unknown',
+    ].join('\n'));
+    await page.getByRole('button', { name: 'Check list' }).click();
+    await expect(page.getByRole('heading', { name: 'Check the list' })).toBeFocused();
+    await expect(page.getByRole('region', { name: 'Not added' })).toContainText('No saved golfer is named');
+    // A close name waits for a choice; leaving it out is the default.
+    const close = page.getByRole('group', { name: 'Line 4: Fictional Play 5' });
+    await expect(close.getByRole('radio', { name: 'Leave out' })).toBeChecked();
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => {
+        document.documentElement.setAttribute('data-theme', value);
+        document.documentElement.style.fontSize = '125%';
+      }, theme);
+      // Compared with the fixed 320px: a mobile layout viewport widens to fit overflowing content.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= 320)).toBe(true);
+      for (const control of await page.locator('.setup-paste-form .setup-new-golfer-actions button').all()) {
+        expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+    }
+    await page.getByRole('button', { name: 'Add 3 golfers' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Added 3 golfers.' })).toBeVisible();
+    const chosen = page.getByRole('list', { name: 'In this event' });
+    await expect(chosen.getByRole('button', { name: 'Remove Fictional Newcomer' })).toBeVisible();
+    await expect(chosen.getByRole('button', { name: 'Remove Fictional Player 5' })).toBeVisible();
+  } finally {
+    await server.close();
+  }
+});

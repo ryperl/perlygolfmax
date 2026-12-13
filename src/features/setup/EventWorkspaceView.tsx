@@ -17,6 +17,7 @@ import { nextSetupStep, setupStepSummary, setupSteps, type SetupStep } from './s
 import { SetupGamesStep, type SetupGamesBlock } from './SetupGamesStep';
 import { SetupRoster } from './SetupRoster';
 import { NewGolferForm } from './NewGolferForm';
+import { PasteGolfers } from './PasteGolfers';
 import { SameAsLastEvent, type LoadPreviousEventRoster, type PreviousEventRoster } from './SameAsLastEvent';
 import { OverallCompetitionEditor } from './OverallCompetitionEditor';
 import { draftAfterGameSave, inputFrom, savedSetupChangedElsewhere, roundInput, sameIds, sameRoundInput, sameSetupInput, setupProblems }
@@ -108,7 +109,8 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   // can never replace golfers the shortcut adds after the save started.
   const [creatingGolfer, setCreatingGolfer] = useState(false);
   const [copyingRoster, setCopyingRoster] = useState(false);
-  const shortcutPending = creatingGolfer || copyingRoster;
+  const [pastingGolfers, setPastingGolfers] = useState(false);
+  const shortcutPending = creatingGolfer || copyingRoster || pastingGolfers;
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
@@ -564,6 +566,9 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
             <NewGolferForm client={catalog} players={selectablePlayers(players ?? [], [], [])}
               selectedIds={draft.playerIds} disabled={busy} onBusyChange={setCreatingGolfer}
               onSessionExpired={expireSession} onCreated={addGolfer} onPickExisting={addGolfer} />
+            <PasteGolfers client={catalog} players={selectablePlayers(players ?? [], [], [])}
+              selectedIds={draft.playerIds} disabled={busy} onAddSaved={addToLatestDraft} onCreated={addGolfer}
+              onBusyChange={setPastingGolfers} onSessionExpired={expireSession} />
           </div>}
           <SetupRoster players={selectablePlayers(players ?? [], workspace.roster.map((entry) => entry.playerId), draft.playerIds)}
             selectedIds={draft.playerIds} savedRoster={workspace.roster} locked={rosterLocked} onChange={changeRoster} />

@@ -72,6 +72,8 @@
 /* The trigger sits beside Same as last event; the open form takes the full width below both. */
 .setup-new-golfer { display: contents; }
 .setup-new-golfer-form { flex: 1 1 100%; }
+.setup-paste { display: contents; }
+.setup-paste-form, .setup-paste-result { flex: 1 1 100%; }
 .setup-similar li { overflow-wrap: anywhere; }
 .setup-form .setup-similar button { text-align: start; }
 .setup-form .setup-roster-shortcuts button { margin: 0; padding-inline: 14px; font-size: .9rem; }
@@ -86,6 +88,22 @@
 .setup-new-golfer-form { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--cp-card-border);
   border-radius: var(--cp-radius-card); background: var(--cp-surface); }
 .setup-new-golfer-form h4 { margin: 0; }
+.setup-paste-form { display: grid; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--cp-card-border);
+  border-radius: var(--cp-radius-card); background: var(--cp-surface); }
+.setup-paste-form h4, .setup-paste-title { margin: 0; }
+.setup-paste-form textarea { width: 100%; box-sizing: border-box; min-height: 8rem; font: inherit; resize: vertical; }
+.setup-paste-preview { display: grid; gap: 12px; min-width: 0; }
+.setup-paste-preview section { display: grid; gap: 6px; }
+.setup-paste-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.setup-paste-list li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px;
+  background: var(--cp-surface-soft); border: 1px solid var(--cp-card-border); }
+.setup-paste-name { font-weight: 700; overflow-wrap: anywhere; }
+.setup-paste-list small, .setup-paste-note { color: var(--cp-text-muted); font-size: .8rem; font-weight: 600; }
+.setup-paste-note[data-problem] { color: var(--cp-text); font-weight: 700; }
+.setup-paste-choice { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 8px 10px;
+  border: 1px solid var(--cp-card-border); border-radius: 12px; }
+.setup-paste-choice legend { padding: 0 4px; font-weight: 700; overflow-wrap: anywhere; }
+.setup-paste-choice label { overflow-wrap: anywhere; }
 .setup-new-golfer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .setup-similar ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .setup-hint { margin: 0; color: var(--cp-text-muted); font-size: .85rem; }

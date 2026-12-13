@@ -47,8 +47,8 @@ export function similarPlayers<T extends NamedPlayer>(typed: string, players: re
   return [...matches].sort(comparePlayerNames);
 }
 
-/** The same words in any order, so "Fictional, Bo" and "Bo Fictional" share a key. */
-function duplicateKey(displayName: string): string {
+/** The same words in any order, so "Fictional, Bo" and "Bo Fictional" share a key. Empty for a name with no words. */
+export function sameNameKey(displayName: string): string {
   return [...nameWords(displayName)].sort().join(' ');
 }
 
@@ -56,7 +56,7 @@ function duplicateKey(displayName: string): string {
 export function duplicateNameGroups<T extends NamedPlayer>(players: readonly T[]): readonly (readonly T[])[] {
   const groups = new Map<string, T[]>();
   for (const player of players) {
-    const key = duplicateKey(player.displayName);
+    const key = sameNameKey(player.displayName);
     if (!key) continue;
     groups.set(key, [...(groups.get(key) ?? []), player]);
   }

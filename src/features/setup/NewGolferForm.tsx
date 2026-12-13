@@ -1,37 +1,15 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CatalogClient } from '../../client/catalog';
-import { SessionExpiredError } from '../../client/events';
 import { boundedText, isManualIndexInput } from '../../contracts/catalog';
-import { PrivateRequestError } from '../../client/private-request';
-import type { ManualIndexInput, PlayerProfile } from '../../domain/catalog';
-import { defaultManualIndex } from '../../domain/manual-index';
+import type { PlayerProfile } from '../../domain/catalog';
 import { similarPlayers } from '../../domain/player-matching';
 import { indexText } from './roster-labels';
+import { golferAttempt, isExpiredSession, isTooManyRequests, provesNothingCreated, type GolferAttempt }
+  from './golfer-create';
 
 /** Same rule as the catalog: optional +, then 0–99 with at most one decimal. */
 const indexPattern = /^\+?(0|[1-9][0-9]?)(\.[0-9])?$/;
 const maximumSuggestions = 5;
-
-interface Attempt {
-  /** The name and index the request id belongs to; a retry of the same entries reuses the id. */
-  readonly key: string;
-  readonly requestId: string;
-  readonly displayName: string;
-  readonly initialIndex?: ManualIndexInput;
-}
-
-function attemptFor(displayName: string, indexValue: string, previous: Attempt | undefined): Attempt {
-  const key = JSON.stringify({ displayName, indexValue });
-  if (previous?.key === key) return previous;
-  const attempt = { key, requestId: crypto.randomUUID(), displayName };
-  if (!indexValue) return attempt;
-  return { ...attempt, initialIndex: defaultManualIndex(indexValue) };
-}
-
-function isExpiredSession(failure: unknown): failure is Error {
-  if (failure instanceof SessionExpiredError) return true;
-  return failure instanceof PrivateRequestError && failure.status === 401;
-}
 
 /**
  * "New golfer" inside the Players step: creates the catalog player and selects them, without leaving setup.
@@ -61,7 +39,7 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
   /** True once a create request failed without a clear answer, so the button offers to retry the same golfer. */
   const [unconfirmed, setUnconfirmed] = useState(false);
   const returnFocus = useRef(false);
-  const attempt = useRef<Attempt | undefined>(undefined);
+  const attempt = useRef<GolferAttempt | undefined>(undefined);
   const pending = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -106,7 +84,7 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
       setError('Enter a Handicap Index such as 12.4 or +1.2, or leave it blank for unknown.');
       return;
     }
-    const current = attemptFor(displayName, value, attempt.current);
+    const current = golferAttempt(displayName, value, attempt.current);
     // The catalog client checks the same contract and throws before sending. Checking here first means a local
     // refusal is shown as fixable, never mistaken for an uncertain create that locks the entries.
     if (!boundedText(current.displayName)) {
@@ -207,19 +185,8 @@ export function NewGolferForm({ client, players, selectedIds, disabled, onCreate
   </div>;
 }
 
-/**
- * True only when this failure proves no golfer exists for the attempt: a 400 or 413 on its first try, for a golfer
- * sent without an HI. With an HI, createPlayer makes a second request to confirm it, so a refusal may come after
- * the golfer was created. A refusal of a retry says nothing about the earlier, uncertain try. A 429 never counts.
- */
-function provesNothingCreated(failure: unknown, attempt: Attempt, earlierTryUncertain: boolean): boolean {
-  if (earlierTryUncertain || attempt.initialIndex !== undefined) return false;
-  if (!(failure instanceof PrivateRequestError)) return false;
-  return failure.status === 400 || failure.status === 413;
-}
-
 function unconfirmedMessage(failure: unknown): string {
-  if (failure instanceof PrivateRequestError && failure.status === 429) {
+  if (isTooManyRequests(failure)) {
     return 'Too many requests. Wait a moment, then try again; the name and HI stay as sent.';
   }
   return 'The golfer may not have been created. Try again to confirm; the name and HI stay as sent.';

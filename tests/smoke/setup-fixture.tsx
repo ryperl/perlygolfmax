@@ -47,7 +47,12 @@ const catalog: CatalogClient = {
   courses: () => Promise.resolve({ courses: [{ id: version.courseId, name: course.name, location: course.city, currentVersionId: version.id, etag: 'fixture-course-v1' }] }),
   players: () => Promise.resolve({ players }), version: () => Promise.resolve(version), player: unavailable, refreshEventIndex: unavailable,
   beginImport: unavailable, importStatus: unavailable, uploadProfile: unavailable, publish: unavailable,
-  createPlayer: unavailable, renamePlayer: unavailable, history: unavailable, recordIndex: unavailable,
+  // Paste a list creates golfers; the server answers with the request id as the new golfer's id.
+  createPlayer: (displayName, requestId, _signal, initialIndex) => Promise.resolve({ id: requestId, displayName,
+    currentIndex: initialIndex ? { ...initialIndex, id: requestId, recordedAt: '2026-01-01T00:00:00Z',
+      recordedBy: { kind: 'public-player-creation', verified: false }, previousObservationId: null } : null,
+    etag: 'fixture-player-v1', createdAt: '2026-01-01T00:00:00Z' }),
+  renamePlayer: unavailable, history: unavailable, recordIndex: unavailable,
   archivePlayer: unavailable, restorePlayer: unavailable, deletePlayer: unavailable,
 };
 let revision = 1;

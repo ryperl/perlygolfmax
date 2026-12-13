@@ -205,6 +205,23 @@ describe('players step shortcuts', () => {
     expect(screen.getByRole('button', { name: 'Remove Fictional Player 2' })).toBeVisible();
   });
 
+  it('adds a pasted list to the draft and holds Save while new golfers are created', async () => {
+    const { catalog, user } = await openPlayersStep();
+    const create = deferred<PlayerProfile>();
+    vi.mocked(catalog.createPlayer).mockReturnValue(create.promise);
+    await user.click(screen.getByRole('button', { name: 'Paste a list' }));
+    await user.click(screen.getByLabelText('One golfer per line'));
+    await user.paste('Fictional Player 1\nFictional Newcomer NH');
+    await user.click(screen.getByRole('button', { name: 'Check list' }));
+    await user.click(screen.getByRole('button', { name: 'Add 2 golfers' }));
+    expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeDisabled();
+    create.resolve({ id: fictionalId(90), displayName: 'Fictional Newcomer', currentIndex: null, etag: 'player-v1',
+      createdAt: '2026-01-01T00:00:00Z' });
+    expect(await screen.findByRole('button', { name: 'Remove Fictional Newcomer' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove Fictional Player 1' })).toBeVisible();
+    expect(screen.getByText('In this event · 2')).toBeVisible();
+  });
+
   it('clears the private workspace and reports an expired session from a shortcut', async () => {
     const { user, onSessionExpired } = await openPlayersStep(
       () => Promise.reject(new SessionExpiredError('Your session expired. Sign in again.')));
