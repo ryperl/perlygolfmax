@@ -3,6 +3,7 @@ import type { PlayerWinningsBreakdown, WinningsPart } from '../../domain/winning
 import type { PurseCurrency } from '../../domain/purse';
 import type { PublicPurseSummary } from '../../domain/public-purse';
 import { SessionExpiredError } from '../../client/events';
+import { moneyDirection } from '../../domain/money';
 import { formatMoney } from './money';
 
 function explanation(part: WinningsPart, currency: PurseCurrency): string {
@@ -61,7 +62,7 @@ export function PlayerWinningsDialog({ eventId, player, currency, load, onClose,
       {(value.amountMinor !== player.amountMinor || value.currency !== currency || value.displayName !== player.displayName
         || value.awards.length !== player.poolIds.length || value.awards.some((award) => !player.poolIds.includes(award.poolId)))
         && <p role="status">Newer winnings are shown. Refresh the purse to update the player sheet.</p>}
-      <p className="purse-winnings">{value.currency === null ? 'No purse configured'
+      <p className="purse-winnings" data-money={value.currency === null ? undefined : moneyDirection(value.amountMinor)}>{value.currency === null ? 'No purse configured'
         : value.amountMinor === null ? 'Total unavailable' : formatMoney(value.amountMinor, value.currency)}</p>
       {value.needsReview && <p role="status">Some award details need organizer review.</p>}
       {value.currency !== null && value.awards.length > 0 && <div className="purse-scroll purse-award-details"

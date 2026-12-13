@@ -47,9 +47,9 @@ test('Dots can be linked to 3s through the form and settle once with it on a nar
     const settlement = games.getByRole('region', { name: 'Group 1 3s + Dots internal settlement' });
     await expect(settlement).toContainText('3s 30 + Dots 1');
     await expect(settlement).toContainText('3s 18 + Dots 1');
-    await expect(settlement).toContainText('Due $25.00');
-    await expect(settlement).toContainText('Due $1.00');
-    await expect(settlement).toContainText('Owes $25.00');
+    await expect(settlement).toContainText('+$25.00');
+    await expect(settlement).toContainText('+$1.00');
+    await expect(settlement).toContainText('−$25.00');
     await expect(games.getByRole('region', { name: /internal settlement/u })).toHaveCount(1);
 
     // The leaderboard opens on the combined standings.

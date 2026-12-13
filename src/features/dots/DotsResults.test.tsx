@@ -106,7 +106,7 @@ describe('saved Dots awards and one internal settlement', () => {
     expect(screen.getByText('Solo stats only · No money')).toBeVisible();
     expect(screen.getByText('3 dots')).toBeVisible();
     expect(screen.queryByText('Rate and settlement method')).not.toBeInTheDocument();
-    expect(view.container).not.toHaveTextContent(/Due \$|Owes \$/);
+    expect(view.container).not.toHaveTextContent(/[+−]\$/);
     expect(screen.getByRole('list', { name: 'Solo earned dots' }).children).toHaveLength(1);
   });
 
@@ -152,8 +152,8 @@ describe('saved Dots awards and one internal settlement', () => {
     const view = render(<InternalSettlement settlement={settlement} />);
     expect(screen.getByText('Provisional settlement · Not paid')).toBeVisible();
     const amounts = [...view.container.querySelectorAll('summary .internal-settlement-money')].map((element) => element.textContent);
-    expect(amounts.filter((value) => /Due \$10.00/.test(value))).toHaveLength(2);
-    expect(amounts.filter((value) => /Owes \$10.00/.test(value))).toHaveLength(2);
+    expect(amounts.filter((value) => /\+\$10.00/.test(value))).toHaveLength(2);
+    expect(amounts.filter((value) => /−\$10.00/.test(value))).toHaveLength(2);
     expect(screen.getByText('Rate and settlement method').closest('details')).not.toHaveAttribute('open');
     fireEvent.click(screen.getByText('Rate and settlement method'));
     expect(screen.getByText(/Total to settle: \$20.00/)).toBeVisible();
@@ -203,7 +203,7 @@ describe('saved Dots awards and one internal settlement', () => {
     view.rerender(<InternalSettlement settlement={{ ...settlement, status: 'unavailable' }} ranked />);
     expect(screen.getAllByLabelText('Unranked')).toHaveLength(4);
     expect(screen.getAllByText('Unavailable', { exact: true })).toHaveLength(4);
-    expect(screen.queryByText(/^Due \$/, { selector: 'strong' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^\+\$/, { selector: 'strong' })).not.toBeInTheDocument();
   });
 });
 

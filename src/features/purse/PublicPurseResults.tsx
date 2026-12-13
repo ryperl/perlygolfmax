@@ -4,6 +4,7 @@ import type { PlayerWinningsBreakdown } from '../../domain/winnings-breakdown';
 import { formatMoney, moneyText } from './money';
 import './purse.css';
 import { PlayerWinningsDialog } from './PlayerWinningsDialog';
+import { moneyDirection } from '../../domain/money';
 import { EventReviewBanner } from '../event-review';
 
 function PurseSymbol({ kind }: { readonly kind: 'trophy' | 'course' | 'pending' | 'calculated' | 'unavailable' }) {
@@ -65,7 +66,7 @@ export function PublicPurseResults({ value, loadPlayer, onSessionExpired }: {
           <article className="purse-award-card" aria-label={`Winnings for ${player.displayName}`}>
             <header className="purse-award-card-heading"><h4>{player.displayName}</h4>
               <p className="purse-award-card-total"><span>{currency}</span>{' '}
-                <strong>{player.amountMinor === null ? 'Unavailable' : moneyText(player.amountMinor)}</strong>
+                <strong data-money={moneyDirection(player.amountMinor)}>{player.amountMinor === null ? 'Unavailable' : moneyText(player.amountMinor)}</strong>
               </p>
             </header>
             {player.poolIds.length > 0 && <ul className="purse-player-pools" aria-label="Pools won">{player.poolIds.map((poolId) =>

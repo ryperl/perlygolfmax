@@ -52,8 +52,8 @@ test('Nines can be set up, scored, ranked and settled beside another group on a 
     // Money in points, not dots: (3 x 86 - 162) x $0.25 = $24.00 due.
     const settlement = page.getByRole('region', { name: /internal settlement/ });
     await expect(settlement).toContainText('86 points');
-    await expect(settlement).toContainText('Due $24.00');
-    await expect(settlement).toContainText('Owes $25.50');
+    await expect(settlement).toContainText('+$24.00');
+    await expect(settlement).toContainText('−$25.50');
     await expect(settlement).not.toContainText('dots');
     await expect(settlement.getByRole('region', { name: 'Combined earned points and planned money' })).toBeVisible();
 

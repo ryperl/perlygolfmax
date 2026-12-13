@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { KpHoleResult, KpPayout } from '../../domain/kp';
 import type { RoundScores } from '../../domain/scoring';
 import { formatMoney } from '../purse';
+import { moneyDirection } from '../../domain/money';
 import { kpEntryLabel } from './kp-presentation';
 
 export function KpHoleCard({ round, hole, payout, children }: {
@@ -56,7 +57,7 @@ export function KpHoleCard({ round, hole, payout, children }: {
           <p>{payout?.status === 'final' ? 'Allocated award' : 'Projected award'}</p>
           <dl>{shares.map((share) => <div key={share.playerId}>
             <dt className={shares.length === 1 ? 'visually-hidden' : undefined}>{playerName(share.playerId)}</dt>
-            <dd>{formatMoney(share.amountMinor, pot.currency)}</dd>
+            <dd data-money={moneyDirection(share.amountMinor)}>{formatMoney(share.amountMinor, pot.currency)}</dd>
           </div>)}</dl>
         </div>}
         {needsReview && <p className="kp-ticket-note">Resolve the closest-distance tie.</p>}

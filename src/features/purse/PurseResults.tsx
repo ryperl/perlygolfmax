@@ -4,6 +4,7 @@ import type { PurseCalculation, PursePlan } from '../../domain/purse';
 import { formatMoney } from './money';
 import { sourceChoices, sourceKey } from './purse-draft';
 import { PlayerName } from '../player-names';
+import { moneyDirection } from '../../domain/money';
 import { playerInitials } from '../../domain/player-initials';
 
 export interface PurseResultsProps {
@@ -76,7 +77,7 @@ export function PurseResults({ value, plan, calculation, draft = false }: PurseR
           return <tr key={player.playerId}><th scope="row">
             <PlayerName name={player.displayName} initials={initials.get(player.playerId)} /></th>
             <td>{money(winnings?.allocatedMinor ?? null)}</td><td>{money(winnings?.projectedMinor ?? null)}</td>
-            <td>{money(winnings?.totalMinor ?? null)}</td>
+            <td data-money={moneyDirection(winnings?.totalMinor ?? null)}>{money(winnings?.totalMinor ?? null)}</td>
             <td><ul>{plan.pools.map((pool) => {
               const result = calculation.pools.find((entry) => entry.poolId === pool.id);
               const shares = result?.shares.filter((share) => share.playerId === player.playerId) ?? [];
