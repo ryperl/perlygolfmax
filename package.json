@@ -22,7 +22,8 @@
     "icons": "node scripts/generate-icons.mjs",
     "test": "vitest run && npm test --workspace api && node --test scripts/lockfile.test.mjs scripts/package-api.test.mjs scripts/configure-test-apps.test.mjs scripts/test-origins.test.mjs scripts/verify-test-signin.test.mjs",
     "test:watch": "vitest",
-    "test:smoke": "playwright test"
+    "test:smoke": "playwright test",
+    "test:smoke:built-app": "playwright test tests/smoke/app.spec.ts tests/smoke/build-version.spec.ts tests/smoke/catalog-layout.spec.ts tests/smoke/games-layout.spec.ts tests/smoke/public-scoring-styles.spec.ts tests/smoke/round-differential.spec.ts tests/smoke/saved-event-layout.spec.ts tests/smoke/scoring-layout.spec.ts tests/smoke/stroke-dots.spec.ts"
   },
   "dependencies": {
     "@azure/msal-browser": "5.27.0",
