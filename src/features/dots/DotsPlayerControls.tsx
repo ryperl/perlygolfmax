@@ -3,8 +3,29 @@ import {
 } from '../../domain/dots';
 import type { DotsCall, DotsContest, DotsGameDefinition, DotsPlayerDeclaration, DotsSpecialKind } from '../../domain/dots';
 import type { HoleScore } from '../../domain/scoring';
+import { useId } from 'react';
+import type { ReactNode } from 'react';
 import { CalledSpecialControls } from './CalledSpecialControls';
 import { coexistenceMessage } from './coexistence-message';
+
+// Walk and a declared Pickup award the opponents, so they sit apart from the specials a golfer earns.
+const paysOtherSideKinds: readonly DotsSpecialKind[] = ['walk', 'pickup'];
+const countedKinds: readonly DotsSpecialKind[] = ['sandy', 'other'];
+
+/** One headed group of chips or controls on the specials step, such as "Made it". */
+function ChipGroup({ heading, children }: { readonly heading: string; readonly children: ReactNode }) {
+  const id = useId();
+  return <div className="dots-chip-group" role="group" aria-labelledby={id}>
+    <p id={id} className="dots-chip-heading">{heading}</p>
+    {children}
+  </div>;
+}
+
+/** Called specials: with score-derived outcomes the golfer's score decides, otherwise the scorer records it. */
+function calledHeading(scoreDecides: boolean): string {
+  if (scoreDecides) return 'Called · the score decides';
+  return 'Called';
+}
 
 export function DotsPlayerControls({ game, declaration, saved, name, par, onChange, specialLabels, allowMurphyPresses = false,
   scoreDerivedMurphy = false, scoreDerivedParee = false, scoreDerivedPullyMurphy = false, score, contests = [], coexistenceRules = false, categoryPar }: {
@@ -59,7 +80,15 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
   const manual = dotsSpecialCatalog.filter((special) => enabled(special.kind) && dotsManualKindsFor(game).includes(special.kind)
     && (special.kind !== 'gorilla' || par === 5 || active(special.kind)));
   const calls: readonly DotsCall['kind'][] = ['paree', 'murphy', 'pully-murphy'];
-  const single = manual.filter((special) => special.kind !== 'sandy' && special.kind !== 'other');
+  const single = manual.filter((special) => !countedKinds.includes(special.kind));
+  const madeIt = single.filter((special) => !paysOtherSideKinds.includes(special.kind));
+  const paysOtherSide = single.filter((special) => paysOtherSideKinds.includes(special.kind));
+  const counted = manual.filter((special) => countedKinds.includes(special.kind));
+  const manualCalls = calls.filter((kind) => enabled(kind) && !(scoreDerivedMurphy && kind === 'murphy')
+    && !(scoreDerivedParee && kind === 'paree') && !(scoreDerivedPullyMurphy && kind === 'pully-murphy'));
+  const derivedCalls = (scoreDerivedMurphy && enabled('murphy')) || (scoreDerivedParee && enabled('paree'))
+    || (scoreDerivedPullyMurphy && enabled('pully-murphy'));
+  const hasCalls = derivedCalls || manualCalls.length > 0;
   function countState(kind: DotsSpecialKind) {
     const count = declaration.counts[kind] ?? 0;
     const replacement: DotsSpecialKind | null = kind === 'dime' ? 'super-dime' : kind === 'super-dime' ? 'dime' : null;
@@ -73,6 +102,16 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
       replacement, savedAlternative, additionBlocked, locked: blocked(kind) || savedAlternative,
       reason: additions.find((issue) => issue.code !== 'DIME_SUPER_DIME') };
   }
+  /** One tap special as a chip: the name is a checkbox label, with ×N when it was counted more than once. */
+  function singleChip(kind: DotsSpecialKind) {
+    const { count, locked, reason } = countState(kind);
+    return <label className="dots-special-choice" key={kind}>
+      <input type="checkbox" checked={count > 0} disabled={locked} aria-label={`${label(kind)} for ${name}`}
+        title={locked && reason ? coexistenceMessage(reason, label) : undefined}
+        onChange={(event) => { changeCount(kind, event.target.checked ? 1 : 0); }} />
+      <span>{label(kind)}{count > 1 && <small> ×{count}</small>}</span>
+    </label>;
+  }
   function countInput(kind: DotsSpecialKind) {
     const state = countState(kind);
     return <input aria-label={`${label(kind)} count · ${name}`} type="number" inputMode="numeric"
@@ -81,16 +120,10 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
       }} />;
   }
   return <div className="dots-player-controls">
-    {single.length > 0 && <div className="dots-quick-choices">{single.map((special) => {
-      const { count, locked, reason } = countState(special.kind);
-      return <label className="dots-special-choice" key={special.kind}>
-        <input type="checkbox" checked={count > 0} disabled={locked} aria-label={`${label(special.kind)} for ${name}`}
-          title={locked && reason ? coexistenceMessage(reason, label) : undefined}
-          onChange={(event) => { changeCount(special.kind, event.target.checked ? 1 : 0); }} />
-        <span>{label(special.kind)}{count > 1 && <small> ×{count}</small>}</span>
-      </label>;
-    })}</div>}
-    {manual.filter((special) => special.kind === 'sandy' || special.kind === 'other').map((special) => {
+    {madeIt.length > 0 && <ChipGroup heading="Made it">
+      <div className="dots-quick-choices">{madeIt.map((special) => singleChip(special.kind))}</div>
+    </ChipGroup>}
+    {counted.length > 0 && <ChipGroup heading="More than once">{counted.map((special) => {
       const { count, invalid, locked, additionBlocked, reason } = countState(special.kind);
       return <div className="dots-count-control" key={special.kind}><span>{label(special.kind)}</span>
           <div className="dots-count-stepper">
@@ -101,7 +134,8 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
               title={reason ? coexistenceMessage(reason, label) : undefined}
               onClick={() => { changeCount(special.kind, count + 1); }}>+</button>
           </div>{coexistenceRules && reason && <small>{coexistenceMessage(reason, label)}</small>}</div>;
-    })}
+    })}</ChipGroup>}
+    {hasCalls && <ChipGroup heading={calledHeading(derivedCalls)}>
     {scoreDerivedMurphy && enabled('murphy') && <CalledSpecialControls kind="murphy" calls={declaration.calls} name={name}
       score={score} par={par} blocked={countedHogan} hasOpponents={hasOpponents}
       validateCalls={coexistenceRules ? (calls) => validate({ ...declaration, calls }).conflicts.length === 0 : undefined}
@@ -114,8 +148,7 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
       score={score} par={par} blocked={false} hasOpponents={hasOpponents}
       validateCalls={coexistenceRules ? (calls) => validate({ ...declaration, calls }).conflicts.length === 0 : undefined}
       onChange={(value) => { onChange({ ...declaration, calls: value }); }} />}
-    {calls.filter((kind) => enabled(kind) && !(scoreDerivedMurphy && kind === 'murphy')
-      && !(scoreDerivedParee && kind === 'paree') && !(scoreDerivedPullyMurphy && kind === 'pully-murphy')).map((kind) => {
+    {manualCalls.map((kind) => {
       const callBlocked = kind === 'murphy' && countedHogan;
       return <div className="dots-call-controls" key={kind}>
         <button type="button" aria-label={`Call ${label(kind)} · ${name}`} disabled={callBlocked} onClick={() => {
@@ -154,6 +187,10 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
         </div>; })}
       </div>;
     })}
+    </ChipGroup>}
+    {paysOtherSide.length > 0 && <ChipGroup heading="Pays the other side">
+      <div className="dots-quick-choices">{paysOtherSide.map((special) => singleChip(special.kind))}</div>
+    </ChipGroup>}
     {single.length > 0 && <details className="dots-count-details"><summary>Details / edit counts</summary>
       {single.map((special) => {
         const { replacement, savedAlternative } = countState(special.kind);
@@ -175,7 +212,7 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
       {coexistenceMessage(issue, label)} Review {name}&apos;s declarations; saved values have not been removed.
     </p>)}
     {coexistenceRules && manual.some((special) => countState(special.kind).locked) && <p className="dots-entry-hint">
-      Unavailable choices conflict with this golfer&apos;s score or other selections. Clear the conflicting choice or correct the score.
+      Greyed out: clashes with this score or another pick.
     </p>}
     {issues.warnings.map((issue) => <p key={issue.code} role="note">{issue.kinds.map(label).join(' + ')} for {name}: check your entry. This combination is allowed.</p>)}
     {manual.length === 0 && !calls.some(enabled) && <small>No individual entries enabled; automatic specials use saved scores.</small>}

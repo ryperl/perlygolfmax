@@ -1,6 +1,7 @@
 import { useId, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { specialsHeldLabel } from './after-hole-step';
+import { golferInitials } from './golfer-initials';
 
 /** One golfer's tab on the specials step. */
 export interface SpecialsTabGolfer {
@@ -63,6 +64,7 @@ export function GolferSpecialsTabs({ golfers, selectedId, onSelect, children }: 
           aria-selected={selected} aria-controls={`${id}-panel`} aria-label={tabLabel(golfer)}
           tabIndex={selected ? 0 : -1} ref={(element) => { tabs.current[index] = element; }}
           onClick={() => { onSelect(golfer.playerId); }} onKeyDown={(event) => { onKeyDown(event, index); }}>
+          <span className="golfer-avatar" aria-hidden="true">{golferInitials(golfer.name)}</span>
           <span className="specials-tab-name">{golfer.name}</span>
           <span className="specials-tab-score">{scoreLine(golfer.scoreText)}</span>
           {golfer.specialsHeld !== undefined && <span className="specials-tab-held"

@@ -182,7 +182,7 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
               dotsSpecialCatalog.find((special) => special.kind === kind)?.label ?? kind)} Correct the conflicting claim or change this category selection.</p>))}
         {coexistenceRules && (kind === 'kp' || kind === 'long-drive') && counted.players.some((player) =>
           (player.counts.seve ?? 0) > 0 || kind === 'kp' && (player.counts.sandy ?? 0) > 0)
-          && <small>{label} excludes a source golfer&apos;s {kind === 'kp' ? 'Seve or Sandy' : 'Seve'} on this hole. Teammates may earn separate awards.</small>}
+          && <small>{label} skips a golfer with {kind === 'kp' ? 'Seve or Sandy' : 'Seve'} here.</small>}
       </div>;
     })}
     {!selectedPlayerId && contestHint && <p className="contest-hint">{contestHint}</p>}
