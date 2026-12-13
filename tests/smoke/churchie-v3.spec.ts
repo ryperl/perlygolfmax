@@ -384,7 +384,7 @@ test('Churchie tee creation copies device presets, preserves custom units after 
     await expectSpecialUnits(editor, 'Eagle', 7);
     await editor.getByRole('button', { name: 'Save game', exact: true }).click();
     await expect.poll(() => fixture.counters().configWrites).toBe(2);
-    const saved = fixture.read().games?.configuration.games.filter((game) => game.kind === 'churchy' && game.version === 3);
+    const saved = fixture.read().games?.configuration.games.filter((game) => game.kind === 'churchy');
     expect(saved?.map((game) => game.specials.find((special) => special.kind === 'eagle')?.units)).toEqual([9, 7]);
     const persisted = await page.evaluate((): unknown => JSON.parse(localStorage.getItem('perlygolfmax.dot-presets.v1') ?? 'null'));
     expect(persisted).toEqual({ version: 1, entries: [{

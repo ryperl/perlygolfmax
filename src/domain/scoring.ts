@@ -244,9 +244,6 @@ export function preserveScoreExtras(score: HoleScore, saved: HoleScore): HoleSco
         || score.churchy.rotation.playerIds.some((id, i) => id !== savedChurchie?.rotation?.playerIds[i])))) {
     throw new GameDeclarationConflictError('A saved Churchie order cannot be replaced.', 'CHURCHY_ORDER_CONFLICT');
   }
-  if (savedChurchie?.rotation && score.churchy && score.churchy.version !== 3) {
-    throw new GameDeclarationConflictError('A saved Churchie order cannot be replaced.', 'CHURCHY_ORDER_CONFLICT');
-  }
   return { ...score,
     ...(churchie ? { churchy: churchie } : {}),
     ...(score.churchy === undefined && saved.churchy ? { churchy: saved.churchy } : {}),

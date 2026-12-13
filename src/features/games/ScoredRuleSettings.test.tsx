@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import type { NassauGameDefinition } from '../../domain/nassau';
 import type { WolfGameDefinition } from '../../domain/wolf';
-import type { ChurchieGameDefinitionV2 } from '../../domain/churchie';
+import type { ChurchieGameDefinition } from '../../domain/churchie';
+import { defaultChurchieSpecialSelections } from '../../domain/churchie';
 import type { RoundGameDefinition } from '../../domain/games';
 import type { RoundScores } from '../../domain/scoring';
 import { strokeGameFixture, strokeGameId, strokeGamesRound } from '../../domain/stroke-games.test-support';
@@ -15,7 +16,7 @@ function scoredRound(games: readonly RoundGameDefinition[], settingsSupported = 
   const base = strokeGamesRound(f);
   return { ...base, setupLocked: true, gameHandicapRules: 1, wolfRulesVersions: [1, 2], wolfHighLowSweep: true,
     supportedGameKinds: ['stableford', 'wolf', 'nassau', 'dots', 'churchy'], internalGamesSupported: true,
-    churchyEnabled: true, churchyRulesVersions: [1, 2, 3], churchyCustomNames: true, gameCalculationsVersion: 2,
+    churchyEnabled: true, churchyRulesVersions: [3], churchyCustomNames: true, gameCalculationsVersion: 2,
     ...(settingsSupported ? { scoredGameSettings: true as const } : {}),
     games: { configuration: { eventId: base.eventId, roundId: base.roundId, etag: 'fictional-scored-games', games }, results: [] } };
 }
@@ -89,19 +90,19 @@ describe('game settings that stay editable after scoring', () => {
     expect(onSave.mock.calls[0]?.[0]).toEqual([{ ...game, specials: game.specials.filter((special) => special.kind !== 'sandy') }]);
   });
 
-  it('lets a scored Churchie version 2 game change its enabled specials, but not its order', async () => {
+  it('lets a scored Churchie game switch a special off, but not change its order mode', async () => {
     const ids = golfers();
-    const churchie: ChurchieGameDefinitionV2 = { id: strokeGameId(964), name: 'Churchie', kind: 'churchy', version: 2, basis: 'net',
-      currency: 'USD', groupNumber: 1, playerIds: ids.slice(0, 4), amountPerDotMinor: 100,
-      enabledSpecials: ['paree', 'murphy', 'sandy', 'pully', 'birdie', 'eagle', 'sticky', 'sweep'] };
+    const churchie: ChurchieGameDefinition = { id: strokeGameId(964), name: 'Churchie', kind: 'churchy', version: 3, basis: 'net',
+      currency: 'USD', groupNumber: 1, playerIds: ids.slice(0, 4), amountPerDotMinor: 100, orderMode: 'tee',
+      specials: defaultChurchieSpecialSelections };
     const onSave = show(scoredRound([churchie]));
     fireEvent.click(screen.getByRole('button', { name: 'Edit Churchie' }));
-    expect(screen.getByLabelText('P1')).toBeDisabled();
-    const specials = screen.getByRole('group', { name: 'Enabled specials · fixed dots' });
-    fireEvent.click(within(specials).getByRole('checkbox', { name: /Sticky/ }));
+    const setup = screen.getByRole('region', { name: 'Churchie setup' });
+    expect(within(setup).getByLabelText('Choose Churchie partners')).toBeDisabled();
+    fireEvent.click(within(setup).getByLabelText('Sandy'));
     fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
     await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
     expect(onSave.mock.calls[0]?.[0]).toEqual([{ ...churchie,
-      enabledSpecials: churchie.enabledSpecials.filter((special) => special !== 'sticky') }]);
+      specials: churchie.specials.filter((special) => special.kind !== 'sandy') }]);
   });
 });

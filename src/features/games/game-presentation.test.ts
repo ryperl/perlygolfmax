@@ -9,12 +9,9 @@ import { stablefordPoints } from '../../domain/stableford';
 describe('shared game availability copy', () => {
   it('shows custom Churchie names while normalizing only historical default spellings', () => {
     const game = churchieFixture().game;
-    for (const name of ['Churchie', 'Churchy Game']) {
-      expect(gameDisplayName({ ...game, name })).toBe('Churchie');
-    }
-    expect(gameDisplayName({ ...game, version: 3 as const, name: 'Churcie', orderMode: 'tee' as const, specials: [] })).toBe('Churchie');
-    expect(gameDisplayName({ ...game, version: 3 as const, name: 'Churchy Game', orderMode: 'tee' as const, specials: [] })).toBe('Churchy Game');
-    expect(gameDisplayName({ ...game, name: 'Churcie' })).toBe('Churcie');
+    expect(gameDisplayName({ ...game, name: 'Churchie' })).toBe('Churchie');
+    expect(gameDisplayName({ ...game, name: 'Churcie' })).toBe('Churchie');
+    expect(gameDisplayName({ ...game, name: 'Churchy Game' })).toBe('Churchy Game');
     expect(gameDisplayName({ ...game, name: 'Fictional evening game' })).toBe('Fictional evening game');
   });
 

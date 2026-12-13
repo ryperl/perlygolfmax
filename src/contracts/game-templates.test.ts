@@ -126,10 +126,6 @@ describe('game template settings', () => {
       id: gameId, name: 'Fictional Old Wolf', kind: 'wolf', version: 1, basis: 'net', groupNumber: 1,
       playerIds: foursome, allowPig: false,
     };
-    const legacyChurchie: RoundGameDefinition = {
-      id: gameId, name: 'Fictional Old Churchie', kind: 'churchy', version: 1, basis: 'net', currency: 'USD',
-      groupNumber: 1, amountPerDotMinor: 50, playerIds: foursome,
-    };
     const linkedDots: RoundGameDefinition = {
       id: gameId, name: 'Fictional Linked Dots', kind: 'dots', version: 1, mode: 'linked', groupNumber: 1,
       playerIds: foursome, specials: [], linkedGameId: teamId(1),
@@ -142,7 +138,7 @@ describe('game template settings', () => {
     const { orderMode, ...setupOrderWolf } = savedGames.wolf;
     const { playOrder, ...printedOrderNassau } = savedGames.nassau;
     expect([orderMode, playOrder]).toEqual(['first-tee-v1', 'shared-group-v1']);
-    for (const game of [legacyWolf, legacyChurchie, linkedDots, legacySkinsCarry, setupOrderWolf, printedOrderNassau]) {
+    for (const game of [legacyWolf, linkedDots, legacySkinsCarry, setupOrderWolf, printedOrderNassau]) {
       expect(gameTemplateBlockReason(game)).not.toBeNull();
       expect(templateGameSettings(game)).toBeNull();
     }

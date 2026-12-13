@@ -301,7 +301,7 @@ describe('public Quick round authority and persistence', () => {
         format: 'ball-drop-net-gross', teams: f.input.rounds[0]?.groups.map((group) => ({
           id: identifier(8080 + group.number), name: `Fictional team ${String(group.number)}`, playerIds: group.playerIds,
         })) ?? [] },
-      { id: identifier(8072), name: 'Churchy Game', kind: 'churchy', version: 1, basis: 'net',
+      { id: identifier(8072), name: 'Churchie', kind: 'churchy', version: 3, basis: 'net', orderMode: 'tee', specials: [],
         groupNumber: 1, playerIds: f.input.playerIds.slice(0, 4), amountPerDotMinor: 0, currency: 'USD' },
     ];
     const result = await f.scores.saveGames(f.actor, f.id, f.roundId, games, null, identifier(8073));

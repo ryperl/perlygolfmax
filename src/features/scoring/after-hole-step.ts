@@ -49,8 +49,6 @@ const gorillaPar = 5;
  * a tap special or a call. Category contests are group choices, not personal ones, so they give no golfer a tab.
  */
 function offersPersonalEntry(game: SpecialsGame, personalPar: number): boolean {
-  // Legacy Churchie always takes Other dots, whatever named specials are switched on.
-  if (game.kind === 'churchy' && game.version !== 3) return true;
   const manual = game.kind === 'dots' ? dotsManualKindsFor(game) : dotsManualKindsFor({});
   return game.specials.some(({ kind }) => {
     if (kind === 'gorilla') return personalPar === gorillaPar;
@@ -60,8 +58,6 @@ function offersPersonalEntry(game: SpecialsGame, personalPar: number): boolean {
 
 /** Whether the game has a category contest on a hole of this captured par, as a group choice below the tabs. */
 function offersContest(game: SpecialsGame, par: number): boolean {
-  // Legacy Churchie has no category contests.
-  if (game.kind === 'churchy' && game.version !== 3) return false;
   return game.specials.some(({ kind }) => {
     // Assassin needs the KP and Blue Plate qualifiers even while those contests are switched off.
     if (kind === 'assassin') return par === 3 || par === 5;
@@ -153,8 +149,6 @@ export function countedClaimHolders(round: RoundScores, groupNumber: number,
   for (const record of records) {
     const game = games.find((entry) => entry.id === record?.gameId);
     if (!record || !game) continue;
-    // Legacy Churchie keeps its own record shape and always has a tab, so only Dots-shaped records count here.
-    if (game.kind === 'churchy' && game.version !== 3) continue;
     counted.push(countedDotsRecord(record, game));
   }
   return golfersHoldingClaims(counted);

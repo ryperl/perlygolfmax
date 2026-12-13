@@ -7,7 +7,6 @@ import type { NassauHoleRecord } from '../../domain/nassau';
 import type { WolfHoleRecord } from '../../domain/wolf';
 import type { DotsHoleRecord } from '../../domain/dots';
 import type { SixesHoleRecord } from '../../domain/sixes';
-import type { ChurchieCountTexts } from '../churchie';
 
 export interface HoleDraft {
   readonly nassau?: readonly NassauHoleRecord[];
@@ -18,7 +17,6 @@ export interface HoleDraft {
   readonly kp?: KpEntry | null;
   readonly rawEdited?: true;
   readonly churchie?: ChurchieSpecials;
-  readonly churchieCounts?: ChurchieCountTexts;
   readonly text: string;
   readonly baseEtag: string | null;
   readonly status: 'draft' | 'saving' | 'failed' | 'conflict';
@@ -42,7 +40,7 @@ function savedOnly<T>(records: readonly T[] | undefined, gameId: (record: T) => 
 export function withoutDeletedGameRecords(draft: HoleDraft, games: readonly RoundGameDefinition[]):
   { readonly draft: HoleDraft; readonly dropped: boolean } {
   const saved = new Set(games.map((game) => game.id));
-  const { nassau, wolf, dots, sixes, churchie, churchieCounts, ...rest } = draft;
+  const { nassau, wolf, dots, sixes, churchie, ...rest } = draft;
   const keptNassau = savedOnly(nassau, (record) => record.gameId, saved);
   const keptWolf = savedOnly(wolf, (record) => record.choice.gameId, saved);
   const keptDots = savedOnly(dots, (record) => record.gameId, saved);
@@ -51,7 +49,7 @@ export function withoutDeletedGameRecords(draft: HoleDraft, games: readonly Roun
   const pruned: HoleDraft = { ...rest,
     ...(keptNassau ? { nassau: keptNassau } : {}), ...(keptWolf ? { wolf: keptWolf } : {}),
     ...(keptDots ? { dots: keptDots } : {}), ...(keptSixes ? { sixes: keptSixes } : {}),
-    ...(churchieKept ? { churchie } : {}), ...(churchieKept && churchieCounts ? { churchieCounts } : {}) };
+    ...(churchieKept ? { churchie } : {}) };
   const dropped = keptNassau?.length !== nassau?.length || keptWolf?.length !== wolf?.length
     || keptDots?.length !== dots?.length || keptSixes?.length !== sixes?.length
     || churchie !== undefined && !churchieKept;
@@ -76,7 +74,6 @@ export function editedDraft(text: string, card: Scorecard, previous?: HoleDraft,
   return {
     text, baseEtag: previous ? previous.baseEtag : card.etag,
     ...(previous?.churchie ? { churchie: previous.churchie } : {}),
-    ...(previous?.churchieCounts ? { churchieCounts: previous.churchieCounts } : {}),
     ...(previous?.kp !== undefined ? { kp: previous.kp } : {}),
     ...(previous?.nassau ? { nassau: previous.nassau } : {}),
     ...(previous?.wolf ? { wolf: previous.wolf } : {}),
@@ -94,7 +91,6 @@ export function conflictedDraft(score: HoleScore, card: Scorecard, refreshVersio
   return {
     text: previous?.text ?? scoreEntryText(score), baseEtag: previous ? previous.baseEtag : card.etag,
     ...(previous?.churchie ?? score.churchy ? { churchie: previous?.churchie ?? score.churchy } : {}),
-    ...(previous?.churchieCounts ? { churchieCounts: previous.churchieCounts } : {}),
     ...(previous?.kp !== undefined ? { kp: previous.kp } : score.kp !== undefined ? { kp: score.kp } : {}),
     ...(previous?.nassau ? { nassau: previous.nassau } : {}),
     ...(previous?.wolf ? { wolf: previous.wolf } : {}),

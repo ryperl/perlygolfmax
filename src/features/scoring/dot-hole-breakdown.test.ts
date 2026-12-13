@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculateGameResults } from '../../domain/stableford';
 import { matchGamesFixture } from '../../domain/match-games.test-support';
-import { churchieFixture } from '../../domain/churchie.test-support';
 import { churchieV3Fixture } from '../../domain/churchie-v3.test-support';
 import { calculateInternalGameResults } from '../../domain/internal-games';
 import type { RoundGameScoringContext } from '../../domain/game-declarations';
@@ -148,13 +147,8 @@ describe('saved per-hole dot breakdown', () => {
       .toMatchObject({ status: 'unavailable', base: null, specials: null, total: null });
   });
 
-  it.each([1, 2, 3] as const)('supports Churchie v%i without exposing private audit identity', (version) => {
-    const f = churchieFixture();
-    const modern = churchieV3Fixture(18, 1, 'tee');
-    const game = version === 3 ? modern.game : version === 2 ? { ...f.game, version: 2 as const,
-      enabledSpecials: ['sandy', 'birdie', 'sweep'] as const } : f.game;
-    const snapshot = version === 3 ? modern.snapshot : f.snapshot;
-    const cards = version === 3 ? modern.cards : f.cards;
+  it('supports Churchie without exposing private audit identity', () => {
+    const { game, snapshot, cards } = churchieV3Fixture(18, 1, 'tee');
     const result = calculateGameResults([game], snapshot, cards)[0];
     const id = game.playerIds[0];
     if (!id) throw new Error('Missing fictional golfer');

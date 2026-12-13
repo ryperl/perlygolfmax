@@ -17,7 +17,7 @@ paths:
 
 # Churchie
 
-How each version is played is in `docs/game-rules.md` ("How each game scores").
+How Churchie is played is in `docs/game-rules.md` ("How each game scores").
 
 ## Names, versions and the kill switch
 
@@ -26,15 +26,15 @@ How each version is played is in `docs/game-rules.md` ("How each game scores").
 - Name new code, files, components and CSS classes Churchie. Only saved and
   wire values keep the old spellings: the `churchy` kind and score key, flags
   such as `churchyRulesVersions`, `CHURCHY_*` codes, `churcie-*` result reasons
-  and the saved default names `Churcie` and `Churchy Game`.
+  and the older saved default name `Churcie`, shown as Churchie.
 - The API defaults on. `CHURCHY_GAME_ENABLED=false` turns off every Churchie
   surface and its specific mutations without erasing saved definitions, specials
   or audits, or blocking ordinary score and other game edits.
-- New games are version 3 with advertised `churchyRulesVersions` support;
-  version 2 also needs it, not just the general flag. Never silently rescore
-  version 1 or 2. The only upgrade is an explicit version 2 to 3 upgrade of an
-  unstarted game, keeping its initial partnership sequence from the selected
-  start.
+- Version 3 is the only version, with advertised `churchyRulesVersions: [3]`.
+  Versions 1 and 2 were retired on 2026-12-13 (only version 3 was in use;
+  archived events did not matter). Their definitions and score extras no longer
+  decode: a saved one fails closed, is never converted, and the API refuses to
+  save one with a 400.
 - Keep Churchie independent of Dots and Wolf; Ball Drop stays between foursomes.
 - Compact accessible controls and results, without Experimental labels,
   redundant copy or hidden essential state.
@@ -96,44 +96,32 @@ How each version is played is in `docs/game-rules.md` ("How each game scores").
 - A new Other in ordinary Dots needs explicit `dotsSpecialKinds` support;
   without it, legacy kinds stay.
 
-## Legacy versions 1 and 2
+### Specials, locks and writes
 
-- Version 1 keeps its original definition, declarations, one-dot Birdie, single
-  Sandy and shared-pot math. Never convert it silently.
-- Version 2 runs one independent game per saved foursome, with its own
-  configuration, carry, standings and settlement. Named specials are switched on
-  or off before scoring.
-- Sticky is the scorer's call that an approach finished inside a flagstick
-  length; never invent a score condition for it.
 - Other is a catch-all whole count needing no explanation, never a round-level
   adjustment or negative earned dots.
-- Both current teammates receive each source award in full, entered once.
-- Keep legacy and new extras through raw-only saves. Validate game version,
-  enabled fields, group, revision and counters on the server.
+- Keep extras through raw-only saves. Validate game version, enabled specials,
+  group, revision and counters on the server.
 - Comparisons with no approved rule are unavailable, never penalties or
   automatic ties: High when both pairs are incomplete, and Low when a pair has
   no numeric ball. Keep carry uncertainty.
 - Stage specials in the same score write, with game revision and selected-group
   checks. No offline dots, second write or optimistic results.
-- Foursome and order lock after scoring. The rate per dot, enabled specials
-  (version 2), specials and units (version 3) and the handicap rule stay
-  editable. Version 3 may also change its P1–P4 order: `earlierOrders` keeps the
-  order in use (shared `order-history.ts`), P1–P4 is then `playerIds`, and an
-  approach receipt is never rewritten. No approach order yet is 409
-  `CHURCHY_ORDER_PENDING`; a wrong history 400 `INVALID_CHURCHY_ORDER_HISTORY`.
-  Older browsers need `rotationOrderChanges=1` and `scoredRotationOrder`,
-  otherwise 426, and keep 409 `CHURCHY_SETUP_LOCKED` for an order change.
-  These edits need owner authority, except in explicitly collaborative
-  Quick-round game management.
+- Foursome and order mode lock after scoring. The rate per dot, specials and
+  units and the handicap rule stay editable. The P1–P4 order may also change:
+  `earlierOrders` keeps the order in use (shared `order-history.ts`), P1–P4 is
+  then `playerIds`, and an approach receipt is never rewritten. No approach
+  order yet is 409 `CHURCHY_ORDER_PENDING`; a wrong history 400
+  `INVALID_CHURCHY_ORDER_HISTORY`. Older browsers need
+  `rotationOrderChanges=1` and `scoredRotationOrder`, otherwise 426, and keep
+  409 `CHURCHY_SETUP_LOCKED` for an order change. These edits need owner
+  authority, except in explicitly collaborative Quick-round game management.
 - A special switched off after scoring keeps its saved claims, which are simply
   not counted (`countedChurchieSpecials`); switching it back on counts them
   again. Writes may keep or clear such claims, never add or change them.
 
 ## Money
 
-- Versions 2 and 3 settle `(4*d_i - sum(d)) * rateMinor` with source-aware
-  earned dots and net due or owed. A zero rate is points-only. No second
-  settlement and no payments.
-- Version 1 has a USD shared pot in cents, separate from earned standings: units
-  `2*d_i - sum(d)/2`, planned pays and collects only, never a place-based purse
-  or overall Stableford.
+- Churchie settles `(4*d_i - sum(d)) * rateMinor` with source-aware earned dots
+  and net due or owed. A zero rate is points-only. No second settlement and no
+  payments.

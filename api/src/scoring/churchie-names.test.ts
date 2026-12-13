@@ -2,7 +2,6 @@ import { HttpRequest, InvocationContext } from '@azure/functions';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChurchieGameDefinition } from '../../../src/domain/churchie.js';
-import { defaultChurchieSpecials } from '../../../src/domain/churchie.js';
 import { decodeRoundScores, isScoreHistoryPage } from '../../../src/contracts/scoring.js';
 import { isRecord } from '../../../src/contracts/events.js';
 import { creator, event } from '../../test/fixtures.js';
@@ -12,14 +11,11 @@ import { createPublicHandler } from '../public-access/handlers.js';
 import { createPurseHandler } from '../purse/handlers.js';
 import { createScoringHandler } from './handlers.js';
 
-async function fixture(version: 1 | 2 | 3) {
+async function fixture() {
   const f = await publicFixture();
-  const common = { id: identifier(28000), name: version === 3 ? 'Churchie' : 'Churchy Game', kind: 'churchy' as const,
-    basis: 'net' as const, currency: 'USD' as const, amountPerDotMinor: 50, groupNumber: 1,
-    playerIds: f.input.playerIds.slice(0, 4) };
-  const game: ChurchieGameDefinition = version === 1 ? { ...common, version }
-    : version === 2 ? { ...common, version, enabledSpecials: defaultChurchieSpecials }
-      : { ...common, version, orderMode: 'tee', specials: [{ kind: 'birdie', units: 2 }] };
+  const game: ChurchieGameDefinition = { id: identifier(28000), name: 'Churchie', kind: 'churchy', version: 3,
+    basis: 'net', currency: 'USD', amountPerDotMinor: 50, groupNumber: 1, playerIds: f.input.playerIds.slice(0, 4),
+    orderMode: 'tee', specials: [{ kind: 'birdie', units: 2 }] };
   const initial = await f.scores.saveGames(creator, event.id, f.roundId, [game], null, identifier(28001));
   const limiter = { check: vi.fn().mockResolvedValue(undefined) };
   const ownerApi = { verify: vi.fn().mockResolvedValue(creator), limiter, scores: f.scores };
@@ -36,8 +32,24 @@ async function fixture(version: 1 | 2 | 3) {
 }
 
 describe('Churchie custom-name HTTP negotiation and publication fences', () => {
+  // Versions 1 and 2 were retired on 2026-12-13: a client can no longer create or save either one.
+  it('refuses retired version 1 and 2 games before any write', async () => {
+    const f = await fixture();
+    const writer = createScoringHandler(() => f.ownerApi, 'round-games');
+    const { orderMode, specials, ...common } = f.game;
+    void orderMode;
+    void specials;
+    const etag = f.initial.round.games?.configuration.etag ?? null;
+    const rows = new Map(f.rows);
+    for (const retired of [{ ...common, version: 1 }, { ...common, version: 2, enabledSpecials: ['birdie'] }]) {
+      expect(await writer(f.request('PUT', { games: [retired] }, '', etag, 28040), f.context))
+        .toMatchObject({ status: 400 });
+    }
+    expect(f.rows).toEqual(rows);
+  });
+
   it('refuses publication of an old client’s complete custom-name upload, but retains inactive parts for a negotiated retry', async () => {
-    const f = await fixture(3);
+    const f = await fixture();
     const writer = createScoringHandler(() => f.ownerApi, 'round-games');
     const game = { ...f.game, name: 'Fictional staged challenge' };
     const bytes = Buffer.from(JSON.stringify({ games: [game] }));
@@ -57,8 +69,8 @@ describe('Churchie custom-name HTTP negotiation and publication fences', () => {
     expect((await f.scores.get(creator, event.id, f.roundId)).games?.configuration.games).toEqual([game]);
   });
 
-  it.each([1, 2, 3] as const)('preserves version %i rules and old literal reads, while rejecting old custom-name publications before mutation', async (version) => {
-    const f = await fixture(version);
+  it('preserves rules and old literal reads, while rejecting old custom-name publications before mutation', async () => {
+    const f = await fixture();
     const reader = createScoringHandler(() => f.ownerApi, 'scores');
     const writer = createScoringHandler(() => f.ownerApi, 'round-games');
     const old = await reader(f.request('GET'), f.context);
@@ -91,7 +103,7 @@ describe('Churchie custom-name HTTP negotiation and publication fences', () => {
   });
 
   it.each(['owner', 'public'] as const)('fences affected %s full/lean/paged reads and every response-bearing write before mutation, preserving canonical custom audits', async (role) => {
-    const f = await fixture(3);
+    const f = await fixture();
     const reader = role === 'owner' ? createScoringHandler(() => f.ownerApi, 'scores')
       : createPublicHandler(() => f.publicApi, 'scores');
     const writer = role === 'owner' ? createScoringHandler(() => f.ownerApi, 'score-hole')

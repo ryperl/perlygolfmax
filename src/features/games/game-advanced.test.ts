@@ -105,11 +105,9 @@ describe('Advanced settings for Dots and Churchie', () => {
     expect(advancedOptionsInUse({ ...legacySweep, dotsSweepRule: 'manual-v1' as const })).toEqual([]);
   });
 
-  it('always has a section for Churchie and names a legacy version', () => {
+  it('always has a section for Churchie, with nothing in use by default', () => {
     const churchie = setGameKind(newGameDraft(true), 'churchy', 4);
     expect(hasAdvancedSettings(churchie)).toBe(true);
     expect(advancedOptionsInUse(churchie)).toEqual([]);
-    expect(advancedOptionsInUse({ ...churchie, churchieVersion: 2 })).toEqual(['Churchie version 2 rules']);
-    expect(advancedOptionsInUse({ ...churchie, churchieVersion: 1 })).toEqual(['Churchie version 1 rules']);
   });
 });

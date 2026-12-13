@@ -179,8 +179,7 @@ catalog, purse-management or settlement-transfer authority is granted.
 New Wolf definitions are version 2; existing Wolf version 1 is never converted,
 including unstarted games. The definition validator requires the version-2 stake
 field explicitly (null is points-only) and rejects a stake field on legacy
-version 1. Legacy Churchie's settlement expression and stored minor units do
-not change. Dollar-based editing is presentation/parsing only, not a migration.
+version 1. Dollar-based editing is presentation/parsing only, not a migration.
 
 Deploy the API before the frontend. The server publishes `supportedGameKinds`
 including `dots`, explicit `wolfRulesVersions: [1, 2]`, `internalGamesSupported`
@@ -283,7 +282,7 @@ visible, and incomplete combined progress is not presented as final.
 Money uses exact minor units and the agreed per-opponent formula
 `(4*d_i - sum(d)) * rateMinor`. Blank/zero is points-only; positive incomplete
 amounts are projected, never final payments. New settlement is separate from
-legacy Churchie and event purse sources. No environment setting, role,
+event purse sources. No environment setting, role,
 infrastructure, identity provider, storage account or resource creation is
 required by this release.
 
@@ -326,7 +325,7 @@ Dots and Churchie Poley accepts a confirmed long putt for gross par or birdie.
 Do not invalidate a birdie Poley or erase its saved declaration. A manually
 qualified Hogan may stack with Birdie in Dots; gross score alone cannot prove
 fairway/GIR. Called Dots Poley Murphy retains its separate long-par requirement.
-Churchie Sandy, version-specific points and settlement math are unchanged.
+Churchie Sandy, points and settlement math are unchanged.
 
 Optional second KP/Blue Plate/Long Drive qualifiers are Assassin evidence
 only in an actual partnered 2-v-2 context. The first golfer remains the sole
@@ -393,8 +392,14 @@ later response paths exposing those snapshots must negotiate before returning th
 ## Churchie versions, capability rollout and kill switch
 
 The user-facing name is Churchie; internal `churchy` data and the existing
-environment switch are unchanged. New definitions use version 3 and require
-explicit `churchyRulesVersions` support. Their default specials copy the
+environment switch are unchanged. Every definition is version 3 and requires
+explicit `churchyRulesVersions` support; the API advertises `[3]`.
+
+Versions 1 and 2 were retired on 2026-12-13, after a read-only check found no
+active round using either (archived events were out of scope). Their game
+definitions and score extras no longer decode anywhere: a saved one fails
+closed instead of loading, it is never converted, and the API refuses to save
+one with a 400. There is no version 2 to 3 upgrade. Their default specials copy the
 Churchie subset of the shared Dots catalog, with canonical Dime displayed Sticky.
 Sandy is gross par-or-better. Units are positive safe integers; Murphy stages
 multiply their configured units, while Sweep uses units times current stake.
@@ -402,7 +407,7 @@ Ordinary Dots independently supports explicit Murphy total-stakes 1×/2×/3×;
 these multiply configured units, never Churchie's hole stake.
 
 Game names are editable labels, including Churchie, without changing internal
-`churchy` identity or saved rules versions. New game drafts use the game type's
+`churchy` identity or rules version. New game drafts use the game type's
 human-facing name; explicit custom names and all saved names survive other edits.
 Group-scoped drafts use the first eligible saved round group (or an already
 selected eligible group), preserving its identity and player order. Round-wide
@@ -414,8 +419,7 @@ Neither option saves a game or replaces saved/manual selections on refresh.
 Custom Churchie names require `churchyNames=1` negotiation and the response
 capability `churchyCustomNames: true`. Without that capability, the name control
 is read-only and explains the required API update. Preserve historical literal
-names (`Churchy Game` for v1/v2, `Churchie` or `Churcie` for v3) and immutable
-receipts; an explicit unstarted upgrade does not rename the saved game.
+names (`Churchie` or `Churcie`) and immutable receipts.
 Affected old full/lean reads, private history and writes return HTTP 426
 `CHURCHY_NAMES_CLIENT_UPDATE_REQUIRED`, never substituted names. Score, game,
 KP and purse writes check compatibility before mutations/publication; inactive
@@ -534,19 +538,14 @@ fails closed. There is no frontend environment override or new infrastructure.
 Clients require the explicit server capability; an older API without it is
 treated as unsupported even though the new server defaults on.
 
-Legacy version-2 Churchie support is separately advertised through
+Churchie version support is separately advertised through
 `RoundScores.churchyRulesVersions`. A missing version capability must not enable
-version-2 creation, definition edits or special writes. Retain legacy version-1
-reads and unchanged raw-only saves without converting saved games. The new
-version supports independent Churchie configurations per saved foursome, with
-one Churchie game per group rather than one per round. Duplicate-group definitions,
-cross-group declarations, changed rules versions and disabled special claims are
-rejected. Existing whole-round capture/setup locks and authority boundaries remain.
+creation, definition edits or special writes. Churchie supports independent
+configurations per saved foursome, with one Churchie game per group rather than
+one per round. Duplicate-group definitions, cross-group declarations, changed
+rules versions and disabled special claims are rejected. Existing whole-round
+capture/setup locks and authority boundaries remain.
 
-Version 2 fixes Birdie at 2, Eagle at 4 without Birdie overlap, Sticky at 1,
-exact-par Sandy occurrence counts and per-hole shared Other whole units.
-Named specials can be toggled before scoring, never assigned arbitrary prices.
-Manual Sticky/Other have no invented numeric-score qualification.
 The server derives awards and a per-foursome settlement summary from saved
 declarations, raw dispositions and captured inputs, not client-supplied awards.
 Keep special edits in the existing conditional score/audit transaction, preserve
@@ -561,7 +560,7 @@ Do not modify production or create resources as part of this rollout.
 
 To turn Churchie off, set `CHURCHY_GAME_ENABLED=false` on the existing Functions
 app through the separately approved settings process. The platform may recycle
-the worker on settings changes. Fresh reads hide Churchie creation, Dots dialogs,
+the worker on settings changes. Fresh reads hide Churchie creation, specials entry,
 scorecard selections, results, leaderboards and planned money settlement.
 Already-open clients may be stale until refresh, but the authoritative store
 rejects changed Churchie definitions or specials. Ordinary stroke saves still
@@ -581,10 +580,9 @@ advance declaration or verified team identity.
 Saved earned-dot results derive from captured handicaps, personal layouts and
 raw dispositions, never client awards or current catalog observations. Pending
 carry chains and unresolved incomplete-pair comparisons cannot produce final
-settlement. Version 2 uses exact USD cents and `(4*d_i - sum(d)) * rateMinor`,
+settlement. Churchie uses exact USD cents and `(4*d_i - sum(d)) * rateMinor`,
 with source-aware earned dots, net due/owed and total positive balances to settle.
-Version 1 retains its separate shared-pot formula `2*d_i - sum(d)/2`.
-Neither is an existing place-based purse source. Overflow yields unavailable
+It is not a place-based purse source. Overflow yields unavailable
 amounts, never a float approximation or silent zero. See the Churchie section
 in the README for the approved golf rules and explicitly unresolved pickup
 boundaries.

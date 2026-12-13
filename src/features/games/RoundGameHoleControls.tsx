@@ -96,7 +96,7 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
   const games = round.games?.configuration.games.filter((game) =>
     (game.kind === 'nassau' || game.kind === 'match-play' || game.kind === 'wolf' || game.kind === 'dots'
       || game.kind === 'sixes' && placement === 'before'
-      || game.kind === 'churchy' && game.version === 3 && round.churchyEnabled === true) && game.groupNumber === groupNumber
+      || game.kind === 'churchy' && round.churchyEnabled === true) && game.groupNumber === groupNumber
     && (placement !== 'before' || game.kind === 'wolf' || game.kind === 'churchy' || game.kind === 'sixes'
       || game.kind === 'dots' && game.mode === 'rotating')
     && (placement !== 'other' || game.kind !== 'wolf')
@@ -106,7 +106,7 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
   if (games.length === 0) return null;
   return <div className="round-game-hole-controls">{games.map((game) => {
     const locked = disabled || round.eventStatus === 'archived' || !etag || !supportsRoundGame(round, game.kind ?? 'stableford');
-    if (game.kind === 'churchy' && game.version === 3) {
+    if (game.kind === 'churchy') {
       return <ChurchieEntryControls key={game.id} round={round} game={game} holeNumber={holeNumber}
         saved={saved.churchy?.version === 3 && saved.churchy.gameId === game.id ? saved.churchy : undefined}
         draft={draft?.churchie?.version === 3 && draft.churchie.gameId === game.id ? draft.churchie : undefined}

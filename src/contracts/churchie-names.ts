@@ -10,8 +10,7 @@ export class ChurchieNamesClientUpdateRequired extends Error {
 }
 
 export function hasCustomChurchieName(game: RoundGameDefinition): boolean {
-  return game.kind === 'churchy' && (game.version === 3
-    ? game.name !== 'Churchie' && game.name !== 'Churcie' : game.name !== 'Churchy Game');
+  return game.kind === 'churchy' && game.name !== 'Churchie' && game.name !== 'Churcie';
 }
 
 export function requireChurchieNames(games: readonly RoundGameDefinition[], supported: boolean): void {

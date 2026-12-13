@@ -82,7 +82,7 @@ function churchieExtrasUncounted(extras: ChurchieSpecials,
 export function containsUncountedSpecialClaim(value: unknown): boolean {
   const found: ClaimScan = { games: new Map(), dotsRecords: [], churchieExtras: [] };
   scan(value, found);
-  const records = [...found.dotsRecords, ...found.churchieExtras.flatMap((extras) => extras.version === 3 ? [extras] : [])];
+  const records = [...found.dotsRecords, ...found.churchieExtras];
   if (records.some(holdsDimeAndSuperDime)) return true;
   if (found.games.size === 0) return false;
   return found.dotsRecords.some((record) => dotsRecordUncounted(record, found.games.get(record.gameId) ?? []))

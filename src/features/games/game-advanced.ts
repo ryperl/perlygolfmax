@@ -16,7 +16,7 @@ export function usesAdvancedSection(draft: GameDraft): boolean {
 /** Options that are always under Advanced for the kind, whatever the score basis. */
 function hasKindOptions(draft: GameDraft): boolean {
   const kind = draft.kind ?? 'stableford';
-  // Churchie always compares net balls, and a legacy version is named there too.
+  // Churchie always compares net balls, so its handicap rule is always there.
   if (kind === 'stableford' || kind === 'nassau' || kind === 'churchy') return true;
   return kind === 'skins' && draft.carryovers === true;
 }
@@ -82,14 +82,6 @@ function dotsInUse(draft: GameDraft, support: AdvancedSupport): readonly string[
   return used;
 }
 
-/** Churchie versions 1 and 2 are legacy: kept readable and editable, never converted. */
-function churchieInUse(draft: GameDraft): readonly string[] {
-  if (draft.churchieVersion === 1 || draft.churchieVersion === 2) {
-    return [`Churchie version ${String(draft.churchieVersion)} rules`];
-  }
-  return [];
-}
-
 /**
  * The Advanced options this draft uses that differ from a new game's defaults, named for the
  * section's summary. A saved game that uses any of them opens with Advanced expanded, so nothing
@@ -103,7 +95,6 @@ export function advancedOptionsInUse(draft: GameDraft, support: AdvancedSupport 
   const kind = draft.kind ?? 'stableford';
   if (kind === 'stableford') used.push(...stablefordInUse(draft));
   if (kind === 'dots') used.push(...dotsInUse(draft, support));
-  if (kind === 'churchy') used.push(...churchieInUse(draft));
   if (kind === 'nassau' && draft.playOrder === undefined) used.push('Printed hole order');
   if (kind === 'skins' && draft.carryovers === true && draft.carryOrder === undefined) used.push('Printed carry order');
   return used;

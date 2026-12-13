@@ -22,8 +22,8 @@ function draft(changes: Partial<HoleDraft>): HoleDraft {
 describe('drafts after a game is deleted', () => {
   it('drops only the deleted game’s declarations and keeps the strokes and other games', () => {
     const result = withoutDeletedGameRecords(draft({ sixes: [sixes(deletedId), sixes(keptId)],
-      nassau: [nassau(deletedId)], churchie: { gameId: deletedId, gameEtag: 'games-v1', paree: false, murphy: false,
-        murphyPresses: 0, sandy: false, pully: false } }), [saved]);
+      nassau: [nassau(deletedId)], churchie: { version: 3, gameId: deletedId, gameEtag: 'games-v1', number: 1,
+        players: [], contests: [] } }), [saved]);
     expect(result.dropped).toBe(true);
     expect(result.draft).toEqual(draft({ sixes: [sixes(keptId)] }));
   });

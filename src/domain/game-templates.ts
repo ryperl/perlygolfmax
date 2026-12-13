@@ -99,7 +99,6 @@ export function gameTemplateBlockReason(game: RoundGameDefinition): string | nul
     if (game.version === 1) return 'Linked Dots belongs to its base game.';
     return 'This Dots game uses older rules.';
   }
-  if (game.kind === 'churchy' && game.version !== 3) return 'This Churchie game uses older rules.';
   if (game.kind === 'wolf' && game.version !== 2) return 'This Wolf game uses older rules.';
   // New Wolf chooses its order on the first tee; a saved setup rotation belongs to its own round.
   if (game.kind === 'wolf' && game.orderMode !== 'first-tee-v1') return 'This Wolf game uses a setup order.';

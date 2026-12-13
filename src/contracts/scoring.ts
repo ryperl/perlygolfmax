@@ -367,7 +367,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
   }
   if (groupNumbers.size !== value.groups.length || assigned.length !== ids.length || new Set(assigned).size !== ids.length) return false;
   if (value.games === undefined && cards.some((card) => card.holes.some((hole) =>
-    hole.score.churchy?.version === 2 || hole.score.churchy?.version === 3 || hole.score.sixes !== undefined
+    hole.score.churchy !== undefined || hole.score.sixes !== undefined
     || hole.score.wolf?.some((record) => record.order !== undefined || record.choice.mode === 'order')))) return false;
   if (value.games !== undefined) {
     const context: RoundGameScoringContext = { roundId: value.roundId, groups, layout, cards,
@@ -426,13 +426,11 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
         const game = value.games.configuration.games.find((entry) => entry.id === extras.gameId);
         // A deleted game's records stay stored on the card and are ignored.
         if (!game) continue;
-        if (extras.version !== 2 && extras.version !== 3
-          && !(game.kind === 'churchy' && game.version !== 1)) continue;
         // Claims for a switched-off special stay saved; only what the game counts must match it.
         if (game.kind !== 'churchy' || !churchieSpecialsMatchGame(countedChurchieSpecials(extras, game), game)
           || !game.playerIds.includes(card.playerId)
-          || extras.version === 3 && (game.version !== 3 || extras.number !== hole.number
-            || groups.find((group) => group.number === game.groupNumber)?.playerIds[0] !== card.playerId)
+          || extras.number !== hole.number
+          || groups.find((group) => group.number === game.groupNumber)?.playerIds[0] !== card.playerId
           || !groups.some((group) => group.number === game.groupNumber && group.playerIds.length === 4
             && group.playerIds.every((id) => game.playerIds.includes(id)))) return false;
       }

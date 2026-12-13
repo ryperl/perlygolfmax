@@ -7,7 +7,6 @@ import { scoreEntryText } from '../../contracts/scoring';
 import type { HoleDraft } from './entry-state';
 import { planGroup, saveGroupEntries } from './save-group';
 import { deferred, memoryScores } from './scoring.test-support';
-import { churchieFixture } from '../../domain/churchie.test-support';
 import { fictionalKpRound } from '../kp/kp.test-support';
 import { matchGamesFixture } from '../../domain/match-games.test-support';
 import { dotsFixture } from '../dots/dots.test-support';
@@ -216,7 +215,7 @@ describe('serialized group save protocol', () => {
         players: [{ playerId: anchor, counts: {}, calls: [{ id: fictionalId(987), kind: 'paree' as const, result: 'failure' as const }] }] };
       const round: RoundScores = { ...base,
         games: { ...base.games, configuration: { ...base.games.configuration, games: base.games.configuration.games.map((game) =>
-          game.kind === 'dots' || game.kind === 'churchy' && game.version === 3 ? { ...game,
+          game.kind === 'dots' || game.kind === 'churchy' ? { ...game,
             specials: [{ kind: 'paree' as const, units: 1 }, { kind: automatic, units: 1 }] } : game) } },
         cards: base.cards.map((card) => card.playerId === anchor ? { ...card, holes: card.holes.map((hole) => ({
           ...hole, score: { kind: 'strokes', strokes: automatic === 'string' && hole.number === 1 ? 5 : hole.number === number ? 4
@@ -415,42 +414,6 @@ describe('serialized group save protocol', () => {
     expect(calls[0]?.[4].kp).toMatchObject({ kind: 'measured', inches: 0 });
     expect(calls[2]?.[4].kp).toEqual({ kind: 'no-measurement' });
     expect(drafts.size).toBe(0);
-  });
-  it('retries only unacknowledged specials-only writes with the same metadata, request IDs and original card proofs', async () => {
-    const f = churchieFixture();
-    const initial = f.round();
-    const store = memoryScores(initial);
-    const ids = f.game.playerIds;
-    const drafts = new Map(ids.map((id) => [entryKey(id, 1), {
-      ...editedDraft('4', cardFor(initial, id)), churchie: { ...f.extras, murphy: true, murphyPresses: 2 as const },
-    }]));
-    const mutable: Map<string, HoleDraft> = drafts;
-    let round = initial;
-    const normal = vi.mocked(store.client.save).getMockImplementation();
-    if (!normal) throw new Error('Missing fictional saver');
-    let failed = false;
-    vi.mocked(store.client.save).mockImplementation((...args) => {
-      if (args[2] === ids[1] && !failed) { failed = true; return Promise.reject(new Error('Fictional uncertain specials')); }
-      return normal(...args);
-    });
-    function save() {
-      return saveGroupEntries({ client: store.client, round, holeNumber: 1, plan: planGroup(round, ids, 1, mutable),
-        signal: new AbortController().signal, refreshVersion: 0,
-        onDraft: (key, value) => { if (value) mutable.set(key, value); else mutable.delete(key); },
-        onProjection: (value) => { round = value; } });
-    }
-    await expect(save()).rejects.toThrow('Fictional uncertain specials');
-    const retryId = ids[1] ? mutable.get(entryKey(ids[1], 1))?.attempt?.id : undefined;
-    expect(mutable.size).toBe(3);
-    await save();
-    const calls = vi.mocked(store.client.save).mock.calls;
-    expect(calls[1]?.[6]).toBe(retryId);
-    expect(calls[2]?.[6]).toBe(retryId);
-    expect(calls.every((call) => {
-      const specials = call[4].churchy;
-      return specials !== undefined && specials.version !== 3 && specials.murphyPresses === 2;
-    })).toBe(true);
-    expect(mutable.size).toBe(0);
   });
   it('plans blank as unplayed, skips unchanged blanks, and prevalidates every intended row before sending anything', async () => {
     const blank = new Map([[entryKey(fictionalId(1), 1), editedDraft('', cardFor(fictionalRoundScores, fictionalId(1)))]]);

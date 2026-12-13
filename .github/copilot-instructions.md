@@ -118,8 +118,7 @@ Every area relies on these; area files do not repeat them.
   charged to. Limits
   hold across instances and fail closed on missing configuration or a
   limit-store failure.
-- Ordinary score transports stay within 4 KiB, including legacy Churchie
-  version 1 and 2 extras. Setup, game and purse transports, and dedicated
+- Ordinary score transports stay within 4 KiB. Setup, game and purse transports, and dedicated
   declaration parts, use 12 KiB staging. Bounded staged writes publish immutable
   fragments atomically. Legacy inline data stays readable.
 - Never mix digest-bound read pages or expose them partially. Keep progress

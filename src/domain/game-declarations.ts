@@ -230,7 +230,7 @@ export function wolfResultPlayers(wolf: WolfResults): readonly GamePlayerResult[
 export function scoreDeclarationIntent(score: HoleScore, saved: HoleScore): HoleScore {
   const { nassau, wolf, dots, sixes, churchy, ...raw } = score;
   return { ...raw,
-    ...(churchy && (churchy.version !== 3 || !sameChurchieSpecials(churchy, saved.churchy)) ? { churchy } : {}),
+    ...(churchy && !sameChurchieSpecials(churchy, saved.churchy) ? { churchy } : {}),
     ...(nassau && !sameNassauRecords(mergeNassauRecords(nassau, saved.nassau), saved.nassau) ? { nassau } : {}),
     ...(wolf && !sameWolfRecords(mergeWolfRecords(wolf, saved.wolf), saved.wolf) ? { wolf } : {}),
     ...(dots && !sameDotsRecords(mergeDotsRecords(dots, saved.dots), saved.dots) ? { dots } : {}),

@@ -18,7 +18,7 @@ export type RotationOrderGame = Extract<DotsGameDefinition, { readonly mode: 'ro
 
 export function hasRotationOrder(game: RoundGameDefinition | undefined): game is RotationOrderGame {
   if (game?.kind === 'dots') return game.mode === 'rotating';
-  return game?.kind === 'churchy' && game.version === 3;
+  return game?.kind === 'churchy';
 }
 
 /** The P1-P4 order the game uses now, or null while it is still to be chosen on the first hole. */

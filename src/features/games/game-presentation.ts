@@ -40,8 +40,8 @@ export function ballDropResultHint(format: BallDropFormat): string {
 }
 
 export function gameDisplayName(game: RoundGameDefinition): string {
-  return game.kind === 'churchy' && (game.version === 3 ? game.name === 'Churcie' : game.name === 'Churchy Game')
-    ? 'Churchie' : game.name;
+  // 'Churcie' is an older saved default name, shown with today's spelling.
+  return game.kind === 'churchy' && game.name === 'Churcie' ? 'Churchie' : game.name;
 }
 
 function dotsScoringLabel(game: DotsGameDefinition): string {

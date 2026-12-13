@@ -945,8 +945,8 @@ Rotating Dots (versions 2 and 3) and Churchie version 3 work the same way: claim
 and category winners are stored per golfer and teams are derived, so a new P1–P4
 order rescores every played hole with nothing to review. Approach and first-tee
 receipts stay as saved; tee-order Churchie changes from its saved player order.
-The mode, rotation length and version stay locked, and Churchie versions 1 and 2,
-fixed-partner Dots and linked Dots keep their order locked. Older browsers ask
+The mode, rotation length and version stay locked, and fixed-partner Dots and
+linked Dots keep their order locked. Older browsers ask
 without `rotationOrderChanges=1` and get 426
 `ROTATION_ORDER_CHANGES_CLIENT_UPDATE_REQUIRED` for such a round; the UI offers it
 only when the API advertises `scoredRotationOrder`.
@@ -1050,7 +1050,7 @@ New clients negotiate `dotCoexistence=2`; supporting round responses advertise
 `dotsCoexistenceRulesVersion: 2`. This is write-validation support, not a new
 award calculation. Unsupported affected writes require an app update before
 mutation; unaffected older reads and valid writes remain compatible. Churchie
-v3 shares these restrictions; legacy Churchie v1/v2 retains its saved rules.
+shares these restrictions.
 
 Score-qualified specials use gross qualifications:
 
@@ -1451,82 +1451,23 @@ player/game IDs or money. Blocked, corrupt or full storage produces an explicit
 error without dropping the draft or overwriting unread presets.
 
 Creation/edits require advertised `churchyRulesVersions` containing `3`.
-Unstarted version-2 games offer an explicit **Use updated Churchie rules**
-action, preserving the initial partnership sequence and selected legacy specials.
-It is a conditional, audited change; scored games and version-1 games cannot
-be converted. Ordinary Dots' new Other option requires advertised
-`dotsSpecialKinds` support; missing capability retains the legacy catalog.
+Ordinary Dots' new Other option requires advertised `dotsSpecialKinds` support;
+missing capability retains the legacy catalog.
 
-#### Legacy versions 1 and 2
+Standings show earned dots and **net due/owed**, with **Total to settle** and an
+optional opponent-by-opponent explanation. At USD rate `r` in integer cents,
+each golfer's planned balance is `(4*d_i - sum(d)) * r`. For `[6,6,1,1]` at $1,
+balances are `[+10,+10,-10,-10]`; total to settle is $20, not the sum of
+absolute balances. Enter dollars (`1`, `.50`, `1.25`), never raw cents; blank or
+zero means points-only. Pending money remains projected and unavailable
+inputs/overflow never become zero. Churchie never collects or pays money,
+supplies overall Stableford or funds place-based purses.
 
-Existing version-2 games and version-1 games retain their
-original awards, saved declarations and settlement; editing a saved game does
-not convert it. Each saved foursome can have its own independent Churchie game,
-with separate settings, carries, standings and money. A foursome cannot stack
-Churchie with Wolf or separate Dots. Ball Drop remains a separate
-between-foursomes competition and can coexist with these internal games.
+#### Retired versions 1 and 2
 
-Before scoring, choose the playing group, explicitly order P1–P4 and toggle
-the named specials in play. Their agreed values are fixed, not a custom points
-editor. Public pre-scoring internal-game permissions apply; this does not
-grant general event, catalog or purse management. Saved group, order and special
-settings lock once round scoring starts, without unlocking captured setup;
-the rate per dot, the enabled specials and the handicap rule stay editable.
-Partners are P1/P2 versus P3/P4 on holes 1–3, P1/P3 versus P2/P4 on 4–6,
-and P1/P4 versus P2/P3 on 7–9; these repeat on 10–18. Stakes 1, 2, 3 repeat.
-The group's starting hole changes navigation, never the scoring sequence.
-
-High compares each pair's maximum **net numeric strokes** (lower wins);
-Low compares its minimum (lower wins). Churchie subtracts the lowest captured
-Course Handicap of the four from each handicap and allocates relative strokes
-using each golfer's captured personal tee. Absolute CH labels and other games
-are unchanged; NH or unavailable allocations never become scratch defaults.
-High/Low carry independently across partner changes and the turn. A sweep
-awards only the current stake; final tied carries remain unawarded.
-Earlier pending scores block subsequent carry awards.
-
-The current-hole Dots action opens a keyboard-accessible dialog without
-opening the score keyboard. Paree (fairway bunker) and Murphy
-(chipping) require explicit calls: gross par or better wins for the calling
-pair, otherwise the opponents win. Murphy stages are initial 1, opposing-team
-press 2, calling-team press-back 3, with no further presses or verified
-individual attribution. Sandy requires confirmed greenside up-and-down at
-exact gross par; multiple qualifying Sandys can be recorded for the same golfer
-on one hole. Poley requires a confirmed par or birdie putt longer than the
-flagstick. This applies to both Churchie versions without changing their
-separate points schedules or settlement formulas; Sandy still needs exact par.
-Enabled exact gross Birdie earns **2** automatically; Eagle earns **4** instead,
-never Eagle plus Birdie. **Sticky** is a scorer-confirmed approach inside the
-flagstick length, worth **1** without extra score qualification or measurement.
-**Other dots** accepts whole-number units per hole, with no required reason.
-Record each source award once: both current partners receive its full units.
-Other dots remain a catch-all rather than a round-level adjustment.
-The existing Paree/Sandy/Poley values and Murphy stages remain fixed.
-Disabled named specials have neither entry controls nor automatic awards.
-
-Both winning partners always earn the full dots, **never netted or negative**.
-Pickup/DNF loses High to an all-numeric pair, while its numeric partner still
-competes for Low. Called Paree/Murphy is missed on pickup/DNF. Both pairs
-incomplete for High, or either pair without a numeric Low, remain explicitly
-unavailable: no invented tie/penalty, final total or settlement. X7 is a pickup
-with reported seven, not completed numeric seven. Missing scores are pending.
-Score and special metadata share the same conditional, idempotent audited
-write. Specials-only changes, retries, discard and navigation guards use the
-existing score-draft workflow; nothing persists offline.
-
-Version-2 standings show earned dots and **net due/owed**, with **Total to
-settle** and an optional opponent-by-opponent explanation. At USD rate `r`
-in integer cents, each golfer's planned balance is `(4*d_i - sum(d)) * r`.
-For `[6,6,1,1]` at $1, balances are `[+10,+10,-10,-10]`; total to settle is
-$20, not the sum of absolute balances. Enter dollars (`1`, `.50`, `1.25`),
-never raw cents; zero means points-only. Pending money remains projected and
-unavailable inputs/overflow never become zero.
-
-Legacy version 1 keeps one-dot exact Birdie, no Eagle/Sticky/Other or repeated
-Sandy fields, and its original shared-pot formula `2*d_i - sum(d)/2`.
-For example, `[21,21,0,0]` at $1/dot still means +$21/+$21/-$21/-$21.
-The cleaner presentation does not rewrite these legacy rules. Neither version
-collects or pays money, supplies overall Stableford or funds place-based purses.
+Churchie versions 1 and 2 were retired on 2026-12-13; only version 3 was in use.
+Their saved games and score extras no longer load, are never converted, and
+the API refuses to save them.
 
 Set API `CHURCHY_GAME_ENABLED=false` to hide all Churchie setup, entry, cards,
 results, standings and settlement and reject Churchie-specific edits. Saved
@@ -1535,8 +1476,6 @@ game edits still work without erasing hidden data. Absent configuration enables
 the **new API**; only exact `true` explicitly enables, while other configured
 values fail closed. The UI requires an explicit server `churchyEnabled: true`;
 missing capabilities from an older API never authorize new Churchie writes.
-Version-2 creation and edits also require advertised `churchyRulesVersions`
-containing `2`; the general flag alone does not establish version-2 support.
 Deploy the compatible API before exposing the new UI. No live setting or
 deployment is performed by this implementation.
 
