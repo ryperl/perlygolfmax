@@ -65,7 +65,6 @@ async function templateInput(request: HttpRequest) {
 }
 
 async function handle(api: GameTemplateApi, request: HttpRequest, action: GameTemplateAction): Promise<HttpResponseInit> {
-  requireMarker(request);
   const identity = await api.verify(request.headers.get('authorization'));
   const write = request.method !== 'GET';
   await api.limiter.check(identity, write ? 'catalog-write' : 'catalog-read');
@@ -89,6 +88,8 @@ async function handle(api: GameTemplateApi, request: HttpRequest, action: GameTe
 export function createGameTemplateHandler(resolveApi: () => GameTemplateApi, action: GameTemplateAction) {
   return async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
     try {
+      // An older client gets 426 before anything else, even when the API itself is not configured.
+      requireMarker(request);
       return await handle(resolveApi(), request, action);
     } catch (error) {
       const known = error instanceof ApiError;

@@ -71,14 +71,22 @@ export const maximumGameTemplateBytes = 12_288;
  */
 export function gameTemplateBlockReason(game: RoundGameDefinition): string | null {
   if (game.kind === 'dots') {
-    if (game.version === 1 && game.mode === 'individual') return null;
+    // New Dots games may still be version 1 individual or fixed partners.
+    if (game.version === 1 && (game.mode === 'individual' || game.mode === 'fixed')) return null;
     // Version 3 Dots is always rotating.
     if (game.version === 3) return null;
-    if (game.version === 1 && game.mode === 'linked') return 'Linked Dots belongs to its base game.';
+    // The only version 1 mode left is linked.
+    if (game.version === 1) return 'Linked Dots belongs to its base game.';
     return 'This Dots game uses older rules.';
   }
   if (game.kind === 'churchy' && game.version !== 3) return 'This Churchie game uses older rules.';
   if (game.kind === 'wolf' && game.version !== 2) return 'This Wolf game uses older rules.';
+  // New Wolf chooses its order on the first tee; a saved setup rotation belongs to its own round.
+  if (game.kind === 'wolf' && game.orderMode !== 'first-tee-v1') return 'This Wolf game uses a setup order.';
+  // New Nassau follows each group's playing circuit; printed-order presses are kept only in older games.
+  if (game.kind === 'nassau' && game.playOrder !== 'shared-group-v1') {
+    return 'This Nassau game presses in printed hole order, which new games no longer use.';
+  }
   // New Skins carries need an explicit carry order; the API refuses printed-order carries in new games.
   if (game.kind === 'skins' && game.carryovers && game.carryOrder === undefined) {
     return 'This Skins game carries in printed hole order, which new games no longer use.';

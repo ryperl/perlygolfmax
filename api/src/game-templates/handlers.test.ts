@@ -86,6 +86,14 @@ describe('game template handlers', () => {
     }
   });
 
+  it('sends 426 for a missing marker even when the API itself is not configured', async () => {
+    const request = new HttpRequest({ url: 'https://fictional.example.test/api/organizer/game-templates', method: 'GET' });
+    const context = new InvocationContext({ invocationId: 'fictional-test', logHandler: () => undefined });
+    const unconfigured = () => { throw new ApiError(503, 'SERVICE_NOT_CONFIGURED'); };
+    const result = await createGameTemplateHandler(unconfigured, 'templates')(request, context);
+    expect(result).toMatchObject({ status: 426, jsonBody: { code: 'GAME_TEMPLATES_CLIENT_UPDATE_REQUIRED' } });
+  });
+
   it('needs a verified account and charges every request to its budget, failing closed', async () => {
     const anonymous = fixture(false);
     expect(await anonymous.call({ action: 'templates', method: 'GET' })).toMatchObject({ status: 401 });

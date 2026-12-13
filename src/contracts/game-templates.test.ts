@@ -58,6 +58,11 @@ const savedGames = {
     id: gameId, name: 'Fictional Nines', kind: 'nines', version: 1, basis: 'gross', groupNumber: 3,
     playerIds: foursome.slice(0, 3), stakeMinor: 25,
   },
+  'fixed dots': {
+    id: gameId, name: 'Fictional Partner Dots', kind: 'dots', version: 1, mode: 'fixed', groupNumber: 1,
+    playerIds: foursome, partnerIds: [golfer(1), golfer(3), golfer(2), golfer(4)],
+    specials: [{ kind: 'birdie', units: 1 }], stakeMinor: 50,
+  },
   'individual dots': {
     id: gameId, name: 'Fictional Dots', kind: 'dots', version: 1, mode: 'individual', groupNumber: 1,
     playerIds: foursome, specials: [{ kind: 'birdie', units: 1 }, { kind: 'sandy', units: 2 }], stakeMinor: 100,
@@ -133,7 +138,11 @@ describe('game template settings', () => {
     const legacySkinsCarry: RoundGameDefinition = {
       id: gameId, name: 'Fictional Old Skins', kind: 'skins', version: 1, basis: 'gross', carryovers: true,
     };
-    for (const game of [legacyWolf, legacyChurchie, linkedDots, legacySkinsCarry]) {
+    // Setup-order Wolf and printed-order Nassau presses are kept only in the games that already have them.
+    const { orderMode, ...setupOrderWolf } = savedGames.wolf;
+    const { playOrder, ...printedOrderNassau } = savedGames.nassau;
+    expect([orderMode, playOrder]).toEqual(['first-tee-v1', 'shared-group-v1']);
+    for (const game of [legacyWolf, legacyChurchie, linkedDots, legacySkinsCarry, setupOrderWolf, printedOrderNassau]) {
       expect(gameTemplateBlockReason(game)).not.toBeNull();
       expect(templateGameSettings(game)).toBeNull();
     }
@@ -188,5 +197,8 @@ describe('game template transport', () => {
 
   it('compares names without case', () => {
     expect(gameTemplateNameKey('Fall Dots')).toBe(gameTemplateNameKey('fall DOTS'));
+    // Final and medial sigma are one letter in two forms, so these three names are the same name.
+    expect(gameTemplateNameKey('ΟΣ')).toBe(gameTemplateNameKey('οσ'));
+    expect(gameTemplateNameKey('ος')).toBe(gameTemplateNameKey('οσ'));
   });
 });

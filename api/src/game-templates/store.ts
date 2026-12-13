@@ -216,6 +216,7 @@ export class TableGameTemplateStore {
     return this.orReplay(replay, async () => {
       for (let attempt = 0; attempt < writeAttempts; attempt++) {
         const { counter, row, before } = await this.writable(identity, id, expected);
+        this.assertWritable(before.content);
         const renamed = gameTemplateNameKey(before.name) !== gameTemplateNameKey(input.name);
         if (renamed) await this.assertNameFree(identity, input.name, id);
         const now = new Date().toISOString();

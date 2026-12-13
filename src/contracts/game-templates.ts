@@ -86,6 +86,10 @@ function roundPlaceholders(settings: Readonly<Record<string, unknown>>): Record<
     return { ...group, sides: placeholderSides(sizes) };
   }
   if (kind === 'nines') return { ...group, playerIds: placeholderGolfers.slice(0, 3) };
+  // Fixed-partner Dots names a stand-in partner order too; like the golfers, it is never kept in the template.
+  if (kind === 'dots' && settings.mode === 'fixed') {
+    return { ...group, playerIds: [...placeholderGolfers], partnerIds: [...placeholderGolfers] };
+  }
   if (kind === 'wolf' || kind === 'sixes' || kind === 'churchy' || kind === 'dots') {
     return { ...group, playerIds: [...placeholderGolfers] };
   }
@@ -193,7 +197,11 @@ export function isDeletedGameTemplate(value: unknown): value is DeletedGameTempl
   return isRecord(value) && hasExactly(value, ['id', 'deleted']) && isUuid(value.id) && value.deleted === true;
 }
 
-/** Names compare without case, so "Fall Dots" and "fall dots" can't both exist. */
+/**
+ * Names compare without case, so "Fall Dots" and "fall dots" can't both exist. JavaScript has no Unicode case
+ * fold, so the key upper-cases then lower-cases a compatibility-normalized name: that folds letters with
+ * several lower-case forms together, such as final and medial sigma ("ΟΣ", "οσ" and "ος").
+ */
 export function gameTemplateNameKey(name: string): string {
-  return name.toLocaleLowerCase('en-US');
+  return name.normalize('NFKC').toLocaleUpperCase('en-US').toLocaleLowerCase('en-US');
 }

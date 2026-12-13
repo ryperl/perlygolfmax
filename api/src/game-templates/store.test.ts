@@ -170,6 +170,9 @@ describe('game template store', () => {
       .rejects.toMatchObject({ status: 403, code: 'CHURCHY_DISABLED' });
     await expect(store.remove(member, event.id, churchie.id, identifier(4), churchie.etag))
       .rejects.toMatchObject({ status: 403, code: 'CHURCHY_DISABLED' });
+    // Replacing it with another game would overwrite what the switch keeps, so that is refused too.
+    await expect(store.replace(member, event.id, churchie.id, identifier(5), churchie.etag,
+      { ...skins, name: 'Fictional Replacement' })).rejects.toMatchObject({ status: 403, code: 'CHURCHY_DISABLED' });
     enabled = true;
     expect((await store.list(member)).templates).toContainEqual(churchie);
   });
@@ -182,6 +185,13 @@ describe('game template store', () => {
     await expect(f.store.create(viewer, event.id, identifier(1), skins)).rejects.toMatchObject({ status: 403 });
     await expect(f.store.create(member, event.id, identifier(2), skins)).rejects.toMatchObject({ status: 403 });
     expect(f.list).not.toHaveBeenCalled();
+  });
+
+  it('treats names that differ only by Unicode case form as the same name', async () => {
+    const f = fixture();
+    await f.store.create(member, event.id, identifier(1), specials('Fictional ΟΣ'));
+    await expect(f.store.create(member, event.id, identifier(2), specials('fictional οσ')))
+      .rejects.toMatchObject({ status: 409, code: 'GAME_TEMPLATE_NAME_TAKEN' });
   });
 
   it('keeps names unique without case, and frees a name when its template is renamed or deleted', async () => {
