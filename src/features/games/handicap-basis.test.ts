@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newGameDraft, setFormat, setGameKind } from './game-draft';
 import type { GameDraft } from './game-draft';
 import type { BasisContext } from './handicap-basis';
-import { basisChoices, currentBasis, withHandicapBasis } from './handicap-basis';
+import { basisChoices, basisHint, currentBasis, withHandicapBasis } from './handicap-basis';
 
 const open: BasisContext = { gameHandicapsSupported: true, setupLocked: false, scoredSettingsSupported: false };
 const oldApi: BasisContext = { ...open, gameHandicapsSupported: false };
@@ -62,6 +62,21 @@ describe('the Net or gross question', () => {
     expect(disabledLabels(full, scored)).toEqual(['Strokes off low']);
   });
 
+  it('lets a scored legacy game go to gross and back to its saved net rule', () => {
+    const legacy = legacyNet();
+    const gross = withHandicapBasis(legacy, 'gross');
+    expect(labels(gross, scored)).toEqual(['Gross', 'Full handicap', 'Strokes off low', 'Saved net rule']);
+    expect(disabledLabels(gross, scored)).toEqual(['Full handicap', 'Strokes off low']);
+    expect(withHandicapBasis(gross, 'legacy')).toEqual(legacy);
+  });
+
+  it('offers a saved legacy gross game its net option on an old API', () => {
+    const { handicapRule, ...gross } = newGameDraft(true);
+    void handicapRule;
+    expect(labels(gross, oldApi)).toEqual(['Gross', 'Net']);
+    expect(disabledLabels(gross, oldApi)).toEqual([]);
+  });
+
   it('lets a scored Churchie change its rule where the API allows', () => {
     const churchie = setGameKind(newGameDraft(true), 'churchy', 4);
     expect(disabledLabels(churchie, scored)).toEqual(['Strokes off low']);
@@ -86,5 +101,15 @@ describe('changing the basis', () => {
     expect(withHandicapBasis(legacy, 'legacy')).not.toHaveProperty('handicapRule');
     expect(withHandicapBasis(withHandicapBasis(legacy, 'gross'), 'legacy')).not.toHaveProperty('handicapRule');
     expect(withHandicapBasis(legacy, 'full')).toMatchObject({ basis: 'net', handicapRule: 'full-course-v1' });
+  });
+});
+
+describe('the basis hint', () => {
+  it('names the Stableford allowance, which still scales a full handicap', () => {
+    const stableford = { ...newGameDraft(true), basis: 'net' as const, allowance: '85' };
+    expect(basisHint(stableford)).toBe('Each golfer gets 85% of their Course Handicap, on their own tees. '
+      + 'Change the allowance under Advanced.');
+    const skins = { ...setGameKind(newGameDraft(true), 'skins', 4), basis: 'net' as const };
+    expect(basisHint(skins)).toContain('full Course Handicap');
   });
 });

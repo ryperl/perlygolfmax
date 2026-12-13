@@ -74,8 +74,10 @@ function allowedChoices(draft: GameDraft, context: BasisContext): readonly Handi
     } else {
       allowed.push('legacy');
     }
-    // A saved legacy game keeps its rule until the organizer picks an explicit one.
-    if (current === 'legacy' && !allowed.includes('legacy')) allowed.push('legacy');
+    // Net with the rule the draft already holds is always reachable, so a game without a saved rule
+    // (legacy) can go to gross and back even when the explicit rules are locked or not offered.
+    const netWithSavedRule = currentBasis({ ...draft, basis: 'net' });
+    if (!allowed.includes(netWithSavedRule)) allowed.push(netWithSavedRule);
   }
   if (!allowed.includes(current)) allowed.push(current);
   const order: readonly HandicapBasis[] = ['gross', 'full', 'so', 'legacy'];
@@ -137,9 +139,20 @@ export function withHandicapBasis(draft: GameDraft, choice: HandicapBasis): Game
 }
 
 /** One sentence on how the chosen basis gives strokes, for the hint under the question. */
-export function basisHint(choice: HandicapBasis): string {
+export function basisHint(draft: GameDraft): string {
+  const choice = currentBasis(draft);
   if (choice === 'gross') return 'Scores count as played, with no handicap strokes.';
-  if (choice === 'full') return 'Each golfer gets strokes from their full Course Handicap on their own tees.';
+  if (choice === 'full') return fullHandicapHint(draft);
   if (choice === 'so') return 'SO: each golfer\'s CH minus the lowest CH in the whole saved playing group, on their own tees.';
   return 'This saved game keeps its original net rule until you pick another.';
+}
+
+/** Stableford scales Full handicap by its allowance, which is set under Advanced. */
+function fullHandicapHint(draft: GameDraft): string {
+  const stableford = draft.kind === undefined || draft.kind === 'stableford';
+  if (stableford) {
+    return `Each golfer gets ${draft.allowance}% of their Course Handicap, on their own tees. `
+      + 'Change the allowance under Advanced.';
+  }
+  return 'Each golfer gets strokes from their full Course Handicap on their own tees.';
 }

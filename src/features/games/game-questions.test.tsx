@@ -79,6 +79,6 @@ describe('three questions up front', () => {
     await user.keyboard('{ArrowRight}');
     expect(basisChoice('Full handicap')).toHaveFocus();
     expect(chosenBasis()).toBe('Full handicap');
-    expect(screen.getByText(/full Course Handicap on their own tees/)).toBeInTheDocument();
+    expect(screen.getByText(/95% of their Course Handicap/)).toBeInTheDocument();
   });
 });

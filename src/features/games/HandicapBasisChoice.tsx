@@ -37,7 +37,7 @@ export function HandicapBasisChoice({ draft, context, label, onChange }: Handica
         ))}
       </div>
       <small id={hintId}>
-        {basisHint(current)}
+        {basisHint(draft)}
         {specialsStayGross(draft) && ' Specials stay personal gross.'}
         {!context.gameHandicapsSupported && ' Handicap rules are temporarily unavailable in this app version.'}
       </small>
