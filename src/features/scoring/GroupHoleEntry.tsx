@@ -161,11 +161,12 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
   }, [otherPlayerId]);
   const undoClicked = useRef(false);
   // The last Undo disables its own button, which would drop focus to the page; move it to Save instead.
+  // This runs after every render so the click is forgotten on the render right after it, whatever Undo left.
   useLayoutEffect(() => {
-    if (!undoClicked.current || undoAvailable) return;
+    if (!undoClicked.current) return;
     undoClicked.current = false;
-    primaryAction.current?.focus({ preventScroll: true });
-  }, [undoAvailable]);
+    if (!undoAvailable) primaryAction.current?.focus({ preventScroll: true });
+  });
   const composing = useRef(false);
   const context = JSON.stringify([groupNumber, hole.number, rows.slice(0, 4).map((row) => row.playerId)]);
   const current = useRef({ rows, disabled, context });

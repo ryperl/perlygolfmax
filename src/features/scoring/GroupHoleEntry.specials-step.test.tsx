@@ -86,6 +86,20 @@ describe('specials step header and Undo', () => {
     expect(screen.getByRole('button', { name: /^Save/ })).toHaveFocus();
   });
 
+  it('leaves focus alone after an Undo that leaves more to undo, even on the way back to scores', async () => {
+    const onUndo = vi.fn();
+    const { rerender } = render(<GroupHoleEntry {...twoStep({ onUndo, undoAvailable: true })} />);
+    const user = setupUser();
+    await user.click(screen.getByRole('button', { name: 'Next: specials' }));
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    await user.click(undo);
+    expect(undo).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Back to scores' }));
+    // The view clears the Undo history when entry goes back to the scores.
+    rerender(<GroupHoleEntry {...twoStep({ onUndo, undoAvailable: false })} />);
+    expect(screen.getByRole('button', { name: 'Next: specials' })).not.toHaveFocus();
+  });
+
   it('keeps Undo off while a save is running', async () => {
     const { rerender } = render(<GroupHoleEntry {...twoStep({ onUndo: vi.fn(), undoAvailable: true })} />);
     await setupUser().click(screen.getByRole('button', { name: 'Next: specials' }));
