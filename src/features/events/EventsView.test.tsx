@@ -69,6 +69,21 @@ describe('EventsView', () => {
     expect(screen.getByLabelText('Event name')).toHaveValue('Another fictional event');
   });
 
+  it('shows the event lists as a segmented control, catalog links as pills and Create event as the main action', () => {
+    render(<EventsView {...actions} state={{
+      kind: 'ready', page: { events: [{ id: 'fictional', name: 'Fictional Open', createdAt: '2026-01-01', role: 'owner', status: 'active', etag: 'fictional-v1' }] },
+      capabilities: { canCreateEvents: true, canManageCatalog: true },
+    }} busy={false} notice="" />);
+    const lists = screen.getByRole('group', { name: 'Event lists' });
+    expect(lists).toHaveClass('segmented');
+    expect(within(lists).getByRole('button', { name: 'Active events' })).toHaveAttribute('aria-pressed', 'true');
+    const catalogs = within(screen.getByRole('navigation', { name: 'Catalog navigation' })).getAllByRole('link');
+    expect(catalogs.map((link) => link.className)).toEqual(['pill-link', 'pill-link']);
+    expect(screen.getByRole('link', { name: 'Open Fictional Open' })).toHaveClass('pill-link');
+    expect(screen.getByRole('button', { name: 'Create event' })).toHaveClass('button-primary');
+    expect(screen.getByRole('button', { name: 'Archive Fictional Open' })).toHaveClass('button-tonal');
+  });
+
   it('clears the submitted name only after the callback confirms a saved event', async () => {
     const user = setupUser();
     const onCreate = vi.fn().mockResolvedValue(true);
