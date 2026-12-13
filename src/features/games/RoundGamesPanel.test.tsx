@@ -84,7 +84,7 @@ describe('RoundGamesPanel', () => {
         canManageGames: false, canManageInternalGames: true } };
     const view = setup(round, true);
     expect(screen.getByLabelText('Game type')).toHaveValue('dots');
-    expect(screen.getByLabelText('Game name')).toHaveValue('Dots');
+    expect(screen.getByLabelText('Game name')).toHaveValue('Dots · Individual');
     expect(screen.getByLabelText('Dots playing group')).toHaveValue(String(round.groups[0]?.number));
     expect(screen.queryByRole('option', { name: 'Stableford' })).not.toBeInTheDocument();
     expect(view.onSave).not.toHaveBeenCalled();

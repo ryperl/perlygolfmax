@@ -61,7 +61,7 @@ describe('hole-first owner scoring', () => {
     await user.click(screen.getByRole('button', { name: 'Add game' }));
     await user.selectOptions(screen.getByLabelText('Game type'), 'dots');
     expect(screen.getByLabelText('Dots playing group')).toHaveValue('2');
-    expect(screen.getByLabelText('Game name')).toHaveValue('Dots');
+    expect(screen.getByLabelText('Game name')).toHaveValue('Dots · Individual');
     expect(store.client.saveGames).not.toHaveBeenCalled();
   });
 

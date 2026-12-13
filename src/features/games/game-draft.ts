@@ -195,7 +195,7 @@ export function setFormat(draft: GameDraft, format: CompetitionTeamFormat | unde
 export function setGameKind(draft: GameDraft, kind: NonNullable<GameDraft['kind']>, rosterCount: number): GameDraft {
   if ((draft.kind ?? 'stableford') === kind) return draft;
   const names = { stableford: 'Stableford', 'ball-drop': 'Ball Drop', skins: 'Skins', 'stroke-play': 'Stroke Play',
-    wolf: 'Wolf', dots: 'Dots', nassau: 'Nassau', 'match-play': 'Match Play', churchy: 'Churchie', nines: 'Nines',
+    wolf: 'Wolf', dots: 'Dots · Individual', nassau: 'Nassau', 'match-play': 'Match Play', churchy: 'Churchie', nines: 'Nines',
     sixes: sixesGameName(draft.sixesRotationHoles ?? 6) };
   // A generated Dots name ("Dots · 3s") is still a default, so a new kind replaces it.
   const defaultName = draft.kind === 'dots' ? isDefaultDotsName(draft.name) : draft.name === names[draft.kind ?? 'stableford'];

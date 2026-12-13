@@ -69,7 +69,7 @@ describe('GameSettings', () => {
     }
     render(<Fixture />);
     fireEvent.change(screen.getByLabelText('Game type'), { target: { value: 'dots' } });
-    expect(screen.getByLabelText('Game name')).toHaveValue('Dots');
+    expect(screen.getByLabelText('Game name')).toHaveValue('Dots · Individual');
     expect(screen.getByLabelText('Dots playing group')).toHaveValue(String(second.number));
     fireEvent.change(screen.getByLabelText('Dots playing group'), { target: { value: String(first.number) } });
     fireEvent.change(screen.getByLabelText('Game name'), { target: { value: 'Fictional group game' } });
