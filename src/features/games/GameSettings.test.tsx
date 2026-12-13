@@ -162,8 +162,9 @@ describe('GameSettings', () => {
     const onCancel = vi.fn();
     const view = render(<GameSettings draft={newGameDraft()} onChange={vi.fn()} onSave={vi.fn()} onCancel={onCancel}
       disabled={false} saveDisabled={false} cancelDisabled={false} retry={false} />);
-    // Built-in templates come first on a new game; Nassau is not offered without advertised support.
-    for (const name of [/^Net Stableford/, /^Gross Stableford/, /^Net Skins/, /^Gross Skins/]) {
+    // Built-in templates come first on a new game; kinds the API does not advertise are not offered,
+    // so this round has no "More templates" either.
+    for (const name of [/^Net Stableford/, /^Gross Stableford/, /^Net Skins/, /^Gross Skins/, /^Ball Drop/]) {
       await user.tab();
       expect(screen.getByRole('button', { name })).toHaveFocus();
     }

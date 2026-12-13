@@ -96,9 +96,15 @@ test('game templates and the Advanced section fit 320px at 125% text with 44px t
     await page.getByRole('button', { name: 'Add game', exact: true }).click();
     const editor = page.getByRole('form', { name: 'Game settings' });
     const templates = editor.getByRole('region', { name: 'Start from a template' });
-    await expect(templates.getByRole('button')).toHaveCount(4);
-    for (const box of await templates.getByRole('button').evaluateAll((buttons) =>
-      buttons.map((button) => button.getBoundingClientRect()))) {
+    // This fixture advertises Stroke Play but not Nassau, Match Play, Wolf, Sixes, Nines or Ball Drop 3 Net.
+    const common = templates.getByRole('list', { name: 'Common templates' });
+    await expect(common.getByRole('button')).toHaveCount(6);
+    const more = templates.locator('details.game-templates-more');
+    await expect(more).not.toHaveAttribute('open');
+    await more.locator('summary').click();
+    await expect(templates.getByRole('list', { name: 'More templates' }).getByRole('button')).toHaveCount(1);
+    const targets = templates.locator('button, summary');
+    for (const box of await targets.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect()))) {
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.right).toBeLessThanOrEqual(320);
     }
@@ -107,6 +113,12 @@ test('game templates and the Advanced section fit 320px at 125% text with 44px t
     await expect(editor.getByRole('combobox', { name: 'Score basis', exact: true })).toHaveValue('net');
     await editor.locator('details.game-advanced > summary').click();
     await expect(editor.getByRole('combobox', { name: 'Net handicap rule', exact: true })).toBeVisible();
+    // Ball Drop keeps its team format up front and its SO choice under Advanced (book of work item 34).
+    await common.getByRole('button', { name: /^Ball Drop/ }).click();
+    await expect(editor.getByRole('combobox', { name: 'Game format', exact: true })).toHaveValue('ball-drop-net-gross');
+    // Advanced stays as the scorer left it (open from the Skins step), so the rule is already visible.
+    await expect(editor.locator('details.game-advanced')).toHaveAttribute('open');
+    await expect(editor.getByRole('combobox', { name: 'Net handicap rule', exact: true })).toHaveValue('full-course-v1');
     // Compare against the fixed phone width: mobile projects widen the layout viewport to fit overflow.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   } finally {

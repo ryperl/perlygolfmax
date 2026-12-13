@@ -2,10 +2,30 @@ import { defaultHandicapAllowancePercent, defaultTeamHandicapAllowancePercent } 
 import { stablefordPoints } from '../../domain/stableford';
 import type { GameDraft } from './game-draft';
 
-/** Game types whose rarely used options sit in the collapsed Advanced section. */
-export function hasAdvancedSettings(draft: GameDraft): boolean {
+/** Game types whose rarely used options, such as the SO handicap rule, sit in the collapsed Advanced section. */
+const advancedKinds: readonly string[] = [
+  'stableford', 'nassau', 'skins', 'ball-drop', 'stroke-play', 'match-play', 'wolf', 'sixes', 'nines',
+];
+
+/** Whether this game type keeps its rarely used options under Advanced rather than in the main form. */
+export function usesAdvancedSection(draft: GameDraft): boolean {
+  return advancedKinds.includes(draft.kind ?? 'stableford');
+}
+
+/** Options that are always under Advanced for the kind, whatever the score basis. */
+function hasKindOptions(draft: GameDraft): boolean {
   const kind = draft.kind ?? 'stableford';
-  return kind === 'stableford' || kind === 'nassau' || kind === 'skins';
+  if (kind === 'stableford' || kind === 'nassau') return true;
+  return kind === 'skins' && draft.carryovers === true;
+}
+
+/**
+ * Whether the Advanced section has anything to show. The net handicap rule appears only for net
+ * games, so a gross Stroke Play, Sixes or Nines draws no empty section.
+ */
+export function hasAdvancedSettings(draft: GameDraft): boolean {
+  if (!usesAdvancedSection(draft)) return false;
+  return draft.basis === 'net' || hasKindOptions(draft);
 }
 
 function netRuleInUse(draft: GameDraft): string | null {
@@ -48,7 +68,7 @@ function stablefordInUse(draft: GameDraft): readonly string[] {
  * that changes how it scores is hidden from the person editing it.
  */
 export function advancedOptionsInUse(draft: GameDraft): readonly string[] {
-  if (!hasAdvancedSettings(draft)) return [];
+  if (!usesAdvancedSection(draft)) return [];
   const used: string[] = [];
   const netRule = netRuleInUse(draft);
   if (netRule) used.push(netRule);
