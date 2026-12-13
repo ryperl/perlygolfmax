@@ -47,9 +47,10 @@ async function expectCorrectionDialogEdges(page: Page, dialog: Locator) {
     await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
     const look = await dialog.evaluate((element) => {
       const reason = element.querySelector('textarea');
-      const check = element.querySelector('.correction-check input');
+      // Every checkbox, including the long-label review one, not just the first (No Handicap Index).
+      const checks = [...element.querySelectorAll('.correction-check input')];
       const plain = [...element.querySelectorAll('button')].find((button) => button.textContent.includes('reload'));
-      if (!reason || !check || !plain) throw new Error('Missing correction dialog controls');
+      if (!reason || checks.length < 2 || !plain) throw new Error('Missing correction dialog controls');
       const surface = getComputedStyle(element);
       return {
         background: surface.backgroundColor,
@@ -58,14 +59,14 @@ async function expectCorrectionDialogEdges(page: Page, dialog: Locator) {
         buttonEdge: getComputedStyle(plain).borderTopColor,
         reasonFont: getComputedStyle(reason).fontFamily,
         dialogFont: surface.fontFamily,
-        checkWidth: check.getBoundingClientRect().width,
+        checkWidths: checks.map((check) => check.getBoundingClientRect().width),
       };
     });
     expect(contrastRatio(look.dialogEdge, look.background), `${theme} dialog edge`).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(look.reasonEdge, look.background), `${theme} reason edge`).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(look.buttonEdge, look.background), `${theme} button edge`).toBeGreaterThanOrEqual(3);
     expect(look.reasonFont).toBe(look.dialogFont);
-    expect(look.checkWidth).toBeGreaterThanOrEqual(12);
+    for (const width of look.checkWidths) expect(width, `${theme} checkbox width`).toBeGreaterThanOrEqual(12);
   }
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
 }
