@@ -1,11 +1,20 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fictionalPurse } from '../../../tests/smoke/purse-fixture-data';
 import { publicPurseSummary } from '../../domain/public-purse';
 import { purseTestId } from '../../domain/purse.test-support';
 import { PublicPurseResults } from './PublicPurseResults';
 
 describe('compact public purse', () => {
+  it('labels each breakdown button "Breakdown" while its accessible name still names the golfer', () => {
+    const summary = publicPurseSummary(fictionalPurse());
+    const first = summary.players[0];
+    if (!first) throw new Error('Missing fictional winner');
+    render(<PublicPurseResults value={summary} loadPlayer={vi.fn()} />);
+    const button = screen.getByRole('button', { name: `View winnings breakdown for ${first.displayName}` });
+    expect(button).toHaveTextContent(/^Breakdown$/);
+    expect(button).toHaveClass('purse-breakdown-button');
+  });
   it('orders money won highest first with stable ties, zero amounts before unavailable, without changing the source order', () => {
     const summary = publicPurseSummary(fictionalPurse());
     const [winner, second, zero, otherZero] = summary.players;

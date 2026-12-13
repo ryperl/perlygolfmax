@@ -38,21 +38,42 @@
 .purse-public > section { display: grid; gap: .75rem; min-width: 0; }
 .purse-public :is(h3, p) { margin: 0; }
 .purse-public-pools { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
-.purse-public-pools > li { padding: .75rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-tile); background: var(--cp-surface); }
+.purse-public-pools > li {
+  padding: .75rem; border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-tile); background: var(--cp-surface);
+  box-shadow: var(--cp-card-shadow);
+}
 .purse-pool-title { justify-content: space-between; margin-bottom: .25rem; }
 .purse-pool-state { display: inline-flex; color: var(--cp-text-muted); }
 .purse-winnings { font-weight: 700; }
 .purse-winnings-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; align-items: start; margin: 0; padding: 0; list-style: none; }
 .purse-winnings-cards > li { min-width: 0; }
-.purse-award-card { display: grid; gap: .75rem; min-width: 0; border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-card); padding: 1rem; background: var(--cp-surface); box-shadow: var(--cp-card-shadow); }
-.purse-award-card-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .5rem .75rem; }
-.purse-award-card-heading h4 { min-width: 0; margin: 0; font-size: 1.05rem; font-weight: 650; line-height: 1.35; }
-.purse-award-card-total { max-width: 100%; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.purse-award-card-total span { display: block; color: var(--cp-text-muted); font-size: .75rem; }
-.purse-award-card-total strong { display: block; font-size: 1.5rem; font-weight: 650; line-height: 1.2; }
+/*
+ * A winnings card: name and amount on one row, then the pools won (or "No winning pools") beside the breakdown
+ * button. The button drops to its own row when the two no longer fit.
+ */
+.purse-award-card {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; min-width: 0; padding: .875rem 1rem;
+  border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-card); background: var(--cp-surface);
+  box-shadow: var(--cp-card-shadow);
+}
+.purse-award-card-heading {
+  display: flex; flex: 1 0 100%; align-items: baseline; justify-content: space-between; gap: .5rem .75rem; min-width: 0;
+}
+.purse-award-card-heading h4 {
+  flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere;
+}
+.purse-award-card-total { flex: none; max-width: 60%; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.purse-award-card-total span { color: var(--cp-text-muted); font-size: .75rem; }
+.purse-award-card-total strong { font-size: 1.35rem; font-weight: 750; line-height: 1.2; }
+.purse-award-card > .purse-player-pools, .purse-award-card > .purse-hint { flex: 1 1 8rem; min-width: 0; }
 .purse-player-pools { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0; padding: 0; list-style: none; }
 .purse-player-pools li { padding: .1875rem .5rem; border-radius: 999px; background: var(--cp-surface-soft); color: var(--cp-text-muted); font-size: .75rem; font-weight: 400; }
-.purse-award-card .purse-breakdown-button { width: 100%; min-height: 48px; margin: 0; color: var(--cp-accent); font-size: .85rem; }
+/* A secondary action on every card: tonal, with the card's text color (never lime). */
+.purse-award-card .purse-breakdown-button {
+  flex: 0 1 auto; min-height: 48px; margin: 0 0 0 auto; padding: 0 14px; border-color: var(--cp-border-strong);
+  border-radius: var(--cp-radius-pill); background: var(--cp-surface-soft); box-shadow: none; color: var(--cp-text);
+  font-size: .85rem; font-weight: 700; white-space: normal;
+}
 @media (max-width: 480px) {
   .purse-panel fieldset { padding: .75rem; }
   .purse-actions > button { flex: 1 1 10rem; }
