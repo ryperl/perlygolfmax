@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import { fictionalId } from '../../client/catalog.test-support';
 import { EventChangedError } from '../../client/events';
@@ -681,4 +683,59 @@ describe('starting dirty state', () => {
       onDirtyChange={onDirtyChange} onRefresh={vi.fn<RoundGamesPanelProps['onRefresh']>()} initialAdd />);
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
   });
+
+  it('keeps an editor opened before the mount report runs marked dirty', async () => {
+    // Outside act, as when games load asynchronously, React draws the panel a task before running its
+    // effects, so a fast tap on Add game can land before the mount-time report (seen on CI).
+    const root = createRootOutsideAct();
+    const onDirtyChange = vi.fn<RoundGamesPanelProps['onDirtyChange']>();
+    const tapped = tapAsSoonAsDrawn(root.container, 'Add game');
+    root.render(<RoundGamesPanel round={fictionalRoundScores} busy={false} onSave={vi.fn()}
+      onDirtyChange={onDirtyChange} onRefresh={vi.fn<RoundGamesPanelProps['onRefresh']>()} />);
+    const callsBeforeTap = await tapped;
+    await nextTask();
+
+    expect(callsBeforeTap).toBe(0);
+    expect(onDirtyChange.mock.calls.length).toBeGreaterThan(0);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    root.unmount();
+
+    /** Clicks the named button in the DOM-change callback right after it is drawn, before React's next task. */
+    function tapAsSoonAsDrawn(container: HTMLElement, name: string) {
+      return new Promise<number>((resolve) => {
+        const observer = new MutationObserver(() => {
+          const button = within(container).queryByRole('button', { name });
+          if (!button) return;
+          observer.disconnect();
+          const callsBeforeTap = onDirtyChange.mock.calls.length;
+          fireEvent.click(button);
+          resolve(callsBeforeTap);
+        });
+        observer.observe(container, { childList: true, subtree: true });
+      });
+    }
+  });
 });
+
+/** A React root rendered without act, so effects run on React's own schedule; restores act on unmount. */
+function createRootOutsideAct() {
+  const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = false;
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  return {
+    container,
+    render: (element: ReactElement) => { root.render(element); },
+    unmount: () => {
+      root.unmount();
+      container.remove();
+      if (previous === undefined) delete environment.IS_REACT_ACT_ENVIRONMENT;
+      else environment.IS_REACT_ACT_ENVIRONMENT = previous;
+    },
+  };
+}
+
+function nextTask() {
+  return new Promise((resolve) => { setTimeout(resolve, 0); });
+}

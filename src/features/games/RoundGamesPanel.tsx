@@ -150,6 +150,9 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
   const inFlight = useRef(false);
   const dirtyCallback = useRef(onDirtyChange);
   const initiallyEditing = useRef(editor !== null);
+  // Outside act React can draw this panel a task before running its effects, so a fast first tap can
+  // report before the mount effect does. Once anything has reported, the mount report must not undo it.
+  const reportedSinceMount = useRef(false);
   const games = round.games?.configuration.games ?? [];
   const archived = round.eventStatus === 'archived';
   const editingRound = editor?.latest ?? editor?.context ?? round;
@@ -170,17 +173,27 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     && (!supportsDotsGameRules(round, game) || !supportsDotsGameRules(editingRound, game)));
 
   useEffect(() => { dirtyCallback.current = onDirtyChange; }, [onDirtyChange]);
+
+  /** Tells the parent whether unsaved game work is open, so it can guard leaving the step. */
+  function reportDirty(dirty: boolean) {
+    reportedSinceMount.current = true;
+    onDirtyChange(dirty);
+  }
+
   const pendingGameSaved = deletion === null || games.some((game) => game.id === deletion.gameId);
   useEffect(() => {
     // A refresh showing the game gone settles the pending delete: retrying it would only conflict.
     if (pendingGameSaved || working) return;
     setDeletion(null);
     setMessage('The game is no longer in the saved games.');
+    // Effects read the callback from its ref, so this one need not rerun when the parent passes a new one.
+    reportedSinceMount.current = true;
     dirtyCallback.current(false);
   }, [pendingGameSaved, working]);
   useEffect(() => {
     // Report the starting state either way: a parent that opened this panel may have marked games dirty already.
-    dirtyCallback.current(initiallyEditing.current);
+    // A first tap that beat this effect has reported the newer state, so it is kept.
+    if (!reportedSinceMount.current) dirtyCallback.current(initiallyEditing.current);
     return () => { dirtyCallback.current(false); };
   }, []);
 
@@ -189,7 +202,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     if (game && !canManageGame(round, game)) return;
     if (game && !supportsRoundGame(round, game.kind ?? 'stableford')) return;
     if (game?.kind === 'churchy' && round.churchyEnabled !== true) return;
-    onDirtyChange(true);
+    reportDirty(true);
     setMessage('');
     setEditor(createEditor(round, game, defaultGroupNumber));
   }
@@ -425,7 +438,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         return;
       }
       setEditor(null);
-      onDirtyChange(false);
+      reportDirty(false);
       setMessage('Game settings saved.');
     } catch (error) {
       if (error instanceof EventChangedError) {
@@ -452,7 +465,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
   function settleDeletion(notice: string) {
     setDeletion(null);
     setMessage(notice);
-    onDirtyChange(false);
+    reportDirty(false);
   }
 
   // An unconfirmed delete stays pending, keeping navigation blocked and its request ID for Retry,
@@ -466,7 +479,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     setMessage(`Deleting ${name}…`);
     inFlight.current = true;
     setWorking(true);
-    onDirtyChange(true);
+    reportDirty(true);
     try {
       const result = await onSave(attempt.games, attempt.etag, attempt.id);
       if (!result || result.change.id !== attempt.id || !sameGameDefinitions(result.change.after, attempt.games)) {
@@ -625,11 +638,11 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           onChange={change} onSave={() => { void save(); }} onCancel={() => {
             setEditor(null);
             setMessage(editor.attempt ? 'Closing editing does not undo an earlier save. Refresh to see the saved settings.' : '');
-            onDirtyChange(false);
+            reportDirty(false);
           }} />
       </>}
       {editor?.draft.kind === 'churchy' && round.churchyEnabled !== true && <button type="button" disabled={working}
-        onClick={() => { setEditor(null); onDirtyChange(false); }}>Cancel unavailable Churchie edit</button>}
+        onClick={() => { setEditor(null); reportDirty(false); }}>Cancel unavailable Churchie edit</button>}
     </section>
   );
 }
