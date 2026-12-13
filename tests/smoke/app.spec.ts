@@ -80,7 +80,7 @@ test('manifest and correctly sized icons are served without service-worker claim
     name: 'Perly Golf Max',
     start_url: '/',
     display: 'standalone',
-    background_color: '#eef1ec',
+    background_color: '#e9ede7',
     theme_color: '#123826',
     icons: expect.arrayContaining([
       expect.objectContaining({ src: '/icons/icon-192.png', sizes: '192x192' }),
@@ -114,8 +114,8 @@ test('manifest and correctly sized icons are served without service-worker claim
 });
 
 for (const palette of [
-  { theme: 'light', background: 'rgb(238, 241, 236)', accent: 'rgb(18, 56, 38)', hover: 'rgb(29, 77, 54)', gold: 'rgb(132, 99, 28)', chrome: '#123826' },
-  { theme: 'dark', background: 'rgb(13, 22, 17)', accent: 'rgb(200, 242, 107)', hover: 'rgb(217, 248, 143)', gold: 'rgb(225, 193, 116)', chrome: '#173f2c' },
+  { theme: 'light', background: 'rgb(233, 237, 231)', accent: 'rgb(18, 56, 38)', hover: 'rgb(29, 77, 54)', gold: 'rgb(132, 99, 28)', chrome: '#123826' },
+  { theme: 'dark', background: 'rgb(11, 19, 15)', accent: 'rgb(159, 207, 168)', hover: 'rgb(181, 220, 187)', gold: 'rgb(225, 193, 116)', chrome: '#173f2c' },
 ] as const) {
   test(`Modern B palette keeps ${palette.theme} text, actions and keyboard focus readable`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: palette.theme });
@@ -166,11 +166,11 @@ test('theme supports system preference and explicit preview overrides', async ({
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.goto('/?clawpilotTheme=light');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(238, 241, 236)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(233, 237, 231)');
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/?clawpilotTheme=dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 22, 17)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 19, 15)');
   await page.goto('/?clawpilotTheme=invalid');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });

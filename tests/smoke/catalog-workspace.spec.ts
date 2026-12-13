@@ -157,8 +157,8 @@ test(`compact catalog ${workflow} workflow preserves complete search and focused
           text: getComputedStyle(element).color, background: getComputedStyle(element).backgroundColor,
         }));
         expect(contrastRatio(colors.text, colors.background)).toBeGreaterThanOrEqual(4.5);
-        // The chosen editor tab is a raised segment, never a lime fill.
-        expect(colors.background).not.toBe('rgb(200, 242, 107)');
+        // The chosen editor tab is a raised segment, never an accent fill.
+        expect(colors.background).not.toBe('rgb(159, 207, 168)');
       }
     }
     await capture(page.locator('.catalog-view'), 'compact-player-editor.png');
