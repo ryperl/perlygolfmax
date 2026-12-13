@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SavedScoreLocation } from '../domain/score-location';
-import { clearScoreLocation, isSavedScoreLocation, loadScoreLocation, readScoreLocation, sameScoreLocation, saveScoreLocation, scoreLocationHref } from './score-resume';
+import { clearScoreLocation, isSavedScoreLocation, loadScoreLocation, isResumeLink, readScoreLocation, saveScoreLocation, scoreLocationHref } from './score-resume';
 
 const key = 'perly-golf-max:last-score-location:v1';
 const location: SavedScoreLocation = {
@@ -85,18 +85,20 @@ describe('navigation-only scoring recovery', () => {
   });
 });
 
-describe('sameScoreLocation', () => {
-  const place = {
-    version: 1 as const, eventId: '00000000-0000-4000-8000-000000000050', roundId: '00000000-0000-4000-8000-000000000070',
-    groupNumber: 2, holeNumber: 7, view: 'cards' as const,
-  };
-  it('matches the same event, round, group, hole and tab', () => {
-    expect(sameScoreLocation(place, { ...place })).toBe(true);
+describe('resume links', () => {
+  it('marks a resume link without changing the remembered place it names', () => {
+    const href = scoreLocationHref(location, { resume: true });
+    expect(isResumeLink(href)).toBe(true);
+    expect(readScoreLocation(href)).toEqual(location);
   });
-  it('differs when any part of the place differs', () => {
-    expect(sameScoreLocation(place, { ...place, view: 'entry' })).toBe(false);
-    expect(sameScoreLocation(place, { ...place, holeNumber: 8 })).toBe(false);
-    expect(sameScoreLocation(place, { ...place, groupNumber: 1 })).toBe(false);
-    expect(sameScoreLocation(place, { ...place, roundId: '00000000-0000-4000-8000-000000000071' })).toBe(false);
+  it('leaves ordinary tab links unmarked', () => {
+    expect(isResumeLink(scoreLocationHref(location))).toBe(false);
+    expect(isResumeLink(scoreLocationHref({ ...location, view: 'cards' }))).toBe(false);
+  });
+  it('rejects a repeated or malformed marker', () => {
+    const href = scoreLocationHref(location);
+    expect(isResumeLink(`${href}&resume=1&resume=1`)).toBe(false);
+    expect(isResumeLink(`${href}&resume=yes`)).toBe(false);
+    expect(readScoreLocation(`${href}&resume=yes`)).toBeNull();
   });
 });

@@ -153,6 +153,10 @@ describe('Ball Drop and Skins editing and saved presentation', () => {
     expect(screen.getByRole('region', { name: 'Fictional Ball Drop to par scorecard' })).toHaveTextContent('-1');
     expect(screen.getAllByTitle('Fictional golfer 1 + Fictional golfer 2')[0]).toHaveTextContent('-1');
     expect(screen.getByRole('region', { name: 'Fictional Skins results' })).toHaveTextContent('8 unawarded');
+    // Ball Drop scores strokes to par, so it explains its format only, never Stableford team points.
+    const ballDrop = screen.getByRole('region', { name: 'Fictional Ball Drop results' });
+    expect(within(ballDrop).getAllByText('How this works')).toHaveLength(1);
+    expect(ballDrop).not.toHaveTextContent('Team-hole points');
   });
 
   it('ranks lower team-to-par first with ties and higher skin awards first, excluding pending rounds', () => {

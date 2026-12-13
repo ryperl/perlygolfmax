@@ -34,11 +34,11 @@ function initialNavigation() {
   const legacy = legacyPublicRoute(getHash());
   if (legacy) {
     const eventId = readSelectedEvent(legacy);
-    const destination = saved.location?.eventId === eventId ? scoreLocationHref(saved.location) : legacy;
+    const destination = saved.location?.eventId === eventId ? scoreLocationHref(saved.location, { resume: true }) : legacy;
     window.history.replaceState(null, '', `${window.location.pathname}${destination}`);
   } else if ((!getHash() || getHash() === '#' || getHash() === '#events')
     && !isOrganizerRoute(getHash(), window.location.search) && saved.location) {
-    window.history.replaceState(null, '', `${window.location.pathname}${scoreLocationHref(saved.location)}`);
+    window.history.replaceState(null, '', `${window.location.pathname}${scoreLocationHref(saved.location, { resume: true })}`);
   }
   return { eventId: readSelectedEvent(getHash()), error: saved.error };
 }

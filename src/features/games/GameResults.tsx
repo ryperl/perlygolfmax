@@ -80,7 +80,7 @@ export function GameResults({ game, result, holeNumbers, players, stringRulesVer
         <p>Skins wait for every golfer&apos;s saved disposition. Pickup and DNF are ineligible; zero means a resolved hole
           without a win. Final tied skins stay unawarded.</p>
       </HowThisWorks>}
-      {teamGame && <HowThisWorks className="game-hint">
+      {teamGame && game.kind !== 'ball-drop' && <HowThisWorks className="game-hint">
         <p>Team-hole points wait for every teammate&apos;s saved individual points. Blank means pending; zero is a saved
           points score.</p>
       </HowThisWorks>}

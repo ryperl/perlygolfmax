@@ -15,7 +15,7 @@ import { SavedEventPage } from './SavedEventPage';
 import { PublicLeaderboardPage } from './PublicLeaderboardPage';
 import { PublicEventDirectory } from './PublicEventDirectory';
 import {
-  clearScoreLocation, loadScoreLocation, readScoreLocation, sameScoreLocation, saveScoreLocation, scoreLocationHref,
+  clearScoreLocation, isResumeLink, loadScoreLocation, readScoreLocation, saveScoreLocation, scoreLocationHref,
 } from './score-resume';
 import { browserDotPresets } from './dot-presets';
 const PublicPursePage = lazy(async () => ({ default: (await import('./PublicPursePage')).PublicPursePage }));
@@ -84,10 +84,8 @@ function PublicRoundPage({ services, eventId, roundId, onUnavailable }: {
     const saved = loadScoreLocation();
     const remembered = saved.location?.eventId === eventId && saved.location.roundId === roundId ? saved.location : null;
     if (explicit?.eventId === eventId && explicit.roundId === roundId) {
-      // A link to the golfer's own remembered place (a reload or the restored start page) is a resume;
-      // a link to some other place keeps the tab it names.
-      const resumed = remembered !== null && sameScoreLocation(explicit, remembered);
-      return { location: explicit, resumed };
+      // Only a link marked as a resume may swap its tab for Score; any other link opens the tab it names.
+      return { location: explicit, resumed: isResumeLink(window.location.hash) };
     }
     return { location: remembered, resumed: remembered !== null, error: saved.error };
   }, [eventId, roundId]);
