@@ -31,6 +31,17 @@ describe('golfer specials tabs', () => {
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Specials for fictional-2');
   });
 
+  it('shows the specials held as a number in a circle, marked only when the golfer holds one', () => {
+    render(<Tabs />);
+    const counts = screen.getAllByRole('tab').map((tab) => tab.querySelector('.specials-tab-count'));
+    expect(counts.map((count) => count?.textContent)).toEqual(['2', '0', undefined]);
+    expect(counts[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(counts[0]).toHaveAttribute('data-held', 'true');
+    expect(counts[1]).not.toHaveAttribute('data-held');
+    expect(screen.getByRole('tab', { name: /^Fictional Avery/ })).toHaveTextContent('Score 4');
+    expect(screen.queryByText('2 specials')).not.toBeInTheDocument();
+  });
+
   it('moves between golfers with arrows, Home and End, wrapping at both ends', async () => {
     render(<Tabs />);
     const user = setupUser();

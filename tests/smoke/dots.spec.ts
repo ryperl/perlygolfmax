@@ -257,6 +257,56 @@ test('same-source dot choices reject Chippy/Poley and Seve/KP/Long Drive while a
   } finally { await fixture.close(); }
 });
 
+/** Each golfer tab's box and its specials circle's size, rounded to whole pixels. */
+async function specialsTabBoxes(form: Locator) {
+  return form.getByRole('tab').evaluateAll((tabs) => tabs.map((tab) => {
+    const box = tab.getBoundingClientRect();
+    const circle = tab.querySelector('.specials-tab-count')?.getBoundingClientRect();
+    return {
+      tab: [box.x, box.y, box.width, box.height].map(Math.round),
+      circle: circle ? [circle.width, circle.height].map(Math.round) : null,
+    };
+  }));
+}
+
+/**
+ * In light and dark, every specials circle keeps at least 3:1 against its tab: the lime fill for a held count, the
+ * ring for zero. Also checks that the circles share one size at 125% text.
+ */
+async function expectSpecialsCountsReadable(page: Page, form: Locator) {
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+      document.documentElement.style.fontSize = '125%';
+    }, theme);
+    const circles = await form.locator('.specials-tab-count').evaluateAll((elements) => elements.map((element) => {
+      const style = getComputedStyle(element);
+      const tab = element.closest('[role="tab"]');
+      const held = element.hasAttribute('data-held');
+      const box = element.getBoundingClientRect();
+      return {
+        held,
+        // A held circle shows where its lime fill or its dark rim meets the tab; zero is a ring only.
+        edges: held ? [style.backgroundColor, style.borderTopColor] : [style.borderTopColor],
+        tabBackground: tab ? getComputedStyle(tab).backgroundColor : 'rgb(255, 255, 255)',
+        size: `${String(Math.round(box.width))}x${String(Math.round(box.height))}`,
+      };
+    }));
+    expect(circles.some((circle) => circle.held)).toBe(true);
+    expect(circles.some((circle) => !circle.held)).toBe(true);
+    for (const circle of circles) {
+      const best = Math.max(...circle.edges.map((edge) => contrastRatio(edge, circle.tabBackground)));
+      expect(best, `${theme} circle on ${circle.tabBackground}`).toBeGreaterThanOrEqual(3);
+    }
+    expect(new Set(circles.map((circle) => circle.size)).size).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.theme;
+    document.documentElement.style.fontSize = '';
+  });
+}
+
 test('two-step hole entry fits 320px: quick scores, golfer tabs and special chips keep touch targets', async ({ page }, testInfo) => {
   const fixture = await openDotsFixture(page, testInfo, 'coexistence');
   try {
@@ -271,9 +321,18 @@ test('two-step hole entry fits 320px: quick scores, golfer tabs and special chip
     await expect(page.getByRole('heading', { name: 'Hole 1 · specials', exact: true })).toBeVisible();
     await expectTouchTargets(form.getByRole('tab'));
     await expectTouchTargets(specials.locator('.dots-special-choice'));
+    const tabsBefore = await specialsTabBoxes(form);
     const seve = specials.getByRole('checkbox', { name: 'Seve for Fictional golfer 1', exact: true });
     await seve.check();
     await expect(form.getByRole('tab', { name: /^Fictional golfer 1 · Score 4 · 1 special$/ })).toBeVisible();
+    await expect(form.getByRole('tab', { name: /^Fictional golfer 1 ·/ }).locator('.specials-tab-count')).toHaveText('1');
+    // A count changing from 0 to 1 never moves or resizes a tab, and every circle keeps one size.
+    expect(await specialsTabBoxes(form)).toEqual(tabsBefore);
+    await expectSpecialsCountsReadable(page, form);
+    // The same on a white tab: the held golfer's tab unselected.
+    await form.getByRole('tab', { name: /^Fictional golfer 2 ·/ }).click();
+    await expectSpecialsCountsReadable(page, form);
+    await form.getByRole('tab', { name: /^Fictional golfer 1 ·/ }).click();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await backToScores(form);
     await expect(form.getByLabel('Fictional golfer 1 score', { exact: true })).toHaveValue('4');

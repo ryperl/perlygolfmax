@@ -31,6 +31,16 @@ function tabLabel(golfer: SpecialsTabGolfer): string {
   return parts.join(' · ');
 }
 
+/**
+ * The number of specials held, in a fixed-size circle: filled once the golfer holds one, hollow at zero. The tab's
+ * accessible name already says the count in words, so the circle is hidden from assistive technology.
+ */
+function SpecialsCount({ count }: { readonly count: number }) {
+  return <span className="specials-tab-count" aria-hidden="true" data-held={count > 0 || undefined}>
+    {String(count)}
+  </span>;
+}
+
 /** The index a tab-list arrow key moves to, wrapping at both ends; null for other keys. */
 function movedIndex(key: string, index: number, count: number): number | null {
   if (key === 'ArrowRight') return (index + 1) % count;
@@ -67,8 +77,7 @@ export function GolferSpecialsTabs({ golfers, selectedId, onSelect, children }: 
           <span className="golfer-avatar" aria-hidden="true">{golferInitials(golfer.name)}</span>
           <span className="specials-tab-name">{golfer.name}</span>
           <span className="specials-tab-score">{scoreLine(golfer.scoreText)}</span>
-          {golfer.specialsHeld !== undefined && <span className="specials-tab-held"
-            data-held={golfer.specialsHeld > 0 || undefined}>{specialsHeldLabel(golfer.specialsHeld)}</span>}
+          {golfer.specialsHeld !== undefined && <SpecialsCount count={golfer.specialsHeld} />}
         </button>;
       })}
     </div>
