@@ -7,11 +7,19 @@ import type { RoundSetupInput, RoundSnapshot } from '../../domain/setup';
 import { compatibleTeeLayouts } from '../../domain/tees';
 import { groupStartingHole } from '../../domain/round-navigation';
 import { roundTee } from '../../domain/round-tee';
+import { HowThisWorks } from '../how-this-works';
 import { SetupPager } from './SetupPager';
 
 const groupCapacity = 4;
 
-export function RoundEditor({ round, number, saved, courses, players, rosterIds, client, onChange, onPending, allowPerGolferTees = false, onDenied }: {
+/**
+ * Which half of a round the editor shows. Event setup shows the course on its Event step and golfers on its Groups
+ * step. Both halves stay mounted, so drafts and the course version read survive switching steps.
+ */
+export type RoundEditorPart = 'course' | 'golfers';
+
+export function RoundEditor({ round, number, saved, courses, players, rosterIds, client, onChange, onPending,
+  allowPerGolferTees = false, onDenied, show }: {
   readonly round: RoundSetupInput;
   readonly number: number;
   readonly saved: RoundSnapshot | undefined;
@@ -23,6 +31,8 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
   readonly onPending: (id: string, pending: boolean) => void;
   readonly allowPerGolferTees?: boolean;
   readonly onDenied?: (failure: Error, expired: boolean) => void;
+  /** Show only one half of the round; both when omitted. */
+  readonly show?: RoundEditorPart;
 }) {
   const [loaded, setLoaded] = useState<CourseVersion | null>(null);
   const [failure, setFailure] = useState<{ readonly courseId: string; readonly versionId: string; readonly message: string } | null>(null);
@@ -82,22 +92,23 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
     if (round.playerTeeSelections?.length) setTeeNotice('Personal tee selections cleared because the course or version changed. Assign tees from the selected version again.');
     onChange({ ...round, courseId, courseVersionId, teeProfileId: 0, roundSide: 'full', playerTeeSelections: [] });
   }
+  const locked = saved?.scoringStarted === true;
   return <section>
-    <label>Find round golfers<input type="search" value={playerQuery} onChange={(event) => {
-      setPlayerQuery(event.target.value); setPlayerPage(0);
-    }} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} /></label>
-    <SetupPager page={page} count={visiblePlayers.length} size={pageSize} label="round golfers" onChange={setPlayerPage} />
+    <div className="setup-round-part" hidden={show === 'golfers'}>
     <label>Round {number} date<input type="date" min="0001-01-01" max="9999-12-31" value={round.startDate ?? ''} onChange={(event) => {
       onChange({ ...round, startDate: event.target.value });
     }} /></label>
-    <p>Optional course-local calendar date, separate from tee time. Schedule edits do not unlock saved scoring inputs.</p>
     <label>Round {number} tee time<input type="time" value={round.teeTime ?? ''} onChange={(event) => {
       onChange({ ...round, teeTime: event.target.value });
     }} /></label>
-    <p>First tee time, in the course's local time. Group departures are staggered separately; no interval is calculated.</p>
-    <fieldset className="setup-round" disabled={saved?.scoringStarted === true}>
+    <HowThisWorks>
+      <p>The date is the course-local calendar day, separate from the tee time. The tee time is the first group's
+        start in the course's local time; group departures are not calculated. Schedule edits never unlock saved
+        scoring inputs.</p>
+    </HowThisWorks>
+    <fieldset className="setup-round" disabled={locked}>
     <legend>Round {number}{saved ? ' (saved; retained)' : ''}</legend>
-    {saved?.scoringStarted && <p>Locked after scoring. Saved course, tee, players and groups cannot be changed.</p>}
+    {locked && <p>Locked after scoring. Saved course, tee, players and groups cannot be changed.</p>}
     <label>Round {number} name<input required maxLength={100} value={round.name} onChange={(event) => { onChange({ ...round, name: event.target.value }); }} /></label>
     <label>Find courses for round {number}<input type="search" value={query} onChange={(event) => { setQuery(event.target.value); }}
       onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} /></label>
@@ -162,10 +173,23 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
       <button type="button" onClick={() => { setAttempt((previous) => previous + 1); }}>Retry round {number} version</button>
     </div>}
     {teeNotice && <p role="status">{teeNotice}</p>}
+    </fieldset>
+    </div>
+    <div className="setup-round-part" hidden={show === 'course'}>
+    <fieldset className="setup-round" disabled={locked}>
+    <legend>Round {number} golfers and groups</legend>
+    {locked && <p>Locked after scoring. Saved players and groups cannot be changed.</p>}
+    <label>Find round golfers<input type="search" value={playerQuery} onChange={(event) => {
+      setPlayerQuery(event.target.value); setPlayerPage(0);
+    }} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} /></label>
+    <SetupPager page={page} count={visiblePlayers.length} size={pageSize} label="round golfers" onChange={setPlayerPage} />
     <p>{rosterIds.length} {rosterIds.length === 1 ? 'golfer' : 'golfers'} · {round.groups.length} playing {round.groups.length === 1 ? 'group' : 'groups'} · {rosterIds.length - unassigned.length} assigned. Search and paging retain all selections.</p>
     {visiblePlayers.length === 0 && rosterIds.length > 0 && <p>No golfers match your search. Existing assignments are retained.</p>}
     {allowPerGolferTees && <fieldset><legend>Personal tees · round {number}</legend>
-      <p>The organizer assigns tees separately for each round. The common tee is the default. Only tees with matching hole numbers and hole count are available.</p>
+      <HowThisWorks>
+        <p>The organizer assigns tees separately for each round. The common tee is the default. Only tees with
+          matching hole numbers and hole count are available.</p>
+      </HowThisWorks>
       {!tee && <p>Choose the default tee before assigning personal tees.</p>}
       {pagePlayers.map((id) => {
         const selection = round.playerTeeSelections?.find((entry) => entry.playerId === id);
@@ -186,8 +210,11 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
       })}
     </fieldset>}
     <fieldset><legend>Playing groups</legend>
-      <p>Assign every selected player once, up to four per group. Playing groups are not competition teams.</p>
-      <p>Shotgun start: choose each group's first hole. It is shared by all its games. New Skins carryovers require the entire round to be one foursome.</p>
+      <HowThisWorks summary="Up to four golfers per group; every golfer in exactly one.">
+        <p>Playing groups are not competition teams.</p>
+        <p>Shotgun start: choose each group's first hole. It is shared by all its games. New Skins carryovers require
+          the entire round to be one foursome.</p>
+      </HowThisWorks>
       {round.groups.map((group) => <label key={group.number}>Round {number} Group {group.number} starting hole
         <select value={groupStartingHole(group, tee?.holes ?? []) ?? ''} disabled={!tee} onChange={(event) => {
           onChange({ ...round, groups: round.groups.map((item) => item.number === group.number
@@ -230,5 +257,6 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
         })}</select>
       </label>)}
     </fieldset>
-  </fieldset></section>;
+  </fieldset>
+  </div></section>;
 }

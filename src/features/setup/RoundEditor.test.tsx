@@ -88,7 +88,8 @@ describe('round setup editor', () => {
     expect(f.changed.mock.lastCall?.[0]).toMatchObject({ teeTime: '08:30', groups: fictionalSetup.rounds[0]?.groups });
     fireEvent.change(time, { target: { value: '' } });
     expect(f.changed.mock.lastCall?.[0].teeTime).toBe('');
-    expect(screen.getByText(/course's local time/)).toBeVisible();
+    // The schedule explainer is folded under "How this works" so the fields stay near the top.
+    expect(screen.getByText(/course's local time/).closest('details')).not.toBeNull();
     await waitFor(() => { expect(screen.getByLabelText('Round 1 tee profile')).toBeEnabled(); });
   });
   it('offers every captured hole for back-nine and shotgun starts on an eighteen-hole course', async () => {

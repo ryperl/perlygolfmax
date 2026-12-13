@@ -71,13 +71,71 @@ async function configureRound(user: ReturnType<typeof userEvent.setup>, number: 
   }
 }
 
+/** Waits for the editable form and opens the collapsed saved-inputs review. */
 async function openSetupSections(user = userEvent.setup()) {
   await screen.findByRole('heading', { name: 'Configure event setup' });
-  for (const name of ['1. Event details', /2. Players \(/, 'Saved round inputs and handicap review']) {
-    const summary = screen.queryByText(name);
-    if (summary?.closest('details')?.open === false) await user.click(summary);
-  }
+  const summary = screen.queryByText('Saved round inputs and handicap review');
+  if (summary?.closest('details')?.open === false) await user.click(summary);
 }
+
+/** The progress-row button for one setup step, such as "2. Players". */
+function stepButton(label: 'Event' | 'Players' | 'Groups') {
+  return screen.getByRole('button', { name: new RegExp(`^\\d\\. ${label}`) });
+}
+
+describe('setup steps', () => {
+  it('opens on the Event step and walks to Players and Groups with Next, keeping the draft', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} />);
+    const name = await screen.findByLabelText('Round 1 name');
+    await waitFor(() => { expect(name).toBeEnabled(); });
+    expect(stepButton('Event')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByLabelText('Workspace name')).toBeVisible();
+    expect(screen.queryByRole('group', { name: /Saved player roster/ })).not.toBeInTheDocument();
+    await user.clear(name);
+    await user.type(name, 'Fictional stepped round');
+
+    await user.click(screen.getByRole('button', { name: 'Next: Players' }));
+    expect(stepButton('Players')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('group', { name: /Saved player roster/ })).toBeVisible();
+    expect(screen.getByLabelText('Round 1 name')).not.toBeVisible();
+    expect(screen.getByLabelText('Selected round')).not.toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Next: Groups' }));
+    expect(stepButton('Groups')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByLabelText('Fictional Player 1 — round 1 group')).toBeVisible();
+    expect(screen.getByLabelText('Selected round')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Next:/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add Round' })).not.toBeInTheDocument();
+
+    await user.click(stepButton('Event'));
+    expect(screen.getByLabelText('Round 1 name')).toHaveValue('Fictional stepped round');
+    expect(screen.getByText(/^Unsaved changes\./)).toBeVisible();
+  });
+
+  it('summarizes each step from the draft and counts golfers still needing a group', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} />);
+    await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
+    expect(stepButton('Players')).toHaveTextContent(`${String(fictionalWorkspace.roster.length)} selected`);
+    await user.click(stepButton('Groups'));
+    await user.selectOptions(screen.getByLabelText('Fictional Player 1 — round 1 group'), '');
+    expect(stepButton('Groups')).toHaveTextContent('1 need a group');
+  });
+
+  it('keeps the steps out of read-only workspaces, which show every saved section', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog={false} setup={setup} catalog={fakeCatalog()} />);
+    await screen.findByText(/Read-only event projection/);
+    expect(screen.queryByRole('navigation', { name: 'Setup steps' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Selected round')).toBeVisible();
+  });
+});
 
 describe('saved event workspace', () => {
   it('saves event start/end together and blocks a reversed date range', async () => {
@@ -218,7 +276,9 @@ describe('saved event workspace', () => {
       expect(vi.mocked(catalog.players).mock.calls.map((call) => call[1])).toEqual([undefined, 'player-next', 'player-next']);
       expect(catalog.courses).toHaveBeenCalledTimes(3);
       expect(screen.getByLabelText('Workspace name')).toBeEnabled();
+      act(() => { stepButton('Players').click(); });
       for (const player of fictionalPlayers) expect(screen.getByLabelText(`${player.displayName} — HI Unknown`)).toBeVisible();
+      act(() => { stepButton('Event').click(); });
       act(() => { screen.getByRole('button', { name: 'Add Round' }).click(); });
       const courses = screen.getByLabelText('Round 1 course');
       expect(within(courses).getByRole('option', { name: /Fictional Meadows/ })).toBeVisible();
@@ -461,7 +521,8 @@ describe('saved event workspace', () => {
     const first = await screen.findByLabelText('Round 1 name');
     await waitFor(() => { expect(first).toBeEnabled(); });
     expect(first).toBeVisible();
-    expect(screen.getByLabelText('Workspace name')).not.toBeVisible();
+    // Event details and the selected round share the Event step.
+    expect(screen.getByLabelText('Workspace name')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Fictional Player 1', level: 4 })).not.toBeVisible();
     expect(screen.getByText(/^Matches saved setup\./)).toBeVisible();
     expect(screen.getByRole('link', { name: 'View event overview' })).toHaveAttribute('href', `#overview?event=${fictionalEvent.id}`);
@@ -567,7 +628,9 @@ describe('saved event workspace', () => {
     expect(screen.getByLabelText('Round 1 tee profile')).toBeDisabled();
     expect(screen.getByRole('checkbox', { name: /I confirm replacing captured setup HI/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Refresh captured setup HI for/ })).toBeDisabled();
+    await user.click(stepButton('Players'));
     expect(screen.getByRole('group', { name: /Saved player roster/ })).toBeDisabled();
+    await user.click(stepButton('Event'));
     await user.click(screen.getByRole('button', { name: 'Add Round' }));
     expect(screen.getByLabelText('Round 2 name')).toBeEnabled();
     expect(screen.getByText('This new round has no saved inputs yet.')).toBeVisible();
@@ -598,6 +661,7 @@ describe('saved event workspace', () => {
     await user.type(screen.getByLabelText('Round 1 name'), 'Unsaved fictional round name');
     await user.selectOptions(screen.getByLabelText('Round 1 tee profile'), '905');
     await user.selectOptions(screen.getByLabelText('Fictional Player 1 — round 1 group'), '2');
+    await user.click(stepButton('Players'));
     const roster = within(screen.getByRole('group', { name: /Saved player roster/ }));
     await user.click(roster.getByRole('checkbox', { name: /Fictional Player 4/ }));
     expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeEnabled();
@@ -894,6 +958,7 @@ describe('saved event workspace', () => {
     await user.selectOptions(screen.getByLabelText('Round 1 course version'), fictionalVersion.id);
     await waitFor(() => { expect(screen.getByLabelText('Round 1 tee profile')).toBeEnabled(); });
     await user.selectOptions(screen.getByLabelText('Round 1 tee profile'), '901');
+    await user.click(stepButton('Groups'));
     for (const [index, player] of players.slice(0, 8).entries()) {
       const group = screen.getByLabelText(`${player.displayName} — round 1 group`);
       expect(group).toHaveValue('');
@@ -1071,6 +1136,7 @@ describe('saved event workspace', () => {
     const user = userEvent.setup();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await openSetupSections(user);
+    await user.click(stepButton('Players'));
     const roster = within(await screen.findByRole('group', { name: /Saved player roster/ }));
     expect(roster.queryByRole('checkbox', { name: /Fictional Archived Stranger/ })).not.toBeInTheDocument();
     const saved = await roster.findByRole('checkbox', { name: new RegExp(first.displayName) });
