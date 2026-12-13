@@ -14,6 +14,10 @@ interface SaveAsTemplateProps {
   readonly suggestedName: string;
   readonly library: GameTemplateLibrary;
   readonly saved: SavedTemplates;
+  /** Starts expanded, as it does when offered right after a new game is saved. */
+  readonly open?: boolean;
+  /** Told about each acknowledged save, so a caller can confirm it after this form goes away. */
+  readonly onSaved?: (template: { readonly name: string }) => void;
 }
 
 type Templatable =
@@ -40,7 +44,7 @@ function messageOf(error: unknown): string {
  * Saves this game's settings to the organizer's account as a template: its rules, stakes and specials, never its
  * golfers, group, sides or order. Saving a template does not save the game.
  */
-export function SaveAsTemplate({ game, suggestedName, library, saved }: SaveAsTemplateProps) {
+export function SaveAsTemplate({ game, suggestedName, library, saved, open = false, onSaved }: SaveAsTemplateProps) {
   const nameId = useId();
   const [name, setName] = useState(suggestedName);
   const [offered, setOffered] = useState(false);
@@ -67,6 +71,7 @@ export function SaveAsTemplate({ game, suggestedName, library, saved }: SaveAsTe
       saved.saved(template);
       setAttempt(null);
       setStatus(`Saved ${template.name} to your templates.`);
+      onSaved?.(template);
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
@@ -81,7 +86,7 @@ export function SaveAsTemplate({ game, suggestedName, library, saved }: SaveAsTe
     void save();
   }
 
-  return <details className="save-as-template">
+  return <details className="save-as-template" open={open}>
     <summary>Save as template</summary>
     {!check.ok && <p>{check.reason}</p>}
     {check.ok && <>

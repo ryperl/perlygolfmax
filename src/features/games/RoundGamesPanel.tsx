@@ -31,6 +31,7 @@ import { dotsSpecialCatalog } from '../../domain/dots';
 import { hasCustomChurchieName } from '../../contracts/churchie-names';
 import { hasGameHandicapRules } from '../../contracts/game-handicaps';
 import { skinsCarryCircuit } from '../../domain/round-navigation';
+import { SaveTemplatePrompt } from './SaveTemplatePrompt';
 import './games.css';
 import { dotsPlayedHoles } from '../dots/dots-pending-notes';
 
@@ -148,6 +149,8 @@ export function RoundGamesPanel({ round, busy, onDirtyChange, onSave, onRefresh,
 function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, presetStore, templateLibrary, sharedTemplates, initialAdd = false, defaultGroupNumber,
   editHref, editBlocked = false }: RoundGamesPanelProps) {
   const readOnly = editHref !== undefined;
+  // A new game just saved, offered as a template until dismissed or another editor opens.
+  const [templateOffer, setTemplateOffer] = useState<RoundGameDefinition | null>(null);
   const [editor, setEditor] = useState<Editor | null>(() =>
     initialAdd && !readOnly && !busy && round.eventStatus !== 'archived' && canManageRoundGames(round)
       && (round.games?.configuration.games.length ?? 0) < maximumGamesPerRound ? createEditor(round, undefined, defaultGroupNumber) : null);
@@ -209,6 +212,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
 
   function open(game?: RoundGameDefinition) {
     if (changesBlocked || editor || !game && games.length >= maximumGamesPerRound) return;
+    setTemplateOffer(null);
     if (game && !canManageGame(round, game)) return;
     if (game && !supportsRoundGame(round, game.kind ?? 'stableford')) return;
     if (game?.kind === 'churchy' && round.churchyEnabled !== true) return;
@@ -444,9 +448,12 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         setMessage('Your save was acknowledged, but the latest settings differ. Refresh and review your game before saving again.');
         return;
       }
+      const created = editor.base.some((game) => game.id === editor.draft.id) ? undefined
+        : attempt.games.find((game) => game.id === editor.draft.id);
       setEditor(null);
       reportDirty(false);
       setMessage('Game settings saved.');
+      setTemplateOffer(created ?? null);
     } catch (error) {
       if (error instanceof EventChangedError) {
         setEditor({ ...pending, conflict: true, latest: null });
@@ -596,6 +603,8 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       }}>Discard delete</button>}
       {games.length >= maximumGamesPerRound && <p>This round has reached the 16-game limit.</p>}
       {message && !editorShown && <p role="status" className="game-notice">{message}</p>}
+      {templateOffer && !editorShown && templateLibrary && <SaveTemplatePrompt game={templateOffer} library={templateLibrary}
+        onClose={() => { setTemplateOffer(null); }} />}
       {editorShown && <>
         {editor.conflict && <div className="game-review">
           {editedGameChanged && <p>This game changed in the latest settings. Reviewing keeps your draft for this game and preserves other games.</p>}
