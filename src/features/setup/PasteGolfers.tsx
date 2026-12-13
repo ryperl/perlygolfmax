@@ -4,7 +4,8 @@ import type { PlayerProfile } from '../../domain/catalog';
 import { golferAttempt, isExpiredSession, isTooManyRequests, provesNothingCreated, type GolferAttempt }
   from './golfer-create';
 import { lineKey, newGolferKey, pasteAdditions, previewPastedGolfers, type MatchedLine, type NewGolferEntry,
-  type PastedIndex, type PastedLine, type PastePreview, type SimilarChoice, type SimilarLine } from './pasted-golfers';
+  type PasteAdditions, type PastedIndex, type PastedLine, type PastePreview, type SimilarChoice, type SimilarLine }
+  from './pasted-golfers';
 import { indexText } from './roster-labels';
 
 /** Why a new golfer from the list was not added: refused for sure, or possibly created already. */
@@ -39,9 +40,21 @@ function golfersWord(count: number): string {
   return `${String(count)} golfers`;
 }
 
-function addLabel(count: number, adding: boolean): string {
+function addLabel(count: number, adding: boolean, retrying: boolean): string {
   if (adding) return 'Adding…';
+  if (retrying) return 'Try again';
   return `Add ${golfersWord(count)}`;
+}
+
+/** How many golfers the Add button acts on: the owed creates on a retry, else the preview's additions. */
+function actionCount(additions: PasteAdditions, retryQueue: readonly NewGolferEntry[] | null): number {
+  if (retryQueue) return retryQueue.length;
+  return additions.savedIds.length + additions.newGolfers.length;
+}
+
+/** Only the refusals: notes for unconfirmed creates show with the retry list instead. */
+function refusals(problems: ReadonlyMap<string, CreateProblem>): ReadonlyMap<string, CreateProblem> {
+  return new Map([...problems].filter(([, problem]) => !problem.unconfirmed));
 }
 
 function triggerLabel(unconfirmed: boolean): string {
@@ -89,8 +102,15 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
   const [choices, setChoices] = useState<ReadonlyMap<string, SimilarChoice>>(new Map());
   const [problems, setProblems] = useState<ReadonlyMap<string, CreateProblem>>(new Map());
   const [adding, setAdding] = useState(false);
+  /**
+   * The creates still owed after an uncertain answer, kept apart from the live preview: once a golfer is created,
+   * a pasted name may read as "close to a saved golfer" instead of new, and the retry must still send it.
+   */
+  const [retryQueue, setRetryQueue] = useState<readonly NewGolferEntry[] | null>(null);
   const [result, setResult] = useState('');
   const attempts = useRef(new Map<string, GolferAttempt>());
+  /** Golfers added since the list was pasted, across a first run and its retries, for the closing message. */
+  const addedSoFar = useRef(0);
   const pending = useRef<AbortController | null>(null);
   const focusTarget = useRef<FocusTarget | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -115,8 +135,8 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
 
   const preview = checkedText === null ? null : previewPastedGolfers(checkedText, players, selectedIds);
   const additions = preview ? pasteAdditions(preview, choices, selectedIds) : { savedIds: [], newGolfers: [] };
-  const additionCount = additions.savedIds.length + additions.newGolfers.length;
-  const unconfirmed = [...problems.values()].some((problem) => problem.unconfirmed);
+  const unconfirmed = retryQueue !== null;
+  const additionCount = actionCount(additions, retryQueue);
 
   function show(target: FocusTarget) {
     focusTarget.current = target;
@@ -144,11 +164,13 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
   /** Clears everything after a full add. Nothing is left to retry. */
   function finish(message: string) {
     attempts.current.clear();
+    addedSoFar.current = 0;
     setOpen(false);
     setText('');
     setCheckedText(null);
     setChoices(new Map());
     setProblems(new Map());
+    setRetryQueue(null);
     setResult(message);
     show('trigger');
   }
@@ -197,11 +219,14 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
     }
   }
 
-  /** Creates the new golfers in order. An uncertain answer stops the run, since the rest would likely fail too. */
+  /**
+   * Creates the new golfers in order. An uncertain answer stops the run, since the rest would likely fail too;
+   * it and the golfers not yet tried are returned as still owed. A refused golfer is not owed.
+   */
   async function createAll(golfers: readonly NewGolferEntry[], signal: AbortSignal) {
     let created = 0;
     let complete = true;
-    for (const golfer of golfers) {
+    for (const [position, golfer] of golfers.entries()) {
       const outcome = await createGolfer(golfer, signal);
       if (outcome === 'stopped') return undefined;
       if (outcome === 'created') {
@@ -210,26 +235,29 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
       } else {
         complete = false;
       }
-      if (outcome === 'uncertain') break;
+      if (outcome === 'uncertain') return { created, complete, owed: golfers.slice(position) };
     }
-    return { created, complete };
+    return { created, complete, owed: [] };
   }
 
   async function add() {
     if (pending.current || additionCount === 0) return;
-    const { savedIds, newGolfers } = additions;
+    // A retry sends only what the last run still owes; its saved golfers were added already.
+    const savedIds = retryQueue ? [] : additions.savedIds;
+    const golfers = retryQueue ?? additions.newGolfers;
     if (savedIds.length > 0) callbacks.current.onAddSaved(savedIds);
     const controller = new AbortController();
     pending.current = controller;
     setAdding(true);
     try {
-      const outcome = await createAll(newGolfers, controller.signal);
+      const outcome = await createAll(golfers, controller.signal);
       if (!outcome) return;
-      const added = savedIds.length + outcome.created;
+      addedSoFar.current += savedIds.length + outcome.created;
       if (outcome.complete) {
-        finish(`Added ${golfersWord(added)}. Save event workspace to keep them in this event.`);
+        finish(`Added ${golfersWord(addedSoFar.current)}. Save event workspace to keep them in this event.`);
         return;
       }
+      setRetryQueue(outcome.owed.length > 0 ? outcome.owed : null);
       show('preview');
     } finally {
       pending.current = null;
@@ -259,8 +287,9 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
       </>}
       {preview !== null && <>
         <h5 ref={previewHeading} tabIndex={-1} className="setup-paste-title">Check the list</h5>
-        <PastePreviewLists preview={preview} choices={choices} problems={problems} disabled={adding || unconfirmed}
-          onChoose={choose} />
+        {retryQueue && <RetryQueueList golfers={retryQueue} problems={problems} />}
+        <PastePreviewLists preview={preview} choices={choices} problems={refusals(problems)}
+          disabled={adding || unconfirmed} onChoose={choose} />
         {additions.newGolfers.length > 0 && <p className="setup-hint">
           New golfers are saved to your golfers when you add them. The event roster saves with Save event
           workspace.</p>}
@@ -268,7 +297,7 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
           {unconfirmed ? '; the names and HIs stay as sent.' : ' or edit the list.'}</p>}
         <div className="setup-new-golfer-actions">
           <button type="button" className="button-primary" disabled={adding || additionCount === 0}
-            onClick={() => { void add(); }}>{addLabel(additionCount, adding)}</button>
+            onClick={() => { void add(); }}>{addLabel(additionCount, adding, unconfirmed)}</button>
           <button type="button" className="button-ghost" disabled={adding || unconfirmed} onClick={editList}>
             Edit list</button>
           <button type="button" className="button-ghost" disabled={adding} onClick={close}>Cancel</button>
@@ -337,6 +366,21 @@ function PastePreviewLists({ preview, choices, problems, disabled, onChoose }: {
       adding these.</p>}
     {preview.lines.length === 0 && <p>No golfers in the list.</p>}
   </div>;
+}
+
+/** The golfers a retry will send, with their request ids kept, whatever the preview now reads them as. */
+function RetryQueueList({ golfers, problems }: {
+  readonly golfers: readonly NewGolferEntry[];
+  readonly problems: ReadonlyMap<string, CreateProblem>;
+}) {
+  return <section aria-label="Not confirmed yet" className="setup-paste-preview">
+    <h6 className="setup-roster-heading">Not confirmed yet · {golfers.length}</h6>
+    <ul className="setup-paste-list">{golfers.map((golfer) => <li key={newGolferKey(golfer)}>
+      <span className="setup-paste-name">{golfer.name}</span>
+      <small>{newIndexText(golfer)}</small>
+      <CreateNote problem={problems.get(newGolferKey(golfer))} />
+    </li>)}</ul>
+  </section>;
 }
 
 function CreateNote({ problem }: { readonly problem: CreateProblem | undefined }) {

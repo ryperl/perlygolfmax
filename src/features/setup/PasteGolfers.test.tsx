@@ -119,16 +119,33 @@ describe('pasting a list of golfers in the Players step', () => {
     await pasteAndCheck(user, 'Casey Brooks, 11.7\nDrew Patel NH');
     await user.click(screen.getByRole('button', { name: 'Add 2 golfers' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('the names and HIs stay as sent');
-    expect(section('New golfers')).toHaveTextContent('May not have been created. Try again to confirm.');
+    expect(section('Not confirmed yet')).toHaveTextContent('Casey BrooksHI 11.7May not have been created.');
     // The run stops at the uncertain answer, so Drew Patel waits for the retry.
     expect(catalog.createPlayer).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Edit list' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await user.click(screen.getByRole('button', { name: 'Finish pasted list' }));
-    await user.click(screen.getByRole('button', { name: 'Add 2 golfers' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
     const [first, second, third] = vi.mocked(catalog.createPlayer).mock.calls;
     expect(second?.[1]).toBe(first?.[1]);
     expect(third?.[0]).toBe('Drew Patel');
+    expect(await screen.findByRole('status')).toHaveTextContent('Added 2 golfers.');
+  });
+
+  it('retries an unconfirmed golfer even after an earlier create makes its name read as close to a saved one', async () => {
+    const { catalog, user } = renderPaste();
+    const samFictional = golfer(6, 'Sam Fictional');
+    vi.mocked(catalog.createPlayer).mockResolvedValueOnce(samFictional).mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce(golfer(7, 'Samuel Fictional'));
+    await pasteAndCheck(user, 'Sam Fictional NH\nSamuel Fictional NH');
+    await user.click(screen.getByRole('button', { name: 'Add 2 golfers' }));
+    expect(await screen.findByRole('region', { name: 'Not confirmed yet' })).toHaveTextContent('Samuel Fictional');
+    // Sam Fictional now exists, so the live preview reads Samuel as close to him; the retry still sends Samuel.
+    expect(section('Close to a saved golfer')).toHaveTextContent('Line 2: Samuel Fictional');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    const [, uncertain, retry] = vi.mocked(catalog.createPlayer).mock.calls;
+    expect(retry?.[0]).toBe('Samuel Fictional');
+    expect(retry?.[1]).toBe(uncertain?.[1]);
     expect(await screen.findByRole('status')).toHaveTextContent('Added 2 golfers.');
   });
 

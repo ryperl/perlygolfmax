@@ -171,15 +171,15 @@ function classify(base: LineBase, name: string, index: PastedIndex, players: rea
 }
 
 /**
- * A line that is exactly one saved golfer's whole name is that golfer, so "Golfer 2" is never read as "Golfer"
- * with HI 2. Every other line is read as a name and an optional index.
+ * A line that is a saved golfer's whole name stays whole, so "Golfer 2" is never read as "Golfer" with HI 2. When
+ * several saved golfers share that name, `classify` then flags it rather than picking a shorter name.
+ * Every other line is read as a name and an optional index.
  */
 function readWithSavedNames(raw: string, players: readonly PlayerProfile[]): ReadLine {
   const line = cleanLine(raw).replace(/\t/g, ' ');
   const key = sameNameKey(line);
-  const named = players.filter((player) => sameNameKey(player.displayName) === key);
-  const [onlyMatch] = named;
-  if (onlyMatch && named.length === 1) return { kind: 'read', name: line, index: { kind: 'not-given' } };
+  const named = players.some((player) => sameNameKey(player.displayName) === key);
+  if (named) return { kind: 'read', name: line, index: { kind: 'not-given' } };
   return readPastedLine(raw);
 }
 

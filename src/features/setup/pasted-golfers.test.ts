@@ -68,6 +68,13 @@ describe('previewing a pasted list', () => {
     ]);
   });
 
+  it('flags a whole name shared by several saved golfers instead of reading its last number as an HI', () => {
+    const twins = [golfer(7, 'Fictional Player 2'), golfer(8, 'Fictional Player 2'), golfer(9, 'Fictional Player')];
+    const [line] = previewPastedGolfers('Fictional Player 2', twins, []).lines;
+    expect(line).toEqual({ line: 1, text: 'Fictional Player 2', kind: 'problem',
+      reason: '2 saved golfers are named Fictional Player 2. Add the right one from your golfers.' });
+  });
+
   it('notes a pasted HI that differs from the saved one, without changing it', () => {
     const [line] = previewPastedGolfers('Sam Ortiz, 9.1', saved, []).lines;
     expect(line).toMatchObject({ kind: 'matched', differentIndex: { kind: 'index', value: '9.1' } });
