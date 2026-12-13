@@ -20,7 +20,8 @@ describe('SetupGamesStep', () => {
     const view = render(<SetupGamesStep {...props} />);
     await user.click(await screen.findByRole('button', { name: 'Add game' }));
     await user.type(screen.getByLabelText('Game name'), ' kept');
-    expect(props.onDirtyChange).toHaveBeenLastCalledWith(true);
+    // The editor reports dirty state from an effect, which can land after typing on a busy runner.
+    await waitFor(() => { expect(props.onDirtyChange).toHaveBeenLastCalledWith(true); });
 
     // Another round's game save reread setup and found this round's saved inputs changed.
     view.rerender(<SetupGamesStep {...props} savedKey="saved-v2" />);
@@ -29,7 +30,7 @@ describe('SetupGamesStep', () => {
 
     await user.click(screen.getByRole('button', { name: 'Cancel editing' }));
     await waitFor(() => { expect(props.scores?.load).toHaveBeenCalledTimes(2); });
-    expect(props.onDirtyChange).toHaveBeenLastCalledWith(false);
+    await waitFor(() => { expect(props.onDirtyChange).toHaveBeenLastCalledWith(false); });
   });
 
   it('reads no games while hidden or blocked', () => {
