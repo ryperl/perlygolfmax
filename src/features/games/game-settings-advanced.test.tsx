@@ -18,14 +18,17 @@ interface HarnessProps {
   readonly existing?: boolean;
   readonly setupLocked?: boolean;
   readonly onDraft?: (draft: GameDraft) => void;
+  /** The scorer's own group, which new games prefer. */
+  readonly defaultGroupNumber?: number;
 }
 
 /** A game form that keeps its draft, as the games panel does. */
-function Harness({ initial, existing = false, setupLocked = false, onDraft }: HarnessProps) {
+function Harness({ initial, existing = false, setupLocked = false, onDraft, defaultGroupNumber }: HarnessProps) {
   const f = churchieFixture();
   const [draft, setDraft] = useState(initial);
   return <GameSettings draft={draft} existing={existing} setupLocked={setupLocked}
     onChange={(next) => { setDraft(next); onDraft?.(next); }} onSave={vi.fn()} onCancel={vi.fn()}
+    {...(defaultGroupNumber === undefined ? {} : { defaultGroupNumber })}
     roster={f.cards} groups={f.snapshot.groups} supportedGameKinds={supported} gameHandicapsSupported
     wolfV2Supported wolfOrderSupported ballDropThreeNetSupported
     churchieEnabled churchieV2Supported churchieV3Supported allowChurchieCreation={!existing}
@@ -255,6 +258,17 @@ describe('GameSettings templates and Advanced for Dots and Churchie', () => {
     expect(screen.getByLabelText('Game type')).toHaveValue('churchy');
     expect(screen.getByLabelText('Choose Churchie partners')).toHaveValue('approach');
     expect(screen.getByText(/^Specials and presets · 11 selected/)).toBeInTheDocument();
+  });
+
+  it('keeps the chosen Churchie group when the template is picked again', async () => {
+    const user = setupUser();
+    // The scorer's own group 1 must not win over the Churchie group chosen afterwards.
+    render(<Harness initial={newGameDraft(true)} defaultGroupNumber={1} />);
+    const common = screen.getByRole('list', { name: 'Common templates' });
+    await user.click(within(common).getByRole('button', { name: /^Churchie/ }));
+    await user.selectOptions(screen.getByLabelText('Churchie playing group'), '2');
+    await user.click(within(common).getByRole('button', { name: /^Churchie/ }));
+    expect(screen.getByLabelText('Churchie playing group')).toHaveValue('2');
   });
 
   it('keeps a saved version 2 Churchie readable and editable under an open Advanced section', async () => {

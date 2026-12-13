@@ -289,7 +289,7 @@ export function GameSettings({
       churchieCreatable: churchieEnabled && churchieV3Supported && allowChurchieCreation }));
   function pickTemplate(template: GameTemplate) {
     onChange(applyGameTemplate(draft, template, { rosterCount: roster.length, groups,
-      preferredGroupNumber: draft.groupNumber ?? defaultGroupNumber, explicitHandicapRules: gameHandicapsSupported,
+      preferredGroupNumber: gameGroup ?? defaultGroupNumber, explicitHandicapRules: gameHandicapsSupported,
       dotsIndividualPlayerCounts, dotsSpecialKinds: dotsSpecialKinds ?? legacyDotsSpecialKinds,
       dotsManualSweepSupported }));
   }
