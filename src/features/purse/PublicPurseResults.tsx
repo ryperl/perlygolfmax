@@ -74,7 +74,7 @@ export function PublicPurseResults({ value, loadPlayer, onSessionExpired }: {
             {loadPlayer && <button className="purse-breakdown-button" type="button"
               aria-label={`View winnings breakdown for ${player.displayName}`} onClick={(event) => {
               trigger.current = event.currentTarget; setPlayerDetail(player);
-            }}>View winnings breakdown</button>}
+            }}>Breakdown</button>}
           </article>
         </li>)}</ul>
       </section>

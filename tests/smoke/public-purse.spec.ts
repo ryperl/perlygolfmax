@@ -1,5 +1,6 @@
 import { createServer } from 'vite';
 import { expect, test } from './test';
+import type { Locator } from '@playwright/test';
 import { fictionalPurse, fictionalPurseSave } from './purse-fixture-data';
 import { publicPurseSummary } from '../../src/domain/public-purse';
 import { purseTestId } from '../../src/domain/purse.test-support';
@@ -138,13 +139,17 @@ test('public purse is compact, course-filtered and refreshed through one minimal
           if (!heading || !amount || !button) throw new Error('Missing winnings card contents');
           const card = getComputedStyle(element); const control = getComputedStyle(button);
           return { background: card.backgroundColor, name: getComputedStyle(heading).color, amount: getComputedStyle(amount).color,
-            action: control.color, actionBackground: control.backgroundColor, actionHeight: button.getBoundingClientRect().height };
+            action: control.color, actionBackground: control.backgroundColor, actionHeight: button.getBoundingClientRect().height,
+            actionEdge: control.borderTopColor };
         });
         expect(contrastRatio(colors.name, colors.background)).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(colors.amount, colors.background)).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(colors.action, colors.actionBackground)).toBeGreaterThanOrEqual(4.5);
         expect(colors.actionHeight).toBeGreaterThanOrEqual(48);
+        // The breakdown button is a secondary action, so its edge needs 3:1 against the card.
+        expect(contrastRatio(colors.actionEdge, colors.background)).toBeGreaterThanOrEqual(3);
       }
+      if (width === 390) await expectBreakdownBesideCardDetails(winnings.locator('article').first());
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
     await picker.selectOption(base.rounds[0]?.id ?? '');
@@ -162,3 +167,16 @@ test('public purse is compact, course-filtered and refreshed through one minimal
     await server.close();
   }
 });
+
+/** At phone width the breakdown button shares a row with the pools or hint instead of adding its own row. */
+async function expectBreakdownBesideCardDetails(card: Locator) {
+  const rows = await card.evaluate((element) => {
+    const button = element.querySelector('button');
+    const details = element.querySelector('.purse-player-pools, .purse-hint');
+    if (!button || !details) throw new Error('Missing winnings card details');
+    const buttonBox = button.getBoundingClientRect();
+    const detailsBox = details.getBoundingClientRect();
+    return { buttonTop: buttonBox.top, detailsBottom: detailsBox.bottom };
+  });
+  expect(rows.buttonTop).toBeLessThan(rows.detailsBottom);
+}
