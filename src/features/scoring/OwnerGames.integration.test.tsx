@@ -206,3 +206,34 @@ describe('games integrated with owner stroke entry', () => {
     expect(store.read().games?.configuration.games).toHaveLength(1);
   });
 });
+
+describe('Games tab with an Edit games link', () => {
+  function mountWithLink(round = scoreResult().round) {
+    const store = memoryScores(round);
+    const gamesEditHref = vi.fn(() => '#fictional-games-step');
+    render(<OwnerScoresView client={store.client} eventId={fictionalRoundScores.eventId}
+      roundId={fictionalRoundScores.roundId} onSessionExpired={vi.fn()} gamesEditHref={gamesEditHref} />);
+    return { gamesEditHref };
+  }
+
+  it('lists games read-only for the organizer and links to the setup Games step', async () => {
+    const user = userEvent.setup();
+    mountWithLink();
+    await openGames(user);
+    expect(screen.getByRole('link', { name: 'Edit games' })).toHaveAttribute('href', '#fictional-games-step');
+    expect(screen.queryByRole('button', { name: 'Add game' })).not.toBeInTheDocument();
+  });
+
+  it('keeps in-place game settings for a public scorer who may add only their own games', async () => {
+    const user = userEvent.setup();
+    // An unscored round: public scorers may add their own games only before the first score.
+    const round = { ...fictionalRoundScores, internalGamesSupported: true,
+      permissions: { role: 'public' as const, canManageGames: false, canManageInternalGames: true,
+        writePlayerIds: fictionalRoundScores.permissions?.writePlayerIds ?? [] } };
+    const { gamesEditHref } = mountWithLink(round);
+    await openGames(user);
+    expect(screen.getByRole('button', { name: 'Add game' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Edit games' })).not.toBeInTheDocument();
+    expect(gamesEditHref).not.toHaveBeenCalled();
+  });
+});

@@ -94,7 +94,7 @@ function golferControls() {
 }
 
 /** The progress-row button for one setup step, such as "2. Players". */
-function stepButton(label: 'Event' | 'Players' | 'Groups') {
+function stepButton(label: 'Event' | 'Players' | 'Groups' | 'Games') {
   return screen.getByRole('button', { name: new RegExp(`^\\d\\. ${label}`) });
 }
 
@@ -226,7 +226,7 @@ describe('players step shortcuts', () => {
 });
 
 describe('setup steps', () => {
-  it('opens on the Event step and walks to Players and Groups with Next, keeping the draft', async () => {
+  it('opens on the Event step and walks to Players, Groups and Games with Next, keeping the draft', async () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
     const user = userEvent.setup();
@@ -251,8 +251,15 @@ describe('setup steps', () => {
     expect(screen.getByRole('heading', { name: 'Playing groups' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Fictional Player 1' })).toBeVisible();
     expect(screen.getByLabelText('Selected round')).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^Next:/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add Round' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Next: Games' }));
+    expect(stepButton('Games')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('heading', { name: 'Games' })).toHaveFocus();
+    expect(screen.getByLabelText('Selected round')).toBeVisible();
+    expect(screen.getByText(/Setup can be saved without them/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Next:/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeVisible();
 
     await user.click(stepButton('Event'));
     expect(screen.getByLabelText('Round 1 name')).toHaveValue('Fictional stepped round');
@@ -278,6 +285,78 @@ describe('setup steps', () => {
     await screen.findByText(/Read-only event projection/);
     expect(screen.queryByRole('navigation', { name: 'Setup steps' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Selected round')).toBeVisible();
+  });
+
+  it('reads a round\'s games only once the Games step is shown, then saves a game and rereads setup', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const scores = fakeScores();
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
+      scores={scores} />);
+    await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
+    expect(scores.load).not.toHaveBeenCalled();
+
+    await user.click(stepButton('Games'));
+    await user.click(await screen.findByRole('button', { name: 'Add game' }));
+    expect(scores.load).toHaveBeenCalledOnce();
+    await user.click(within(screen.getByRole('form', { name: 'Game settings' })).getByRole('button', { name: 'Save game' }));
+    expect(await screen.findByText('Game settings saved.')).toBeVisible();
+    expect(scores.saveGames).toHaveBeenCalledOnce();
+    // The game save changed the event revision, so setup is read again before its next save.
+    await waitFor(() => { expect(setup.load).toHaveBeenCalledTimes(2); });
+    expect(setup.save).not.toHaveBeenCalled();
+    expect(screen.getByText(/^Matches saved setup\./)).toBeVisible();
+  });
+
+  it('asks for a setup save before games change while the draft has unsaved edits', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
+      scores={fakeScores()} />);
+    const name = await screen.findByLabelText('Round 1 name');
+    await waitFor(() => { expect(name).toBeEnabled(); });
+    await user.type(name, ' edited');
+    await user.click(stepButton('Games'));
+    expect(await screen.findByText(/Save the event setup before changing games/)).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Add game' })).toBeDisabled();
+  });
+
+  it('explains that a new round needs a setup save before it can have games', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const scores = fakeScores();
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
+      scores={scores} />);
+    await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
+    await user.click(screen.getByRole('button', { name: 'Add Round' }));
+    await user.click(stepButton('Games'));
+    expect(screen.getByText('Save the event setup to add games to this round.')).toBeVisible();
+    expect(scores.load).not.toHaveBeenCalled();
+  });
+
+  it('opens on the Games step for the round an Edit games link names', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const roundId = fictionalWorkspace.rounds[0]?.id;
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
+      scores={fakeScores()} initialStep="games" initialRoundId={roundId} />);
+    expect(await screen.findByRole('button', { name: 'Add game' })).toBeVisible();
+    expect(stepButton('Games')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByLabelText('Selected round')).toHaveValue(roundId);
+  });
+
+  it('keeps setup saveable without games when this connection has no game client', async () => {
+    const setup = fakeSetup();
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    const user = userEvent.setup();
+    render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} />);
+    await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
+    await user.click(stepButton('Games'));
+    expect(screen.getByText(/Games are unavailable in this connection/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save event workspace' })).toBeEnabled();
   });
 });
 

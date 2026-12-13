@@ -140,3 +140,36 @@ describe('owner round navigation', () => {
     expect(f.props.onSessionExpired).not.toHaveBeenCalled();
   });
 });
+
+describe('owner Games tab', () => {
+  function mount(canEditSetup: boolean) {
+    const setup = fakeSetup();
+    const scores = fakeScores();
+    const first = fictionalWorkspace.rounds[0];
+    if (!first) throw new Error('Missing fictional round');
+    vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
+    render(<OwnerRoundScoresPage setup={setup} scores={scores} eventId={fictionalWorkspace.event.id} roundId={first.id}
+      onSessionExpired={vi.fn()} canEditSetup={canEditSetup} />);
+    return first.id;
+  }
+
+  it('links an organizer who can open setup to the round\'s Games step', async () => {
+    const roundId = mount(true);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'Games' }));
+    const link = screen.getByRole('link', { name: 'Edit games' });
+    expect(link.getAttribute('href')).toContain('step=games');
+    expect(link.getAttribute('href')).toContain(`setupRound=${roundId}`);
+    expect(screen.queryByRole('button', { name: 'Add game' })).not.toBeInTheDocument();
+  });
+
+  it('keeps game settings on the scoring page when setup is not available to this organizer', async () => {
+    mount(false);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'Games' }));
+    expect(screen.getByRole('button', { name: 'Add game' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Edit games' })).not.toBeInTheDocument();
+  });
+});

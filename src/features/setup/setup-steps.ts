@@ -1,7 +1,7 @@
 import type { EventSetupInput } from '../../domain/setup';
 
 /** The parts of event setup the organizer walks through in order. Every step edits the same draft. */
-export type SetupStep = 'event' | 'players' | 'groups';
+export type SetupStep = 'event' | 'players' | 'groups' | 'games';
 
 export interface SetupStepChoice {
   readonly step: SetupStep;
@@ -12,6 +12,7 @@ export const setupSteps: readonly SetupStepChoice[] = [
   { step: 'event', label: 'Event' },
   { step: 'players', label: 'Players' },
   { step: 'groups', label: 'Groups' },
+  { step: 'games', label: 'Games' },
 ];
 
 /** The step after this one, or null on the last step. */
@@ -40,6 +41,8 @@ function countLabel(count: number, one: string, many: string): string {
 export function setupStepSummary(step: SetupStep, draft: EventSetupInput): string {
   if (step === 'event') return countLabel(draft.rounds.length, 'round', 'rounds');
   if (step === 'players') return `${String(draft.playerIds.length)} selected`;
+  // Games are saved per round, apart from this draft, and setup can finish without any.
+  if (step === 'games') return 'Optional';
   const missing = placesNeedingGroup(draft);
   if (missing > 0) return `${String(missing)} need a group`;
   if (draft.playerIds.length === 0) return 'No players yet';

@@ -39,6 +39,11 @@ export interface RoundGamesPanelProps {
   readonly presetStore?: DotPresetStore | undefined;
   readonly initialAdd?: boolean;
   readonly defaultGroupNumber?: number | undefined;
+  /**
+   * Where games are changed instead, such as the setup Games step. When set, this panel lists the saved games and
+   * their results read-only, with an Edit games link.
+   */
+  readonly editHref?: string | undefined;
 }
 
 interface Attempt {
@@ -117,19 +122,22 @@ function createEditor(round: RoundScores, game?: RoundGameDefinition, defaultGro
   };
 }
 
-export function RoundGamesPanel({ round, busy, onDirtyChange, onSave, onRefresh, presetStore, initialAdd, defaultGroupNumber }: RoundGamesPanelProps) {
+export function RoundGamesPanel({ round, busy, onDirtyChange, onSave, onRefresh, presetStore, initialAdd, defaultGroupNumber,
+  editHref }: RoundGamesPanelProps) {
   const accessKey = JSON.stringify([scorePermissions(round), round.quickRound === true]);
   const [initial, setInitial] = useState(() => ({ accessKey, add: initialAdd === true }));
   if (initial.accessKey !== accessKey) setInitial({ accessKey, add: false });
   if (round.eventStatus === 'archived' && scorePermissions(round).role !== 'owner') return <p role="alert">Archived game results are available to the event owner only.</p>;
   return <RoundGamesController key={accessKey} round={round} busy={busy}
     onDirtyChange={onDirtyChange} onSave={onSave} onRefresh={onRefresh} presetStore={presetStore}
-    initialAdd={initial.accessKey === accessKey && initial.add} defaultGroupNumber={defaultGroupNumber} />;
+    initialAdd={initial.accessKey === accessKey && initial.add} defaultGroupNumber={defaultGroupNumber} editHref={editHref} />;
 }
 
-function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, presetStore, initialAdd = false, defaultGroupNumber }: RoundGamesPanelProps) {
+function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, presetStore, initialAdd = false, defaultGroupNumber,
+  editHref }: RoundGamesPanelProps) {
+  const readOnly = editHref !== undefined;
   const [editor, setEditor] = useState<Editor | null>(() =>
-    initialAdd && !busy && round.eventStatus !== 'archived' && canManageRoundGames(round)
+    initialAdd && !readOnly && !busy && round.eventStatus !== 'archived' && canManageRoundGames(round)
       && (round.games?.configuration.games.length ?? 0) < maximumGamesPerRound ? createEditor(round, undefined, defaultGroupNumber) : null);
   const [message, setMessage] = useState('');
   const [working, setWorking] = useState(false);
@@ -142,7 +150,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
   const games = round.games?.configuration.games ?? [];
   const archived = round.eventStatus === 'archived';
   const editingRound = editor?.latest ?? editor?.context ?? round;
-  const canManage = canManageRoundGames(round) && (!editor?.latest || canManageRoundGames(editor.latest));
+  const canManage = !readOnly && canManageRoundGames(round) && (!editor?.latest || canManageRoundGames(editor.latest));
   const disabled = busy || working || archived || !canManage;
   // A pending delete blocks every other game change until it is settled.
   const changesBlocked = disabled || deletion !== null;
@@ -545,17 +553,18 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
             || !canManageGame(round, game)}
           onClick={() => { open(game); }}>Edit {gameDisplayName(game)}{game.kind === 'churchy'
             && games.filter((entry) => entry.kind === 'churchy').length > 1 ? ` · Group ${String(game.groupNumber)}` : ''}</button>}
-        {canDeleteGame(round, game) && <DeleteGameButton game={game} games={games}
+        {!readOnly && canDeleteGame(round, game) && <DeleteGameButton game={game} games={games}
           retry={deletion?.gameId === game.id && !working}
           disabled={disabled || editor !== null || deletion !== null && deletion.gameId !== game.id}
           onDelete={() => { void deleteGame(game); }} />}
-        {!supportsRoundGame(round, game.kind ?? 'stableford') && <p>Editing this game is temporarily unavailable in this app version.</p>}
+        {!readOnly && !supportsRoundGame(round, game.kind ?? 'stableford') && <p>Editing this game is temporarily unavailable in this app version.</p>}
       </div>)}
       {round.setupLocked && games.some((game) => game.kind === 'nassau' || game.kind === 'match-play' || game.kind === 'wolf'
         || game.kind === 'dots' || game.kind === 'nines' || game.kind === 'sixes')
         && <p className="game-hint">{scoredGamesHint(round)} Score entry retains hole declarations.</p>}
       {!editor && !archived && canManage && <button type="button" disabled={changesBlocked || games.length >= maximumGamesPerRound}
         onClick={() => { open(); }}>Add game</button>}
+      {readOnly && !archived && <a className="game-edit-link" href={editHref}>Edit games</a>}
       {deletion && !working && <button type="button" onClick={() => {
         settleDeletion('Delete discarded. Refresh to see whether it was saved.');
       }}>Discard delete</button>}

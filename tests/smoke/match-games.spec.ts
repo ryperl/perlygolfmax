@@ -37,6 +37,9 @@ async function openFixture(page: Page, testInfo: TestInfo, late = false, count: 
         if (path === 'events') return route.fulfill({ json: { events: [matchWorkspace(stored).event] } });
         if (path.endsWith('/workspace')) return route.fulfill({ json: matchWorkspace(stored) });
         if (path.endsWith('/scores')) { reads++; return route.fulfill({ json: stored }); }
+        // The Quick round Games step loads the course and player choices it shares with the other steps.
+        if (path === 'quick-rounds/courses' || path === 'quick-rounds/players') return route.fulfill({ json: { items: [] } });
+        if (path.startsWith('quick-rounds/courses/')) return route.fulfill({ status: 404, json: { error: 'NOT_FOUND' } });
         throw new Error(`Unexpected fictional match read: ${path}`);
       }
       const payload: unknown = request.postDataJSON();
@@ -104,13 +107,32 @@ async function openFixture(page: Page, testInfo: TestInfo, late = false, count: 
   } catch (error) { await server.close(); throw error; }
 }
 
+/** Scoring lists a Quick round's games read-only; Edit games opens the Quick round Games step. */
+async function openGamesStep(page: Page) {
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await page.getByRole('link', { name: 'Edit games', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^3\. Games/ })).toHaveAttribute('aria-current', 'step');
+}
+
+/** The Games step opens the editor straight away when the round has no games yet. */
+async function addGame(page: Page) {
+  const editor = page.getByRole('form', { name: 'Game settings', exact: true });
+  if (await editor.isVisible()) return;
+  await page.getByRole('button', { name: 'Add game', exact: true }).click();
+}
+
+async function backToScoring(page: Page) {
+  await page.getByRole('button', { name: 'Start scoring', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Enter scores', exact: true })).toBeVisible();
+}
+
 for (const count of [9, 18] as const) {
   test(`separate ${String(count)}-hole Match Play saves one stake and a two-down press without Nassau bets`, async ({ page }, testInfo) => {
     const fixture = await openFixture(page, testInfo, false, count);
     try {
       await page.setViewportSize({ width: 390, height: 900 });
-      await page.getByRole('button', { name: 'Games', exact: true }).click();
-      await page.getByRole('button', { name: 'Add game', exact: true }).click();
+      await openGamesStep(page);
+      await addGame(page);
       const editor = page.getByRole('form', { name: 'Game settings' });
       await editor.getByRole('combobox', { name: 'Game type', exact: true }).selectOption('match-play');
       await editor.getByRole('combobox', { name: 'Playing group', exact: true }).selectOption('1');
@@ -122,6 +144,7 @@ for (const count of [9, 18] as const) {
       await expect(editor.getByRole('textbox', { name: 'Front stake per side · $' })).toHaveCount(0);
       await editor.getByRole('button', { name: 'Save game', exact: true }).click();
       await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
+      await backToScoring(page);
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
       const start = count === 9 ? 17 : 1;
       for (const hole of [start, start + 1]) {
@@ -152,6 +175,7 @@ for (const count of [9, 18] as const) {
       await expect(board.getByText('Front', { exact: true })).toHaveCount(0);
       await expect(board.getByText('Back', { exact: true })).toHaveCount(0);
       // After scoring, the format locks but the sides, stake and handicap rules stay editable.
+      await openGamesStep(page);
       await page.getByRole('button', { name: 'Edit Match Play', exact: true }).click();
       await expect(page.getByLabel('Game name', { exact: true })).toBeDisabled();
       const sides = page.getByRole('group', { name: 'Sides', exact: true });
@@ -162,6 +186,7 @@ for (const count of [9, 18] as const) {
       await expect(rules.getByText(/A game with a manual press keeps its score basis and handicap rule/)).toBeVisible();
       await page.getByRole('button', { name: 'Cancel editing', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Edit Match Play', exact: true })).toBeEnabled();
+      await backToScoring(page);
       expect(fixture.counters().configWrites).toBe(1);
       expect(fixture.counters().targets.filter((path) => path.endsWith('/games'))).toHaveLength(3);
       const savedReads = fixture.counters().reads;
@@ -189,7 +214,7 @@ for (const count of [9, 18] as const) {
       await expect(positions).toHaveCount(0);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       // Swapping golfer and opponent recalculates the match; the earlier concessions and press need review.
-      await page.getByRole('button', { name: 'Games', exact: true }).click();
+      await openGamesStep(page);
       await page.getByRole('button', { name: 'Edit Match Play', exact: true }).click();
       await sides.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('');
       await sides.getByRole('combobox', { name: 'Golfer', exact: true }).selectOption('00000000-0000-4000-8000-000000000002');
@@ -230,8 +255,8 @@ for (const theme of ['light', 'dark']) {
     try {
       await page.setViewportSize({ width: 320, height: 900 });
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.style.fontSize = '125%'; }, theme);
-      await page.getByRole('button', { name: 'Games', exact: true }).click();
-      await page.getByRole('button', { name: 'Add game', exact: true }).click();
+      await openGamesStep(page);
+      await addGame(page);
       const editor = page.getByRole('form', { name: 'Game settings', exact: true });
       await editor.getByRole('combobox', { name: 'Game type', exact: true }).selectOption('wolf');
       await editor.getByRole('combobox', { name: 'Playing group', exact: true }).selectOption('1');
@@ -255,6 +280,7 @@ for (const theme of ['light', 'dark']) {
       await editor.getByRole('button', { name: 'Save game', exact: true }).click();
       await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
       expect(fixture.counters().configWrites).toBe(2);
+      await backToScoring(page);
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
       const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
       for (const [index, label] of ['First Wolf', 'Second Wolf', 'Third Wolf', 'Fourth Wolf'].entries()) {
@@ -336,7 +362,7 @@ for (const theme of ['light', 'dark']) {
       await expect(page.getByLabel('3 earned dots', { exact: true })).toBeVisible();
       await narrowControls(page, page.getByRole('region', { name: 'Round leaderboard', exact: true }));
       // Swapping the first two Wolves after scoring holds hole 1's PIG for review until it is declared again.
-      await page.getByRole('button', { name: 'Games', exact: true }).click();
+      await openGamesStep(page);
       await page.getByRole('button', { name: 'Edit Wolf', exact: true }).click();
       const order = page.getByRole('group', { name: 'Wolf order', exact: true });
       await expect(order.getByRole('combobox', { name: 'First Wolf', exact: true })).toHaveValue(wolf.playerIds[0] ?? '');
@@ -349,6 +375,7 @@ for (const theme of ['light', 'dark']) {
       await expect(wolfResults.getByText(/Needs review: Hole 1 kept a declaration made for a different Wolf/)).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`wolf-order-review-${theme}.png`), fullPage: true });
+      await backToScoring(page);
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
       await expect(wolfControls.getByText(/made for a different Wolf before the order/)).toBeVisible();
       await form.getByRole('combobox', { name: 'Wolf declaration', exact: true }).selectOption('blind');
@@ -385,11 +412,13 @@ test('saved late Wolf decisions stay read-only, corrections use peer revision, a
     await expect(results.getByRole('columnheader', { name: 'Dot balance', exact: true })).toBeVisible();
     fixture.unsupported();
     await page.getByRole('button', { name: 'Refresh saved round', exact: true }).click();
+    await openGamesStep(page);
     await expect(page.getByText('Editing this game is temporarily unavailable in this app version.')).toHaveCount(2);
-    await page.getByRole('button', { name: 'Add game', exact: true }).click();
+    await addGame(page);
     const editor = page.getByRole('form', { name: 'Game settings', exact: true });
     for (const kind of ['stroke-play', 'wolf', 'nassau']) await expect(editor.locator(`option[value="${kind}"]`)).toHaveJSProperty('disabled', true);
     await editor.getByRole('button', { name: 'Cancel editing', exact: true }).click();
+    await backToScoring(page);
     await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
     await expect(form.getByRole('combobox', { name: 'Wolf match outcome', exact: true })).toBeDisabled();
     await expect(form.getByText('Wolf choices are temporarily unavailable in this app version.')).toBeVisible();

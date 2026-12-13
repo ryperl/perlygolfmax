@@ -9,7 +9,11 @@ import { CourseHandicap } from '../scoring';
 import { roundTee } from '../../domain/round-tee';
 import { QuickPlayerPicker } from './QuickPlayerPicker';
 
-export function QuickSetupFields({ draft, courses, players, profiles, courseHandicaps, locked, disabled, full, onChange }: {
+/** Which setup step is shown. Both parts stay mounted, so a search or an open group keeps its state. */
+export type QuickSetupPart = 'course' | 'players';
+
+export function QuickSetupFields({ draft, courses, players, profiles, courseHandicaps, locked, disabled, full, part,
+  onChange }: {
   readonly draft: EventSetupInput;
   readonly courses: readonly QuickCourse[];
   readonly players: readonly { readonly id: string; readonly displayName: string; readonly handicapIndexValue?: string | null }[];
@@ -18,6 +22,8 @@ export function QuickSetupFields({ draft, courses, players, profiles, courseHand
   readonly locked: boolean;
   readonly disabled: boolean;
   readonly full: boolean;
+  /** The step to show; without one, both are shown. */
+  readonly part?: QuickSetupPart | undefined;
   readonly onChange: (value: EventSetupInput) => void;
 }) {
   const [courseQuery, setCourseQuery] = useState('');
@@ -76,6 +82,7 @@ export function QuickSetupFields({ draft, courses, players, profiles, courseHand
   }
   const nextGroup = Math.max(0, ...round.groups.map((group) => group.number)) + 1;
   return <>
+    <div className="quick-setup-part" hidden={part === 'players'}>
     <fieldset disabled={disabled}>
       <legend>Round details</legend>
       <label>{locked ? 'Event name' : 'Round / event name'}<input required maxLength={100} value={draft.name} onChange={(event) => {
@@ -90,7 +97,7 @@ export function QuickSetupFields({ draft, courses, players, profiles, courseHand
       <label>Tee time<input type="time" value={round.teeTime ?? ''} onChange={(event) => { changeRound({ ...round, teeTime: event.target.value }); }} /></label>
       </>}
     </fieldset>
-    {locked && <p>Scoring has started. Course, tees, golfers and groups are locked.</p>}
+    {locked && <p>Scoring has started. Course and tees are locked.</p>}
     <fieldset disabled={disabled || locked}>
       <legend>Course</legend>
       <label>Find saved courses<input type="search" value={courseQuery} onChange={(event) => { setCourseQuery(event.target.value); }} /></label>
@@ -128,6 +135,12 @@ export function QuickSetupFields({ draft, courses, players, profiles, courseHand
         </>}
       </select></label>
       {common && <p>{common.holeCount} holes · Par {common.totalPar} · {common.totalYardage.toLocaleString('en-US')} yards</p>}
+    </fieldset>
+    </div>
+    <div className="quick-setup-part" hidden={part === 'course'}>
+    {locked && <p>Scoring has started. Golfers and groups are locked.</p>}
+    <fieldset disabled={disabled || locked}>
+      <legend>Players</legend>
       <QuickPlayerPicker players={players} selectedIds={draft.playerIds} disabled={disabled || locked} onToggle={togglePlayer} />
       {full && <label><input type="checkbox" checked={draft.allowPerGolferTees ?? false} onChange={(event) => {
         onChange({ ...draft, allowPerGolferTees: event.target.checked,
@@ -176,5 +189,6 @@ export function QuickSetupFields({ draft, courses, players, profiles, courseHand
         </>}
       </section>)}
     </fieldset>
+    </div>
   </>;
 }

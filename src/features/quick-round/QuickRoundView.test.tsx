@@ -18,8 +18,14 @@ async function choose() {
   fireEvent.change(course, { target: { value: fictionalVersion.courseId } });
   await screen.findByRole('option', { name: 'Fictional Teal / Fictional A / 9 holes' });
   fireEvent.change(screen.getByLabelText('Default tee'), { target: { value: '901' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Next: Players' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add golfers' }));
   fireEvent.click(screen.getByLabelText('Fictional Player 1', { exact: true }));
+}
+
+/** Opens a setup step from the progress row, such as "Course". */
+function openStep(label: string) {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^\\d\\. ${label}`) }));
 }
 
 async function showGames() {
@@ -165,7 +171,7 @@ describe('public Quick round controller', () => {
     expect(source.client.save).not.toHaveBeenCalled();
     expect(source.scores.save).not.toHaveBeenCalled();
     expect(source.scores.load).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to round setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to players' }));
     expect(screen.getByLabelText('Group 1 starting hole')).toHaveValue('7');
   });
   it('names a golfer archived since the page loaded and lets the corrected draft save as a new attempt', async () => {
@@ -326,7 +332,7 @@ describe('public Quick round controller', () => {
     await act(async () => { finish?.({ ...source.workspace, etag: 'captured-workspace',
       rounds: source.workspace.rounds.map((round) => ({ ...round, scoringStarted: true,
         players: round.players.map((player) => ({ ...player, handicapIndexValue: '+4.0' })) })) }); await Promise.resolve(); });
-    expect(await screen.findByText(/Scoring has started/)).toBeVisible();
+    expect(await screen.findByText(/Golfers and groups are locked/)).toBeVisible();
     expect(screen.getAllByLabelText('Course handicap: +2')).toHaveLength(4);
     expect(screen.getByLabelText('Course', { exact: true })).toBeDisabled();
     expect(source.client.load).toHaveBeenCalledTimes(2);
@@ -350,7 +356,7 @@ describe('public Quick round controller', () => {
     await screen.findByText('Game settings saved.');
     expect(source.scores.load).toHaveBeenCalledOnce();
     expect(source.scores.saveGames).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to round setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to players' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open full setup' }));
     fireEvent.change(screen.getByLabelText('Round / event name'), { target: { value: 'Fictional after-game setup' } });
     fireEvent.click(screen.getByRole('button', { name: 'Start scoring' }));
@@ -369,7 +375,7 @@ describe('public Quick round controller', () => {
     await screen.findByText('Game settings saved.');
     expect(screen.getByRole('alert')).toHaveTextContent('Game settings saved. Setup refresh required');
     expect(screen.queryByRole('button', { name: 'Retry save' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to round setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to players' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open full setup' }));
     fireEvent.change(screen.getByLabelText('Round / event name'), { target: { value: 'Fictional retained setup' } });
     expect(screen.getByRole('button', { name: 'Start scoring' })).toBeDisabled();
@@ -393,7 +399,7 @@ describe('public Quick round controller', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
     await screen.findByText('Game settings saved.');
     expect(screen.getByRole('alert')).toHaveTextContent('shared setup changed. Your setup draft is retained');
-    fireEvent.click(screen.getByRole('button', { name: 'Back to round setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to players' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open full setup' }));
     expect(screen.getByLabelText('Round / event name')).toHaveValue(source.workspace.event.name);
     expect(screen.getByRole('button', { name: 'Start scoring' })).toBeDisabled();
@@ -413,8 +419,10 @@ describe('public Quick round controller', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start scoring' }));
     expect(await screen.findByText('1 saved game')).toBeVisible();
     await waitFor(() => { expect(screen.getByRole('button', { name: 'Start scoring' })).toBeEnabled(); });
-    await showGames();
+    fireEvent.click(screen.getByRole('button', { name: 'Add games' }));
+    // With a game saved, the Games step opens on the list rather than a new game.
     expect(await screen.findByRole('button', { name: 'Edit Fictional already saved game' })).toBeVisible();
+    expect(screen.queryByRole('form', { name: 'Game settings' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Scores only')).not.toBeInTheDocument();
   });
 
@@ -480,7 +488,7 @@ describe('public Quick round controller', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading games' }));
     await showGames();
     expect(screen.getByRole('button', { name: 'Start scoring' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Back to round setup' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Back to players' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Game type'), { target: { value: 'skins' } });
     fireEvent.change(screen.getByLabelText('Game name'), { target: { value: 'Fictional skins' } });
     vi.mocked(source.scores.saveGames).mockRejectedValueOnce(new Error('Fictional game interruption'));
@@ -509,6 +517,7 @@ describe('public Quick round controller', () => {
     await waitFor(() => { expect(finish).toBeDefined(); });
     expect(source.client.players).toHaveBeenLastCalledWith(expect.any(AbortSignal), 'next');
     await act(async () => { finish?.({ items: [{ ...item, id: fictionalId(2), displayName: 'Fictional second page' }] }); await Promise.resolve(); });
+    openStep('Players');
     fireEvent.click(await screen.findByRole('button', { name: 'Add golfers' }));
     expect(await screen.findByLabelText('Find saved golfers')).toBeVisible();
     expect(screen.getByLabelText('Fictional Player 1', { exact: true })).toBeVisible();
@@ -521,7 +530,7 @@ describe('public Quick round controller', () => {
       rounds: source.workspace.rounds.map((round) => ({ ...round, scoringStarted: true,
         players: round.players.map((player) => ({ ...player, handicapIndexValue: '0' })) })) });
     render(<QuickRoundView {...source} eventId={source.workspace.event.id} />);
-    await screen.findByText(/Scoring has started/);
+    await screen.findByText(/Golfers and groups are locked/);
     expect(screen.getByLabelText('Course', { exact: true })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Add golfers' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Open full setup' }));
@@ -623,6 +632,53 @@ describe('public Quick round controller', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start scoring' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Save is not confirmed');
     expect(screen.getByRole('button', { name: 'Retry Start scoring' })).toBeEnabled();
+    openStep('Course');
     expect(screen.getByRole('option', { name: fictionalCourse.name })).toBeInTheDocument();
+  });
+
+  it('walks a new round from Course to Players, and back from the step row, keeping the draft', async () => {
+    const source = quickSource();
+    render(<QuickRoundView {...source} />);
+    await screen.findByRole('combobox', { name: 'Course' });
+    expect(screen.getByRole('button', { name: /^1\. Course/ })).toHaveAttribute('aria-current', 'step');
+    expect(screen.queryByRole('button', { name: 'Add golfers' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add games' })).not.toBeInTheDocument();
+    await choose();
+    expect(screen.getByRole('button', { name: /^2\. Players/ })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('button', { name: /^2\. Players/ })).toHaveTextContent('1 selected');
+    expect(screen.getByRole('button', { name: 'Add games' })).toBeEnabled();
+    expect(screen.queryByRole('combobox', { name: 'Course' })).not.toBeInTheDocument();
+    openStep('Course');
+    expect(screen.getByRole('combobox', { name: 'Course' })).toHaveValue(fictionalVersion.courseId);
+    expect(screen.getByRole('button', { name: /^1\. Course/ })).toHaveTextContent('Chosen');
+    expect(source.client.create).not.toHaveBeenCalled();
+  });
+
+  it('opens the Games step from the step row by saving setup first, and Score starts scoring', async () => {
+    const source = quickSource();
+    render(<QuickRoundView {...source} />);
+    await choose();
+    await waitFor(() => { expect(screen.getByRole('button', { name: /^3\. Games/ })).toBeEnabled(); });
+    openStep('Games');
+    expect(await screen.findByRole('form', { name: 'Game settings' })).toBeVisible();
+    expect(source.client.create).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: /^3\. Games/ })).toHaveAttribute('aria-current', 'step');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel editing' }));
+    await waitFor(() => { expect(screen.getByRole('button', { name: /^4\. Score/ })).toBeEnabled(); });
+    openStep('Score');
+    expect(window.location.hash).toContain('&round=');
+    expect(source.scores.saveGames).not.toHaveBeenCalled();
+  });
+
+  it('opens a reopened round on Players, or on Games when an Edit games link asks', async () => {
+    const source = quickSource();
+    const view = render(<QuickRoundView {...source} eventId={source.workspace.event.id} />);
+    expect(await screen.findByRole('button', { name: 'Add golfers' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^2\. Players/ })).toHaveAttribute('aria-current', 'step');
+    view.unmount();
+    render(<QuickRoundView {...source} eventId={source.workspace.event.id} openGames />);
+    expect(await screen.findByRole('form', { name: 'Game settings' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^3\. Games/ })).toHaveAttribute('aria-current', 'step');
+    expect(source.client.save).not.toHaveBeenCalled();
   });
 });

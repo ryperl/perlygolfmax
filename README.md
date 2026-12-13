@@ -199,6 +199,13 @@ editable after scoring starts; course, tees, players and group starts stay locke
 No group stagger interval, date/time-zone conversion or reminder is inferred.
 Clearing the field removes the time; legacy requests omitting it retain saved times.
 
+Event setup runs in four steps: **Event**, **Players**, **Groups** and
+**Games**. The first three edit one draft that **Save event workspace** saves
+together. The Games step is optional: it changes each saved round's games
+through the same game saves as before, and asks for a setup save first while the
+draft has unsaved changes. The organizer's scoring page lists a round's games
+read-only, with **Edit games** opening that round's Games step.
+
 Event setup has optional start and end calendar dates. Overview labels these
 **Event Start** and **Event End** in MM/DD/YYYY format; missing dates say Not set.
 End dates cannot
@@ -335,11 +342,15 @@ Quick rounds are explicitly collaborative: **any visitor can edit their setup
 and games**. The public directory identifies them for editing; ordinary saved
 events do not acquire this policy. Expanded setup retains the same draft,
 confirmed event and request identities rather than creating another event.
-The bottom **Add games** and **Start scoring** actions replace a separate Save
-round button. Each saves the definition first, then waits for acknowledged setup
-and scoring context before continuing. **Add games** opens a new game editor
-directly through the same authoritative capabilities used by ordinary rounds;
-**Start scoring** goes to score entry without creating a game. An uncertain save
+Setup runs in steps: **Course**, **Players**, **Games** (optional), then
+**Score**. On the Players step the bottom **Add games** and **Start scoring**
+actions replace a separate Save round button. Each saves the definition first,
+then waits for acknowledged setup and scoring context before continuing. **Add
+games** opens the Games step through the same authoritative capabilities used by
+ordinary rounds, with a new game editor when the round has none yet; **Start
+scoring** goes to score entry without creating a game. On the scoring page the
+Games tab lists the round's games read-only, and **Edit games** opens the Games
+step. An uncertain save
 keeps its input and retry identity on setup, and an interrupted confirming read
 can resume without recreating the round. Players can
 return to game setup; existing first-score setup locks still apply.

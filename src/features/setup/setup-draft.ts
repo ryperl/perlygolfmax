@@ -91,3 +91,17 @@ export function setupProblems(draft: EventSetupInput): readonly string[] {
   return isEventSetupInput(draft) ? [] : problems.length > 0 ? problems
     : ['Review player selections, round names, course versions, tees and group assignments.'];
 }
+
+/**
+ * The setup draft after a game save, once the workspace is read again. A game save changes only the event's revision
+ * and, when it deletes a round's overall Stableford game, that round's overall binding. An untouched draft takes the
+ * new saved setup; an edited one keeps its edits and takes the new binding unless the organizer changed it too.
+ */
+export function draftAfterGameSave(latest: EventSetupInput, before: EventWorkspace,
+  after: EventWorkspace): EventSetupInput {
+  const savedBefore = inputFrom(before);
+  const savedAfter = inputFrom(after);
+  if (sameSetupInput(latest, savedBefore)) return savedAfter;
+  if (!sameOverallCompetition(latest.overallCompetition, savedBefore.overallCompetition)) return latest;
+  return { ...latest, overallCompetition: after.overallCompetition ?? null };
+}

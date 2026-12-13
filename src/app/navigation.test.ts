@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { eventTabHref, isOrganizerRoute, readEventRoute, readPage, readPreviewTab, readSelectedEvent } from './navigation';
+import { eventTabHref, isOrganizerRoute, quickGamesHref, readEventRoute, readPage, readPreviewTab, readQuickGamesStep,
+  readSelectedEvent, readSetupFocus, setupGamesHref } from './navigation';
 
 describe('readPage', () => {
   it('routes public Quick setup ahead of event details and rejects ambiguous or invalid scope', () => {
@@ -131,5 +132,30 @@ describe('readPage', () => {
     expect(readPreviewTab('#preview?view=group')).toBe('group');
     expect(readPreviewTab('#preview?view=tilt')).toBe('tilt');
     expect(readPreviewTab('#preview?view=unsupported')).toBe('overview');
+  });
+});
+
+describe('Edit games links', () => {
+  const event = '00000000-0000-4000-8000-000000000050';
+  const round = '00000000-0000-4000-8000-000000000070';
+
+  it('opens event setup on the round\'s Games step without becoming a scoring route', () => {
+    const href = setupGamesHref(event, round);
+    expect(readEventRoute(href)).toBe(`event:${event}`);
+    expect(isOrganizerRoute(href)).toBe(true);
+    expect(readSetupFocus(href)).toEqual({ step: 'games', roundId: round });
+  });
+
+  it('ignores a setup step it does not know and a malformed round', () => {
+    expect(readSetupFocus(`#organizer?event=${event}`)).toEqual({});
+    expect(readSetupFocus(`#organizer?event=${event}&step=players`)).toEqual({});
+    expect(readSetupFocus(`#organizer?event=${event}&step=games&setupRound=bad`)).toEqual({ step: 'games' });
+  });
+
+  it('opens a Quick round on its Games step', () => {
+    const href = quickGamesHref(event);
+    expect(readEventRoute(href)).toBe(`quick:${event}`);
+    expect(readQuickGamesStep(href)).toBe(true);
+    expect(readQuickGamesStep(`#events?event=${event}&quick=1`)).toBe(false);
   });
 });

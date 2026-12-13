@@ -634,3 +634,24 @@ describe('RoundGamesPanel', () => {
     expect(screen.getByRole('button', { name: 'Retry save' })).toBeEnabled();
   });
 });
+
+describe('read-only games list', () => {
+  it('lists saved games and their results with an Edit games link instead of changing them in place', () => {
+    const round = { ...configured, gameRemoval: true as const };
+    const onSave = vi.fn<RoundGamesPanelProps['onSave']>();
+    render(<RoundGamesPanel round={round} busy={false} onSave={onSave} onDirtyChange={vi.fn()}
+      onRefresh={vi.fn<RoundGamesPanelProps['onRefresh']>()} initialAdd editHref="#fictional-games-step" />);
+    expect(screen.getByText(/Fictional original game/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Edit games' })).toHaveAttribute('href', '#fictional-games-step');
+    expect(screen.queryByRole('button', { name: 'Add game' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit Fictional original game/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'Game settings' })).not.toBeInTheDocument();
+  });
+
+  it('offers no Edit games link once the event is archived', () => {
+    render(<RoundGamesPanel round={{ ...configured, eventStatus: 'archived' }} busy={false} onSave={vi.fn()}
+      onDirtyChange={vi.fn()} onRefresh={vi.fn<RoundGamesPanelProps['onRefresh']>()} editHref="#fictional-games-step" />);
+    expect(screen.queryByRole('link', { name: 'Edit games' })).not.toBeInTheDocument();
+  });
+});
