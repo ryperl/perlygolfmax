@@ -1,5 +1,5 @@
 .catalog-view { display: grid; gap: 1rem; min-width: 0; overflow-wrap: anywhere; }
-.player-handicap-dialog { width: min(28rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 1.25rem; overflow: auto; overflow-wrap: anywhere; border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-card); background: var(--cp-surface); color: var(--cp-text); }
+.player-handicap-dialog { width: min(28rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 1.25rem; overflow: auto; overflow-wrap: anywhere; border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-card); background: var(--cp-surface); color: var(--cp-text); box-shadow: var(--cp-card-shadow); }
 .player-handicap-dialog::backdrop { background: var(--cp-overlay); }
 .player-handicap-dialog > :is(h2, p) { margin-bottom: 1rem; }
 .player-handicap-dialog h2 { font-size: 1.2rem; }

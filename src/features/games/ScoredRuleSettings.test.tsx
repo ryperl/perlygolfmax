@@ -8,6 +8,7 @@ import type { RoundGameDefinition } from '../../domain/games';
 import type { RoundScores } from '../../domain/scoring';
 import { strokeGameFixture, strokeGameId, strokeGamesRound } from '../../domain/stroke-games.test-support';
 import { dotsFixture } from '../dots/dots.test-support';
+import { setupUser } from '../../test/user-event';
 import { RoundGamesPanel } from './RoundGamesPanel';
 
 /** A scored round holding the given games, from an API that lets their settings change after scoring. */
@@ -42,20 +43,33 @@ function show(round: RoundScores) {
 }
 
 describe('game settings that stay editable after scoring', () => {
-  it('lets a scored Nassau change its score basis and handicap rule, keeping its sides', async () => {
+  it('lets a scored Nassau change its score basis and handicap rule with the basis buttons, keeping its sides', async () => {
+    const user = setupUser();
     const game = nassau();
     const onSave = show(scoredRound([game]));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Fictional Nassau' }));
+    await user.click(screen.getByRole('button', { name: 'Edit Fictional Nassau' }));
     for (const select of within(screen.getByRole('group', { name: 'Edit game' })).getAllByRole('combobox')) {
       expect(select).toBeDisabled();
     }
     const rules = screen.getByRole('group', { name: 'Rules' });
-    fireEvent.change(within(rules).getByLabelText('Score basis'), { target: { value: 'net' } });
-    fireEvent.change(within(rules).getByLabelText('Net handicap rule'), { target: { value: 'group-low-v1' } });
+    const basis = within(rules).getByRole('radiogroup', { name: 'Score basis' });
+    expect(within(basis).getByRole('radio', { name: 'Gross' })).toBeChecked();
+    await user.click(within(basis).getByRole('radio', { name: 'Strokes off low' }));
+    expect(within(basis).getByRole('radio', { name: 'Strokes off low' })).toBeChecked();
     expect(within(rules).getByText(/keeps its score basis and handicap rule/)).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Save game' }));
+    await user.click(screen.getByRole('button', { name: 'Save game' }));
     await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
     expect(onSave.mock.calls[0]?.[0]).toEqual([{ ...game, basis: 'net', handicapRule: 'group-low-v1' }]);
+  });
+
+  it('keeps a scored net game on its saved legacy rule until another basis is chosen', () => {
+    const game = { ...nassau(), basis: 'net' as const };
+    show(scoredRound([game]));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Fictional Nassau' }));
+    const basis = within(screen.getByRole('group', { name: 'Rules' })).getByRole('radiogroup', { name: 'Score basis' });
+    const labels = within(basis).getAllByRole('radio').map((radio) => radio.closest('label')?.textContent);
+    expect(labels).toEqual(['Gross', 'Full handicap', 'Strokes off low', 'Saved net rule']);
+    expect(within(basis).getByRole('radio', { name: 'Saved net rule' })).toBeChecked();
   });
 
   it('offers only the stakes on an API that does not advertise settings after scoring', () => {

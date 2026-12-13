@@ -166,7 +166,7 @@ function PlayerHandicapController({ client, setup, eventId, playerId, displayNam
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       <div className="catalog-toolbar">
-        <button type="submit" disabled={busy || !player || pending.current?.reviewRequired}>{pending.current ? 'Retry update' : 'Save HI'}</button>
+        <button type="submit" className="button-primary" disabled={busy || !player || pending.current?.reviewRequired}>{pending.current ? 'Retry update' : 'Save HI'}</button>
         <button type="button" disabled={busy} onClick={close}>Close</button>
         {error && <button type="button" disabled={busy} onClick={() => {
           setBusy(true); setPlayer(undefined); setError(''); setNotice(''); setAttempt((previous) => previous + 1);

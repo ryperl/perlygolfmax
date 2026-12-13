@@ -49,6 +49,7 @@ describe('explicit audited round correction editor', () => {
     await user.clear(index); await user.type(index, '1.2');
     await user.selectOptions(screen.getByLabelText('Golfer tee'), '701');
     expect(screen.getByRole('button', { name: 'Save audited correction' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save audited correction' })).toHaveClass('button-primary');
     await user.type(screen.getByLabelText('Correction reason'), 'Repair a fictional captured value');
     await user.click(screen.getByRole('checkbox', { name: /I reviewed/ }));
     fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));

@@ -34,9 +34,3 @@ export function withSweep(draft: GameDraft, checked: boolean): GameDraft {
   if (draft.kind === 'sixes') return { ...draft, sixesHighLowSweep: checked };
   return { ...draft, wolfHighLowSweep: checked };
 }
-
-/** Strokes off the lowest golfer only applies to net play, so gross falls back to the full handicap rule. */
-export function withBasis(draft: GameDraft, basis: 'gross' | 'net'): GameDraft {
-  if (basis === 'gross' && draft.handicapRule === 'group-low-v1') return { ...draft, basis, handicapRule: 'full-course-v1' };
-  return { ...draft, basis };
-}

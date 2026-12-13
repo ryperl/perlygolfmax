@@ -136,7 +136,7 @@ button {
   cursor: pointer;
   min-height: 44px;
   margin: 8px 8px 8px 0;
-  border-color: var(--cp-border);
+  /* Buttons keep the shared 3:1 edge (--cp-border-strong) from the base controls rule above. */
   border-radius: var(--cp-radius-pill);
   /* Flat pills; elevation belongs to cards. Shadows on every button were the costliest paint in WebKit. */
   box-shadow: none;

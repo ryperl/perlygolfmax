@@ -58,6 +58,9 @@ describe('quick roster HI update', () => {
     expect(field).toHaveFocus();
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
     expect(screen.queryByLabelText(/date|source/i)).not.toBeInTheDocument();
+    // Saving is the dialog's main action; Close stays a plain button.
+    expect(screen.getByRole('button', { name: 'Save HI' })).toHaveClass('button-primary');
+    expect(screen.getByRole('button', { name: 'Close' })).not.toHaveClass('button-primary');
     await user.click(screen.getByRole('button', { name: 'Save HI' }));
     await waitFor(() => { expect(view.onSaved).toHaveBeenCalledWith(view.result); });
     const observationId = vi.mocked(view.client.recordIndex).mock.calls[0]?.[2];

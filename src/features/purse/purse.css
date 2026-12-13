@@ -62,10 +62,11 @@
   max-height: calc(100dvh - 2rem);
   overflow: auto;
   box-sizing: border-box;
-  border: 1px solid var(--cp-border);
+  border: 1px solid var(--cp-border-strong);
   border-radius: var(--cp-radius-card);
   background: var(--cp-surface);
   color: var(--cp-text);
+  box-shadow: var(--cp-card-shadow);
   padding: 1rem;
 }
 

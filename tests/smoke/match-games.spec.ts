@@ -187,7 +187,8 @@ for (const count of [9, 18] as const) {
       await expect(sides.getByRole('combobox', { name: 'Golfer', exact: true })).toBeEnabled();
       await expect(page.getByLabel('Match stake per side ($)', { exact: true })).toBeEnabled();
       const rules = page.getByRole('group', { name: 'Rules', exact: true });
-      await expect(rules.getByRole('combobox', { name: 'Score basis', exact: true })).toBeEnabled();
+      const basis = rules.getByRole('radiogroup', { name: 'Score basis', exact: true });
+      await expect(basis.getByRole('radio', { name: 'Gross', exact: true })).toBeEnabled();
       await expect(rules.getByText(/A game with a manual press keeps its score basis and handicap rule/)).toBeVisible();
       await page.getByRole('button', { name: 'Cancel editing', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Edit Match Play', exact: true })).toBeEnabled();
