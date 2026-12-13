@@ -1,5 +1,4 @@
 import { useId, type ReactNode } from 'react';
-import { GameQuestionCard } from '../games/GameQuestionCard';
 import type { DotsGameDefinition, DotsSpecialKind, DotsSpecialSelection } from '../../domain/dots';
 import type { DotPresetStore } from '../../client/dot-presets';
 import type { RoundGroup } from '../../domain/setup';
@@ -136,9 +135,20 @@ interface DotsStepProps {
   readonly children: ReactNode;
 }
 
-/** One Dots setup step: a numbered card in the game form, or a titled section elsewhere. */
+/**
+ * One Dots setup step: a numbered card in the game form, or a titled section elsewhere. The card repeats
+ * the game form's question-card markup (same classes, region named by its title) instead of importing it,
+ * because a feature reaches another only through its index, and games already depends on dots.
+ */
 function DotsStep({ cards, numbered, number, title, label, children }: DotsStepProps) {
-  if (cards) return <GameQuestionCard number={number} title={title}>{children}</GameQuestionCard>;
+  const headingId = useId();
+  if (cards) return <section className="game-question" aria-labelledby={headingId}>
+    <h3 className="game-question-title">
+      <span className="game-question-number" aria-hidden="true">{number}</span>
+      <span id={headingId}>{title}</span>
+    </h3>
+    {children}
+  </section>;
   return <section aria-label={label ?? title}>
     <h4>{numbered ? `${String(number)}. ${title}` : title}</h4>
     {children}
