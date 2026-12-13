@@ -10,6 +10,7 @@ import { createTesterAccessClient } from '../client/test-access';
 import { createRoundCorrectionsClient } from '../client/round-corrections';
 import { createEventAdministrationClient } from '../client/event-administration';
 import { createEventSession } from '../client/identity';
+import { createGameTemplateClient } from '../client/game-templates';
 import type { EventServices } from './EventsPage';
 
 export function configureEventServices(env: Record<string, unknown>): { readonly services: EventServices | undefined; readonly configurationError?: string } {
@@ -24,7 +25,8 @@ export function configureEventServices(env: Record<string, unknown>): { readonly
       scores: createScoresClient(settings.apiUrl, token), corrections: createRoundCorrectionsClient(settings.apiUrl, token),
       leaderboard: createEventLeaderboardClient(settings.apiUrl, token), purse: createPurseClient(settings.apiUrl, token),
       admissions: createAdmissionsClient(settings.apiUrl, token),
-      testerAccess: createTesterAccessClient(settings.apiUrl, token) } };
+      testerAccess: createTesterAccessClient(settings.apiUrl, token),
+      gameTemplates: createGameTemplateClient(settings.apiUrl, token) } };
   } catch {
     return { services: undefined, configurationError: 'Identity/API configuration is invalid. No event connection was started.' };
   }

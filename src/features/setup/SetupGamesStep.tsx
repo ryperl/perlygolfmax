@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DotPresetStore } from '../../client/dot-presets';
+import type { GameTemplateLibrary } from '../games';
 import { SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
 import type { ScoresClient } from '../../client/scoring';
@@ -30,6 +31,7 @@ export interface SetupGamesStepProps {
   readonly busy: boolean;
   readonly scores?: ScoresClient | undefined;
   readonly presetStore?: DotPresetStore | undefined;
+  readonly templateLibrary?: GameTemplateLibrary | undefined;
   /** Runs after an acknowledged game save: the save also changes the event's revision. */
   readonly onGamesSaved: () => void;
   readonly onDenied: (failure: Error, expired: boolean) => void;
@@ -98,7 +100,7 @@ export function SetupGamesStep(props: SetupGamesStepProps) {
     onRound={(round) => { setLoaded({ key: savedKey, attempt, round }); }} />;
 }
 
-function LoadedRoundGames({ eventId, roundId, round, setupChanged, busy, scores, presetStore, onGamesSaved,
+function LoadedRoundGames({ eventId, roundId, round, setupChanged, busy, scores, presetStore, templateLibrary, onGamesSaved,
   onDenied, onDirtyChange, onRound }: SetupGamesStepProps & {
   readonly round: RoundScores;
   readonly onRound: (round: RoundScores) => void;
@@ -144,6 +146,6 @@ function LoadedRoundGames({ eventId, roundId, round, setupChanged, busy, scores,
     {setupChanged && <p className="setup-games-note">Save the event setup before changing games. Games use the
       saved golfers and groups.</p>}
     <RoundGamesPanel round={round} busy={busy || setupChanged} presetStore={presetStore}
-      onDirtyChange={onDirtyChange} onSave={save} onRefresh={refresh} />
+      templateLibrary={templateLibrary} onDirtyChange={onDirtyChange} onSave={save} onRefresh={refresh} />
   </>;
 }

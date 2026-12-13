@@ -3,6 +3,7 @@ import { dotsSpecialCatalog } from '../../domain/dots';
 import type { DotsGameDefinition, DotsSpecialKind, DotsSpecialSelection } from '../../domain/dots';
 import type { DotPresetStore } from '../../client/dot-presets';
 import { DotPresetControls } from './DotPresetControls';
+import type { AccountSpecialsPresets } from './account-presets';
 import type { PresetFitRules } from './dot-preset-options';
 import {
   defaultSpecialUnits, dotSpecialLabel, dotSpecialModeCompatible, fitDotsCommon, legacyDotsSpecialKinds,
@@ -19,6 +20,8 @@ export interface DotSpecialsSettingsProps {
   readonly supportedKinds?: readonly DotsSpecialKind[];
   readonly context?: 'dots' | 'churchie';
   readonly presetStore?: DotPresetStore;
+  /** The signed-in organizer's specials templates; absent for visitors. */
+  readonly accountPresets?: AccountSpecialsPresets | undefined;
   readonly manualSweep?: boolean;
   /** The game's High/Low already adds an automatic Sweep, so presets and Select all leave Sweep out. */
   readonly highLowSweep?: boolean;
@@ -64,7 +67,7 @@ function unavailableReason(label: string, kind: DotsSpecialKind, unsupported: bo
  * Tapping a name switches it on or off; tapping its number opens the value sheet.
  */
 export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds = legacyDotsSpecialKinds,
-  context = 'dots', presetStore, manualSweep = false, highLowSweep = false }: DotSpecialsSettingsProps) {
+  context = 'dots', presetStore, accountPresets, manualSweep = false, highLowSweep = false }: DotSpecialsSettingsProps) {
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const id = useId();
   const rules: PresetFitRules = { mode, supportedKinds, manualSweep, highLowSweep };
@@ -112,7 +115,8 @@ export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds =
       shared with current teammates. Carries do not increase this bonus. Separate from linked High/Low Sweep.
     </p>}
     <DotPresetControls specials={specials} mode={mode} supportedKinds={supportedKinds} context={context}
-      manualSweep={manualSweep} highLowSweep={highLowSweep} onChange={onChange} store={presetStore} />
+      manualSweep={manualSweep} highLowSweep={highLowSweep} onChange={onChange} store={presetStore}
+      account={accountPresets} />
     <div className="dots-specials-toolbar">
       <small>{specials.length} selected · Tap a name for on or off, its number to change dots.</small>
       <button type="button" disabled={nothingToAdd} onClick={() => {

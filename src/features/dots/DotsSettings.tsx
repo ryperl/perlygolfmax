@@ -18,6 +18,7 @@ import { dotsModeChange } from './dots-mode-change';
 import { HighLowRuleSelect, LegacySweepControls, RotatingUpgradeButton } from './DotsAdvancedSettings';
 import { hasLegacySweep } from './dots-advanced';
 import './dots-settings.css';
+import type { AccountSpecialsPresets } from './account-presets';
 
 export interface DotsSetupDraft {
   readonly groupNumber?: number;
@@ -104,7 +105,7 @@ function describedHighLowVersion(draft: DotsSetupDraft): 1 | 2 | undefined {
 export function DotsSettings({ draft, groups, players, wolves, nines = [], ninesLinkSupported = false,
   sixes = [], sixesLinkSupported = false, onChange,
   v2Supported = false, individualPlayerCounts = [4],
-  supportedKinds, presetStore, hidePlayingGroup = false, manualSweepSupported = false, highLowSupported = false,
+  supportedKinds, presetStore, accountPresets, hidePlayingGroup = false, manualSweepSupported = false, highLowSupported = false,
   v3Supported = false, locked = false, handicaps = [], defaultStartingHole, existing = true, advancedElsewhere = false }: {
   readonly draft: DotsSetupDraft;
   readonly groups: readonly RoundGroup[];
@@ -121,6 +122,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   readonly individualPlayerCounts?: readonly number[];
   readonly supportedKinds?: readonly DotsSpecialKind[];
   readonly presetStore?: DotPresetStore;
+  readonly accountPresets?: AccountSpecialsPresets | undefined;
   readonly hidePlayingGroup?: boolean;
   readonly manualSweepSupported?: boolean;
   readonly highLowSupported?: boolean;
@@ -279,6 +281,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       highLowSweep={describedHighLowVersion(draft) === 2}
       {...(supportedKinds === undefined ? {} : { supportedKinds })}
       {...(presetStore === undefined ? {} : { presetStore })}
+      accountPresets={accountPresets}
       onChange={(dotsSpecials) => { onChange({ dotsSpecials,
         ...(manualSweep && dotsSpecials.some((special) => special.kind === 'sweep') ? { dotsSweepRule: 'manual-v1' } : {}) }); }} />
     </details>

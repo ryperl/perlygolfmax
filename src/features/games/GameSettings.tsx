@@ -26,9 +26,18 @@ import { ChurchieOrderControls } from '../churchie';
 import { NinesSettings } from './NinesSettings';
 import { SixesSettings } from './SixesSettings';
 import { savedGameKindChangeAllowed } from '../../domain/internal-game-management';
+import { leftOutNote } from '../dots';
 import { dotsNetHint } from './dots-net-hint';
 import { AdvancedGameSettings } from './AdvancedGameSettings';
 import { GameTemplatePicker } from './GameTemplatePicker';
+import { ManageTemplates } from './ManageTemplates';
+import { SaveAsTemplate } from './SaveAsTemplate';
+import type { SavedGameSettingsTemplate } from './saved-game-templates';
+import { applySavedGameTemplate, savedTemplateAvailable } from './saved-game-templates';
+import type { GameTemplateLibrary } from './template-library';
+import { useSavedTemplates } from './use-saved-templates';
+import { useAccountSpecials } from './account-specials';
+import { TemplatesLoadError, YourTemplates } from './YourTemplates';
 import { ChurchieLegacySettings } from './ChurchieLegacySettings';
 import { advancedOptionsInUse, hasAdvancedSettings, usesAdvancedSection } from './game-advanced';
 import type { GameTemplate } from './game-templates';
@@ -103,6 +112,8 @@ interface GameSettingsProps {
   readonly dotsIndividualPlayerCounts?: readonly number[];
   readonly dotsSpecialKinds?: readonly DotsSpecialKind[] | undefined;
   readonly presetStore?: DotPresetStore | undefined;
+  /** The signed-in organizer's saved templates; absent for visitors and APIs that don't offer them. */
+  readonly templateLibrary?: GameTemplateLibrary | undefined;
   readonly existing?: boolean;
   readonly gameHandicapsSupported?: boolean;
   /** The API accepts Dots linked to Nines (`ninesLinkedDots` on the round). */
@@ -215,7 +226,7 @@ export function GameSettings({
   allowChurchieCreation = false,
   supportedGameKinds,
   games = [], internalOnly = false, wolfV2Supported = false, churchieV2Supported = false, dotsV2Supported = false,
-  dotsIndividualPlayerCounts = [4], dotsSpecialKinds, presetStore, existing = false, churchieV3Supported = false,
+  dotsIndividualPlayerCounts = [4], dotsSpecialKinds, presetStore, templateLibrary, existing = false, churchieV3Supported = false,
   churchieCustomNamesSupported = false, holeNumbers = [], defaultGroupNumber,
   wolfHighLowSweepSupported = false, wolfOrderSupported = false, dotsManualSweepSupported = false, dotsHighLowSupported = false,
   dotsV3Supported = false, courseHandicaps = [],
@@ -283,16 +294,28 @@ export function GameSettings({
   // An older API never advertises Sixes, so a newer site against it simply does not offer the game.
   const sixesSupported = supportedGameKinds?.includes('sixes') === true;
   // Built-in templates start new games only; a saved game keeps its exact rules.
-  const templates = existing ? [] : gameTemplates.filter((template) =>
-    templateAvailable(template, { internalOnly, setupLocked, supportedGameKinds, wolfV2Supported, wolfOrderSupported,
-      ballDropThreeNetSupported, dotsV3Supported: dotsV2Supported && dotsV3Supported,
-      churchieCreatable: churchieEnabled && churchieV3Supported && allowChurchieCreation }));
+  const availability = { internalOnly, setupLocked, supportedGameKinds, wolfV2Supported, wolfOrderSupported,
+    ballDropThreeNetSupported, dotsV3Supported: dotsV2Supported && dotsV3Supported,
+    churchieCreatable: churchieEnabled && churchieV3Supported && allowChurchieCreation };
+  const templates = existing ? [] : gameTemplates.filter((template) => templateAvailable(template, availability));
+  const templateContext = { rosterCount: roster.length, groups,
+    preferredGroupNumber: gameGroup ?? defaultGroupNumber, explicitHandicapRules: gameHandicapsSupported,
+    dotsIndividualPlayerCounts, dotsSpecialKinds: dotsSpecialKinds ?? legacyDotsSpecialKinds,
+    dotsManualSweepSupported };
+  const savedTemplates = useSavedTemplates(templateLibrary);
+  const accountSpecials = useAccountSpecials(savedTemplates, templateLibrary);
+  const [templateNote, setTemplateNote] = useState<string | null>(null);
   function pickTemplate(template: GameTemplate) {
-    onChange(applyGameTemplate(draft, template, { rosterCount: roster.length, groups,
-      preferredGroupNumber: gameGroup ?? defaultGroupNumber, explicitHandicapRules: gameHandicapsSupported,
-      dotsIndividualPlayerCounts, dotsSpecialKinds: dotsSpecialKinds ?? legacyDotsSpecialKinds,
-      dotsManualSweepSupported }));
+    setTemplateNote(null);
+    onChange(applyGameTemplate(draft, template, templateContext));
   }
+  function pickSavedTemplate(template: SavedGameSettingsTemplate) {
+    const applied = applySavedGameTemplate(draft, template, templateContext);
+    setTemplateNote(leftOutNote(applied.leftOut, applied.draft.kind === 'churchy' ? 'churchie' : 'dots'));
+    onChange(applied.draft);
+  }
+  const yourTemplates = existing ? undefined : <YourTemplates saved={savedTemplates} onPick={pickSavedTemplate}
+    available={(template) => savedTemplateAvailable(template, availability)} />;
   // Scored Dots show every setting in their own section below the locked form.
   const advancedSupport = { dotsV3Supported };
   const advanced = hasAdvancedSettings(draft, advancedSupport) && !scoredDots;
@@ -319,7 +342,8 @@ export function GameSettings({
       <fieldset disabled={disabled || matchLocked || draft.kind === 'churchy'
         && (draft.churchieVersion === 2 && !churchieV2Supported || draft.churchieVersion === 3 && !churchieV3Supported)}>
         <legend>Edit game</legend>
-        <GameTemplatePicker templates={templates} onPick={pickTemplate} />
+        <GameTemplatePicker templates={templates} onPick={pickTemplate} yours={yourTemplates} />
+        {templateNote !== null && <p role="status">{templateNote}</p>}
         <label>Game type<select value={gameTypeValue(draft)}
           disabled={draft.kind === 'churchy' || existing && (internalOnly || draft.kind === 'match-play' || draft.kind === 'wolf' && draft.wolfVersion !== 2)} onChange={(event) => {
           const value = event.target.value;
@@ -498,7 +522,7 @@ export function GameSettings({
           manualSweepSupported={dotsManualSweepSupported}
           individualPlayerCounts={dotsIndividualPlayerCounts}
           {...(dotsSpecialKinds ? { supportedKinds: dotsSpecialKinds } : {})}
-          {...(presetStore ? { presetStore } : {})}
+          {...(presetStore ? { presetStore } : {})} accountPresets={accountSpecials}
           wolves={games.filter((game) => game.kind === 'wolf')}
           nines={games.filter((game) => game.kind === 'nines')} ninesLinkSupported={ninesLinkedDotsSupported}
           sixes={games.filter((game) => game.kind === 'sixes')} sixesLinkSupported={sixesLinkedDotsSupported}
@@ -523,7 +547,7 @@ export function GameSettings({
               <DotSpecialsSettings mode="linked" context="churchie"
               specials={draft.churchieSpecialSelections ?? []}
               supportedKinds={dotsSpecialCatalog.map((special) => special.kind)}
-              {...(presetStore ? { presetStore } : {})}
+              {...(presetStore ? { presetStore } : {})} accountPresets={accountSpecials}
               onChange={(specials) => { onChange({ ...draft, churchieSpecialSelections: specials }); }} />
             </details></fieldset>
           </>}
@@ -696,7 +720,7 @@ export function GameSettings({
           locked handicaps={courseHandicaps} defaultStartingHole={numbers[0]} existing={existing}
           manualSweepSupported={dotsManualSweepSupported} individualPlayerCounts={dotsIndividualPlayerCounts}
           {...(dotsSpecialKinds ? { supportedKinds: dotsSpecialKinds } : {})}
-          {...(presetStore ? { presetStore } : {})}
+          {...(presetStore ? { presetStore } : {})} accountPresets={accountSpecials}
           wolves={games.filter((game) => game.kind === 'wolf')}
           nines={games.filter((game) => game.kind === 'nines')} ninesLinkSupported={ninesLinkedDotsSupported}
           sixes={games.filter((game) => game.kind === 'sixes')} sixesLinkSupported={sixesLinkedDotsSupported}
@@ -734,6 +758,14 @@ export function GameSettings({
           || (draft.kind === 'nines' || draft.kind === 'sixes') && !buildGame(draft, rosterIds)}>{retry ? 'Retry save' : 'Save game'}</button>
         <button type="button" disabled={cancelDisabled} onClick={onCancel}>Cancel editing</button>
       </div>
+      {templateLibrary !== undefined && <div className="game-templates-account">
+        {/* An existing game has no template picker, so a failed read is shown here, where it matters. */}
+        {existing && savedTemplates.state.status === 'error' && <TemplatesLoadError
+          message={savedTemplates.state.message} retry={savedTemplates.retry} />}
+        <SaveAsTemplate game={buildGame(draft, rosterIds)} suggestedName={draft.name}
+          library={templateLibrary} saved={savedTemplates} />
+        <ManageTemplates saved={savedTemplates} library={templateLibrary} />
+      </div>}
     </form>
   );
 }
