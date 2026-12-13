@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { churchieV3Fixture } from '../../domain/churchie-v3.test-support';
 import type { RoundScores } from '../../domain/scoring';
 import { OwnerScoresView } from './OwnerScoresView';
-import { memoryScores } from './scoring.test-support';
+import { backToScores, memoryScores, openGolferSpecials } from './scoring.test-support';
 
 beforeAll(() => {
   Object.defineProperties(HTMLDialogElement.prototype, {
@@ -75,16 +75,16 @@ describe('Churchie actual-circuit partner selection and shared specials', () => 
     await user.selectOptions(screen.getByLabelText('Next farthest approach'), nextFarthest);
     await user.click(screen.getByRole('button', { name: 'Par for blanks' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Fictional golfer 2 score' }), { target: { value: '3' } });
-    await user.click(screen.getByRole('button', { name: 'Dots for Fictional golfer 2 · Churchie' }));
-    const dialog = screen.getByRole('dialog');
+    await openGolferSpecials(user, 'Fictional golfer 2');
+    const dialog = screen.getByRole('group', { name: 'Dots · Fictional golfer 2' });
     expect(within(dialog).getByLabelText('Sticky for Fictional golfer 2')).toBeVisible();
     expect(within(dialog).queryByLabelText('Dime for Fictional golfer 2')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Increase Sandy for Fictional golfer 2' }));
     await user.click(within(dialog).getByRole('button', { name: 'Increase Sandy for Fictional golfer 2' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByText(/Fictional interrupted Churchie save/);
     expect(screen.getByRole('form', { name: 'Group 1 hole 10 entry' })).toBeVisible();
+    await backToScores(user);
     expect(screen.getByLabelText('Closest approach')).toHaveValue(closest);
     const requestId = vi.mocked(firstSave).mock.calls[0]?.[6];
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
@@ -103,6 +103,7 @@ describe('Churchie actual-circuit partner selection and shared specials', () => 
     expect(result?.players.find((player) => player.playerId === closest)?.totalPoints).toBe(5);
     expect(result?.players.find((player) => player.playerId === anchor)?.totalPoints).toBe(5);
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '10');
+    await user.click(screen.getByRole('button', { name: 'Next: specials' }));
     await user.click(screen.getByRole('button', { name: 'Clear Churchie hole specials' }));
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByRole('form', { name: 'Group 1 hole 11 entry' });

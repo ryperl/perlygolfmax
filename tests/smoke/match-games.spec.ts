@@ -8,6 +8,7 @@ import { isEventWorkspace } from '../../src/contracts/setup';
 import type { GameWriteResult, HoleScore, ScoreWriteResult } from '../../src/domain/scoring';
 import { mergeNassauRecords, mergeWolfRecords } from '../../src/domain/game-declarations';
 import { contrastRatio } from './contrast';
+import { backToScores, openSpecialsStep } from './specials-support';
 import { matchRound, matchWorkspace, withMatchResults, wolf } from './match-games-fixture-data';
 
 async function openFixture(page: Page, testInfo: TestInfo, late = false, count: 9 | 18 = 18) {
@@ -149,6 +150,7 @@ for (const count of [9, 18] as const) {
       const start = count === 9 ? 17 : 1;
       for (const hole of [start, start + 1]) {
         const form = page.getByRole('form', { name: `Group 1 hole ${String(hole)} entry`, exact: true });
+        await openSpecialsStep(form, 'game choices');
         const actions = form.getByRole('group', { name: 'Match Play · Match actions', exact: true });
         const summary = actions.locator('summary');
         await expect(actions.getByRole('button', { name: /Concede/ })).toHaveCount(0);
@@ -159,12 +161,15 @@ for (const count of [9, 18] as const) {
         expect((await concede.boundingBox())?.height).toBeGreaterThanOrEqual(44);
         await concede.click();
         await expect(summary).toContainText('Conceded to Fictional golfer 1 · Not saved');
+        await backToScores(form);
         for (const input of await form.locator('input[inputmode="numeric"]').all()) await input.fill('4');
         await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
       }
       const next = count === 9 ? 10 : 3;
       const form = page.getByRole('form', { name: `Group 1 hole ${String(next)} entry`, exact: true });
+      await openSpecialsStep(form, 'game choices');
       await form.getByRole('button', { name: 'Stage manual press', exact: true }).click();
+      await backToScores(form);
       for (const input of await form.locator('input[inputmode="numeric"]').all()) await input.fill('4');
       await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
       await expect(page.getByRole('heading', { name: `Hole ${String(next + 1)}`, exact: true })).toBeVisible();
@@ -295,10 +300,8 @@ for (const theme of ['light', 'dark']) {
         return !!scores && (element.compareDocumentPosition(scores) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
       })).toBe(true);
       expect((await wolfControls.boundingBox())?.height).toBeLessThanOrEqual(350);
-      expect(await nassauControls.evaluate((element) => {
-        const scores = element.closest('form')?.querySelector('.group-entry-rows');
-        return !!scores && (scores.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-      })).toBe(true);
+      // Wolf choices come before the scores; Nassau presses wait for the game choices step.
+      await expect(nassauControls).toHaveCount(0);
       await narrowControls(page, controls);
       if (testInfo.project.name === 'iphone-16-pro-webkit') {
         await form.getByRole('combobox', { name: 'Wolf declaration', exact: true })
@@ -311,6 +314,8 @@ for (const theme of ['light', 'dark']) {
       }
       await expect(form.locator('button[type="submit"], button:not([type])')).toHaveCount(1);
       await form.getByRole('combobox', { name: 'Wolf declaration', exact: true }).selectOption('pig');
+      await openSpecialsStep(form, 'game choices');
+      await narrowControls(page, controls);
       await expect(nassauControls.getByRole('combobox')).toHaveCount(0);
       await nassauControls.locator('summary').click();
       const concede = nassauControls.getByRole('button', { name: 'Concede to Fictional golfer 4 + Fictional golfer 3', exact: true });
@@ -422,6 +427,7 @@ test('saved late Wolf decisions stay read-only, corrections use peer revision, a
     await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
     await expect(form.getByRole('combobox', { name: 'Wolf match outcome', exact: true })).toBeDisabled();
     await expect(form.getByText('Wolf choices are temporarily unavailable in this app version.')).toBeVisible();
+    await openSpecialsStep(form, 'game choices');
     await expect(form.getByText('Nassau choices are temporarily unavailable in this app version.')).toBeVisible();
     expect(fixture.counters().writes).toBe(1);
   } finally { await fixture.close(); }

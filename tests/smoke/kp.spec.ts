@@ -3,6 +3,7 @@ import { createServer } from 'vite';
 import type { Locator } from '@playwright/test';
 import { controlStyle } from './control-style';
 import { contrastRatio } from './contrast';
+import { backToScores, openSpecialsStep } from './specials-support';
 
 test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% text', async ({ page }, testInfo) => {
   const server = await createServer({
@@ -70,7 +71,10 @@ test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% 
       await expect(trigger).toBeFocused();
       await expect(trigger).toContainText('unsaved');
     }
+    // Hole entry keeps KP on its specials step; the KP Competition view shows it directly.
+    await openSpecialsStep(page);
     await measure('Fictional golfer 1', '0', '0');
+    await backToScores(page);
     await page.getByRole('button', { name: 'Next hole', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Hole 1', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Save & Next Hole' }).click();
@@ -196,7 +200,9 @@ test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% 
     await expect(page.getByText('Total pot: $100.00.', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Fictional round' }).click();
     await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
+    await openSpecialsStep(page);
     await expect(page.getByRole('button', { name: /^KP · / })).toBeDisabled();
+    await backToScores(page);
     await page.getByRole('textbox', { name: 'Fictional golfer 1 score', exact: true }).fill('4');
     await page.getByRole('button', { name: 'Save & Next Hole' }).click();
     await expect(page.getByRole('heading', { name: 'Hole 2', exact: true })).toBeVisible();

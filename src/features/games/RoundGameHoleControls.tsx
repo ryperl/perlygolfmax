@@ -25,7 +25,11 @@ export interface RoundGameHoleControlsProps {
   readonly playerId?: string;
   readonly playerScore?: HoleScore | null | undefined;
   readonly playerScores?: readonly { readonly playerId: string; readonly score: HoleScore | undefined }[] | undefined;
-  readonly placement?: 'before' | 'other';
+  /**
+   * Where the controls sit in hole entry: 'before' the score fields (partner orders), 'preview' beside them (the
+   * Dots High/Low net comparison, which follows the scores as they are typed) or 'other', after the scores.
+   */
+  readonly placement?: 'before' | 'preview' | 'other';
   readonly saved: HoleScore;
   readonly draft?: { readonly nassau?: readonly NassauHoleRecord[]; readonly wolf?: readonly WolfHoleRecord[]; readonly dots?: readonly DotsHoleRecord[];
     readonly sixes?: readonly SixesHoleRecord[]; readonly churchie?: ChurchieSpecials } | undefined;
@@ -96,6 +100,7 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
     && (placement !== 'before' || game.kind === 'wolf' || game.kind === 'churchy' || game.kind === 'sixes'
       || game.kind === 'dots' && game.mode === 'rotating')
     && (placement !== 'other' || game.kind !== 'wolf')
+    && (placement !== 'preview' || game.kind === 'dots' && game.highLow !== undefined)
     && (!playerId || (game.kind === 'dots' || game.kind === 'churchy') && game.playerIds.includes(playerId))) ?? [];
   const etag = round.games?.configuration.etag;
   if (games.length === 0) return null;
@@ -198,6 +203,10 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
               { ...record, gameEtag: etag ?? '' }]); }} />
         </fieldset>;
       }
+      if (placement === 'preview') {
+        return <DotsHighLowPreview key={game.id} round={round} game={game} number={holeNumber}
+          playerScores={playerScores} record={staged} />;
+      }
       const controls = <DotsHoleControls game={game} holeNumber={holeNumber}
       par={round.layout.find((hole) => hole.number === holeNumber)?.par ?? 0} etag={etag ?? ''} players={round.cards}
       playerPars={game.playerIds.map((playerId) => ({ playerId,
@@ -224,8 +233,6 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
         disabled={dotsLocked} staged={staged?.players.some((player) => player.playerId === playerId) === true}>
         {controls}
       </DotsEntryButton> : <Fragment key={game.id}>
-        {placement === 'other' && game.highLow && <DotsHighLowPreview round={round} game={game} number={holeNumber}
-          playerScores={playerScores} record={staged} />}
         {individualUnsupported && <p>Individual Dots edits for this group size are temporarily unavailable in this app version.</p>}
         {!supportsDotsGameRules(round, game) && <p>Rotating Dots edits are temporarily unavailable in this app version.</p>}
         {game.sweepRule === 'manual-v1' && round.dotsManualSweep !== true && <p>Manual Sweep edits are temporarily unavailable in this app version.</p>}

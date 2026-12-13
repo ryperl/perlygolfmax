@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
 import { churchiePlayers, openChurchieV3Fixture } from './churchie-v3-fixture';
 import { dotsSpecialCatalog } from '../../src/domain/dots';
-import { expectSpecialUnits, setSpecialUnits } from './specials-support';
+import { expectSpecialUnits, setSpecialUnits, backToScores, openGolferSpecials } from './specials-support';
 
 async function order(page: Page) {
   await page.getByRole('combobox', { name: 'Closest approach', exact: true }).selectOption(churchiePlayers[1] ?? '');
@@ -39,8 +39,8 @@ test('Churchie birdie Murphy permits par Sandy/Poley, retains target on retry/re
     });
     await order(page);
     const form = page.getByRole('form', { name: 'Group 1 hole 10 entry', exact: true });
-    await form.getByRole('button', { name: 'Dots for Fictional golfer 2 · Churchie', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Dots · Fictional golfer 2', exact: true });
+    await openGolferSpecials(form, 'Fictional golfer 2');
+    const dialog = page.getByRole('group', { name: 'Dots · Fictional golfer 2', exact: true });
     await singleCollapsedOutline(dialog.getByRole('checkbox', { name: 'Murphy called · Fictional golfer 2', exact: true }));
     await dialog.getByRole('checkbox', { name: 'Murphy called · Fictional golfer 2', exact: true }).check();
     await expect(dialog.getByText('Pending · enter a gross score', { exact: true })).toBeVisible();
@@ -64,14 +64,13 @@ test('Churchie birdie Murphy permits par Sandy/Poley, retains target on retry/re
     for (const button of await dialog.locator('.murphy-call button').all()) {
       expect(await button.evaluate((element) => element.getBoundingClientRect().height >= 44)).toBe(true);
     }
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await backToScores(form);
     await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
-    await form.getByRole('button', { name: 'Dots for Fictional golfer 2 · Churchie', exact: true }).click();
+    await openGolferSpecials(form, 'Fictional golfer 2');
     await expect(dialog.getByText('Missed · opponents earn · needs 3 or better', { exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'Increase Sandy for Fictional golfer 2', exact: true }).click();
     await dialog.getByRole('checkbox', { name: 'Poley for Fictional golfer 2', exact: true }).check();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     fixture.failNextAcknowledgement();
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Saving could not be confirmed');
@@ -95,14 +94,13 @@ test('Churchie birdie Murphy permits par Sandy/Poley, retains target on retry/re
     ]));
     await page.reload();
     await page.getByRole('combobox', { name: 'Jump to hole', exact: true }).selectOption('10');
-    await form.getByRole('button', { name: 'Dots for Fictional golfer 2 · Churchie', exact: true }).click();
+    await openGolferSpecials(form, 'Fictional golfer 2');
     await expect(dialog.getByRole('checkbox', { name: 'Murphy for birdie · Fictional golfer 2', exact: true })).toBeChecked();
     await expect(dialog.getByLabel('Murphy stakes · Fictional golfer 2', { exact: true })).toHaveText('×3');
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await backToScores(form);
     await form.getByLabel('Fictional golfer 2 score', { exact: true }).fill('3');
-    await form.getByRole('button', { name: 'Dots for Fictional golfer 2 · Churchie', exact: true }).click();
+    await openGolferSpecials(form, 'Fictional golfer 2');
     await expect(dialog.getByText('Made · needs 3 or better', { exact: true })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect(page.getByRole('form', { name: 'Group 1 hole 11 entry', exact: true })).toBeVisible();
     expect(fixture.counters().writes).toBe(5);
@@ -132,8 +130,8 @@ test('Churchie Paree called derives par outcomes, survives retry/reload and reca
     });
     expect(typography.size).toBeLessThan(typography.nameSize);
     expect(typography.wrap).toBe('nowrap');
-    await form.getByRole('button', { name: 'Dots for Fictional golfer 2 · Churchie', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Dots · Fictional golfer 2', exact: true });
+    await openGolferSpecials(form, 'Fictional golfer 2');
+    const dialog = page.getByRole('group', { name: 'Dots · Fictional golfer 2', exact: true });
     const paree = dialog.getByRole('checkbox', { name: 'Paree called · Fictional golfer 2', exact: true });
     for (const theme of ['light', 'dark']) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
@@ -144,11 +142,10 @@ test('Churchie Paree called derives par outcomes, survives retry/reload and reca
     await expect(dialog.getByText('Pending · enter a gross score', { exact: true })).toBeVisible();
     await expect(dialog.getByRole('combobox', { name: /^Paree call/ })).toHaveCount(0);
     await expect(dialog.getByRole('checkbox', { name: /Murphy for birdie/ })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await backToScores(form);
     await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
-    await form.getByRole('button', { name: 'Dots for Fictional golfer 2 · Churchie', exact: true }).click();
+    await openGolferSpecials(form, 'Fictional golfer 2');
     await expect(dialog.getByText('Made · needs 4 or better', { exact: true })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     fixture.failNextAcknowledgement();
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Saving could not be confirmed');
@@ -167,10 +164,9 @@ test('Churchie Paree called derives par outcomes, survives retry/reload and reca
     await page.reload();
     await page.getByRole('combobox', { name: 'Jump to hole', exact: true }).selectOption('10');
     await form.getByLabel('Fictional golfer 2 score', { exact: true }).fill('5');
-    await form.getByRole('button', { name: 'Dots for Fictional golfer 2 · Churchie', exact: true }).click();
+    await openGolferSpecials(form, 'Fictional golfer 2');
     await expect(paree).toBeChecked();
     await expect(dialog.getByText('Missed · opponents earn · needs 4 or better', { exact: true })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect(page.getByRole('form', { name: 'Group 1 hole 11 entry', exact: true })).toBeVisible();
     expect(fixture.counters().writes).toBe(5);
@@ -215,8 +211,8 @@ test('Churchie blocks failed-call combinations before saving and preserves expli
     const form = page.getByRole('form', { name: 'Group 1 hole 10 entry', exact: true });
     await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
     await form.getByLabel('Fictional golfer 2 score', { exact: true }).fill('5');
-    await page.getByRole('button', { name: 'Dots for Fictional golfer 2 · Churchie', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Dots · Fictional golfer 2', exact: true });
+    await openGolferSpecials(page, 'Fictional golfer 2');
+    const dialog = page.getByRole('group', { name: 'Dots · Fictional golfer 2', exact: true });
     await dialog.getByRole('button', { name: 'Increase Sandy for Fictional golfer 2', exact: true }).click();
     await dialog.getByRole('button', { name: 'Call Paree · Fictional golfer 2', exact: true }).click();
     const paree = dialog.getByRole('combobox', { name: 'Paree call 1 · Fictional golfer 2', exact: true });
@@ -249,7 +245,6 @@ test('Churchie blocks failed-call combinations before saving and preserves expli
       expect(layout.fits).toBe(true);
     }
     await dialog.getByRole('combobox', { name: 'Murphy press stage 1 · Fictional golfer 2', exact: true }).selectOption('2');
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect(page.getByRole('form', { name: 'Group 1 hole 11 entry', exact: true })).toBeVisible();
     expect(fixture.counters().writes).toBe(4);
@@ -269,8 +264,8 @@ test('Churchie approach order and Sticky/Sandy calls survive a failed lean ackno
     const form = page.getByRole('form', { name: 'Group 1 hole 10 entry', exact: true });
     await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
     await form.getByLabel('Fictional golfer 2 score', { exact: true }).fill('3');
-    await page.getByRole('button', { name: 'Dots for Fictional golfer 2 · Churchie', exact: true }).click();
-    let dialog = page.getByRole('dialog', { name: 'Dots · Fictional golfer 2', exact: true });
+    await openGolferSpecials(page, 'Fictional golfer 2');
+    let dialog = page.getByRole('group', { name: 'Dots · Fictional golfer 2', exact: true });
     await dialog.getByLabel('Sticky for Fictional golfer 2', { exact: true }).check();
     expect(await dialog.getByLabel('Sticky for Fictional golfer 2', { exact: true }).evaluate((element) =>
       element instanceof HTMLInputElement && element.type === 'checkbox' && element.checked)).toBe(true);
@@ -280,20 +275,19 @@ test('Churchie approach order and Sticky/Sandy calls survive a failed lean ackno
     await dialog.getByRole('combobox', { name: 'Murphy call 1 · Fictional golfer 2', exact: true }).selectOption('success');
     await dialog.getByRole('combobox', { name: 'Murphy press stage 1 · Fictional golfer 2', exact: true }).selectOption('1');
     if (testInfo.project.name !== 'desktop-chromium') await page.screenshot({ path: testInfo.outputPath('churcie-specials-phone.png') });
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     fixture.failNextAcknowledgement();
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Saving could not be confirmed. Your changes are kept. Refresh saved data before retrying.');
     expect(fixture.counters().requests).toHaveLength(1);
     expect(fixture.counters().writes).toBe(0);
+    await backToScores(form);
     await expect(form.getByLabel('Fictional golfer 2 score', { exact: true })).toHaveValue('3');
     await expect(page.getByRole('combobox', { name: 'Closest approach', exact: true })).toHaveValue(churchiePlayers[1] ?? '');
-    await page.getByRole('button', { name: 'Dots for Fictional golfer 2 · Churchie', exact: true }).click();
-    dialog = page.getByRole('dialog', { name: 'Dots · Fictional golfer 2', exact: true });
+    await openGolferSpecials(page, 'Fictional golfer 2');
+    dialog = page.getByRole('group', { name: 'Dots · Fictional golfer 2', exact: true });
     await expect(dialog.getByLabel('Sticky for Fictional golfer 2', { exact: true })).toBeChecked();
     await expect(dialog.getByLabel('Sandy count · Fictional golfer 2', { exact: true })).toHaveValue('1');
     await expect(dialog.getByRole('combobox', { name: 'Murphy press stage 1 · Fictional golfer 2', exact: true })).toHaveValue('1');
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     const interrupted = fixture.counters().requests[0];
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect(page.getByRole('form', { name: 'Group 1 hole 11 entry', exact: true })).toBeVisible();
@@ -313,9 +307,9 @@ test('Churchie approach order and Sticky/Sandy calls survive a failed lean ackno
     ]));
     await savePar(page, 11);
     await savePar(page, 12);
-    await page.getByRole('button', { name: 'Dots for Fictional golfer 2 · Churchie', exact: true }).click();
-    await expect(page.getByRole('dialog').getByText('Partner: Fictional golfer 4 · ×1', { exact: true })).toBeVisible();
-    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+    await openGolferSpecials(page, 'Fictional golfer 2');
+    await expect(page.getByRole('group', { name: 'Dots · Fictional golfer 2', exact: true })
+      .getByText('Partner: Fictional golfer 4 · ×1', { exact: true })).toBeVisible();
     expect(fixture.counters().pageErrors).toEqual([]);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally { await fixture.close(); }
