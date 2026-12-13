@@ -856,6 +856,7 @@ describe('contests, carry, King and derived partner specials', () => {
     ]);
     expect(result.status).toBe('in-progress');
     expect(result.awards.map((award) => award.kind)).toEqual(['blue-plate']);
+    expect(result.holes[0]?.reason).toBe('missing-contest-decision');
     expect(result.holes[2]?.reason).toBe('earlier-contest-unresolved');
   });
 

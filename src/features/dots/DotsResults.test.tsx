@@ -206,3 +206,27 @@ describe('saved Dots awards and one internal settlement', () => {
     expect(screen.queryByText(/^Due \$/, { selector: 'strong' })).not.toBeInTheDocument();
   });
 });
+
+describe('pending Dots holes', () => {
+  it('lists what each pending hole waits on when hole pars are known, and only the numbers when they are not', () => {
+    const f = dotsFixture();
+    const result: Results = { status: 'in-progress', players: [], awards: [], unawarded: [], issues: [], holes: [
+      { number: 3, status: 'pending', reason: 'missing-contest-decision', awards: [], points: [] },
+      { number: 4, status: 'pending', reason: 'unresolved-call', awards: [], points: [] },
+      { number: 7, status: 'pending', reason: 'earlier-contest-unresolved', awards: [], points: [] },
+    ] };
+    const layout = [3, 4, 7].map((number) => ({ number, par: number === 4 ? 4 : 3 }));
+    const { rerender } = render(<DotsResults game={f.game} result={result} layout={layout} />);
+    fireEvent.click(screen.getByText('Pending holes (3)'));
+    expect(screen.getByText('Hole 3: pick the KP winner, or "No one on the green".')).toBeVisible();
+    expect(screen.getByText('Hole 4: saved scores or declarations pending.')).toBeVisible();
+    expect(screen.getByText("Hole 7: waiting on hole 3's KP, which carries to this hole.")).toBeVisible();
+    rerender(<DotsResults game={f.game} result={result} />);
+    expect(screen.getByText('Saved scores or declarations pending: 3, 4, 7.')).toBeInTheDocument();
+    // Only the holes the list shows are counted, and a round nobody has reached shows no list at all.
+    rerender(<DotsResults game={f.game} result={result} layout={layout} playedHoles={new Set([3])} />);
+    expect(screen.getByText('Pending holes (1)')).toBeInTheDocument();
+    rerender(<DotsResults game={f.game} result={result} layout={layout} playedHoles={new Set()} />);
+    expect(screen.queryByText(/Pending holes/)).not.toBeInTheDocument();
+  });
+});

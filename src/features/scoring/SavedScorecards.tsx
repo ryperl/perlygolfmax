@@ -11,6 +11,7 @@ import { ScorecardNine } from './ScorecardNine';
 import { cardFor } from './entry-state';
 import { ballDropCountingLegend, scorecardGame, scorecardGameWarnings, scorecardUsesStrokesOff, summarizeCard } from './scorecard-presentation';
 import { MatchPlaySummary } from './MatchPlayScorecard';
+import { dotsPlayedHoles } from '../dots/dots-pending-notes';
 
 export function SavedScorecards({ round, groupNumber, busy, onGroupChange, onEnterScores }: {
   readonly round: RoundScores;
@@ -110,6 +111,7 @@ export function SavedScorecards({ round, groupNumber, busy, onGroupChange, onEnt
     {game?.definition.kind === 'churchy' && <ChurchieResults game={game.definition} result={game.result} />}
     {game?.definition.kind === 'dots' && <DotsResults game={game.definition} result={game.result?.dots}
       highLow={game.result?.dotsHighLow} players={game.result?.players}
-      stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion} />}
+      stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion}
+      layout={round.layout} playedHoles={dotsPlayedHoles(round.cards, game.definition.playerIds)} />}
   </section>;
 }

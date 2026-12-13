@@ -329,3 +329,39 @@ describe('round leaderboard', () => {
     expect(screen.queryByRole('list', { name: 'Standings' })).not.toBeInTheDocument();
   });
 });
+
+describe('round leaderboard pending Dots contests', () => {
+  it('says which earlier hole a carried KP waits on, and stays quiet once every KP is decided', () => {
+    const f = strokeGameFixture(9);
+    const holes = f.snapshot.teeProfile.holes.map((hole) => [2, 6].includes(hole.number) ? { ...hole, par: 3 } : hole);
+    const snapshot = { ...f.snapshot, teeProfile: { ...f.snapshot.teeProfile, holes } };
+    const ids = f.cards.map((card) => card.playerId);
+    const winner = ids[0];
+    if (!winner) throw new Error('Missing fictional golfer');
+    const dots: DotsGameDefinition = { id: fictionalId(996), name: 'Fictional specials', kind: 'dots', version: 1,
+      groupNumber: 1, playerIds: ids, mode: 'individual', stakeMinor: 100, specials: [{ kind: 'kp', units: 1 }] };
+    const kp = (number: number) => ({ number, gameId: dots.id, gameEtag: 'fictional-game-revision', players: [],
+      contests: [{ kind: 'kp' as const, status: 'awarded' as const, winnerId: winner }] });
+    const round = (decided: readonly number[]) => {
+      const cards = f.cards.map((card) => card.playerId === winner ? { ...card, holes: card.holes.map((hole) =>
+        decided.includes(hole.number) ? { ...hole, score: { ...hole.score, dots: [kp(hole.number)] } } : hole) } : card);
+      const base = strokeGamesRound({ ...f, snapshot, cards });
+      return { ...base, games: { configuration: { eventId: base.eventId, roundId: base.roundId, etag: 'fictional-game-revision', games: [dots] },
+        results: calculateGameResults([dots], snapshot, cards) } };
+    };
+
+    const { rerender } = render(<RoundLeaderboard round={round([6])} busy={false} onManageGames={vi.fn()} />);
+    const waiting = screen.getByRole('region', { name: 'Waiting on contests' });
+    expect(waiting).toHaveTextContent('Hole 2: pick the KP winner, or "No one on the green".');
+    expect(waiting).toHaveTextContent("Hole 6: waiting on hole 2's KP, which carries to this hole.");
+
+    rerender(<RoundLeaderboard round={round([2, 6])} busy={false} onManageGames={vi.fn()} />);
+    expect(screen.queryByRole('region', { name: 'Waiting on contests' })).not.toBeInTheDocument();
+    // A round nobody has started lists nothing, though every par 3 is technically pending.
+    const blank = round([]);
+    const unplayed = { ...blank, cards: blank.cards.map((card) => ({ ...card,
+      holes: card.holes.map((hole) => ({ ...hole, score: { kind: 'unplayed' as const } })) })) };
+    rerender(<RoundLeaderboard round={unplayed} busy={false} onManageGames={vi.fn()} />);
+    expect(screen.queryByRole('region', { name: 'Waiting on contests' })).not.toBeInTheDocument();
+  });
+});
