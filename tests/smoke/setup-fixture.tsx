@@ -3,8 +3,9 @@ import type { CatalogClient } from '../../src/client/catalog';
 import type { SetupClient } from '../../src/client/setup';
 import type { ScoresClient } from '../../src/client/scoring';
 import type { CourseVersion, PlayerProfile, TeeProfile } from '../../src/domain/catalog';
+import type { EventSummary } from '../../src/domain/events';
 import type { EventWorkspace } from '../../src/domain/setup';
-import { EventWorkspaceView } from '../../src/features/setup';
+import { EventWorkspaceView, type EarlierEventSource } from '../../src/features/setup';
 import '../../src/app/styles.css';
 import { fictionalGamesRound } from './games-fixture-data';
 import { roundTee } from '../../src/domain/round-tee';
@@ -97,14 +98,32 @@ const scores: ScoresClient = {
   },
   save: unavailable, saveGames: unavailable, history: unavailable,
 };
-/** A fictional earlier event whose golfers are the four already chosen here. */
-const previousEventRoster = () => Promise.resolve({
-  name: 'Fictional Spring Trip',
-  playerIds: players.slice(0, 4).map((player) => player.id),
-});
+/** Fictional events in the organizer's directories. Only the owned, ordinary ones dated by 2026-01-01 are offered. */
+function fixtureEvent(entry: Pick<EventSummary, 'id' | 'name'> & Partial<EventSummary>): EventSummary {
+  return { role: 'owner', status: 'active', etag: 'fixture-event-v1', createdAt: '2025-01-01T00:00:00Z', ...entry };
+}
+const earlierEventList: readonly EventSummary[] = [
+  fixtureEvent({ id: id(60), name: 'Fictional Fall Trip', startDate: '2025-10-04' }),
+  fixtureEvent({ id: id(61), name: 'Fictional Spring Trip', startDate: '2025-04-12', status: 'archived' }),
+  fixtureEvent({ id: id(62), name: 'Fictional Member-Guest' }),
+  fixtureEvent({ id: id(63), name: 'Fictional Summer Trip', startDate: '2026-06-01' }),
+  fixtureEvent({ id: id(64), name: 'Fictional Quick round', startDate: '2025-11-01', quickRound: true }),
+  fixtureEvent({ id: id(65), name: 'Fictional Shared Event', startDate: '2025-12-01', role: 'member' }),
+];
+const fourIds = players.slice(0, 4).map((player) => player.id);
+/** Each earlier event had the four golfers already chosen here, in two twosomes. */
+const earlierEvents: EarlierEventSource = {
+  list: () => Promise.resolve([workspace.event, ...earlierEventList]),
+  load: (eventId) => {
+    const picked = earlierEventList.find((entry) => entry.id === eventId);
+    if (!picked) return unavailable();
+    const twosomes = [{ number: 1, playerIds: fourIds.slice(0, 2) }, { number: 2, playerIds: fourIds.slice(2) }];
+    return Promise.resolve({ name: picked.name, playerIds: fourIds, roundGroups: [twosomes, twosomes] });
+  },
+};
 const root = document.getElementById('setup-fixture');
 if (!root) throw new Error('Missing fictional setup fixture root.');
 createRoot(root).render(<div className="app"><main>
   <EventWorkspaceView eventId={workspace.event.id} canManageCatalog setup={setup} catalog={catalog} scores={scores}
-    previousEventRoster={previousEventRoster} />
+    earlierEvents={earlierEvents} />
 </main></div>);
