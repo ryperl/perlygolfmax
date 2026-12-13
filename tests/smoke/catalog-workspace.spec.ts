@@ -2,7 +2,7 @@ import { createServer } from 'vite';
 import { expect, test } from './test';
 import { catalogExport, catalogVersions } from './catalog-workspace-data';
 import { contrastRatio } from './contrast';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 for (const workflow of ['courses', 'create player', 'edit player'] as const) {
 test(`compact catalog ${workflow} workflow preserves complete search and focused editing at narrow widths`, async ({ page }, testInfo) => {
@@ -159,19 +159,11 @@ test(`compact catalog ${workflow} workflow preserves complete search and focused
         expect(contrastRatio(colors.text, colors.background)).toBeGreaterThanOrEqual(4.5);
         // The chosen editor tab is a raised segment, never a lime fill.
         expect(colors.background).not.toBe('rgb(200, 242, 107)');
-        // Editor fields keep a 3:1 edge against the editor card.
-        for (const field of await editor.locator('.catalog-form input:not([type="checkbox"]), .catalog-form select').all()) {
-          if (!await field.isVisible()) continue;
-          const edge = await field.evaluate((element) => ({
-            border: getComputedStyle(element).borderTopColor,
-            background: getComputedStyle(element.closest('.catalog-editor') ?? element).backgroundColor,
-          }));
-          expect(contrastRatio(edge.border, edge.background), `${theme} field edge`).toBeGreaterThanOrEqual(3);
-        }
       }
     }
     await capture(page.locator('.catalog-view'), 'compact-player-editor.png');
     await editor.getByRole('button', { name: 'Profile', exact: true }).click();
+    await expectEditorFieldEdges(page, editor);
     await editor.getByLabel('Saved player name', { exact: true }).fill('Fictional unsaved name');
     await editor.getByRole('button', { name: 'Close player editor', exact: true }).click();
     await expect(editor.getByRole('alert')).toContainText('Discard local edits');
@@ -183,4 +175,24 @@ test(`compact catalog ${workflow} workflow preserves complete search and focused
     expect(errors).toEqual([]);
   } finally { await server.close(); }
 });
+}
+
+/** Visible editor fields keep a 3:1 edge against the editor card in both themes; at least one field must be checked. */
+async function expectEditorFieldEdges(page: Page, editor: Locator) {
+  const fields = editor.locator('.catalog-form input:not([type="checkbox"]), .catalog-form select');
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    let checked = 0;
+    for (const field of await fields.all()) {
+      if (!await field.isVisible()) continue;
+      const edge = await field.evaluate((element) => ({
+        border: getComputedStyle(element).borderTopColor,
+        background: getComputedStyle(element.closest('.catalog-editor') ?? element).backgroundColor,
+      }));
+      expect(contrastRatio(edge.border, edge.background), `${theme} field edge`).toBeGreaterThanOrEqual(3);
+      checked += 1;
+    }
+    expect(checked, `${theme} visible editor fields`).toBeGreaterThan(0);
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
 }
