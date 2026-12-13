@@ -9,6 +9,13 @@ import { dotsSpecialCatalog } from '../../src/domain/dots';
 async function specialsGridLayout(scope: Locator) {
   const right = await scope.locator('.dots-specials-grid').first().evaluate((grid) => grid.getBoundingClientRect().right);
   const chips = await scope.locator('.dots-chip').evaluateAll((elements) => elements.map((chip) => {
+    // Every line of the name sits inside the name's tap area: nothing is clipped or spills out.
+    const labelInside = (label: Element, name: Element) => {
+      const area = name.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return [...range.getClientRects()].every((line) => line.top >= area.top - 0.5 && line.bottom <= area.bottom + 0.5);
+    };
     const name = chip.querySelector('.dots-chip-name');
     const label = chip.querySelector('.dots-chip-label');
     const units = chip.querySelector('.dots-chip-units');
@@ -16,7 +23,7 @@ async function specialsGridLayout(scope: Locator) {
     const box = chip.getBoundingClientRect();
     return { text: label.textContent, left: box.left, right: box.right, width: box.width,
       height: box.height, labelFits: label.scrollWidth <= label.clientWidth + 0.5,
-      labelShown: label.scrollHeight <= label.clientHeight + 0.5 && name.scrollHeight <= name.clientHeight + 0.5,
+      labelShown: labelInside(label, name),
       name: { height: name.getBoundingClientRect().height },
       units: { width: units.getBoundingClientRect().width, height: units.getBoundingClientRect().height } };
   }));
@@ -711,7 +718,7 @@ test('the specials value sheet works from the keyboard at 320px and 125% text', 
     await expectSpecialUnits(editor, 'Birdie', 3);
     // A very large but valid value stays inside its chip.
     await setSpecialUnits(page, editor, 'Birdie', '1000000');
-    const chip = editor.locator('.dots-chip').filter({ has: specialUnitsButton(editor, 'Birdie') });
+    const chip = editor.locator('.dots-chip').filter({ has: page.getByRole('button', { name: /^Change Birdie dots/ }) });
     const fits = await chip.evaluate((element) => {
       const box = element.getBoundingClientRect();
       const number = element.querySelector('.dots-chip-number')?.getBoundingClientRect();

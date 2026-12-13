@@ -40,15 +40,17 @@
 }
 .dots-chip[data-on] { border-color: var(--cp-accent); background: var(--cp-band-solid); color: var(--cp-band-fg); }
 .dots-chip[data-unavailable] { opacity: .6; }
-.dots-specials .dots-chip-name {
+/* :has(> .dots-chip-check) outranks the generic `.game-settings label:has(> input[type="checkbox"])` row rule. */
+.dots-specials .dots-chip-name:has(> .dots-chip-check) {
   position: relative; display: flex; flex: 1 0 auto; align-items: center; justify-content: center; min-width: 0;
-  min-height: max(44px, calc(2lh + 12px)); padding: 6px 4px;
+  min-height: max(44px, calc(2.3em + 12px)); /* 2.3em = two lines at line-height 1.15 */ padding: 6px 4px;
   border-radius: var(--cp-radius-tile) var(--cp-radius-tile) 0 0; text-align: center; font-size: .75rem; font-weight: 700; line-height: 1.15; cursor: pointer;
 }
 .dots-chip[data-unavailable] .dots-chip-name { cursor: not-allowed; }
 /* A transparent checkbox covers the whole name, so the name area is the real control: taps, keyboard focus and
    screen readers all reach the checkbox itself. */
-.dots-specials .dots-chip-check {
+/* Outranks the generic `.game-settings label > input[type="checkbox"]` size. */
+.dots-specials .dots-chip-name > .dots-chip-check {
   position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0;
   border-radius: inherit; opacity: 0; cursor: inherit;
 }
@@ -77,8 +79,8 @@
 .dots-chip[data-on] .dots-chip-number { background: var(--cp-lime); color: var(--cp-lime-fg); }
 @media (min-width: 600px) {
   .dots-chip { flex-direction: row; border-radius: var(--cp-radius-pill); }
-  .dots-specials .dots-chip-name {
-    flex: 1 1 auto; justify-content: flex-start; min-height: max(44px, calc(2lh + 8px)); padding: 4px 2px 4px 12px;
+  .dots-specials .dots-chip-name:has(> .dots-chip-check) {
+    flex: 1 1 auto; justify-content: flex-start; min-height: max(44px, calc(2.3em + 8px)); padding: 4px 2px 4px 12px;
     border-radius: var(--cp-radius-pill) 0 0 var(--cp-radius-pill); text-align: start;
   }
   .dots-specials .dots-chip-units {
