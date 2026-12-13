@@ -5,6 +5,8 @@ import { churchieFixture } from '../../domain/churchie.test-support';
 import { RoundGamesPanel } from '../games';
 import { RoundLeaderboard } from '../leaderboard';
 import { SavedScorecards } from './SavedScorecards';
+import { draftFromGame } from '../games/game-draft';
+import { GameSettings } from '../games/GameSettings';
 import { createScoresClient } from '../../client/scoring';
 import { useState } from 'react';
 import type { RoundGameDefinition } from '../../domain/games';
@@ -63,6 +65,16 @@ describe('Churchie workflow integration', () => {
     expect(screen.queryByText(/Churchie/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Edit Fictional Skins' })).toBeVisible();
     expect(round.games?.configuration.games[0]).toEqual(f.game);
+  });
+  it('builds an owner game with exact dollar entry and no Stableford or Gross controls', () => {
+    const f = churchieFixture();
+    render(<GameSettings draft={draftFromGame(f.game)} churchieEnabled churchieV3Supported groups={f.snapshot.groups}
+      roster={f.cards} disabled={false} saveDisabled={false} cancelDisabled={false} retry={false} onChange={vi.fn()}
+      onSave={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByLabelText('$ per dot')).toHaveValue('1.00');
+    expect(screen.queryByLabelText('Points preset')).toBeNull();
+    // Churchie always compares net balls, so its Net or gross card offers no Gross.
+    expect(screen.queryByRole('radio', { name: 'Gross' })).toBeNull();
   });
   it('the real client retains and validates specials in request and acknowledgement, including disabled preserved extras', async () => {
     const f = churchieFixture();

@@ -56,6 +56,8 @@ test('owner switches dated rounds in Games without leaving unsaved edits or over
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+      // Each shared action keeps its place and width across views, so the row never shifts when Refresh comes and goes.
+      let entryPlaces: readonly { x: number; width: number }[] | null = null;
       for (const view of ['entry', 'kp', 'games'] as const) {
         if (view === 'kp') {
           await page.getByRole('button', { name: 'KP Competition', exact: true }).click();
@@ -83,6 +85,14 @@ test('owner switches dated rounds in Games without leaving unsaved edits or over
           expect(box.height).toBeLessThanOrEqual(60);
           expect(box.x).toBeGreaterThanOrEqual(toolbarBox.x);
           expect(box.x + box.width).toBeLessThanOrEqual(toolbarBox.x + toolbarBox.width);
+        }
+        const places = bounds.slice(0, primaryActions.length).map((box) => ({ x: box?.x ?? 0, width: box?.width ?? 0 }));
+        if (entryPlaces === null) entryPlaces = places;
+        else {
+          for (const [index, place] of places.entries()) {
+            expect(place.x).toBeCloseTo(entryPlaces[index]?.x ?? -1, 0);
+            expect(place.width).toBeCloseTo(entryPlaces[index]?.width ?? -1, 0);
+          }
         }
         await expect(page.getByRole('button', { name: 'Scorecards', exact: true }).locator('.score-action-short-label')).toHaveText('Cards');
         await expect(page.getByRole('button', { name: 'Leaderboard', exact: true }).locator('.score-action-short-label')).toHaveText('Board');

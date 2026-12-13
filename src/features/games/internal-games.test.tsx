@@ -276,7 +276,7 @@ describe('separate internal game setup and capability boundaries', () => {
     render(<Editor />);
     expect(screen.getByLabelText('$ per dot difference')).toHaveValue('1.00');
     expect(screen.queryByLabelText('Game format')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Score basis')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Net or gross?' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Handicap allowance (%)')).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Eagle · Automatic'));
     expect(specialUnits('Eagle')).toBe(5);

@@ -38,7 +38,11 @@ import type { LoadTemplates } from './use-saved-templates';
 import { useSavedTemplates, useTemplateList } from './use-saved-templates';
 import { useAccountSpecials } from './account-specials';
 import { TemplatesLoadError, YourTemplates } from './YourTemplates';
-import { advancedOptionsInUse, hasAdvancedSettings, usesAdvancedSection } from './game-advanced';
+import { advancedOptionsInUse, hasAdvancedSettings } from './game-advanced';
+import { GameQuestionCard } from './GameQuestionCard';
+import { GameStakeFields } from './GameStakeFields';
+import { hasStakeQuestion } from './stake-question';
+import { HandicapBasisChoice } from './HandicapBasisChoice';
 import type { GameTemplate } from './game-templates';
 import { applyGameTemplate, gameTemplates, templateAvailable } from './game-templates';
 import type { QuickRoundGameTemplate } from '../../domain/game-templates';
@@ -125,6 +129,12 @@ interface GameSettingsProps {
   readonly ballDropThreeNetSupported?: boolean;
   /** Save feedback, shown beside the Save button so it is seen where the scorer acted. */
   readonly notice?: string;
+}
+
+/** "1 golfer" or "8 golfers". */
+function golferCount(count: number): string {
+  if (count === 1) return '1 golfer';
+  return `${String(count)} golfers`;
 }
 
 function scoreLabel(value: number): string {
@@ -241,7 +251,6 @@ export function GameSettings({
   // A saved 3 Net game stays selectable so its picker never shows a blank value.
   const showThreeNet = ballDropThreeNetSupported || draft.format === 'ball-drop-three-net';
   const allowanceHint = useId();
-  const netHint = useId();
   const startHint = useId();
   const carryHint = useId();
   const stableford = draft.kind === undefined || draft.kind === 'stableford';
@@ -325,21 +334,13 @@ export function GameSettings({
   // Scored Dots show every setting in their own section below the locked form.
   const advancedSupport = { dotsV3Supported };
   const advanced = hasAdvancedSettings(draft, advancedSupport) && !scoredDots;
-  const netRuleField = draft.kind !== 'dots' && draft.basis === 'net' && <div><label>Net handicap rule
-    <select value={draft.handicapRule ?? 'legacy'} aria-describedby={netHint}
-      disabled={setupLocked && !(draft.kind === 'churchy' && scoredSettingsSupported) || !gameHandicapsSupported}
-      onChange={(event) => {
-        const rule = event.target.value;
-        if (rule === 'full-course-v1' || rule === 'group-low-v1') onChange({ ...draft, handicapRule: rule });
-      }}>
-      {draft.handicapRule === undefined && <option value="legacy">Saved legacy rule · unchanged</option>}
-      <option value="full-course-v1">{stableford ? 'Full handicap · configured allowance' : 'Full Course Handicap'}</option>
-      <option value="group-low-v1">Strokes off lowest in saved playing group</option>
-    </select></label>
-    <small id={netHint}>SO = full captured CH minus the lowest CH in the whole saved group; personal tees apply.
-      {(draft.kind === 'churchy' || draft.kind === 'wolf') && ' Specials remain personal gross.'}
-      {!gameHandicapsSupported && ' Requires updated API support.'}</small>
-  </div>;
+  const basisContext = { gameHandicapsSupported, setupLocked, scoredSettingsSupported };
+  const stakeAsked = hasStakeQuestion(draft, groups);
+  const basisAsked = draft.kind !== 'dots';
+  const basisNumber = stakeAsked ? 3 : 2;
+  // Skins, Stroke Play and individual Stableford count every golfer in the round.
+  const wholeRound = !matchGame && draft.format === undefined && draft.kind !== 'dots' && draft.kind !== 'churchy'
+    && draft.kind !== 'nines' && draft.kind !== 'sixes' && draft.kind !== 'ball-drop';
   return (
     <form className="game-settings" onSubmit={submit} noValidate aria-label="Game settings">
       <fieldset disabled={disabled || matchLocked || draft.kind === 'churchy'
@@ -392,73 +393,138 @@ export function GameSettings({
             onChange({ ...draft, name: event.target.value, preserveName: true });
           }} />
         </label>
-        {draft.kind === 'nines' && <NinesSettings draft={draft} groups={groups} playerIds={rosterIds}
-          playerName={(id) => roster.find((player) => player.playerId === id)?.displayName ?? 'Golfer'} onChange={onChange} />}
-        {draft.kind === 'sixes' && <SixesSettings draft={draft} groups={groups} playerIds={rosterIds}
-          playerName={(id) => roster.find((player) => player.playerId === id)?.displayName ?? 'Golfer'} onChange={onChange} />}
-        {matchGame && <label>Playing group<select value={draft.groupNumber ?? ''} onChange={(event) => {
-          const group = groups.find((entry) => entry.number === Number(event.target.value));
-          if (group) onChange({ ...draft, groupNumber: group.number,
-            ...(draft.kind === 'wolf' ? { wolfPlayers: group.playerIds } : {
-              nassauSides: (draft.nassauSides ?? []).map((side) => ({ ...side, playerIds: side.playerIds.map(() => '') })),
-            }) });
-        }}><option value="">Choose saved playing group</option>
-          {groups.filter((group) => draft.kind !== 'wolf' || group.playerIds.length === 4).map((group) =>
-            <option key={group.number} value={group.number}>Group {group.number}</option>)}
-        </select></label>}
-        <section aria-label="Shared starting holes">
-          {startGroups.map((group) => <p key={group.number}>Group {group.number} starts at hole {group.startingHole ?? holeNumbers[0] ?? '—'}.</p>)}
-          <small>Shared by every game in the playing group. {setupLocked ? 'Locked by saved scoring.'
-            : internalOnly ? 'Only authorized round setup can change the start; game editing does not grant setup access.'
-              : 'Cancel game editing and change the start in round setup before scoring.'}</small>
-        </section>
-        {draft.kind === 'dots' && <DotsPlayingGroupSelect draft={draft} groups={groups}
-          individualPlayerCounts={dotsIndividualPlayerCounts} ninesLinkSupported={ninesLinkedDotsSupported}
-          onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
-        {draft.kind === 'churchy' && <label>Churchie playing group<select value={draft.churchieGroup ?? ''} disabled={churchieLocked} onChange={(event) => {
-          const group = groups.find((entry) => entry.number === Number(event.target.value));
-          if (group?.playerIds.length === 4) onChange({ ...draft, churchieGroup: group.number, churchiePlayers: group.playerIds });
-        }}>
-          <option value="">Choose saved foursome</option>
-          {groups.filter((entry) => entry.playerIds.length === 4).map((group) => <option key={group.number} value={group.number}>Group {group.number}</option>)}
-        </select></label>}
         {draft.kind === 'churchy' && !churchieCustomNamesSupported
           && <small>Custom Churchie names are temporarily unavailable in this app version. Your saved name is unchanged.</small>}
-        {!matchGame && draft.kind !== 'dots' && draft.kind !== 'skins' && draft.kind !== 'churchy' && draft.kind !== 'stroke-play'
-          && draft.kind !== 'nines' && draft.kind !== 'sixes' && <label>Game format
-          <select value={draft.format ?? 'individual'} onChange={(event) => {
-            const value = event.target.value;
-            if (value === 'individual' || value === 'two-net-better-ball' || value === 'two-net-aggregate' || value === 'four-two-net'
-              || value === 'ball-drop-net-gross' || value === 'ball-drop-two-net' || value === 'ball-drop-three-net'
-              || value === 'ball-drop-two-gross') {
-              onChange(setFormat(draft, value === 'individual' ? undefined : value, roster.length));
-            }
+        <GameQuestionCard number={1} title="Golfers">
+          {wholeRound && <p className="game-question-note">Everyone in this round · {golferCount(roster.length)}</p>}
+          {draft.kind === 'nines' && <NinesSettings draft={draft} groups={groups} playerIds={rosterIds}
+            playerName={(id) => roster.find((player) => player.playerId === id)?.displayName ?? 'Golfer'} onChange={onChange} />}
+          {draft.kind === 'sixes' && <SixesSettings draft={draft} groups={groups} playerIds={rosterIds}
+            playerName={(id) => roster.find((player) => player.playerId === id)?.displayName ?? 'Golfer'} onChange={onChange} />}
+          {matchGame && <label>Playing group<select value={draft.groupNumber ?? ''} onChange={(event) => {
+            const group = groups.find((entry) => entry.number === Number(event.target.value));
+            if (group) onChange({ ...draft, groupNumber: group.number,
+              ...(draft.kind === 'wolf' ? { wolfPlayers: group.playerIds } : {
+                nassauSides: (draft.nassauSides ?? []).map((side) => ({ ...side, playerIds: side.playerIds.map(() => '') })),
+              }) });
+          }}><option value="">Choose saved playing group</option>
+            {groups.filter((group) => draft.kind !== 'wolf' || group.playerIds.length === 4).map((group) =>
+              <option key={group.number} value={group.number}>Group {group.number}</option>)}
+          </select></label>}
+          {draft.kind === 'dots' && <DotsPlayingGroupSelect draft={draft} groups={groups}
+            individualPlayerCounts={dotsIndividualPlayerCounts} ninesLinkSupported={ninesLinkedDotsSupported}
+            onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
+          {draft.kind === 'churchy' && <label>Churchie playing group<select value={draft.churchieGroup ?? ''} disabled={churchieLocked} onChange={(event) => {
+            const group = groups.find((entry) => entry.number === Number(event.target.value));
+            if (group?.playerIds.length === 4) onChange({ ...draft, churchieGroup: group.number, churchiePlayers: group.playerIds });
           }}>
-            {stableford ? <><option value="individual">Individual Stableford</option>
-            <option value="two-net-better-ball">2-man net Better Ball · best one</option>
-            <option value="four-two-net">4-man 2-net Stableford · Standard or Modified preset</option>
-            <option value="two-net-aggregate">2-man net Aggregate · both count</option></> : <>
-              <option value="ball-drop-net-gross">1 Net + 1 Gross</option>
-              <option value="ball-drop-two-net">2 Net</option>
-              {showThreeNet && <option value="ball-drop-three-net">3 Net</option>}
-              <option value="ball-drop-two-gross"
-                disabled={setupLocked && draft.handicapRule === 'group-low-v1'}>2 Gross</option>
-            </>}
-          </select>
-        </label>}
-        {draft.kind !== 'churchy' && draft.kind !== 'dots' && <label>Score basis
-          <select value={draft.basis} disabled={draft.format !== undefined || setupLocked && draft.handicapRule === 'group-low-v1'} onChange={(event) => {
-            if (event.target.value === 'gross' || event.target.value === 'net') {
-              onChange({ ...draft, basis: event.target.value,
-                ...(event.target.value === 'gross' && draft.handicapRule === 'group-low-v1'
-                  ? { handicapRule: 'full-course-v1' as const } : {}) });
-            }
-          }}>
-            <option value="gross">Gross</option>
-            <option value="net">Net</option>
-          </select>
-        </label>}
-        {!usesAdvancedSection(draft) && netRuleField}
+            <option value="">Choose saved foursome</option>
+            {groups.filter((entry) => entry.playerIds.length === 4).map((group) => <option key={group.number} value={group.number}>Group {group.number}</option>)}
+          </select></label>}
+          {!matchGame && draft.kind !== 'dots' && draft.kind !== 'skins' && draft.kind !== 'churchy' && draft.kind !== 'stroke-play'
+            && draft.kind !== 'nines' && draft.kind !== 'sixes' && <label>Game format
+            <select value={draft.format ?? 'individual'} onChange={(event) => {
+              const value = event.target.value;
+              if (value === 'individual' || value === 'two-net-better-ball' || value === 'two-net-aggregate' || value === 'four-two-net'
+                || value === 'ball-drop-net-gross' || value === 'ball-drop-two-net' || value === 'ball-drop-three-net'
+                || value === 'ball-drop-two-gross') {
+                onChange(setFormat(draft, value === 'individual' ? undefined : value, roster.length));
+              }
+            }}>
+              {stableford ? <><option value="individual">Individual Stableford</option>
+              <option value="two-net-better-ball">2-man net Better Ball · best one</option>
+              <option value="four-two-net">4-man 2-net Stableford · Standard or Modified preset</option>
+              <option value="two-net-aggregate">2-man net Aggregate · both count</option></> : <>
+                <option value="ball-drop-net-gross">1 Net + 1 Gross</option>
+                <option value="ball-drop-two-net">2 Net</option>
+                {showThreeNet && <option value="ball-drop-three-net">3 Net</option>}
+                <option value="ball-drop-two-gross"
+                  disabled={setupLocked && draft.handicapRule === 'group-low-v1'}>2 Gross</option>
+              </>}
+            </select>
+          </label>}
+          {matchGame && draft.kind !== 'wolf' && <>
+            <label>{draft.kind === 'match-play' ? 'Match Play' : 'Nassau'} format<select value={draft.nassauVariant ?? 'singles'} onChange={(event) => {
+              const value = event.target.value;
+              if (value === 'singles' || value === 'three-way' || value === 'one-v-two' || value === 'two-v-two-best-ball' || value === 'two-v-two-aggregate') onChange(setNassauVariant(draft, value));
+            }}><option value="singles">Singles · 1 vs 1</option><option value="three-way">Three-way · three pairwise matches</option>
+              <option value="one-v-two">1 vs 2 · Best ball</option><option value="two-v-two-best-ball">2 vs 2 · Best ball</option>
+              <option value="two-v-two-aggregate">2 vs 2 · Aggregate</option></select></label>
+            {draft.nassauVariant === 'singles' && draft.nassauSides?.every((side) => side.playerIds.every((id) =>
+              roster.some((player) => player.playerId === id))) && <p className="match-setup-preview">
+              {draft.nassauSides.map((side) => side.playerIds.map((id) =>
+                roster.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable').join(' + ')).join(' vs ')}
+            </p>}
+            <NassauSideSettings draft={draft} roster={roster} groups={groups} onChange={onChange} />
+          </>}
+          {draft.format && <section className="game-teams" aria-label="Team assignments">
+            <h4>Team assignments · this round and game only</h4>
+            <p>Teams are separate from playing groups. Assign every current round golfer exactly once. Partners are never chosen automatically.</p>
+            {stableford ? <p>{draft.format === 'two-net-better-ball' ? 'Highest one net points score per hole.'
+              : draft.format === 'four-two-net' ? 'Highest two net points scores per hole; counting golfers may change each hole.' : 'Both net points scores count each hole.'}
+              {' '}Team-hole points remain pending until every teammate has saved individual points.</p>
+              : <p>Two different golfers count. Wait for all four saved dispositions; fewer than two numeric scores makes that hole unavailable.</p>}
+            {draft.assignmentsCleared && <p role="status">Team size changed. Previous assignments were cleared; choose all members again.</p>}
+            <p>{draft.teams?.length ?? 0} teams · {new Set(assigned.filter((id) => rosterIds.includes(id))).size}/{roster.length} golfers assigned</p>
+            <label>Find teams or assigned golfers<input type="search" value={teamQuery} onChange={(event) => {
+              setTeamQuery(event.target.value); setTeamPage(0);
+            }} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} /></label>
+            <label>Find golfers for member choices<input type="search" value={golferQuery} onChange={(event) => {
+              setGolferQuery(event.target.value);
+            }} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} /></label>
+            <p>Searching and changing pages keeps all team selections, including choices outside the search.</p>
+            {teams.slice(page * pageSize, (page + 1) * pageSize).map(({ team, index: teamIndex }) => <fieldset key={team.id}>
+              <legend>Team {teamIndex + 1}</legend>
+              <label>Team {teamIndex + 1} name
+                <input value={team.name} maxLength={100} onChange={(event) => { onChange({
+                  ...draft, teams: draft.teams?.map((item) => item.id === team.id ? { ...item, name: event.target.value } : item),
+                }); }} />
+              </label>
+              {team.playerIds.map((playerId, memberIndex) => <label key={memberIndex}>
+                Team {teamIndex + 1} member {memberIndex + 1}
+                <select value={playerId} onChange={(event) => { onChange({
+                  ...draft, teams: draft.teams?.map((item) => item.id === team.id ? {
+                    ...item, playerIds: item.playerIds.map((id, index) => index === memberIndex ? event.target.value : id),
+                  } : item),
+                }); }}>
+                  <option value="">Choose golfer</option>
+                  {playerId && !rosterIds.includes(playerId) && <option value={playerId}>Selected golfer · no longer in round</option>}
+                  {roster.filter((player) => player.playerId === playerId
+                    || player.displayName.toLowerCase().includes(golferQuery.trim().toLowerCase())).map((player) => <option key={player.playerId} value={player.playerId}
+                    disabled={player.playerId !== playerId && assigned.includes(player.playerId)}>
+                    {player.displayName}{player.playerId !== playerId && assigned.includes(player.playerId) ? ' · already assigned' : ''}
+                  </option>)}
+                </select>
+              </label>)}
+            </fieldset>)}
+            {teams.length === 0 && <p>No teams match your search. All selections are retained.</p>}
+            {teams.length > pageSize && <nav className="game-actions" aria-label="Team assignment pages">
+              <button type="button" disabled={page === 0} onClick={() => { setTeamPage(page - 1); }}>Previous teams</button>
+              <span>Page {page + 1} of {Math.ceil(teams.length / pageSize)}</span>
+              <button type="button" disabled={(page + 1) * pageSize >= teams.length} onClick={() => { setTeamPage(page + 1); }}>Next teams</button>
+            </nav>}
+            <p role="status">{teamFeedback ?? `All ${String(roster.length)} golfers assigned in full ${String(teamSize(draft.format))}-person teams.`}</p>
+            {roster.some((player) => !assigned.includes(player.playerId)) && <p>Unassigned golfers: {roster.filter((player) =>
+              !assigned.includes(player.playerId)).length}. Use the member choices to assign them manually.</p>}
+            {(draft.teams ?? []).flatMap((team) => team.playerIds).length !== roster.length && <div>
+              <p>If the roster size changed, reset the team slots to fit the current round. This clears all member selections; assign the teams again before saving.</p>
+              <button type="button" disabled={roster.length < teamSize(draft.format) || roster.length % teamSize(draft.format) !== 0}
+                onClick={() => { onChange(resetTeamAssignments(draft, roster.length)); }}>Reset team assignments</button>
+            </div>}
+          </section>}
+          <section aria-label="Shared starting holes">
+            {startGroups.map((group) => <p key={group.number}>Group {group.number} starts at hole {group.startingHole ?? holeNumbers[0] ?? '—'}.</p>)}
+            <small>Shared by every game in the playing group. {setupLocked ? 'Locked by saved scoring.'
+              : internalOnly ? 'Only authorized round setup can change the start; game editing does not grant setup access.'
+                : 'Cancel game editing and change the start in round setup before scoring.'}</small>
+          </section>
+        </GameQuestionCard>
+        {stakeAsked && <GameQuestionCard number={2} title="Stake">
+          <GameStakeFields draft={draft} groups={groups} onChange={onChange} />
+        </GameQuestionCard>}
+        {basisAsked && <GameQuestionCard number={basisNumber} title="Net or gross?">
+          <HandicapBasisChoice draft={draft} context={basisContext} label="Net or gross?" onChange={onChange} />
+        </GameQuestionCard>}
         {draft.kind === 'dots' && <small>{dotsNetHint(draft, games)} All specials and calls qualify on personal gross scores, never SO.</small>}
         {matchGame && <section aria-label={`${draft.kind === 'wolf' ? 'Wolf' : draft.kind === 'match-play' ? 'Match Play' : 'Nassau'} setup`}>
           <p>Configure before this round&apos;s first saved score. Setup locks once scoring starts.
@@ -485,9 +551,6 @@ export function GameSettings({
               </label>
               {!wolfHighLowSweepSupported && <small>High/Low Sweep is temporarily unavailable in this app version.</small>}
               {legacyWolfSweep && <small>Remove or explicitly convert the legacy linked High/Low Sweep in Dots before enabling this option.</small>}
-              <label>$ per dot difference<span>$ <input aria-label="$ per dot difference" inputMode="decimal" value={draft.stake ?? ''}
-                onChange={(event) => { onChange({ ...draft, stake: event.target.value }); }} /></span></label>
-              <small>Optional dollars and cents. Blank or 0 means points-only; one individual settlement per opponent.</small>
               {!wolfV2Supported && <p>Earned Wolf editing is temporarily unavailable in this app version.</p>}
             </>}
             {draft.wolfVersion !== 2 && <p>Legacy Wolf · This game will not convert to earned-dot rules.</p>}
@@ -495,24 +558,6 @@ export function GameSettings({
           </> : <>
             <p>{draft.kind === 'match-play' ? 'One match and stake over the saved 9- or 18-hole playing circuit. Ties push; no carry.'
               : '18 holes only. Front 1–9, back 10–18 and overall are independent match bets. Ties push; no carry.'}</p>
-            <label>{draft.kind === 'match-play' ? 'Match Play' : 'Nassau'} format<select value={draft.nassauVariant ?? 'singles'} onChange={(event) => {
-              const value = event.target.value;
-              if (value === 'singles' || value === 'three-way' || value === 'one-v-two' || value === 'two-v-two-best-ball' || value === 'two-v-two-aggregate') onChange(setNassauVariant(draft, value));
-            }}><option value="singles">Singles · 1 vs 1</option><option value="three-way">Three-way · three pairwise matches</option>
-              <option value="one-v-two">1 vs 2 · Best ball</option><option value="two-v-two-best-ball">2 vs 2 · Best ball</option>
-              <option value="two-v-two-aggregate">2 vs 2 · Aggregate</option></select></label>
-            {draft.nassauVariant === 'singles' && draft.nassauSides?.every((side) => side.playerIds.every((id) =>
-              roster.some((player) => player.playerId === id))) && <p className="match-setup-preview">
-              {draft.nassauSides.map((side) => side.playerIds.map((id) =>
-                roster.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable').join(' + ')).join(' vs ')}
-            </p>}
-            <NassauSideSettings draft={draft} roster={roster} groups={groups} onChange={onChange} />
-            {(draft.kind === 'match-play' ? [{ label: 'Match', index: 2 }]
-              : ['Front', 'Back', 'Overall'].map((label, index) => ({ label, index }))).map(({ label, index }) => <label key={label}>{label} stake per side · $<input inputMode="decimal"
-              value={draft.nassauStakes?.[index] ?? ''} onChange={(event) => { onChange({ ...draft,
-                nassauStakes: [0, 1, 2].map((position) => position === index ? event.target.value : draft.nassauStakes?.[position] ?? '') }); }} /></label>)}
-            <button type="button" onClick={() => { onChange({ ...draft, nassauStakes: ['0', '0', '0'] }); }}>No planned money</button>
-            <small>Enter dollars and cents, including explicit 0. No default stake or payment. Presses inherit their parent&apos;s stake and end hole.</small>
             <label>Automatic two-down presses<input type="checkbox" checked={draft.automaticPresses ?? false}
               onChange={(event) => { onChange({ ...draft, automaticPresses: event.target.checked }); }} /></label>
             <p>Manual presses are available from saved results. Each bet may automatically press once; nested presses may do the same, starting next hole.</p>
@@ -529,7 +574,7 @@ export function GameSettings({
           wolves={games.filter((game) => game.kind === 'wolf')}
           nines={games.filter((game) => game.kind === 'nines')} ninesLinkSupported={ninesLinkedDotsSupported}
           sixes={games.filter((game) => game.kind === 'sixes')} sixesLinkSupported={sixesLinkedDotsSupported}
-          advancedElsewhere onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
+          advancedElsewhere stakeElsewhere onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
         {draft.kind === 'churchy' && <section aria-label="Churchie setup">
           {draft.churchieGroup && <h3>Group {draft.churchieGroup} · Churchie</h3>}
           <label>Choose Churchie partners<select value={draft.churchieOrderMode ?? 'approach'} disabled={churchieLocked}
@@ -559,10 +604,6 @@ export function GameSettings({
           <p>High and Low carry independently across all holes. Stakes 1, 2, 3 repeat; sweep adds only the current stake.
             Both partners earn the full dots. Net ball comparisons use the selected handicap rule and captured personal tees; specials remain gross.</p>
           </details>
-          <label>$ per dot<input aria-label="$ per dot" inputMode="decimal" value={draft.amountPerDotMinor ?? ''} onChange={(event) => {
-            onChange({ ...draft, amountPerDotMinor: event.target.value });
-          }} /></label>
-          <small>Per-opponent planned settlement; blank or 0 is points-only. Nothing paid.</small>
           {churchieLocked && <p>{churchieLockedNote(churchieSettingsLocked, scoredOrder === 'churchie' && !orderPending)}</p>}
         </section>}
         {draft.kind === 'skins' && <label>Carry tied skins forward
@@ -576,63 +617,7 @@ export function GameSettings({
           {draft.kind === 'stroke-play' ? ' Lowest score relative to personal par ranks first. Totals remain partial until all holes have numeric scores; pickup or DNF makes a valid stroke total unavailable.'
             : draft.kind === 'skins' ? ' All golfers must save a disposition before a hole is awarded. Final unclaimed skins remain unawarded.'
             : ' The lowest valid two-ball combination counts, from two different golfers. Par is 0, birdie −1, bogey +1. Lowest team total wins.'}</p>}
-        {draft.format && <section className="game-teams" aria-label="Team assignments">
-          <h4>Team assignments · this round and game only</h4>
-          <p>Teams are separate from playing groups. Assign every current round golfer exactly once. Partners are never chosen automatically.</p>
-          {stableford ? <p>{draft.format === 'two-net-better-ball' ? 'Highest one net points score per hole.'
-            : draft.format === 'four-two-net' ? 'Highest two net points scores per hole; counting golfers may change each hole.' : 'Both net points scores count each hole.'}
-            {' '}Team-hole points remain pending until every teammate has saved individual points.</p>
-            : <p>Two different golfers count. Wait for all four saved dispositions; fewer than two numeric scores makes that hole unavailable.</p>}
-          {draft.assignmentsCleared && <p role="status">Team size changed. Previous assignments were cleared; choose all members again.</p>}
-          <p>{draft.teams?.length ?? 0} teams · {new Set(assigned.filter((id) => rosterIds.includes(id))).size}/{roster.length} golfers assigned</p>
-          <label>Find teams or assigned golfers<input type="search" value={teamQuery} onChange={(event) => {
-            setTeamQuery(event.target.value); setTeamPage(0);
-          }} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} /></label>
-          <label>Find golfers for member choices<input type="search" value={golferQuery} onChange={(event) => {
-            setGolferQuery(event.target.value);
-          }} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} /></label>
-          <p>Searching and changing pages keeps all team selections, including choices outside the search.</p>
-          {teams.slice(page * pageSize, (page + 1) * pageSize).map(({ team, index: teamIndex }) => <fieldset key={team.id}>
-            <legend>Team {teamIndex + 1}</legend>
-            <label>Team {teamIndex + 1} name
-              <input value={team.name} maxLength={100} onChange={(event) => { onChange({
-                ...draft, teams: draft.teams?.map((item) => item.id === team.id ? { ...item, name: event.target.value } : item),
-              }); }} />
-            </label>
-            {team.playerIds.map((playerId, memberIndex) => <label key={memberIndex}>
-              Team {teamIndex + 1} member {memberIndex + 1}
-              <select value={playerId} onChange={(event) => { onChange({
-                ...draft, teams: draft.teams?.map((item) => item.id === team.id ? {
-                  ...item, playerIds: item.playerIds.map((id, index) => index === memberIndex ? event.target.value : id),
-                } : item),
-              }); }}>
-                <option value="">Choose golfer</option>
-                {playerId && !rosterIds.includes(playerId) && <option value={playerId}>Selected golfer · no longer in round</option>}
-                {roster.filter((player) => player.playerId === playerId
-                  || player.displayName.toLowerCase().includes(golferQuery.trim().toLowerCase())).map((player) => <option key={player.playerId} value={player.playerId}
-                  disabled={player.playerId !== playerId && assigned.includes(player.playerId)}>
-                  {player.displayName}{player.playerId !== playerId && assigned.includes(player.playerId) ? ' · already assigned' : ''}
-                </option>)}
-              </select>
-            </label>)}
-          </fieldset>)}
-          {teams.length === 0 && <p>No teams match your search. All selections are retained.</p>}
-          {teams.length > pageSize && <nav className="game-actions" aria-label="Team assignment pages">
-            <button type="button" disabled={page === 0} onClick={() => { setTeamPage(page - 1); }}>Previous teams</button>
-            <span>Page {page + 1} of {Math.ceil(teams.length / pageSize)}</span>
-            <button type="button" disabled={(page + 1) * pageSize >= teams.length} onClick={() => { setTeamPage(page + 1); }}>Next teams</button>
-          </nav>}
-          <p role="status">{teamFeedback ?? `All ${String(roster.length)} golfers assigned in full ${String(teamSize(draft.format))}-person teams.`}</p>
-          {roster.some((player) => !assigned.includes(player.playerId)) && <p>Unassigned golfers: {roster.filter((player) =>
-            !assigned.includes(player.playerId)).length}. Use the member choices to assign them manually.</p>}
-          {(draft.teams ?? []).flatMap((team) => team.playerIds).length !== roster.length && <div>
-            <p>If the roster size changed, reset the team slots to fit the current round. This clears all member selections; assign the teams again before saving.</p>
-            <button type="button" disabled={roster.length < teamSize(draft.format) || roster.length % teamSize(draft.format) !== 0}
-              onClick={() => { onChange(resetTeamAssignments(draft, roster.length)); }}>Reset team assignments</button>
-          </div>}
-        </section>}
         {advanced && <AdvancedGameSettings inUse={advancedOptionsInUse(draft, advancedSupport)}>
-          {netRuleField}
           {draft.kind === 'dots' && <DotsAdvancedSettings draft={draft} v3Supported={dotsV3Supported}
             highLowSupported={dotsHighLowSupported} manualSweepSupported={dotsManualSweepSupported} locked={setupLocked}
             onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}

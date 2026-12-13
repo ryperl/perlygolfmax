@@ -3,7 +3,7 @@ import { stablefordPoints } from '../../domain/stableford';
 import { hasDotsAdvancedSettings, hasLegacySweep, onOlderRotatingRules, playsHighLow } from '../dots';
 import type { GameDraft } from './game-draft';
 
-/** Game types whose rarely used options, such as the SO handicap rule, sit in the collapsed Advanced section. */
+/** Game types whose rarely used options, such as the Stableford allowance, sit in the collapsed Advanced section. */
 const advancedKinds: readonly string[] = [
   'stableford', 'nassau', 'skins', 'ball-drop', 'stroke-play', 'match-play', 'wolf', 'sixes', 'nines', 'dots', 'churchy',
 ];
@@ -16,15 +16,10 @@ export function usesAdvancedSection(draft: GameDraft): boolean {
 /** Options that are always under Advanced for the kind, whatever the score basis. */
 function hasKindOptions(draft: GameDraft): boolean {
   const kind = draft.kind ?? 'stableford';
-  // Churchie always compares net balls, so its handicap rule is always there.
-  if (kind === 'stableford' || kind === 'nassau' || kind === 'churchy') return true;
+  if (kind === 'stableford' || kind === 'nassau') return true;
   return kind === 'skins' && draft.carryovers === true;
 }
 
-/**
- * Whether the Advanced section has anything to show. The net handicap rule appears only for net
- * games, so a gross Stroke Play, Sixes or Nines draws no empty section.
- */
 /** What the API offers that decides whether a saved rule is an older one. */
 export interface AdvancedSupport {
   /** New rotating Dots use version 3, so a version 2 game keeps older rules. */
@@ -33,18 +28,15 @@ export interface AdvancedSupport {
 
 const noSupport: AdvancedSupport = { dotsV3Supported: false };
 
+/**
+ * Whether the Advanced section has anything to show. Gross or net and the handicap rule are asked in
+ * the form's own Net or gross card, so Stroke Play, Ball Drop, Wolf, Sixes or Nines draw no empty section.
+ */
 export function hasAdvancedSettings(draft: GameDraft, support: AdvancedSupport = noSupport): boolean {
   if (!usesAdvancedSection(draft)) return false;
   // Dots has no game net rule: its High/Low keeps its own rule.
   if (draft.kind === 'dots') return hasDotsAdvancedSettings(draft, support.dotsV3Supported);
-  return draft.basis === 'net' || hasKindOptions(draft);
-}
-
-function netRuleInUse(draft: GameDraft): string | null {
-  if (draft.kind === 'dots' || draft.basis !== 'net') return null;
-  if (draft.handicapRule === 'group-low-v1') return 'SO handicap';
-  if (draft.handicapRule === undefined) return 'Saved legacy net rule';
-  return null;
+  return hasKindOptions(draft);
 }
 
 /** True when the points table differs from its preset's standard table. */
@@ -90,8 +82,6 @@ function dotsInUse(draft: GameDraft, support: AdvancedSupport): readonly string[
 export function advancedOptionsInUse(draft: GameDraft, support: AdvancedSupport = noSupport): readonly string[] {
   if (!usesAdvancedSection(draft)) return [];
   const used: string[] = [];
-  const netRule = netRuleInUse(draft);
-  if (netRule) used.push(netRule);
   const kind = draft.kind ?? 'stableford';
   if (kind === 'stableford') used.push(...stablefordInUse(draft));
   if (kind === 'dots') used.push(...dotsInUse(draft, support));

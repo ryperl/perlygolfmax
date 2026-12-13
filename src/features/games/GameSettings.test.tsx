@@ -3,6 +3,7 @@ import { setupUser } from '../../test/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { GameSettings } from './GameSettings';
+import { basisChoice, basisLabels, pickBasis } from './handicap-basis.test-support';
 import { newGameDraft, setFormat, setGameKind } from './game-draft';
 import { draftFromGame } from './game-draft';
 import { teamLeaderboardGame, teamLeaderboardRound } from '../../client/leaderboard.test-support';
@@ -129,7 +130,8 @@ describe('GameSettings', () => {
     expect(screen.getByRole('option', { name: 'Modified Stableford' })).toHaveValue('modified');
     expect(screen.queryByRole('option', { name: /GolfLink/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Handicap allowance (%)')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Score basis'), { target: { value: 'net' } });
+    // This API offers no explicit handicap rules, so net is plain Net.
+    pickBasis('Net');
     expect(screen.getByLabelText('Handicap allowance (%)')).toHaveValue('95');
     fireEvent.change(screen.getByLabelText('Handicap allowance (%)'), { target: { value: '90' } });
     fireEvent.change(screen.getByLabelText('Game name'), { target: { value: 'Fictional net game' } });
@@ -167,7 +169,8 @@ describe('GameSettings', () => {
     await user.tab();
     expect(screen.getByLabelText('Game format')).toHaveFocus();
     await user.tab();
-    expect(screen.getByLabelText('Score basis')).toHaveFocus();
+    // Tab lands on the chosen button of the Net or gross row; arrow keys move within it.
+    expect(basisChoice('Gross')).toHaveFocus();
     // jsdom does not hide a closed <details>, so the summary's own keyboard access is checked in smoke tests.
     const advanced = screen.getByText('Advanced settings').closest('details');
     expect(advanced).not.toHaveAttribute('open');
@@ -188,7 +191,8 @@ describe('GameSettings', () => {
     render(<SettingsHarness />);
     fireEvent.change(screen.getByLabelText('Game format'), { target: { value: 'two-net-better-ball' } });
     expect(screen.getByLabelText('Handicap allowance (%)')).toHaveValue('100');
-    expect(screen.getByLabelText('Score basis')).toBeDisabled();
+    // A net team format offers no Gross button.
+    expect(basisLabels()).toEqual(['Net']);
     expect(screen.getByText(/separate from playing groups/)).toBeVisible();
     expect(screen.getByText(/until every teammate/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Save game' })).toBeDisabled();
