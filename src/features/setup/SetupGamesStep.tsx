@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DotPresetStore } from '../../client/dot-presets';
 import { SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
@@ -56,10 +56,18 @@ function deniedFailure(failure: unknown): { readonly failure: Error; readonly ex
  * games are saved per round, apart from the setup draft, and a round needs none.
  */
 export function SetupGamesStep(props: SetupGamesStepProps) {
-  const { eventId, roundId, savedKey, block, active, scores, onDenied } = props;
+  const { eventId, roundId, savedKey, block, active, scores, onDenied, onDirtyChange } = props;
   const [loaded, setLoaded] = useState<LoadedRound>();
   const [attempt, setAttempt] = useState(0);
-  const current = loaded?.key === savedKey && loaded.attempt === attempt ? loaded : undefined;
+  const [editing, setEditing] = useState(false);
+  const fresh = loaded?.key === savedKey && loaded.attempt === attempt ? loaded : undefined;
+  // A reread would unmount an open game editor and its draft, so it waits until that game is saved or cancelled.
+  const keptForEditor = editing && loaded?.round ? loaded : undefined;
+  const current = fresh ?? keptForEditor;
+  const reportDirty = useCallback((dirty: boolean) => {
+    setEditing(dirty);
+    onDirtyChange(dirty);
+  }, [onDirtyChange]);
   const needsRead = active && block === null && scores !== undefined && current === undefined;
 
   useEffect(() => {
@@ -86,7 +94,7 @@ export function SetupGamesStep(props: SetupGamesStepProps) {
     </div>;
   }
   if (!current?.round) return <p role="status">Loading games…</p>;
-  return <LoadedRoundGames {...props} round={current.round}
+  return <LoadedRoundGames {...props} round={current.round} onDirtyChange={reportDirty}
     onRound={(round) => { setLoaded({ key: savedKey, attempt, round }); }} />;
 }
 
