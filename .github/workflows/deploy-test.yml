@@ -76,6 +76,9 @@ jobs:
           appendFileSync(process.env.GITHUB_OUTPUT, `configured=${configured ? 'true' : 'false'}\n`);
           JS
       - run: npm run build
+      # The full suite already ran in validate. Only the smoke files that load the built app through the preview
+      # server can see this configured build, so only they run again here. A new spec that loads the built app
+      # (page.goto('/...') or the baseURL) belongs in npm run test:smoke:built-app.
       - name: Run configured browser smoke tests with pinned Playwright
         run: >-
           docker run --rm --ipc=host
@@ -86,7 +89,7 @@ jobs:
           --env EXPECT_PUBLIC_SERVICES_CONFIGURED
           --volume "$PWD:/work" --workdir /work
           mcr.microsoft.com/playwright:v1.56.0-noble@sha256:35246d87a7c88ea9b771c65d33171b2611b02a8253b4b12ce6f94376c55f99f2
-          npm run test:smoke
+          npm run test:smoke:built-app
       - uses: actions/upload-artifact@v4
         with:
           name: test-frontend-dist

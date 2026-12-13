@@ -37,6 +37,7 @@ outside version control. Never bypass organizational network restrictions.
 | `npm run build` | Type check and generate production assets in `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run test:smoke` | Chromium and focused iPhone-sized WebKit smoke tests |
+| `npm run test:smoke:built-app` | Only the smoke files that load the built app; the test deploy reruns these |
 | `npm run check:lockfile` | Verify public package URLs and integrity |
 | `npm run check:dependencies` | Audit high/critical production advisories |
 | `npm run check:infra` | Compile/check test IaC from restored Bicep modules |

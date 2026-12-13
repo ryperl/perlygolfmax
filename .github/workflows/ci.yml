@@ -40,13 +40,7 @@ jobs:
       - run: npm run lint:docs
       - run: npm test
       - run: npm run build
-      - name: Run browser smoke tests with pinned Playwright
-        run: >-
-          docker run --rm --ipc=host
-          --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI=true
-          --volume "$PWD:/work" --workdir /work
-          mcr.microsoft.com/playwright:v1.56.0-noble@sha256:35246d87a7c88ea9b771c65d33171b2611b02a8253b4b12ce6f94376c55f99f2
-          npm run test:smoke
+      # Callers deploy this only after the whole workflow, smoke shards included, has passed.
       - name: Save verified production assets
         uses: actions/upload-artifact@v4
         with:
@@ -54,3 +48,33 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+  # The browser suite is most of CI's time, so it runs as parallel shards beside the checks above, each on its own
+  # runner with Playwright's default two workers. More workers on one 4-core runner only add the CPU contention that
+  # makes slow WebKit checks time out.
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    name: smoke (${{ matrix.shard }}/4)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: Verify public package sources
+        run: npm run check:lockfile
+      - run: npm ci
+      - run: npm run build
+      - name: Run browser smoke tests with pinned Playwright
+        run: >-
+          docker run --rm --ipc=host
+          --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI=true
+          --volume "$PWD:/work" --workdir /work
+          mcr.microsoft.com/playwright:v1.56.0-noble@sha256:35246d87a7c88ea9b771c65d33171b2611b02a8253b4b12ce6f94376c55f99f2
+          npm run test:smoke -- --shard=${{ matrix.shard }}/4
