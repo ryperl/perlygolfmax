@@ -3,6 +3,7 @@ import type { CatalogClient } from '../../client/catalog';
 import { SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
 import type { CourseCatalogEntry, CourseVersion, PlayerProfile, TeeProfile } from '../../domain/catalog';
+import { homeCourseFirst } from '../catalog';
 import type { RoundGroup, RoundSetupInput, RoundSnapshot } from '../../domain/setup';
 import { compatibleTeeLayouts } from '../../domain/tees';
 import { groupStartingHole } from '../../domain/round-navigation';
@@ -39,7 +40,6 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
   const [loaded, setLoaded] = useState<CourseVersion | null>(null);
   const [failure, setFailure] = useState<{ readonly courseId: string; readonly versionId: string; readonly message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [query, setQuery] = useState('');
   const [teeNotice, setTeeNotice] = useState('');
   const [playerQuery, setPlayerQuery] = useState('');
   const [playerPage, setPlayerPage] = useState(0);
@@ -68,9 +68,8 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
     : savedMatches ? [saved.teeProfile, ...(saved.playerTees ?? []).map((entry) => entry.profile)]
       .filter((profile, index, list) => list.findIndex((other) => other.id === profile.id) === index) : [];
   const error = failure?.courseId === round.courseId && failure.versionId === versionId ? failure.message : '';
-  const term = query.trim().toLowerCase();
-  const matches = courses.filter((course) => `${course.name} ${course.location}`.toLowerCase().includes(term));
-  const choices = courses.filter((course) => course.id === round.courseId || matches.includes(course));
+  // The saved-course list is short, so the dropdown alone is enough; the home course leads it.
+  const choices = homeCourseFirst(courses);
   const sourceTee = profiles.find((profile) => profile.id === round.teeProfileId);
   const hasVersion = loaded?.id === versionId && loaded.courseId === round.courseId;
   const tee = sourceTee && (hasVersion ? roundTee(sourceTee, round.roundSide) : sourceTee);
@@ -110,9 +109,6 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
     <legend>Round {number}{saved ? ' (saved; retained)' : ''}</legend>
     {locked && <p>Locked after scoring. Saved course, tee, players and groups cannot be changed.</p>}
     <label>Round {number} name<input required maxLength={100} value={round.name} onChange={(event) => { onChange({ ...round, name: event.target.value }); }} /></label>
-    <label>Find courses for round {number}<input type="search" value={query} onChange={(event) => { setQuery(event.target.value); }}
-      onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} /></label>
-    {term && matches.length === 0 && <p>No courses match your search. Your selected course is retained.</p>}
     <label>Round {number} course<select required value={round.courseId} onChange={(event) => {
       clearCourseSelection(event.target.value, '');
     }}><option value="">Choose a saved course</option>

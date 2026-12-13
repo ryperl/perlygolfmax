@@ -8,6 +8,7 @@ import { calculateCourseHandicap } from '../../domain/stableford';
 import { CourseHandicap } from '../scoring';
 import { roundTee } from '../../domain/round-tee';
 import { QuickPlayerPicker } from './QuickPlayerPicker';
+import { homeCourseFirst } from '../catalog';
 
 /** Which setup step is shown. Both parts stay mounted, so a search or an open group keeps its state. */
 export type QuickSetupPart = 'course' | 'players';
@@ -28,7 +29,6 @@ export function QuickSetupFields({ draft, courses, players, profiles, courseHand
   readonly playerShortcut?: ReactNode;
   readonly onChange: (value: EventSetupInput) => void;
 }) {
-  const [courseQuery, setCourseQuery] = useState('');
   const [editingGroups, setEditingGroups] = useState<readonly number[]>([]);
   const [error, setError] = useState('');
   const round = draft.rounds[0];
@@ -102,14 +102,12 @@ export function QuickSetupFields({ draft, courses, players, profiles, courseHand
     {locked && <p>Scoring has started. Course and tees are locked.</p>}
     <fieldset disabled={disabled || locked}>
       <legend>Course</legend>
-      <label>Find saved courses<input type="search" value={courseQuery} onChange={(event) => { setCourseQuery(event.target.value); }} /></label>
       <label>Course<select value={round.courseId} onChange={(event) => {
         const course = courses.find((entry) => entry.id === event.target.value);
         changeRound({ ...round, courseId: course?.id ?? '', courseVersionId: course?.latestVersionId ?? '', teeProfileId: 0, roundSide: 'full',
           playerTeeSelections: [], groups: round.groups.map(({ number, playerIds }) => ({ number, playerIds })) });
       }}><option value="">Choose a saved course</option>
-        {courses.filter((course) => course.id === round.courseId || course.name.toLowerCase().includes(courseQuery.trim().toLowerCase()))
-          .map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
+        {homeCourseFirst(courses).map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
       </select></label>
       <label>Default tee<select value={round.teeProfileId} onChange={(event) => {
         const source = profiles.find((profile) => profile.id === Number(event.target.value));

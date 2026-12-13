@@ -256,14 +256,11 @@ describe('round setup editor', () => {
     expect(within(tee).queryByRole('option', { name: /incompatible/ })).not.toBeInTheDocument();
     await user.selectOptions(tee, '990');
     expect(changed.mock.lastCall?.[0].playerTeeSelections).toEqual([{ playerId: fictionalId(1), teeProfileId: 990 }]);
-    await user.type(screen.getByLabelText('Find courses for round 1'), 'nothing');
-    expect(tee).toHaveValue('990');
     await user.selectOptions(screen.getByLabelText('Round 1 tee profile'), '991');
     expect(tee).toHaveValue('');
     expect(screen.getByText(/incompatible with/)).toBeVisible();
     await user.selectOptions(screen.getByLabelText('Round 1 tee profile'), '901');
     await user.selectOptions(tee, '990');
-    await user.clear(screen.getByLabelText('Find courses for round 1'));
     await user.selectOptions(screen.getByLabelText('Round 1 course'), otherCourse.id);
     expect(changed.mock.lastCall?.[0].playerTeeSelections).toEqual([]);
     expect(screen.getByText(/course or version changed/)).toBeVisible();
@@ -336,22 +333,13 @@ describe('round setup editor', () => {
     expect(props.onChange).not.toHaveBeenCalled();
   });
 
-  it('filters courses by name or location while keeping the selected course and explicit version', async () => {
-    const { client, changed } = renderEditor();
-    const user = setupUser();
+  it('offers every saved course in the dropdown, with no search box', () => {
+    renderEditor();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     const course = screen.getByLabelText('Round 1 course');
-    const search = screen.getByRole('searchbox', { name: 'Find courses for round 1' });
-    await user.type(search, 'COAST');
-    expect(within(course).getByRole('option', { name: /Fictional Links/ })).toBeVisible();
-    expect(within(course).getByRole('option', { name: /Fictional Meadows/ })).toBeVisible();
+    expect(within(course).getByRole('option', { name: /Fictional Links/ })).toBeInTheDocument();
+    expect(within(course).getByRole('option', { name: /Fictional Meadows/ })).toBeInTheDocument();
     expect(course).toHaveValue(fictionalVersion.courseId);
-    await user.clear(search);
-    await user.type(search, 'nothing matches');
-    expect(within(course).getAllByRole('option')).toHaveLength(2);
-    expect(screen.getByText('No courses match your search. Your selected course is retained.')).toBeVisible();
-    expect(screen.getByLabelText('Round 1 course version')).toHaveValue(fictionalVersion.id);
-    expect(changed).not.toHaveBeenCalled();
-    expect(client.version).toHaveBeenCalledTimes(1);
   });
 
   it('shows only the selected tee summary, including its Total rating, without automatically selecting another profile', async () => {
@@ -383,20 +371,5 @@ describe('round setup editor', () => {
     expect(within(tee).getByRole('option', { name: /choice 2/ })).toBeInTheDocument();
     expect(tee).not.toHaveTextContent(/901|905/);
     expect(screen.getByText(/Total rating unavailable/)).toBeVisible();
-  });
-
-  it('does not save a containing form when Enter is used in course search', async () => {
-    const client = fakeCatalog();
-    const saved = fictionalWorkspace.rounds[0];
-    if (!saved) throw new Error('Missing fictional round.');
-    const submitted = vi.fn();
-    render(<form onSubmit={(event) => { event.preventDefault(); submitted(); }}>
-      <RoundEditor round={roundInput(saved)} saved={saved} number={1} courses={[fictionalEntry]} players={fictionalPlayers}
-        rosterIds={fictionalSetup.playerIds} client={client} onChange={vi.fn()} onPending={vi.fn()} />
-      <button>Save</button>
-    </form>);
-    const user = setupUser();
-    await user.type(screen.getByRole('searchbox', { name: 'Find courses for round 1' }), 'Fictional{Enter}');
-    expect(submitted).not.toHaveBeenCalled();
   });
 });
