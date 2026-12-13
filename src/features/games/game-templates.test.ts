@@ -34,8 +34,10 @@ function availableIds(availability: TemplateAvailability): readonly string[] {
 }
 
 describe('built-in game templates', () => {
-  it('lists Dots, Churchie and Wolf first, in that order', () => {
-    expect(gameTemplates.slice(0, 3).map((entry) => entry.id)).toEqual(['dots', 'churchie', 'wolf']);
+  it('lists the group\'s eight games first, in the chosen order, and sends the rest to More', () => {
+    const common = gameTemplates.filter((entry) => entry.more !== true).map((entry) => entry.id);
+    expect(common).toEqual(['dots-threes', 'dots-sixes', 'dots', 'churchie', 'wolf', 'nines', 'nassau-5-net', 'ball-drop']);
+    expect(gameTemplates.slice(0, common.length).map((entry) => entry.id)).toEqual(common);
   });
 
   it('fills a net Stableford with full Course Handicap and the standard points table', () => {
@@ -109,7 +111,9 @@ describe('built-in game templates', () => {
     const older = availableIds({ ...openRound(), supportedGameKinds: ['stableford', 'ball-drop', 'skins'],
       wolfV2Supported: false, wolfOrderSupported: false, ballDropThreeNetSupported: false, dotsV3Supported: false,
       churchieCreatable: false });
-    expect(older).toEqual(['net-stableford', 'gross-stableford', 'net-skins', 'gross-skins', 'ball-drop']);
+    expect(older).toEqual(['ball-drop', 'net-stableford', 'gross-stableford', 'net-skins', 'gross-skins']);
+    // Both rotating Dots templates need version 3 Dots.
+    expect(availableIds({ ...openRound(), dotsV3Supported: false })).not.toContain('dots-sixes');
     // Wolf is advertised, but only legacy version 1: a new game would need version 2.
     expect(availableIds({ ...openRound(), wolfV2Supported: false })).not.toContain('wolf');
     // The template saves a first-tee order, which needs its own advertised capability.
@@ -217,15 +221,16 @@ describe('templates for Dots and Churchie', () => {
     expect(draft.dotsSweepRule).toBeUndefined();
   });
 
-  it('fills 3s on updated rules with net High/Low, and leaves Sweep to High/Low', () => {
-    const draft = applyGameTemplate(newGameDraft(true), template('dots-threes'), context());
-    expect(draft).toMatchObject({ kind: 'dots', dotsMode: 'rotating', dotsRotationHoles: 3, dotsVersion: 3,
-      dotsOrderMode: 'tee-flip', dotsHighLow: true, dotsHighLowHandicapRule: 'full-course-v1', groupNumber: 1 });
+  it.each([3, 6] as const)('fills %is with partners on approach, strokes off low and common specials', (holes) => {
+    const draft = applyGameTemplate(newGameDraft(true), template(holes === 3 ? 'dots-threes' : 'dots-sixes'), context());
+    expect(draft).toMatchObject({ kind: 'dots', dotsMode: 'rotating', dotsRotationHoles: holes, dotsVersion: 3,
+      dotsOrderMode: 'approach', dotsHighLow: true, dotsHighLowHandicapRule: 'group-low-v1', groupNumber: 1 });
     expect(draft.dotsPlayerIds).toHaveLength(4);
     expect(kindsOf(draft)).toContain('assassin');
+    // High/Low already adds the Sweep, so the template leaves the manual one out.
     expect(kindsOf(draft)).not.toContain('sweep');
-    expect(buildGame(draft, draft.dotsPlayerIds ?? [])).toMatchObject({ mode: 'rotating', version: 3,
-      highLow: { version: 2, handicapRule: 'full-course-v1' } });
+    expect(buildGame(draft, draft.dotsPlayerIds ?? [])).toMatchObject({ mode: 'rotating', version: 3, rotationHoles: holes,
+      orderMode: 'approach', highLow: { version: 2, handicapRule: 'group-low-v1' } });
   });
 
   it('turns High/Low off when the individual Dots template replaces a 3s draft', () => {

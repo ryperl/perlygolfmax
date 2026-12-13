@@ -33,28 +33,37 @@ const matchPlayTemplateStake = '5';
 /** Full Course Handicap, the "full CH" in the Stableford template. */
 const fullHandicapAllowance = '100';
 
-/** Listed in the order the picker shows them. The group's own money games lead: Dots, Churchie, then Wolf. */
+/**
+ * Listed in the order the picker shows them. The group's own games lead, as the user chose on 2026-12-13:
+ * Dots 3s, Dots 6s, Dots Individual, Churchie, Wolf, Nines, $5 Nassau and Ball Drop. Everything else waits
+ * behind "More templates".
+ */
 export const gameTemplates: readonly GameTemplate[] = [
-  { id: 'dots', kind: 'dots', label: 'Dots', detail: 'Individual · Dots common specials' },
+  { id: 'dots-threes', kind: 'dots', label: 'Dots · 3s',
+    detail: 'Foursome · strokes off low · partners on approach · common specials' },
+  { id: 'dots-sixes', kind: 'dots', label: 'Dots · 6s',
+    detail: 'Foursome · strokes off low · partners on approach · common specials' },
+  { id: 'dots', kind: 'dots', label: 'Dots · Individual', detail: 'Every golfer for themselves · common specials' },
   { id: 'churchie', kind: 'churchy', label: 'Churchie', detail: 'Foursome · familiar specials · partners after approaches' },
   { id: 'wolf', kind: 'wolf', label: 'Wolf', detail: 'Net · earned dots · order on the first tee' },
-  { id: 'net-stableford', kind: 'stableford', label: 'Net Stableford', detail: 'Full handicap · standard points' },
-  { id: 'gross-stableford', kind: 'stableford', label: 'Gross Stableford', detail: 'No handicap · standard points' },
+  { id: 'nines', kind: 'nines', label: 'Nines', detail: 'Group of three · 5, 3, 1 points' },
   { id: 'nassau-5-net', kind: 'nassau', label: '$5 Nassau', detail: 'Net · front, back, overall' },
-  { id: 'match-play-5-net', kind: 'match-play', label: '$5 Match Play', detail: 'Net singles · one match, no auto presses' },
-  { id: 'net-skins', kind: 'skins', label: 'Net Skins', detail: 'Full handicap · no carry' },
-  { id: 'gross-skins', kind: 'skins', label: 'Gross Skins', detail: 'No handicap · no carry' },
   { id: 'ball-drop', kind: 'ball-drop', label: 'Ball Drop', detail: 'Foursome teams · 1 net + 1 gross' },
-  { id: 'net-stroke-play', kind: 'stroke-play', label: 'Net Stroke Play', detail: 'Full handicap · vs personal par' },
-  { id: 'ball-drop-three-net', kind: 'ball-drop', label: 'Ball Drop · 3 Net', detail: 'Foursome teams · best three net',
+  { id: 'net-stableford', kind: 'stableford', label: 'Net Stableford', detail: 'Full handicap · standard points', more: true },
+  { id: 'gross-stableford', kind: 'stableford', label: 'Gross Stableford', detail: 'No handicap · standard points',
+    more: true },
+  { id: 'match-play-5-net', kind: 'match-play', label: '$5 Match Play', detail: 'Net singles · one match, no auto presses',
+    more: true },
+  { id: 'net-skins', kind: 'skins', label: 'Net Skins', detail: 'Full handicap · no carry', more: true },
+  { id: 'gross-skins', kind: 'skins', label: 'Gross Skins', detail: 'No handicap · no carry', more: true },
+  { id: 'net-stroke-play', kind: 'stroke-play', label: 'Net Stroke Play', detail: 'Full handicap · vs personal par',
     more: true },
   { id: 'gross-stroke-play', kind: 'stroke-play', label: 'Gross Stroke Play', detail: 'No handicap · vs personal par',
     more: true },
+  { id: 'ball-drop-three-net', kind: 'ball-drop', label: 'Ball Drop · 3 Net', detail: 'Foursome teams · best three net',
+    more: true },
   { id: 'sixes', kind: 'sixes', label: 'Sixes', detail: 'Foursome · new partners every 6', more: true },
   { id: 'threes', kind: 'sixes', label: '3s', detail: 'Foursome · new partners every 3', more: true },
-  { id: 'nines', kind: 'nines', label: 'Nines', detail: 'Group of three · 5, 3, 1 points', more: true },
-  { id: 'dots-threes', kind: 'dots', label: 'Dots · 3s', detail: 'Foursome · net High/Low · new partners every 3',
-    more: true },
 ];
 
 /** What decides whether a template may be offered: the same rules as the Game type list. */
@@ -91,7 +100,7 @@ export function templateAvailable(template: GameTemplate, availability: Template
   // A new Wolf is version 2 with the order chosen on the first tee; without both, Save would stay disabled.
   if (template.kind === 'wolf' && !(availability.wolfV2Supported && availability.wolfOrderSupported)) return false;
   // A new rotating Dots uses version 3 rules; an older API would fall back to version 2 instead.
-  if (template.id === 'dots-threes' && !availability.dotsV3Supported) return false;
+  if ((template.id === 'dots-threes' || template.id === 'dots-sixes') && !availability.dotsV3Supported) return false;
   // Churchie is never in the advertised game kinds; it has its own switch and version support.
   if (template.kind === 'churchy') return availability.churchieCreatable;
   return availability.supportedGameKinds?.includes(template.kind) === true;
@@ -189,11 +198,14 @@ function dotsFoursome(draft: GameDraft, context: TemplateContext): GameDraft {
   return { ...draft, groupNumber: group.number, dotsPlayers: group.playerIds, dotsPlayerIds: group.playerIds };
 }
 
-/** 3s on version 3 rules: tee-flip first teams and net High/Low on full Course Handicap. */
-function dotsThreesTemplate(draft: GameDraft, context: TemplateContext): GameDraft {
-  const threes: GameDraft = { ...dotsFoursome(draft, context), dotsMode: 'rotating', dotsRotationHoles: 3,
-    dotsVersion: 3, dotsOrderMode: 'tee-flip', dotsHighLow: true, dotsHighLowHandicapRule: 'full-course-v1' };
-  return withCommonSpecials(threes, context);
+/**
+ * Rotating Dots on version 3 rules, as the group plays it: partners decided on the approach, net High/Low
+ * with strokes off the low golfer in the group, and the common specials.
+ */
+function rotatingDotsTemplate(draft: GameDraft, context: TemplateContext, rotationHoles: 3 | 6): GameDraft {
+  const rotating: GameDraft = { ...dotsFoursome(draft, context), dotsMode: 'rotating', dotsRotationHoles: rotationHoles,
+    dotsVersion: 3, dotsOrderMode: 'approach', dotsHighLow: true, dotsHighLowHandicapRule: 'group-low-v1' };
+  return withCommonSpecials(rotating, context);
 }
 
 /**
@@ -224,7 +236,8 @@ export function applyGameTemplate(draft: GameDraft, template: GameTemplate, cont
     case 'threes': return sixesTemplate(kinded, 3);
     case 'nines': return withBasis(kinded, 'gross');
     case 'dots': return dotsTemplate(kinded, context);
-    case 'dots-threes': return dotsThreesTemplate(kinded, context);
+    case 'dots-threes': return rotatingDotsTemplate(kinded, context, 3);
+    case 'dots-sixes': return rotatingDotsTemplate(kinded, context, 6);
     case 'churchie': return churchieTemplate(kinded);
     default: return kinded;
   }
