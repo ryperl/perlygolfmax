@@ -20,8 +20,9 @@ import { afterHoleStep, countedClaimHolders, heldDotsSpecials } from './after-ho
 import { ScoreActionIcon } from './ScoreActionIcon';
 import type { ScoreFeedbackState } from './ScoreSaveIndicator';
 import { SavedScorecards } from './SavedScorecards';
-import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole, withoutDeletedGameRecords } from './entry-state';
-import type { HoleDraft } from './entry-state';
+import { cardFor, conflictedDraft, editedDraft, entryKey, entryScore, savedHole, withSheetBaseline,
+  withoutDeletedGameRecords } from './entry-state';
+import type { HoleDraft, SheetBaseline } from './entry-state';
 import { planGroup, saveGroupEntries } from './save-group';
 import type { ReplacedKp } from './kp-last-save';
 import type { KpCleanup, KpCleanups } from './kp-last-save';
@@ -40,6 +41,8 @@ import { roundReviewNotices } from '../../domain/event-review';
 import { RoundAccent } from '../round-theme';
 import { HowThisWorks } from '../how-this-works';
 import type { RoundTone } from '../round-theme';
+import { holeSides } from './hole-sides';
+import type { StagedSideRecords } from './hole-sides';
 
 export interface OwnerScoresViewProps {
   readonly client: ScoresClient;
@@ -119,6 +122,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
   openScoreOnResume, gamesEditHref }: OwnerScoresViewProps) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, HoleDraft>>(new Map());
   const currentDrafts = useRef(drafts);
+  const [undoHistory, setUndoHistory] = useState<readonly UndoEntry[]>([]);
   const draftAccess = useRef<string | null>(null);
   const hadRound = useRef(false);
   const [groupNumber, setGroupNumber] = useState<number | null>(() => initialLocation?.groupNumber ?? null);
@@ -133,11 +137,15 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
   const [notice, setNotice] = useState<{ readonly kind: 'attention'; readonly message: string } | { readonly kind: 'saved' } | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const saving = useRef(false);
+  const specialsStepOpen = useRef(false);
+  const undoBatch = useRef({ id: 0, open: false });
+  const [otherSheetOpen, setOtherSheetOpen] = useState(false);
+  const otherSheetBaseline = useRef<SheetBaseline | null>(null);
   const kpCleanups = useRef<KpCleanups>(new Map());
   const alive = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const { round, busy, error, stale, run, refresh, accept, pauseForEdit, currentRound } = useOwnerScores(
-    client, eventId, roundId, drafts.size > 0 || gamesDirty || kpDirty, onSessionExpired,
+    client, eventId, roundId, drafts.size > 0 || gamesDirty || kpDirty || otherSheetOpen, onSessionExpired,
   );
   useLayoutEffect(() => {
     onNavigationBlockedChange?.(busy || drafts.size > 0 || gamesDirty || kpDirty);
@@ -194,24 +202,84 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     currentDrafts.current = new Map();
     draftAccess.current = null;
     setDrafts(new Map());
+    setUndoHistory([]);
     setGamesDirty(false);
     setKpDirty(false);
     setNotice(null);
   }, [round]);
 
-  function update(key: string, draft: HoleDraft | null) {
+  /**
+   * Replaces one draft. Only a specials change made on the specials step passes `undoable`; every other change
+   * (a score, a save, a refresh, a review) starts the undo history over, so Undo can never reach behind it.
+   */
+  function update(key: string, draft: HoleDraft | null, undoable = false) {
     const next = new Map(currentDrafts.current);
     if (draft) next.set(key, draft); else next.delete(key);
     currentDrafts.current = next;
     setDrafts(next);
+    if (!undoable) setUndoHistory([]);
+  }
+  /** Updates a draft as a specials change, remembering its earlier state for Undo while the specials step shows. */
+  function updateSpecials(key: string, draft: HoleDraft | null) {
+    const previous = currentDrafts.current.get(key);
+    if (specialsStepOpen.current && group && hole) {
+      const entry: UndoEntry = { place: undoPlace(group.number, hole.number), batch: undoBatchId(), key, previous };
+      setUndoHistory((history) => [...history, entry]);
+      update(key, draft, true);
+      return;
+    }
+    update(key, draft);
+  }
+  function undoSpecials() {
+    if (!group || !hole || busy || saving.current) return;
+    const last = undoHistory.at(-1);
+    if (last?.place !== undoPlace(group.number, hole.number)) return;
+    // One action can change several drafts (a KP holder change also clears the previous holder); undo them all,
+    // newest first, so each draft ends as it was before the action.
+    let rest = undoHistory;
+    while (rest.at(-1)?.batch === last.batch) {
+      const entry = rest.at(-1);
+      if (entry) update(entry.key, entry.previous ?? null, true);
+      rest = rest.slice(0, -1);
+    }
+    setUndoHistory(rest);
+    setNotice(null);
+  }
+  /** The same id for every specials change made in one task, such as the several drafts one KP pick changes. */
+  function undoBatchId(): number {
+    const batch = undoBatch.current;
+    if (!batch.open) {
+      batch.id += 1;
+      batch.open = true;
+      queueMicrotask(() => { batch.open = false; });
+    }
+    return batch.id;
+  }
+  /**
+   * While a golfer's Other sheet is open, hold background reads and remember the card revision it started from,
+   * so a score applied after a concurrent change is saved against that revision and goes to review.
+   */
+  function otherSheetChanged(playerId: string | null) {
+    if (playerId === null || !round || !hole) {
+      otherSheetBaseline.current = null;
+      setOtherSheetOpen(false);
+      return;
+    }
+    otherSheetBaseline.current = { key: entryKey(playerId, hole.number), etag: cardFor(round, playerId).etag };
+    pauseForEdit();
+    setOtherSheetOpen(true);
+  }
+  function specialsStepChanged(open: boolean) {
+    specialsStepOpen.current = open;
+    setUndoHistory([]);
   }
   function edit(playerId: string, text: string) {
     if (!round || !hole || busy || saving.current || !canEditGroup || !writeIds.includes(playerId)) return;
     if (currentDrafts.current.size === 0) draftAccess.current = scoreAccessKey(round);
     pauseForEdit();
     const key = entryKey(playerId, hole.number);
-    const card = cardFor(round, playerId);
     const previous = currentDrafts.current.get(key);
+    const card = withSheetBaseline(cardFor(round, playerId), key, previous, otherSheetBaseline.current);
     const saved = savedHole(card, hole.number);
     update(key, editedDraft(text, card, previous ?? (saved.churchy
       ? { text: scoreEntryText(saved), baseEtag: card.etag, status: 'draft', churchie: saved.churchy } : undefined)));
@@ -234,13 +302,14 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
       void discarded;
       const empty = rest.status === 'draft' && !rest.rawEdited && !rest.mustWrite && !rest.acknowledged
         && rest.kp === undefined && rest.nassau === undefined && rest.wolf === undefined && rest.dots === undefined;
-      update(key, empty ? null : rest);
+      updateSpecials(key, empty ? null : rest);
       setNotice(null);
       return;
     }
     if (currentDrafts.current.size === 0) draftAccess.current = scoreAccessKey(round);
     pauseForEdit();
-    update(key, { ...editedDraft(previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false), churchie });
+    updateSpecials(key, { ...editedDraft(previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false),
+      churchie });
     setNotice(null);
   }
   function editKp(playerId: string, kp: KpEntry | null) {
@@ -251,7 +320,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     const previous = currentDrafts.current.get(key);
     if (currentDrafts.current.size === 0) draftAccess.current = scoreAccessKey(round);
     pauseForEdit();
-    update(key, { ...editedDraft(previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false), kp });
+    updateSpecials(key, { ...editedDraft(previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false), kp });
     setNotice(null);
   }
   function editMatch(patch: Pick<HoleDraft, 'nassau' | 'wolf' | 'dots' | 'sixes'>) {
@@ -267,7 +336,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     const previous = currentDrafts.current.get(key);
     if (currentDrafts.current.size === 0) draftAccess.current = scoreAccessKey(round);
     pauseForEdit();
-    update(key, { ...editedDraft(previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false), ...patch });
+    updateSpecials(key, { ...editedDraft(previous?.text ?? scoreEntryText(savedHole(card, hole.number)), card, previous, false), ...patch });
     setNotice(null);
   }
   async function saveKpSettings(selection: KpSelection, etag: string | null, requestId: string) {
@@ -348,6 +417,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
   }
   async function save() {
     if (!round || !group || !hole || busy || saving.current || !canEditGroup) return;
+    // A save attempt ends the undo history: Undo never reaches back across a write, sent or not.
+    setUndoHistory([]);
     const plan = planGroup(round, group.playerIds, hole.number, currentDrafts.current);
     if (plan.invalid.length > 0) {
       setNotice({ kind: 'attention', message: 'Nothing sent. Check every intended entry, including Dots/Churchie counts, partner order and conflicting specials or calls. Counts must be nonnegative whole numbers; scores accept a positive number, X / X7, DNF, or blank.' });
@@ -448,6 +519,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     draftAccess.current = null;
     kpCleanups.current = new Map();
     setDrafts(new Map());
+    setUndoHistory([]);
     setNotice(null);
   }
   function selectGroup(number: number) {
@@ -586,6 +658,10 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
         kpClosed={round.kp?.status === 'closed'}
         kpReopenable={canToggleKpEntries(round)}
         onKpEdit={editKp}
+        sides={holeSides(round, group.number, hole.number, stagedSides(drafts, group.playerIds[0], hole.number))}
+        undoAvailable={undoHistory.at(-1)?.place === undoPlace(group.number, hole.number)}
+        onUndo={undoSpecials}
+        onStepChange={specialsStepChanged} onOtherOpenChange={otherSheetChanged}
         rows={group.playerIds.map((playerId) => {
           const card = cardFor(round, playerId);
           const local = drafts.get(entryKey(playerId, hole.number));
@@ -683,6 +759,30 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
  * Golfers holding a counted Dots or Churchie v3 special or call on this hole, saved or staged. Group records live on
  * the group's first card, so that card and its draft are the only places read.
  */
+/** One specials change in a draft, kept so Undo can put that draft back exactly as it was. */
+interface UndoEntry {
+  /** The group and hole the change was made on, as "group:hole"; Undo works only there. */
+  readonly place: string;
+  /** Entries from one action share a batch, and one Undo reverses them together. */
+  readonly batch: number;
+  readonly key: string;
+  /** The draft before the change; undefined when there was none. */
+  readonly previous: HoleDraft | undefined;
+}
+
+function undoPlace(groupNumber: number, holeNumber: number): string {
+  return `${String(groupNumber)}:${String(holeNumber)}`;
+}
+
+/** The group-first card's staged records on this hole, so an unsaved partner order shows in the sides pill. */
+function stagedSides(drafts: ReadonlyMap<string, HoleDraft>, anchorId: string | undefined,
+  holeNumber: number): StagedSideRecords {
+  if (anchorId === undefined) return {};
+  const draft = drafts.get(entryKey(anchorId, holeNumber));
+  const churchie = draft?.churchie?.version === 3 ? draft.churchie : undefined;
+  return { dots: draft?.dots, churchie };
+}
+
 function claimedOnHole(round: RoundScores, group: RoundGroup, holeNumber: number,
   draft: HoleDraft | undefined): ReadonlySet<string> {
   const firstPlayerId = group.playerIds[0];

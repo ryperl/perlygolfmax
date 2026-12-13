@@ -95,7 +95,6 @@
 .entry-net-comparison p { margin: .2rem 0; }
 
 /* Two-step hole entry: scores first, then the specials step. */
-.group-save-primary-actions[data-single] { grid-template-columns: minmax(0, 1fr); }
 .group-save-actions .skip-specials-action { grid-column: 1 / -1; min-height: 44px; font-size: .85rem; }
 .specials-heading h2 { font-size: 1.25rem; }
 .specials-tabs { display: grid; gap: .5rem; padding: .5rem .75rem; }
@@ -141,3 +140,77 @@
 .specials-tab-panel .dots-count-stepper { flex-shrink: 0; gap: .25rem; }
 .specials-tab-panel .dots-count-stepper button { width: 44px; height: 44px; min-width: 44px; padding: 0; margin: 0; }
 .specials-tab-panel .dots-count-stepper input { width: 3rem; min-width: 44px; padding: .3rem; text-align: center; }
+
+/* Undo on the specials step sits where "Par for blanks" sits on the scores step. */
+.group-save-actions .undo-specials-action { font-weight: 700; }
+/* Initials avatars are decoration; the name always shows beside them. */
+.golfer-avatar {
+  display: inline-grid; place-items: center; flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  border: 1px solid var(--cp-border-strong); background: var(--cp-surface-soft); color: var(--cp-text);
+  font-size: .65rem; font-weight: 800; line-height: 1;
+}
+.specials-tab-list [role="tab"][aria-selected="true"] .golfer-avatar { border-color: var(--cp-accent); }
+.specials-sides {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem .4rem;
+  position: relative; margin: .35rem auto 0; padding: .2rem .6rem; width: fit-content; max-width: 100%;
+  border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-pill);
+  background: var(--cp-surface); font-size: .75rem; font-weight: 700;
+}
+.specials-side { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem .4rem; min-width: 0; }
+.specials-side-golfer { display: inline-flex; align-items: center; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
+.specials-sides .golfer-avatar { width: 1.3rem; height: 1.3rem; font-size: .55rem; }
+.specials-sides-vs { color: var(--cp-text-muted); font-weight: 600; }
+.specials-sides-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+/* With Other, the quick row holds five equal buttons. */
+.quick-scores[data-other] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.quick-scores .quick-score-other small { font-weight: 700; color: var(--cp-text); }
+.quick-scores .quick-score-other[aria-pressed="true"] small { color: inherit; }
+
+/* The Other score sheet: a bottom sheet over the hole, like the special value sheet in game setup. */
+.other-score-sheet {
+  position: fixed; inset: auto 0 0; width: 100%; max-width: 32rem; max-height: calc(100dvh - 2rem); margin: 0 auto;
+  padding: .6rem 1rem calc(1rem + env(safe-area-inset-bottom)); overflow-y: auto;
+  border: 1px solid var(--cp-border-strong); border-bottom: 0; border-radius: 28px 28px 0 0;
+  background: var(--cp-surface); color: var(--cp-text);
+}
+.other-score-sheet[open] { display: grid; gap: .75rem; }
+.other-score-sheet::backdrop { background: color-mix(in srgb, var(--cp-text) 50%, transparent); }
+.other-score-sheet button { margin: 0; }
+.other-score-grip { justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--cp-border-strong); }
+.other-score-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; min-width: 0; }
+.other-score-head > div { min-width: 0; }
+.other-score-head h3 { margin: 0; font-size: 1.25rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.other-score-head h3:focus { outline: none; }
+.other-score-head p { margin: .15rem 0 0; color: var(--cp-text-muted); font-size: .85rem; }
+.other-score-cancel { flex: none; min-height: 44px; border-color: var(--cp-border-strong); background: var(--cp-surface-soft); }
+.other-score-stepper { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; gap: 10px; }
+.other-score-stepper > button {
+  min-height: 64px; padding: 0; color: var(--cp-text); border-color: var(--cp-border-strong); border-radius: 20px;
+  background: var(--cp-surface-soft); font-size: 1.8rem; font-weight: 700;
+}
+.other-score-stepper input {
+  min-width: 0; min-height: 64px; padding: 0; border: 3px solid var(--cp-accent); border-radius: 20px;
+  text-align: center; font-size: 2rem; font-weight: 800;
+}
+.other-score-name { margin: 0; text-align: center; font-weight: 700; }
+.other-score-error { margin: 0; padding-inline-start: .5rem; border-inline-start: 3px solid var(--cp-danger); font-size: .85rem; }
+.other-score-note { margin: 0; color: var(--cp-text-muted); font-size: .85rem; }
+.other-score-pickup {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 56px;
+  padding: .5rem .75rem; border: 1px solid var(--cp-border-strong); border-radius: 16px; cursor: pointer;
+}
+.other-score-pickup > span { display: grid; gap: .15rem; min-width: 0; }
+.other-score-pickup small { color: var(--cp-text-muted); font-size: .8rem; }
+.other-score-pickup input[role="switch"] {
+  flex: none; width: 52px; height: 32px; min-width: 52px; min-height: 32px; margin: 0;
+  accent-color: var(--cp-accent);
+}
+.other-score-apply {
+  min-height: 54px; border-color: var(--cp-accent); border-radius: 18px;
+  background: var(--cp-accent); color: var(--cp-accent-fg); font-size: 1rem; font-weight: 800;
+}
+.other-score-clear {
+  min-height: 44px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px;
+}

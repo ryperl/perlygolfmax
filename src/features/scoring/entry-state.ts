@@ -120,3 +120,20 @@ export function entryScore(text: string, churchie?: ChurchieSpecials, kp?: KpEnt
     ...(nassau ? { nassau } : {}), ...(wolf ? { wolf } : {}), ...(dots ? { dots } : {}),
     ...(sixes ? { sixes } : {}) } : null;
 }
+
+/** The card revision a golfer's Other sheet opened on. */
+export interface SheetBaseline {
+  readonly key: string;
+  /** The card revision when the Other sheet opened; null for a card never saved. */
+  readonly etag: string | null;
+}
+
+/**
+ * The card as the Other sheet saw it when it opened. A background read may have brought a newer card since; a
+ * first draft must still carry the older revision so a concurrent change becomes a conflict, not an overwrite.
+ */
+export function withSheetBaseline(card: Scorecard, key: string, previous: HoleDraft | undefined,
+  baseline: SheetBaseline | null): Scorecard {
+  if (previous || baseline?.key !== key || baseline.etag === card.etag) return card;
+  return { ...card, etag: baseline.etag };
+}
