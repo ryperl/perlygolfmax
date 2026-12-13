@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser, type TestUser } from '../../test/user-event';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { OwnerScoresView } from './OwnerScoresView';
 import { fictionalKpRound } from '../kp/kp.test-support';
@@ -28,7 +28,7 @@ async function saveOtherScorersKp(store: ReturnType<typeof memoryScores>, player
 }
 
 /** Opens the group's KP sheet, chooses the closest golfer, types whole feet and stages them with Save. */
-async function stageFeet(user: ReturnType<typeof userEvent.setup>, name: string, feet: string) {
+async function stageFeet(user: TestUser, name: string, feet: string) {
   await user.click(screen.getByRole('button', { name: /^KP · / }));
   const sheet = within(screen.getByRole('dialog'));
   await user.click(sheet.getByRole('radio', { name }));
@@ -42,7 +42,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     if (!source.kp) throw new Error('Missing fixture');
     const store = memoryScores({ ...source, kp: { ...source.kp, status: 'closed' } });
     render(<OwnerScoresView client={store.client} eventId={source.eventId} roundId={source.roundId} onSessionExpired={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     expect(screen.getByRole('button', { name: /^KP · / })).toBeDisabled();
@@ -52,7 +52,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     const round = fictionalKpRound();
     const store = memoryScores(round);
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'KP Competition' }));
     const first = round.cards[0];
@@ -73,7 +73,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     const store = memoryScores(round);
     const blocked = vi.fn();
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} onNavigationBlockedChange={blocked} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     const first = round.cards[0];
@@ -100,7 +100,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     const round = fictionalKpRound();
     const store = memoryScores(round);
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'KP Competition' }));
     const first = round.cards[0];
@@ -125,7 +125,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     const round = fictionalKpRound();
     const store = memoryScores(round);
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'KP Competition' }));
     const [first, second] = round.cards;
@@ -145,7 +145,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     const round = fictionalKpRound();
     const store = memoryScores(round);
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'KP Competition' }));
     const [first, second] = round.cards;
@@ -174,7 +174,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     await saveOtherScorersKp(store, first.playerId, first.etag, 60);
     await saveOtherScorersKp(store, second.playerId, second.etag, 96);
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     await user.type(screen.getByRole('textbox', { name: `${first.displayName} score` }), '3');
@@ -190,7 +190,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     const [first, second, , fourth] = round.cards;
     if (!first || !second || !fourth) throw new Error('Missing fixture');
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     await stageFeet(user, first.displayName, '6');

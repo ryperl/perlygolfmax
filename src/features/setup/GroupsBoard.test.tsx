@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PlayerProfile } from '../../domain/catalog';
 import type { RoundGroup } from '../../domain/setup';
@@ -28,7 +28,7 @@ function renderBoard(initial: readonly RoundGroup[], options: {
       onChange={(value) => { changed(value); setGroups(value); }} />;
   }
   render(<Fixture />);
-  return { changed, user: userEvent.setup() };
+  return { changed, user: setupUser() };
 }
 
 function groupCard(number: number) {
@@ -154,7 +154,7 @@ describe('groups board', () => {
       </>;
     }
     render(<Fixture />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Shuffle' }));
     expect(screen.getByRole('button', { name: 'Undo shuffle' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Start on hole 10' }));

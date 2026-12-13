@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../test/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { EventServices } from './EventsPage';
@@ -126,6 +127,7 @@ describe('public app and organizer boundary', () => {
 
   it('keeps event tabs, rounds, groups and score entry on the explicit public event without catalog reads', async () => {
     const services = fakePublicServices();
+    // Default user-event delays: the assertions below read state that settles a tick after the awaited request.
     const user = userEvent.setup();
     render(<App publicServices={services} />);
     await user.click(await screen.findByRole('link', { name: `Open ${fictionalEvent.name}` }));
@@ -148,7 +150,7 @@ describe('public app and organizer boundary', () => {
 
   it('confirms Save & Next, preserves the group and resumes the next hole after a cold home-screen launch', async () => {
     const services = fakePublicServices();
-    const user = userEvent.setup();
+    const user = setupUser();
     navigate(`#events?event=${fictionalEvent.id}&round=${position.roundId}`);
     const first = render(<App publicServices={services} />);
     await screen.findByRole('form', { name: 'Group 1 hole 1 entry' });
@@ -182,7 +184,7 @@ describe('public app and organizer boundary', () => {
     vi.mocked(services.scores.save).mockRejectedValueOnce(new PrivateRequestError(503, 'Connection failed.'));
     navigate(`#events?event=${position.eventId}&round=${position.roundId}`);
     render(<App publicServices={services} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.type(await screen.findByLabelText('Fictional Player 1 score'), '7');
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Connection failed.');
@@ -197,7 +199,7 @@ describe('public app and organizer boundary', () => {
     const services = fakePublicServices();
     render(<App publicServices={services} />);
     await screen.findByRole('form', { name: 'Group 2 hole 2 entry' });
-    await userEvent.setup().click(mainNavigation().getByRole('link', { name: 'Events' }));
+    await setupUser().click(mainNavigation().getByRole('link', { name: 'Events' }));
     expect(await screen.findByRole('link', { name: `Open ${fictionalEvent.name}` })).toBeVisible();
     expect(window.location.hash).toBe('#events?choose=1');
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
@@ -272,7 +274,7 @@ describe('public app and organizer boundary', () => {
     expect(screen.getByRole('heading', { name: 'Meet the group.' })).toBeVisible();
     expect(services.events.list).not.toHaveBeenCalled();
     expect(testServices?.session.initialize).not.toHaveBeenCalled();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.tab();
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveFocus();
     await user.keyboard('{Enter}');
@@ -295,6 +297,7 @@ describe('public app and organizer boundary', () => {
     const services = fakePublicServices();
     if (!testServices) throw new Error('Missing organizer fixture.');
     vi.mocked(testServices.events.capabilities).mockResolvedValue({ canCreateEvents: true, canManageCatalog: true });
+    // Default user-event delays: the assertions below read state that settles a tick after the awaited request.
     const user = userEvent.setup();
     render(<App publicServices={services} />);
     await screen.findByRole('link', { name: `Open ${fictionalEvent.name}` });
@@ -314,7 +317,7 @@ describe('public app and organizer boundary', () => {
     render(<App publicServices={services} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Catalog access is restricted');
     expect(testServices?.catalog.courses).not.toHaveBeenCalled();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Sign out' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('link', { name: `Open ${fictionalEvent.name}` })).toBeVisible();
     expect(window.location.hash).toBe('#events?choose=1');
     expect(testServices?.session.signOut).toHaveBeenCalledOnce();

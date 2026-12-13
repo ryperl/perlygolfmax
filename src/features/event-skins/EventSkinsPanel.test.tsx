@@ -1,5 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EventSkinsPanel } from './EventSkinsPanel';
 import { calculateEventSkins, calculateEventSkinsDetails } from '../../domain/event-skins';
@@ -27,7 +28,7 @@ describe('on-demand saved skins details', () => {
   it('loads comparisons only on demand, filters all rounds without more requests and returns focus', async () => {
     const f = fixture();
     const load = vi.fn().mockResolvedValue(f.details);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventSkinsPanel value={f.value} loadDetails={load} onSessionExpired={vi.fn()} />);
     expect(load).not.toHaveBeenCalled();
     const trigger = screen.getByRole('button', { name: 'View skins details' });
@@ -49,7 +50,7 @@ describe('on-demand saved skins details', () => {
   it('preserves the selected round and hole through loading and failed refresh recovery', async () => {
     const f = fixture();
     const load = vi.fn().mockResolvedValue(f.details);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventSkinsPanel value={f.value} loadDetails={load} onSessionExpired={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'View skins details' }));
     const round = f.details.rounds[1];
@@ -72,7 +73,7 @@ describe('on-demand saved skins details', () => {
       .mockImplementationOnce(() => new Promise((done) => { resolve = done; }))
       .mockRejectedValueOnce(new Error('Read failed'))
       .mockResolvedValue(f.details);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventSkinsPanel value={f.value} loadDetails={load} onSessionExpired={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'View skins details' }));
     await user.click(screen.getByRole('button', { name: 'Back to skins' }));

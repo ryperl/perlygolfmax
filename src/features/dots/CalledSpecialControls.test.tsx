@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { DotsCall } from '../../domain/dots';
 import type { HoleScore } from '../../domain/scoring';
@@ -19,7 +19,7 @@ function Editor({ score, initial = [], changed, kind = 'murphy' }: {
 
 describe('score-aware called-special controls', () => {
   it('uses a called Poley Murphy checkbox, exact personal gross par and no manual outcome dropdown', async () => {
-    const user = userEvent.setup(), changed = vi.fn<(calls: readonly DotsCall[]) => void>();
+    const user = setupUser(), changed = vi.fn<(calls: readonly DotsCall[]) => void>();
     const view = render(<Editor kind="pully-murphy" score={{ kind: 'strokes', strokes: 4 }} changed={changed} />);
     expect(changed).not.toHaveBeenCalled();
     await user.click(screen.getByRole('checkbox', { name: 'Poley Murphy called · Fictional golfer' }));
@@ -44,7 +44,7 @@ describe('score-aware called-special controls', () => {
   });
 
   it('retains a manual Poley Murphy until explicit score opt-in, preserving its call identity', async () => {
-    const user = userEvent.setup(), changed = vi.fn();
+    const user = setupUser(), changed = vi.fn();
     const original: DotsCall = { id: 'fictional-pully', kind: 'pully-murphy', result: 'failure' };
     render(<Editor kind="pully-murphy" initial={[original]} score={{ kind: 'strokes', strokes: 4 }} changed={changed} />);
     expect(screen.getByText('Manual result: Missed')).toBeVisible();
@@ -61,7 +61,7 @@ describe('score-aware called-special controls', () => {
     expect(screen.queryByText(/opponents earn/)).not.toBeInTheDocument();
   });
   it('records Paree explicitly without outcome, birdie or press inputs, while retaining separately called repetitions', async () => {
-    const user = userEvent.setup(), changed = vi.fn<(calls: readonly DotsCall[]) => void>();
+    const user = setupUser(), changed = vi.fn<(calls: readonly DotsCall[]) => void>();
     render(<Editor kind="paree" score={{ kind: 'strokes', strokes: 4 }} changed={changed} />);
     expect(changed).not.toHaveBeenCalled();
     await user.click(screen.getByRole('checkbox', { name: 'Paree called · Fictional golfer' }));
@@ -82,7 +82,7 @@ describe('score-aware called-special controls', () => {
   });
 
   it('preserves an old manual Paree until explicit opt-in and follows score corrections without rewriting calls', async () => {
-    const user = userEvent.setup(), onChange = vi.fn();
+    const user = setupUser(), onChange = vi.fn();
     const call: DotsCall = { id: 'legacy-paree', kind: 'paree', result: 'failure' };
     const props = { kind: 'paree' as const, calls: [call], par: 4, name: 'Fictional golfer', blocked: false, onChange };
     const view = render(<CalledSpecialControls {...props} score={{ kind: 'strokes', strokes: 4 }} />);
@@ -105,7 +105,7 @@ describe('score-aware called-special controls', () => {
   });
 
   it('requires an explicit call, distinguishes a missed birdie target from a made par target, and keeps stakes within 1x–3x', async () => {
-    const user = userEvent.setup(), changed = vi.fn<(calls: readonly DotsCall[]) => void>();
+    const user = setupUser(), changed = vi.fn<(calls: readonly DotsCall[]) => void>();
     render(<Editor score={{ kind: 'strokes', strokes: 4 }} changed={changed} />);
     expect(screen.queryByText(/Made/)).not.toBeInTheDocument();
     expect(changed).not.toHaveBeenCalled();
@@ -153,7 +153,7 @@ describe('score-aware called-special controls', () => {
   });
 
   it('preserves repeated legacy calls and manual outcomes until explicitly opting into score-derived results', async () => {
-    const user = userEvent.setup(), changed = vi.fn();
+    const user = setupUser(), changed = vi.fn();
     const first: DotsCall = { id: 'first', kind: 'murphy', result: 'failure', murphyPresses: 2 };
     const second: DotsCall = { id: 'second', kind: 'murphy', result: 'success', murphyPresses: 1 };
     render(<Editor score={{ kind: 'strokes', strokes: 4 }} initial={[first, second]} changed={changed} />);

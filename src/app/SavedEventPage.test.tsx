@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeSetup, fictionalId, fictionalWorkspace } from '../client/catalog.test-support';
 import type { EventWorkspace } from '../domain/setup';
@@ -83,7 +84,7 @@ describe('saved event view loading', () => {
         })) }, 'No scores yet'],
       ] as const) {
         vi.mocked(view.scores.load).mockResolvedValueOnce(value);
-        await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh event' }));
+        await setupUser().click(screen.getByRole('button', { name: 'Refresh event' }));
         expect(await screen.findByText(`Saved entry progress: ${status}`)).toBeVisible();
       }
       expect(view.scores.load).toHaveBeenCalledTimes(4);
@@ -97,7 +98,7 @@ describe('saved event view loading', () => {
       expect(await screen.findByText('Entry progress requires approved player access.')).toBeVisible();
       expect(view.scores.load).not.toHaveBeenCalled();
       vi.mocked(view.client.load).mockResolvedValueOnce({ ...member, event: { ...member.event, status: 'archived' } });
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh event' }));
+      await setupUser().click(screen.getByRole('button', { name: 'Refresh event' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('Archived events are available to the event owner only.');
       expect(view.scores.load).not.toHaveBeenCalled();
     });
@@ -145,18 +146,18 @@ describe('saved event view loading', () => {
       await screen.findByText('Saved entry progress: No scores yet');
       const old = deferred<RoundScores>();
       vi.mocked(view.scores.load).mockReturnValueOnce(old.promise);
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh event' }));
+      await setupUser().click(screen.getByRole('button', { name: 'Refresh event' }));
       await screen.findByText('Loading entry progress…');
       const oldSignal = vi.mocked(view.scores.load).mock.calls.at(-1)?.[2];
       vi.mocked(view.scores.load).mockResolvedValueOnce(savedEntries);
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh event' }));
+      await setupUser().click(screen.getByRole('button', { name: 'Refresh event' }));
       await screen.findByText('Saved entry progress: In progress');
       expect(oldSignal?.aborted).toBe(true);
       await act(async () => { old.resolve(allEntries); await old.promise; });
       expect(screen.queryByText('Saved entry progress: Entries complete')).not.toBeInTheDocument();
       const stale = deferred<RoundScores>();
       vi.mocked(view.scores.load).mockReturnValueOnce(stale.promise);
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh event' }));
+      await setupUser().click(screen.getByRole('button', { name: 'Refresh event' }));
       await screen.findByText('Loading entry progress…');
       const staleSignal = vi.mocked(view.scores.load).mock.calls.at(-1)?.[2];
       const next = { ...fictionalWorkspace, event: { ...fictionalWorkspace.event, id: fictionalId(99), name: 'Fictional Next Event' } };
@@ -169,7 +170,7 @@ describe('saved event view loading', () => {
       expect(view.props.onSessionExpired).not.toHaveBeenCalled();
       const exit = deferred<RoundScores>();
       vi.mocked(view.scores.load).mockReturnValueOnce(exit.promise);
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh event' }));
+      await setupUser().click(screen.getByRole('button', { name: 'Refresh event' }));
       await screen.findByText('Loading entry progress…');
       const exitSignal = vi.mocked(view.scores.load).mock.calls.at(-1)?.[2];
       view.unmount();
@@ -182,7 +183,7 @@ describe('saved event view loading', () => {
       await screen.findByText('Saved entry progress: No scores yet');
       const pending = deferred<RoundScores>();
       vi.mocked(view.scores.load).mockReturnValueOnce(pending.promise);
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh event' }));
+      await setupUser().click(screen.getByRole('button', { name: 'Refresh event' }));
       await screen.findByText('Loading entry progress…');
       const oldSignal = vi.mocked(view.scores.load).mock.calls.at(-1)?.[2];
       const replacement = fakeSetup();
@@ -249,7 +250,7 @@ describe('saved event view loading', () => {
       expect(screen.queryByRole('heading', { name: fictionalWorkspace.event.name })).not.toBeInTheDocument();
       expect(onSessionExpired).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
       vi.mocked(scores.load).mockImplementation((_eventId, roundId) => Promise.resolve({ ...fictionalRoundScores, roundId }));
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh event' }));
+      await setupUser().click(screen.getByRole('button', { name: 'Refresh event' }));
       await waitFor(() => { expect(screen.getAllByText('Saved entry progress: No scores yet')).toHaveLength(3); });
       expect(screen.getByRole('heading', { name: fictionalWorkspace.event.name })).toBeVisible();
       expect(screen.getByRole('link', { name: 'Configure event' })).toBeVisible();
@@ -292,7 +293,7 @@ describe('saved event view loading', () => {
     render(<SavedEventPage client={client} eventId={fictionalWorkspace.event.id} view="rounds" onSessionExpired={vi.fn()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Saved event unavailable');
     expect(screen.queryByText('The Coastal Classic')).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh event' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Refresh event' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Rounds' })).toBeVisible();
     expect(client.load).toHaveBeenCalledTimes(2);
   });
@@ -300,7 +301,7 @@ describe('saved event view loading', () => {
     const view = mount();
     await screen.findByRole('heading', { name: fictionalWorkspace.event.name });
     vi.mocked(view.client.load).mockRejectedValueOnce(new PrivateRequestError(403, 'Owner access revoked.'));
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh event' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Refresh event' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Owner access revoked');
     expect(screen.queryByRole('heading', { name: fictionalWorkspace.event.name })).not.toBeInTheDocument();
     expect(view.onSessionExpired).not.toHaveBeenCalled();

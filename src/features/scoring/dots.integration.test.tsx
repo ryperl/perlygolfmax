@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dotsFixture } from '../dots/dots.test-support';
 import { EventChangedError } from '../../client/events';
@@ -26,7 +26,7 @@ describe('separate Dots in the scoring workflow', () => {
       groups: f.round.groups.map((group) => ({ ...group, startingHole: 8 })),
       cards: f.round.cards.map((card) => ({ ...card, holes: card.holes.map((hole) => ({ ...hole, score: { kind: 'unplayed' as const } })) })),
       games: { ...f.round.games, configuration: { ...f.round.games.configuration, games: [game] } } };
-    const store = memoryScores(round), user = userEvent.setup();
+    const store = memoryScores(round), user = setupUser();
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
@@ -75,7 +75,7 @@ describe('separate Dots in the scoring workflow', () => {
       holes: card.holes.map((hole) => ({ ...hole, score: { kind: 'unplayed' as const } })) })),
       playerTees: [{ playerId: anchor.playerId, profile: { ...f.f.snapshot.teeProfile,
         holes: f.round.layout.map((hole) => ({ ...hole, par: 5 })) } }] };
-    const store = memoryScores(round), user = userEvent.setup();
+    const store = memoryScores(round), user = setupUser();
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
@@ -106,7 +106,7 @@ describe('separate Dots in the scoring workflow', () => {
   it('retains and explains an invalid special count without sending any group rows or changing holes', async () => {
     const f = dotsFixture();
     const store = memoryScores(f.round);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<OwnerScoresView client={store.client} eventId={f.round.eventId} roundId={f.round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
@@ -136,7 +136,7 @@ describe('separate Dots in the scoring workflow', () => {
   it('stages below raw fields, retains counts and calls on save failure and advances only after acknowledgement', async () => {
     const f = dotsFixture();
     const store = memoryScores(f.round);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<OwnerScoresView client={store.client} eventId={f.round.eventId} roundId={f.round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
@@ -178,7 +178,7 @@ describe('separate Dots in the scoring workflow', () => {
   it('keeps Dots in conflict until explicit refresh/review, preserves refreshed raw scores, and discards only unsaved changes', async () => {
     const f = dotsFixture();
     const store = memoryScores(f.round);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<OwnerScoresView client={store.client} eventId={f.round.eventId} roundId={f.round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
@@ -211,7 +211,7 @@ describe('separate Dots in the scoring workflow', () => {
   it('reviewing after the Dots game was deleted drops its declarations and adopts the refreshed strokes', async () => {
     const f = dotsFixture();
     const store = memoryScores(f.round);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<OwnerScoresView client={store.client} eventId={f.round.eventId} roundId={f.round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));

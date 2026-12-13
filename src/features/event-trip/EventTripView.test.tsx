@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it } from 'vitest';
 import { emptyWorkspace, fictionalId, fictionalWorkspace } from '../../client/catalog.test-support';
 import type { EventWorkspace, RoundSnapshot } from '../../domain/setup';
@@ -379,7 +379,7 @@ describe.each(['overview', 'rounds', 'group'] as const)('saved %s navigation and
   });
 
   it('provides keyboard-accessible setup and scorecard actions without duplicating main navigation', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventTripView workspace={workspace} view={view} />);
     const nav = screen.getByRole('navigation', { name: 'Event setup' });
     const links = within(nav).getAllByRole('link');

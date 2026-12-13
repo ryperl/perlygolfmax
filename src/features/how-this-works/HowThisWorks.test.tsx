@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it } from 'vitest';
 import { HowThisWorks } from './HowThisWorks';
 
@@ -8,7 +8,7 @@ describe('HowThisWorks', () => {
     render(<HowThisWorks summary="Group 2 is yours.">You can view every group.</HowThisWorks>);
     expect(screen.getByText('Group 2 is yours.')).toBeVisible();
     expect(screen.getByText('You can view every group.')).not.toBeVisible();
-    await userEvent.setup().click(screen.getByText('How this works'));
+    await setupUser().click(screen.getByText('How this works'));
     expect(screen.getByText('You can view every group.')).toBeVisible();
   });
 

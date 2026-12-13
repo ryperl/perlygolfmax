@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser, type TestUser } from '../../test/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventChangedError, SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
@@ -21,11 +22,11 @@ function input(number = 1) {
   if (!(field instanceof HTMLInputElement)) throw new Error('Missing fictional score input');
   return field;
 }
-async function enter(user: ReturnType<typeof userEvent.setup>, text: string, player = 1) {
+async function enter(user: TestUser, text: string, player = 1) {
   await user.clear(input(player));
   if (text) await user.type(input(player), text);
 }
-async function fourScores(user: ReturnType<typeof userEvent.setup>) {
+async function fourScores(user: TestUser) {
   for (let player = 1; player <= 4; player++) await enter(user, '4', player);
 }
 function mount(store = memoryScores()) {
@@ -33,7 +34,7 @@ function mount(store = memoryScores()) {
   return { ...store, onSessionExpired, ...render(<OwnerScoresView client={store.client} eventId={fictionalRoundScores.eventId}
     roundId={fictionalRoundScores.roundId} onSessionExpired={onSessionExpired} />) };
 }
-async function loaded(user = userEvent.setup()) {
+async function loaded(user = setupUser()) {
   await screen.findByRole('heading', { name: 'Round scorecard' });
   await user.click(screen.getByRole('button', { name: 'Enter scores' }));
   await screen.findByRole('textbox', { name: 'Fictional Player 1 score' });
@@ -53,7 +54,7 @@ describe('hole-first owner scoring', () => {
       internalGamesSupported: true, dotsRulesVersions: [1, 2],
       permissions: { role: 'owner', canManageGames: true, writePlayerIds: cards.map((card) => card.playerId) } });
     mount(store);
-    const user = userEvent.setup();
+    const user = setupUser();
     await loaded(user);
     await user.selectOptions(screen.getByLabelText('View group'), '2');
     await user.click(screen.getByRole('button', { name: 'Games' }));
@@ -79,7 +80,7 @@ describe('hole-first owner scoring', () => {
     await loaded();
     expect(screen.getByRole('note')).toHaveTextContent(rule === 'String'
       ? 'This round uses previous String calculations.' : 'Automatic Long Drive + Blue Plate category sweeps are not available in this app version.');
-    await enter(userEvent.setup(), '4');
+    await enter(setupUser(), '4');
     await userEvent.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByText(/This scoring view needs an app update/);
     expect(input()).toHaveValue('4');
@@ -100,7 +101,7 @@ describe('hole-first owner scoring', () => {
     mount(store);
     await loaded();
     expect(row().getByRole('heading', { level: 3 })).toHaveTextContent('Thru 0 —');
-    await enter(userEvent.setup(), '4');
+    await enter(setupUser(), '4');
     expect(row().getByRole('heading', { level: 3 })).toHaveTextContent('Thru 0 —');
     const pending = deferred<ScoreWriteResult>();
     vi.mocked(store.client.save).mockReturnValueOnce(pending.promise);
@@ -125,7 +126,7 @@ describe('hole-first owner scoring', () => {
       onSessionExpired: vi.fn() };
     const view = render(<OwnerScoresView {...props} roundTone="sky" />);
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     const field = input();
     await enter(user, '7');
     expect(screen.getByRole('region', { name: 'Round scores' })).toHaveAttribute('data-round-tone', 'sky');
@@ -145,7 +146,7 @@ describe('hole-first owner scoring', () => {
     if (!original) throw new Error('Missing fictional save implementation.');
     mount(store);
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     const save = screen.getByRole('button', { name: 'Save & Next Hole' });
     const refresh = screen.getByRole('button', { name: 'Refresh saved round' });
     const toolbar = screen.getByRole('button', { name: 'Games' }).closest('.score-toolbar');
@@ -182,7 +183,7 @@ describe('hole-first owner scoring', () => {
     const discard = screen.getByRole('button', { name: 'Discard unsaved scores' });
     expect(discard).toBeDisabled();
     expect(screen.getByRole('status', { name: 'No unsaved scores' })).toBeVisible();
-    const user = userEvent.setup();
+    const user = setupUser();
     await enter(user, '6');
     expect(input()).toHaveFocus();
     expect(discard).toBeEnabled();
@@ -205,7 +206,7 @@ describe('hole-first owner scoring', () => {
     const { client } = mount(memoryScores(round));
     await loaded();
     expect(screen.getByRole('heading', { name: 'Hole 10' })).toBeVisible();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '18');
     await enter(user, '4');
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
@@ -220,7 +221,7 @@ describe('hole-first owner scoring', () => {
   });
   it('wires personal hole details into group entry and seeds blank nudges from each captured tee', async () => {
     const { client } = mount(memoryScores(mixedTeeRound()));
-    const user = userEvent.setup();
+    const user = setupUser();
     await loaded(user);
     expect(row().getByText(/Fictional Gold \/ Fictional personal category · personal tee · Par 5/)).toBeVisible();
     expect(row(2).getByText(/default tee · Par 4/)).toBeVisible();
@@ -354,7 +355,7 @@ describe('hole-first owner scoring', () => {
   it('uses four direct entries and one Save & Next to save a group, then uses persisted card baselines on the next hole', async () => {
     const { client } = mount();
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await fourScores(user);
     expect(client.save).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
@@ -373,7 +374,7 @@ describe('hole-first owner scoring', () => {
   it('allows unchanged blanks to stay unplayed and advance without fake writes or default par', async () => {
     const { client } = mount();
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByRole('heading', { name: 'Hole 2' });
     expect(screen.getByRole('status', { name: 'No unsaved scores' })).toHaveAttribute('data-state', 'idle');
@@ -388,7 +389,7 @@ describe('hole-first owner scoring', () => {
   it('prevalidates every intended row before sending anything, including invalid pickup and exact-safe bounds', async () => {
     const { client } = mount();
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await enter(user, '4');
     await enter(user, '0', 2);
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
@@ -413,7 +414,7 @@ describe('hole-first owner scoring', () => {
       { number: 2, playerIds: cards.slice(4).map((card) => card.playerId) }];
     const { client } = mount(memoryScores({ ...fictionalRoundScores, cards, groups }));
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await enter(user, 'X7');
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '2');
     await enter(user, '5', 2);
@@ -435,7 +436,7 @@ describe('hole-first owner scoring', () => {
   it('supports direct scores, +/- and the touch X toggle, persisting X7 as incomplete reported strokes', async () => {
     const { client } = mount();
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await enter(user, '6');
     await user.click(row().getByRole('button', { name: 'Increase score for Fictional Player 1' }));
     await user.click(row().getByRole('button', { name: 'Pickup X for Fictional Player 1' }));
@@ -459,7 +460,7 @@ describe('hole-first owner scoring', () => {
   it('clearing an existing score is an audited unplayed write, while an untouched blank is not written', async () => {
     const { client } = mount(memoryScores(scoreResult().round));
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     expect(input()).toHaveValue('4');
     await user.clear(input());
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
@@ -480,7 +481,7 @@ describe('hole-first owner scoring', () => {
     });
     mount(store);
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await fourScores(user);
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByText(/1 saved \/ 3 remaining not confirmed/);
@@ -509,7 +510,7 @@ describe('hole-first owner scoring', () => {
     });
     mount(store);
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await enter(user, 'X7');
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByText(/0 saved \/ 1 remaining not confirmed/);
@@ -530,7 +531,7 @@ describe('hole-first owner scoring', () => {
     vi.mocked(store.client.save).mockRejectedValueOnce(new PrivateRequestError(429, 'Too many requests.', 60));
     mount(store);
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await fourScores(user);
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByText(/0 saved \/ 4 remaining not confirmed/);
@@ -556,7 +557,7 @@ describe('hole-first owner scoring', () => {
     });
     const { client } = mount(store);
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await fourScores(user);
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByText(/1 saved \/ 3 remaining not confirmed/);
@@ -586,7 +587,7 @@ describe('hole-first owner scoring', () => {
     });
     const { client } = mount(store);
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await fourScores(user);
     await enter(user, 'X7');
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
@@ -606,7 +607,7 @@ describe('hole-first owner scoring', () => {
     vi.mocked(store.client.save).mockRejectedValueOnce(new EventChangedError('Concurrent correction.'));
     const { client } = mount(store);
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await enter(user, '4');
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByText(/remaining not confirmed/);
@@ -627,7 +628,7 @@ describe('hole-first owner scoring', () => {
   it('opens scorecards after the last source hole without inventing formal finalization', async () => {
     const { client } = mount();
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '9');
     expect(screen.getByRole('button', { name: 'Next hole' })).toBeEnabled();
     await enter(user, 'X7');
@@ -644,7 +645,7 @@ describe('hole-first owner scoring', () => {
     vi.mocked(store.client.save).mockRejectedValueOnce(new Error('Network lost.'));
     mount(store);
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '9');
     await enter(user, '4');
     await user.click(screen.getByRole('button', { name: 'Save Hole' }));
@@ -658,7 +659,7 @@ describe('hole-first owner scoring', () => {
     vi.mocked(store.client.save).mockReturnValueOnce(pending.promise);
     const view = mount(store);
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await fourScores(user);
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     expect(store.client.save).toHaveBeenCalledOnce();
@@ -678,7 +679,7 @@ describe('hole-first owner scoring', () => {
     vi.mocked(store.client.save).mockReturnValueOnce(pending.promise);
     const view = mount(store);
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await fourScores(user);
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     const previousSignal = vi.mocked(store.client.save).mock.calls[0]?.[7];
@@ -697,7 +698,7 @@ describe('hole-first owner scoring', () => {
     const store = memoryScores();
     mount(store);
     await loaded();
-    const user = userEvent.setup();
+    const user = setupUser();
     await enter(user, '4');
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByRole('status', { name: 'Scores saved' });
@@ -715,7 +716,7 @@ describe('hole-first owner scoring', () => {
     await screen.findByRole('table', { name: 'Front nine scorecard' });
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByText(/History|Connection & save details|Request ID|actor|Base revision/)).not.toBeInTheDocument();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Open scorecard for Fictional Player 1' }));
     expect(screen.getByRole('region', { name: 'Fictional Player 1 full scorecard' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
@@ -762,7 +763,7 @@ describe('public KP close and reopen through the scoring controller', () => {
   }
 
   it('sends a public close, then a reopen, and shows each saved state', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const { store, saveKp } = publicKpStore();
     mount(store);
     await screen.findByRole('heading', { name: 'Round scorecard' });
@@ -778,7 +779,7 @@ describe('public KP close and reopen through the scoring controller', () => {
   });
 
   it('retries a public close whose response was lost, after a refresh already shows it closed', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const { store, saveKp } = publicKpStore();
     const receipts = new Map<string, RoundScores>();
     const commit = saveKp.getMockImplementation();

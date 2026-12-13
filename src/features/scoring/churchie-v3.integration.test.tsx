@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { churchieV3Fixture } from '../../domain/churchie-v3.test-support';
 import type { RoundScores } from '../../domain/scoring';
@@ -42,7 +42,7 @@ function churchieStore(f: ReturnType<typeof churchieV3Fixture>, round: RoundScor
 
 describe('Churchie actual-circuit partner selection and shared specials', () => {
   it('discards a partial unsaved order without creating an empty score write or clearing a typed score', async () => {
-    const { f, round } = initial(), store = churchieStore(f, round), user = userEvent.setup();
+    const { f, round } = initial(), store = churchieStore(f, round), user = setupUser();
     const closest = f.ids[0];
     if (!closest) throw new Error('Missing fictional golfer');
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
@@ -62,7 +62,7 @@ describe('Churchie actual-circuit partner selection and shared specials', () => 
 
   // A long multi-step workflow: about 1.5 seconds alone, but over 5 on loaded CI runners.
   it('retains the chosen approach order and specials through a failed save, then acknowledges one canonical order and partner sharing', { timeout: 15_000 }, async () => {
-    const { f, round } = initial(), store = churchieStore(f, round), user = userEvent.setup();
+    const { f, round } = initial(), store = churchieStore(f, round), user = setupUser();
     const [anchor, closest, remaining, nextFarthest] = f.ids;
     if (!anchor || !closest || !remaining || !nextFarthest) throw new Error('Missing fictional foursome');
     const firstSave = store.client.save;
@@ -111,7 +111,7 @@ describe('Churchie actual-circuit partner selection and shared specials', () => 
   });
 
   it('saves raw scores without inventing approach partners, and still allows order entry after setup has locked', async () => {
-    const { f, round } = initial(), store = churchieStore(f, round), user = userEvent.setup();
+    const { f, round } = initial(), store = churchieStore(f, round), user = setupUser();
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
@@ -133,7 +133,7 @@ describe('Churchie actual-circuit partner selection and shared specials', () => 
   });
 
   it('uses the saved tee order without asking for an approach receipt or adding a fake order to raw score writes', async () => {
-    const { f, round } = initial('tee'), store = churchieStore(f, round), user = userEvent.setup();
+    const { f, round } = initial('tee'), store = churchieStore(f, round), user = setupUser();
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));

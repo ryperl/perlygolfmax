@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { RoundLeaderboard } from './RoundLeaderboard';
 import { fictionalStanding, leaderboardGames, leaderboardRound, teamLeaderboardGame, teamLeaderboardRound } from '../../client/leaderboard.test-support';
@@ -44,7 +44,7 @@ function linkedRound() {
 describe('round leaderboard', () => {
   it('defaults an explicit Wolf + Dots link to combined ranked totals and net money, retaining per-game views', async () => {
     const { round, wolf, dots } = linkedRound();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<RoundLeaderboard round={round} busy={false} onManageGames={vi.fn()} />);
     const choice = screen.getByLabelText('Leaderboard game');
     expect(choice).toHaveValue(`combined:${wolf.id}:${dots.id}`);
@@ -98,7 +98,7 @@ describe('round leaderboard', () => {
       results: calculateGameResults(games, f.snapshot, round.cards) } };
     const view = render(<RoundLeaderboard round={withField} busy={false} onManageGames={vi.fn()} />);
     expect(screen.getByLabelText('Leaderboard game')).toHaveValue(f.ballDrop.id);
-    await userEvent.setup().selectOptions(screen.getByLabelText('Leaderboard game'), `combined:${wolf.id}:${dots.id}`);
+    await setupUser().selectOptions(screen.getByLabelText('Leaderboard game'), `combined:${wolf.id}:${dots.id}`);
     view.rerender(<RoundLeaderboard round={{ ...round, internalSettlements: [], games: {
       configuration: { ...round.games.configuration, games: [wolf] },
       results: round.games.results.filter((result) => result.gameId === wolf.id),
@@ -169,7 +169,7 @@ describe('round leaderboard', () => {
       } };
     }
     const view = render(<RoundLeaderboard round={makeRound(14)} busy={false} onManageGames={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     expect(screen.getAllByLabelText('Tied position 1')).toHaveLength(12);
     await user.click(screen.getByRole('button', { name: 'Next standings' }));
     expect(screen.getAllByLabelText('Tied position 1')).toHaveLength(2);
@@ -185,10 +185,10 @@ describe('round leaderboard', () => {
     const f = strokeGameFixture();
     const original = strokeGamesRound(f);
     const view = render(<RoundLeaderboard round={original} busy={false} onManageGames={vi.fn()} />);
-    await userEvent.setup().selectOptions(screen.getByLabelText('Leaderboard game'), f.skins.id);
+    await setupUser().selectOptions(screen.getByLabelText('Leaderboard game'), f.skins.id);
     expect(screen.getByText('No skins awarded yet.')).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Standings' })).not.toBeInTheDocument();
-    await userEvent.setup().selectOptions(screen.getByLabelText('Leaderboard game'), f.ballDrop.id);
+    await setupUser().selectOptions(screen.getByLabelText('Leaderboard game'), f.ballDrop.id);
     expect(screen.getByRole('list', { name: 'Standings' })).toHaveTextContent('Fictional team 1');
     expect(screen.getByLabelText('0 to par')).toBeVisible();
     view.rerender(<RoundLeaderboard round={original} busy={false} onManageGames={vi.fn()} />);
@@ -218,7 +218,7 @@ describe('round leaderboard', () => {
       games: { ...leaderboardRound.games, results: [{ gameId: first.id, players }] },
     };
     const { rerender } = render(<RoundLeaderboard round={round} busy={false} onManageGames={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     expect(within(screen.getByRole('list', { name: 'Standings' })).getAllByRole('listitem')).toHaveLength(12);
     await user.click(screen.getByRole('button', { name: 'Next standings' }));
     expect(screen.getByLabelText('Position 13')).toBeVisible();
@@ -255,7 +255,7 @@ describe('round leaderboard', () => {
   });
   it('switches games with native controls, retains selection after refresh and exposes the configured basis', async () => {
     const view = render(<RoundLeaderboard round={leaderboardRound} busy={false} onManageGames={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     const select = screen.getByRole('combobox', { name: 'Leaderboard game' });
     await user.selectOptions(select, leaderboardGames[1]?.id ?? '');
     expect(screen.getByText('Modified Stableford · Gross')).toBeVisible();
@@ -284,7 +284,7 @@ describe('round leaderboard', () => {
     render(<RoundLeaderboard round={{ ...fictionalRoundScores, eventStatus }} busy={false} onManageGames={manage} />);
     expect(screen.getByText(/No games configured/)).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Standings' })).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: eventStatus === 'active' ? 'Configure a game' : 'View games' }));
+    await setupUser().click(screen.getByRole('button', { name: eventStatus === 'active' ? 'Configure a game' : 'View games' }));
     expect(manage).toHaveBeenCalledOnce();
   });
   it('does not turn missing results or entirely unplayed cards into a zero-point winner', () => {
@@ -320,7 +320,7 @@ describe('round leaderboard', () => {
       ...games, results: [{ ...result, teams: [], teamSetupRequired: true }],
     } }} busy={false} onManageGames={onManageGames} />);
     expect(screen.queryByRole('list', { name: 'Standings' })).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Update team assignments' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Update team assignments' }));
     expect(onManageGames).toHaveBeenCalledOnce();
     view.rerender(<RoundLeaderboard round={{ ...teamLeaderboardRound, games: {
       ...games, results: [{ gameId: result.gameId, players: result.players }],

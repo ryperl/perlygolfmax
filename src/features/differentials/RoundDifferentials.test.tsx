@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import type { RoundDifferential } from '../../domain/round-differential';
 import { RoundDifferentials } from './RoundDifferentials';
 
@@ -16,7 +16,7 @@ const available: RoundDifferential = {
 
 describe('RoundDifferentials', () => {
   it('reveals only the full names and supports keyboard close, focus return and outside dismissal', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<RoundDifferentials values={[available]} players={players} />);
     const adjusted = screen.getByRole('button', { name: 'About Adjusted Gross' });
     const estimated = screen.getByRole('button', { name: 'About Estimated Differential' });

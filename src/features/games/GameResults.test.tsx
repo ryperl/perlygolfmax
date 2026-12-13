@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it } from 'vitest';
 import { fictionalId } from '../../client/catalog.test-support';
 import type { GamePlayerResult, RoundGameDefinition } from '../../domain/games';
@@ -27,7 +27,7 @@ describe('GameResults', () => {
       totalPoints: index + 100,
     }));
     const { rerender } = render(<GameResults game={game} holeNumbers={holeNumbers} result={{ gameId: game.id, players }} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     expect(screen.getAllByRole('row')).toHaveLength(13);
     await user.click(screen.getByRole('button', { name: 'Next results' }));
     expect(screen.getByText('Fictional golfer 13')).toBeVisible();
@@ -68,7 +68,7 @@ describe('GameResults', () => {
   });
 
   it.each(['click', 'Enter', 'Space'])('switches visible nines on %s without hiding golfers or changing the route hash', async (action) => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const previousUrl = window.location.href;
     const route = `#events?event=${fictionalId(520)}&round=${fictionalId(521)}`;
     window.history.replaceState(null, '', route);

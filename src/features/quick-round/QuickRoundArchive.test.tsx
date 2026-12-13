@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { fictionalEvent } from '../../client/catalog.test-support';
 import type { QuickRoundClient } from '../../client/quick-round';
@@ -13,7 +13,7 @@ describe('confirmed public Quick round archive', () => {
     const archive = vi.fn<NonNullable<QuickRoundClient['archive']>>()
       .mockRejectedValueOnce(new Error('Fictional interrupted archive response')).mockResolvedValue(undefined);
     const done = vi.fn();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<QuickRoundArchive client={{ archive }} event={event} onArchived={done} onRefresh={vi.fn()} />);
     const trigger = screen.getByRole('button', { name: `Archive Quick round: ${event.name}` });
     await user.click(trigger);
@@ -36,7 +36,7 @@ describe('confirmed public Quick round archive', () => {
   it('requires explicit refresh after a revision conflict and never offers ordinary or unsupported archives', async () => {
     const archive = vi.fn<NonNullable<QuickRoundClient['archive']>>().mockRejectedValue(new EventChangedError('Round changed. Refresh first.'));
     const refresh = vi.fn(), done = vi.fn();
-    const user = userEvent.setup();
+    const user = setupUser();
     const view = render(<QuickRoundArchive client={{ archive }} event={event} onArchived={done} onRefresh={refresh} />);
     await user.click(screen.getByRole('button', { name: /^Archive Quick round:/ }));
     await user.click(screen.getByRole('button', { name: 'Archive round' }));
