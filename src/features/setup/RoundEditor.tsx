@@ -3,6 +3,7 @@ import type { CatalogClient } from '../../client/catalog';
 import { SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
 import type { CourseCatalogEntry, CourseVersion, PlayerProfile, TeeProfile } from '../../domain/catalog';
+import { homeCourseFirst } from '../catalog/course-order';
 import type { RoundGroup, RoundSetupInput, RoundSnapshot } from '../../domain/setup';
 import { compatibleTeeLayouts } from '../../domain/tees';
 import { groupStartingHole } from '../../domain/round-navigation';
@@ -67,8 +68,8 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
     : savedMatches ? [saved.teeProfile, ...(saved.playerTees ?? []).map((entry) => entry.profile)]
       .filter((profile, index, list) => list.findIndex((other) => other.id === profile.id) === index) : [];
   const error = failure?.courseId === round.courseId && failure.versionId === versionId ? failure.message : '';
-  // The saved-course list is short, so the dropdown alone is enough; there is no search box.
-  const choices = courses;
+  // The saved-course list is short, so the dropdown alone is enough; the home course leads it.
+  const choices = homeCourseFirst(courses);
   const sourceTee = profiles.find((profile) => profile.id === round.teeProfileId);
   const hasVersion = loaded?.id === versionId && loaded.courseId === round.courseId;
   const tee = sourceTee && (hasVersion ? roundTee(sourceTee, round.roundSide) : sourceTee);

@@ -8,6 +8,7 @@ import { calculateCourseHandicap } from '../../domain/stableford';
 import { CourseHandicap } from '../scoring';
 import { roundTee } from '../../domain/round-tee';
 import { QuickPlayerPicker } from './QuickPlayerPicker';
+import { homeCourseFirst } from '../catalog/course-order';
 
 /** Which setup step is shown. Both parts stay mounted, so a search or an open group keeps its state. */
 export type QuickSetupPart = 'course' | 'players';
@@ -106,7 +107,7 @@ export function QuickSetupFields({ draft, courses, players, profiles, courseHand
         changeRound({ ...round, courseId: course?.id ?? '', courseVersionId: course?.latestVersionId ?? '', teeProfileId: 0, roundSide: 'full',
           playerTeeSelections: [], groups: round.groups.map(({ number, playerIds }) => ({ number, playerIds })) });
       }}><option value="">Choose a saved course</option>
-        {courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
+        {homeCourseFirst(courses).map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
       </select></label>
       <label>Default tee<select value={round.teeProfileId} onChange={(event) => {
         const source = profiles.find((profile) => profile.id === Number(event.target.value));
