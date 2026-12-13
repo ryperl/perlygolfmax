@@ -149,6 +149,19 @@ describe('pasting a list of golfers in the Players step', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Added 2 golfers.');
   });
 
+  it('keeps an earlier refusal to correct after a retry of an uncertain golfer succeeds', async () => {
+    const { catalog, user } = renderPaste();
+    vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new PrivateRequestError(400, 'invalid'))
+      .mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(caseyBrooks);
+    await pasteAndCheck(user, 'Drew Patel NH\nCasey Brooks, 11.7');
+    await user.click(screen.getByRole('button', { name: 'Add 2 golfers' }));
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('or edit the list');
+    expect(section('New golfers')).toHaveTextContent("Drew PatelNHCouldn't add this golfer.");
+    expect(screen.queryByRole('region', { name: 'Not confirmed yet' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit list' })).toBeEnabled();
+  });
+
   it('goes on past a golfer the catalog refused, and lets the list be edited', async () => {
     const { catalog, user } = renderPaste();
     vi.mocked(catalog.createPlayer).mockRejectedValueOnce(new PrivateRequestError(400, 'invalid'))

@@ -111,6 +111,8 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
   const attempts = useRef(new Map<string, GolferAttempt>());
   /** Golfers added since the list was pasted, across a first run and its retries, for the closing message. */
   const addedSoFar = useRef(0);
+  /** Golfers the catalog refused, by `newGolferKey`, kept across retries until created or the list is edited. */
+  const refused = useRef(new Set<string>());
   const pending = useRef<AbortController | null>(null);
   const focusTarget = useRef<FocusTarget | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -156,6 +158,7 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
   }
 
   function editList() {
+    refused.current.clear();
     setCheckedText(null);
     setProblems(new Map());
     show('text');
@@ -165,6 +168,7 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
   function finish(message: string) {
     attempts.current.clear();
     addedSoFar.current = 0;
+    refused.current.clear();
     setOpen(false);
     setText('');
     setCheckedText(null);
@@ -200,6 +204,7 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
         : await client.createPlayer(attempt.displayName, attempt.requestId, signal);
       if (signal.aborted) return 'stopped';
       attempts.current.delete(key);
+      refused.current.delete(key);
       callbacks.current.onCreated(player);
       return 'created';
     } catch (failure) {
@@ -210,6 +215,7 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
       }
       if (provesNothingCreated(failure, attempt, earlierTryUncertain)) {
         attempts.current.delete(key);
+        refused.current.add(key);
         const message = "Couldn't add this golfer. Check the name and HI.";
         setProblems((previous) => new Map(previous).set(key, { unconfirmed: false, message }));
         return 'refused';
@@ -225,19 +231,16 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
    */
   async function createAll(golfers: readonly NewGolferEntry[], signal: AbortSignal) {
     let created = 0;
-    let complete = true;
     for (const [position, golfer] of golfers.entries()) {
       const outcome = await createGolfer(golfer, signal);
       if (outcome === 'stopped') return undefined;
       if (outcome === 'created') {
         created += 1;
         setProblems((previous) => withoutKey(previous, newGolferKey(golfer)));
-      } else {
-        complete = false;
       }
-      if (outcome === 'uncertain') return { created, complete, owed: golfers.slice(position) };
+      if (outcome === 'uncertain') return { created, owed: golfers.slice(position) };
     }
-    return { created, complete, owed: [] };
+    return { created, owed: [] };
   }
 
   async function add() {
@@ -253,7 +256,8 @@ export function PasteGolfers({ client, players, selectedIds, disabled, onAddSave
       const outcome = await createAll(golfers, controller.signal);
       if (!outcome) return;
       addedSoFar.current += savedIds.length + outcome.created;
-      if (outcome.complete) {
+      // The list closes only when nothing is owed and no refusal from this or an earlier run is left to correct.
+      if (outcome.owed.length === 0 && refused.current.size === 0) {
         finish(`Added ${golfersWord(addedSoFar.current)}. Save event workspace to keep them in this event.`);
         return;
       }
