@@ -14,6 +14,13 @@ import { EventWorkspaceView } from './EventWorkspaceView';
 import { boardGroupOf, golferOnBoard, placeOnBoard } from './groups-board.test-support';
 import type { LoadPreviousEventRoster } from './SameAsLastEvent';
 
+/**
+ * Every test here renders the whole setup workspace, and since the groups board (PR #48) several flows
+ * click through it. On shared CI runners two of them took just over Vitest's 5s default while passing
+ * in under 2s locally, so this file gets explicit headroom instead of a per-test limit.
+ */
+vi.setConfig({ testTimeout: 15_000 });
+
 const oldIndex: IndexObservation = {
   id: fictionalId(301), value: '10.2', effectiveDate: '2026-01-01', source: 'Fictional manual report',
   recordedAt: '2026-01-01T00:00:00Z', recordedBy: { tenantId: fictionalId(201), objectId: fictionalId(202) },
@@ -59,12 +66,6 @@ function savedInput(input: EventSetupInput): EventWorkspace {
     })),
   };
 }
-/**
- * Whole-workspace flows render the full setup form on every event; on shared CI runners one such test
- * took 5.2s against the default 5s limit, so the longest flow gets explicit headroom.
- */
-const SLOW_FLOW_TIMEOUT_MS = 15_000;
-
 async function configureRound(user: ReturnType<typeof userEvent.setup>, number: number) {
   await user.type(screen.getByLabelText(`Round ${String(number)} name`), `Fictional round ${String(number)}`);
   await user.selectOptions(screen.getByLabelText(`Round ${String(number)} course`), fictionalVersion.courseId);
@@ -1186,7 +1187,7 @@ describe('saved event workspace', () => {
     expect(screen.getAllByText(/Immutable saved course version/)).toHaveLength(2);
     expect(screen.getAllByText(/Tee: Fictional Teal \/ Fictional B/)).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /delete|remove round/i })).not.toBeInTheDocument();
-  }, SLOW_FLOW_TIMEOUT_MS);
+  });
 
   it.each([
     ['member', 'active', true], ['owner', 'active', false], ['owner', 'archived', true],
