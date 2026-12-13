@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { TeeProfile } from '../../domain/catalog';
 import type { QuickCourse } from '../../domain/quick-round';
 import type { EventSetupInput, RoundSetupInput } from '../../domain/setup';
@@ -13,7 +13,7 @@ import { QuickPlayerPicker } from './QuickPlayerPicker';
 export type QuickSetupPart = 'course' | 'players';
 
 export function QuickSetupFields({ draft, courses, players, profiles, courseHandicaps, locked, disabled, full, part,
-  onChange }: {
+  playerShortcut, onChange }: {
   readonly draft: EventSetupInput;
   readonly courses: readonly QuickCourse[];
   readonly players: readonly { readonly id: string; readonly displayName: string; readonly handicapIndexValue?: string | null }[];
@@ -24,6 +24,8 @@ export function QuickSetupFields({ draft, courses, players, profiles, courseHand
   readonly full: boolean;
   /** The step to show; without one, both are shown. */
   readonly part?: QuickSetupPart | undefined;
+  /** Shown under the Golfers heading, such as "Copy from a recent round". */
+  readonly playerShortcut?: ReactNode;
   readonly onChange: (value: EventSetupInput) => void;
 }) {
   const [courseQuery, setCourseQuery] = useState('');
@@ -141,7 +143,8 @@ export function QuickSetupFields({ draft, courses, players, profiles, courseHand
     {locked && <p>Scoring has started. Golfers and groups are locked.</p>}
     <fieldset disabled={disabled || locked}>
       <legend>Players</legend>
-      <QuickPlayerPicker players={players} selectedIds={draft.playerIds} disabled={disabled || locked} onToggle={togglePlayer} />
+      <QuickPlayerPicker players={players} selectedIds={draft.playerIds} disabled={disabled || locked} onToggle={togglePlayer}
+        shortcut={playerShortcut} />
       {full && <label><input type="checkbox" checked={draft.allowPerGolferTees ?? false} onChange={(event) => {
         onChange({ ...draft, allowPerGolferTees: event.target.checked,
           rounds: [{ ...round, playerTeeSelections: event.target.checked ? round.playerTeeSelections ?? [] : [] }] });

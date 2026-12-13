@@ -21,13 +21,23 @@ const playerCreations = new Map<string, { readonly payload: string; readonly pla
 let playerCreationInterrupted = false;
 const listedEvent = { id: '00000000-0000-4000-8000-000000000050', name: 'Fictional Quick round',
   role: 'viewer' as const, status: 'active' as const, quickRound: true as const, etag: 'quick-v1', createdAt: '2026-01-01T00:00:00Z' };
-function confirm(eventId: string, input: EventSetupInput): EventWorkspace {
+/** A test sets this global before the page loads to list other Quick rounds for "Copy from a recent round". */
+const recentRoundsListed = 'fictionalRecentRounds' in window;
+// The first recent round's name has no spaces, so the picker must wrap it at 320px. Golfer 98 is archived: the
+// directory doesn't list it, so copying that round skips one golfer.
+const recentRounds = Array.from({ length: 6 }, (_, index) => ({
+  id: `00000000-0000-4000-8000-${String(61 + index).padStart(12, '0')}`,
+  name: index === 0 ? 'FictionalFridayNineHoleScrambleWithAnUnbrokenName' : `Fictional recent round ${String(index + 1)}`,
+  role: 'viewer' as const, status: 'active' as const, quickRound: true as const, etag: 'quick-v1',
+  createdAt: '2026-12-01T12:00:00Z', startDate: `2026-12-${String(11 - index).padStart(2, '0')}`,
+}));
+const recentRoster = [3, 1, 98, 2].map((number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`);
+function workspaceFor(eventId: string, input: EventSetupInput): EventWorkspace {
   const round = input.rounds[0];
   if (!round) throw new Error('Missing fictional round');
   const teeProfile = roundTee(fictionalCapturedRound.teeProfile, round.roundSide);
   if (!teeProfile) throw new Error('Missing fictional tee layout');
-  setupInput = input;
-  workspace = {
+  return {
     quickRound: true, publicAccess: true, canViewScores: true,
     event: { id: eventId, name: input.name, role: 'viewer', status: 'active', quickRound: true, etag: 'quick-v1', createdAt: '2026-01-01T00:00:00Z' },
     location: input.location, etag: 'quick-v1', allowPerGolferTees: input.allowPerGolferTees ?? false,
@@ -35,7 +45,19 @@ function confirm(eventId: string, input: EventSetupInput): EventWorkspace {
     rounds: [{ ...fictionalCapturedRound, ...round, teeProfile, scoringStarted: false,
       players: input.playerIds.map((playerId) => ({ playerId, displayName: 'Fictional golfer', handicapIndexValue: '0' })) }],
   };
+}
+function confirm(eventId: string, input: EventSetupInput): EventWorkspace {
+  setupInput = input;
+  workspace = workspaceFor(eventId, input);
   return workspace;
+}
+function recentRoundWorkspace(eventId: string): EventWorkspace | undefined {
+  const event = recentRounds.find((entry) => entry.id === eventId);
+  if (!event) return undefined;
+  return workspaceFor(eventId, { name: event.name, location: '', playerIds: recentRoster, rounds: [{
+    id: '00000000-0000-4000-8000-000000000071', name: event.name, courseId: fictionalCapturedRound.courseId,
+    courseVersionId: fictionalCapturedRound.courseVersionId, teeProfileId: fictionalCapturedRound.teeProfile.id,
+    groups: [{ number: 1, playerIds: recentRoster }] }] });
 }
 const quick: QuickRoundClient = {
   archive: () => { archived = true; return Promise.resolve(); },
@@ -65,7 +87,11 @@ const quick: QuickRoundClient = {
     return Promise.resolve(saved);
   },
   save: (eventId, _etag, _request, input) => Promise.resolve(confirm(eventId, input)),
-  load: () => workspace ? Promise.resolve(workspace) : Promise.reject(new Error('Fictional round not created')),
+  load: (eventId) => {
+    const recent = recentRoundWorkspace(eventId);
+    if (recent) return Promise.resolve(recent);
+    return workspace ? Promise.resolve(workspace) : Promise.reject(new Error('Fictional round not created'));
+  },
 };
 const base = createPublicServices(`${window.location.origin}/__unused-public-api`);
 const scores: ScoresClient = {
@@ -85,5 +111,8 @@ const root = document.getElementById('quick-round-fixture');
 if (!root) throw new Error('Missing fictional Quick round fixture');
 createRoot(root).render(<main><PublicEventsPage services={{ ...base, scores, quickRounds: quick,
   setup: { ...base.setup, load: (eventId, signal) => quick.load(eventId, signal) },
-  events: { list: () => Promise.resolve({ events: archived ? [] : [workspace?.event ?? listedEvent] }) },
+  events: { list: () => {
+    const others = recentRoundsListed ? recentRounds : [];
+    return Promise.resolve({ events: archived ? others : [workspace?.event ?? listedEvent, ...others] });
+  } },
 }} /></main>);
