@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
@@ -29,9 +29,9 @@ function renderPicker(source: EarlierEventSource) {
     .mockReturnValue('Added 2 golfers.');
   const onBusyChange = vi.fn<(busy: boolean) => void>();
   const onSessionExpired = vi.fn<(failure: Error) => void>();
-  render(<CopyFromEvent current={current} source={source} disabled={false} onCopied={onCopied}
+  const { rerender } = render(<CopyFromEvent current={current} source={source} disabled={false} onCopied={onCopied}
     onBusyChange={onBusyChange} onSessionExpired={onSessionExpired} />);
-  return { onCopied, onBusyChange, onSessionExpired, user: setupUser() };
+  return { onCopied, onBusyChange, onSessionExpired, rerender, user: setupUser() };
 }
 
 function trigger() {
@@ -106,6 +106,21 @@ describe('copy from an earlier event', () => {
     await user.click(trigger());
     expect(screen.getByRole('status')).toHaveTextContent('No earlier event of yours to copy golfers from.');
     expect(trigger()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('says so in the open picker when a save during the read leaves no earlier event', async () => {
+    let finishList: (events: readonly EventSummary[]) => void = () => undefined;
+    const source = fakeSource();
+    vi.mocked(source.list).mockReturnValue(new Promise((resolve) => { finishList = resolve; }));
+    const { onCopied, onBusyChange, onSessionExpired, rerender, user } = renderPicker(source);
+    await user.click(trigger());
+    // The organizer saves an earlier start date while the list is still loading.
+    const movedEarlier = { ...current, startDate: '2026-01-01' };
+    rerender(<CopyFromEvent current={movedEarlier} source={source} disabled={false} onCopied={onCopied}
+      onBusyChange={onBusyChange} onSessionExpired={onSessionExpired} />);
+    await act(async () => { finishList([spring, fall, current]); await Promise.resolve(); });
+    expect(within(picker()).getByText('No earlier event of yours to copy golfers from.')).toBeVisible();
+    expect(within(picker()).queryAllByRole('button', { name: /^Fictional / })).toHaveLength(0);
   });
 
   it('explains a failed event list and lets the organizer try again', async () => {

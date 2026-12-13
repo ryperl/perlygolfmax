@@ -5,6 +5,8 @@ import { eventStartDateLabel } from '../../domain/event-schedule';
 import type { EventSummary } from '../../domain/events';
 import { earlierEvents, type EarlierEventRoster, type EarlierEventSource } from './earlier-events';
 
+const noEarlierEvent = 'No earlier event of yours to copy golfers from.';
+
 /** The picker shows this many events at first; the rest are one tap away. */
 const firstShown = 5;
 
@@ -67,7 +69,10 @@ export function CopyFromEvent({ current, source, disabled, onCopied, onBusyChang
     const target = focusTarget.current;
     focusTarget.current = null;
     if (target === 'trigger') trigger.current?.focus();
-    if (typeof target === 'number') list.current?.querySelectorAll('button').item(target).focus();
+    // The list can be shorter than expected: a save during the read may move this event's date earlier.
+    if (typeof target !== 'number') return;
+    const buttons = Array.from(list.current?.querySelectorAll('button') ?? []);
+    buttons.at(target)?.focus();
   });
 
   const choices = listed ? earlierEvents(listed, current) : [];
@@ -99,7 +104,7 @@ export function CopyFromEvent({ current, source, disabled, onCopied, onBusyChang
 
   function showChoices(events: readonly EventSummary[]) {
     if (earlierEvents(events, current).length === 0) {
-      setMessage('No earlier event of yours to copy golfers from.');
+      setMessage(noEarlierEvent);
       return;
     }
     setOpen(true);
@@ -161,6 +166,7 @@ export function CopyFromEvent({ current, source, disabled, onCopied, onBusyChang
       <h4 id={headingId} className="setup-roster-heading">Copy golfers from</h4>
       <label className="setup-check"><input type="checkbox" checked={withFoursomes} disabled={copying}
         onChange={(change) => { setWithFoursomes(change.target.checked); }} />Also copy foursomes</label>
+      {open && choices.length === 0 && <p>{noEarlierEvent}</p>}
       <ul ref={list} className="setup-copy-event-list">
         {shown.map((event, index) => <li key={event.id}>
           <button type="button" className="setup-copy-event-item"
