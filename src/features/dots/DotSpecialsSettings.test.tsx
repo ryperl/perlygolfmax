@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createLocalDotPresetStore } from '../../client/dot-presets';
 import type { DotPresetStore } from '../../client/dot-presets';
@@ -8,6 +8,10 @@ import { dotsSpecialCatalog } from '../../domain/dots';
 import type { DotsSpecialSelection } from '../../domain/dots';
 import { DotSpecialsSettings } from './DotSpecialsSettings';
 import type { DotSpecialsSettingsProps } from './DotSpecialsSettings';
+import { setupUser } from '../../test/user-event';
+import { setSpecialUnits, specialUnits, specialUnitsButton, stubModalDialogs } from './specials.test-support';
+
+stubModalDialogs();
 
 const allKinds = dotsSpecialCatalog.map((special) => special.kind);
 function Editor({ onChange, ...props }: Omit<DotSpecialsSettingsProps, 'specials'>) {
@@ -29,7 +33,7 @@ describe('shared specials setup and presets', () => {
     expect(screen.getByLabelText('Assassin · Automatic')).not.toBeChecked();
     expect(screen.getByLabelText('Manual Sweep')).toBeChecked();
     expect(screen.queryByLabelText('Sweep · Automatic')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Sandy units')).toHaveValue(7);
+    expect(specialUnits('Sandy')).toBe(7);
     expect(screen.getByLabelText('Other')).toBeChecked();
     expect(onChange.mock.lastCall?.[0]).toHaveLength(allKinds.length - 1);
   });
@@ -44,8 +48,9 @@ describe('shared specials setup and presets', () => {
     expect(screen.getByLabelText('Other')).not.toBeChecked();
     expect(screen.getByLabelText('Assassin · Automatic')).toBeChecked();
     expect(screen.getByLabelText('Blue Plate')).toBeChecked();
-    expect(screen.getByLabelText('Sandy units')).toHaveValue(7);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(specialUnits('Sandy')).toBe(7);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Left out: Sweep (not available in this mode), Other (not supported by this API).');
   });
   it('explains automatic same-golfer category sweeps only for ordinary Dots, without a new setting or changed High/Low selection', () => {
     const onChange = vi.fn();
@@ -67,12 +72,12 @@ describe('shared specials setup and presets', () => {
     expect(screen.queryByLabelText('Dime')).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Sticky'));
     expect(onChange.mock.lastCall?.[0]).toContainEqual({ kind: 'dime', units: 1 });
-    fireEvent.change(screen.getByLabelText('Sticky units'), { target: { value: '4' } });
+    setSpecialUnits('Sticky', '4');
     fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
     expect(onChange.mock.lastCall?.[0]).toHaveLength(allKinds.length);
-    expect(screen.getByLabelText('Sticky units')).toHaveValue(4);
-    expect(screen.getByLabelText('Sandy units')).toHaveValue(7);
-    expect(screen.getByLabelText('Eagle units')).toHaveValue(4);
+    expect(specialUnits('Sticky')).toBe(4);
+    expect(specialUnits('Sandy')).toBe(7);
+    expect(specialUnits('Eagle')).toBe(4);
     expect(screen.getByLabelText('Assassin · Automatic')).toBeChecked();
     expect(screen.getByLabelText('Sweep · Automatic')).toBeChecked();
     expect(screen.getByLabelText('Other')).toBeChecked();
@@ -80,10 +85,10 @@ describe('shared specials setup and presets', () => {
 
   it('calls Dime Sticky in Churchie descriptions without renaming Super Dime', () => {
     render(<Editor mode="linked" context="churchie" supportedKinds={allKinds} onChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'About Sticky' }));
+    fireEvent.click(screen.getByText('What each special means'));
     expect(screen.getByText('Approach inside the flagstick; replaced by Super Dime.')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'About Super Dime' }));
     expect(screen.getByText('Approach inside the putter, replacing Sticky.')).toBeVisible();
+    expect(screen.getAllByText('Sticky', { selector: 'dt' })).toHaveLength(1);
   });
 
   it('copies the explicitly applied preset without implicit changes or live bindings', () => {
@@ -91,28 +96,28 @@ describe('shared specials setup and presets', () => {
     render(<Editor mode="linked" context="churchie" supportedKinds={allKinds} onChange={onChange} />);
     fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:churcie-default' } });
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Sandy units')).toHaveValue(7);
+    expect(specialUnits('Sandy')).toBe(7);
     expect(screen.getByLabelText('KP')).not.toBeChecked();
     expect(screen.getByLabelText('Blue Plate')).not.toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Apply preset' }));
     expect(screen.getByLabelText('KP')).toBeChecked();
     expect(screen.getByLabelText('Blue Plate')).toBeChecked();
-    expect(screen.getByLabelText('KP units')).toHaveValue(1);
-    expect(screen.getByLabelText('Blue Plate units')).toHaveValue(1);
+    expect(specialUnits('KP')).toBe(1);
+    expect(specialUnits('Blue Plate')).toBe(1);
     const first = onChange.mock.lastCall?.[0];
     expect(first).toEqual(defaultChurchieSpecialSelections);
     expect(first).not.toBe(defaultChurchieSpecialSelections);
     expect(first?.[0]).not.toBe(defaultChurchieSpecialSelections[0]);
-    fireEvent.change(screen.getByLabelText('Eagle units'), { target: { value: '9' } });
+    setSpecialUnits('Eagle', '9');
     expect(defaultChurchieSpecialSelections.find((entry) => entry.kind === 'eagle')?.units).toBe(4);
     fireEvent.click(screen.getByRole('button', { name: 'Apply preset' }));
     expect(onChange.mock.lastCall?.[0]).toEqual(defaultChurchieSpecialSelections);
     expect(onChange.mock.lastCall?.[0]).not.toBe(first);
     fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:dots-common' } });
-    expect(screen.getByLabelText('Eagle units')).toHaveValue(4);
+    expect(specialUnits('Eagle')).toBe(4);
     fireEvent.click(screen.getByRole('button', { name: 'Apply preset' }));
-    expect(screen.getByLabelText('Eagle units')).toHaveValue(4);
-    expect(screen.getByLabelText('Birdie units')).toHaveValue(2);
+    expect(specialUnits('Eagle')).toBe(4);
+    expect(specialUnits('Birdie')).toBe(2);
   });
 
   it('applies the rest of a preset and names the specials the game cannot use', () => {
@@ -165,7 +170,7 @@ describe('shared specials setup and presets', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save new preset' }));
     expect(screen.getByRole('status')).toHaveTextContent('Preset saved on this device');
     expect(onChange).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Sandy units'), { target: { value: '9' } });
+    setSpecialUnits('Sandy', '9');
     view.unmount();
     onChange.mockClear();
     render(<Editor mode="individual" presetStore={store} onChange={onChange} />);
@@ -185,7 +190,7 @@ describe('shared specials setup and presets', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Device storage is full.');
     expect(screen.getByRole('button', { name: 'Save new preset' })).toBeDisabled();
     expect(screen.getByLabelText('Preset name')).toHaveValue('My set');
-    expect(screen.getByLabelText('Sandy units')).toHaveValue(7);
+    expect(specialUnits('Sandy')).toBe(7);
     fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:dots-common' } });
     expect(screen.getByRole('button', { name: 'Apply preset' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry reading presets' }));
@@ -205,11 +210,97 @@ describe('shared specials setup and presets', () => {
     load.mockReturnValue([]);
     fireEvent.click(screen.getByRole('button', { name: 'Retry reading presets' }));
     expect(screen.getByLabelText('Preset name')).toHaveValue('Retained');
-    expect(screen.getByLabelText('Sandy units')).toHaveValue(7);
+    expect(specialUnits('Sandy')).toBe(7);
     expect(screen.getByRole('button', { name: 'Save new preset' })).toBeEnabled();
     view.rerender(<Editor mode="linked" onChange={onChange} />);
     expect(screen.getByText('Custom presets unavailable here. Built-in presets still work.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Save new preset' })).toBeDisabled();
     expect(onChange).not.toHaveBeenCalled();
   });
+});
+
+describe('specials grid and value sheet', () => {
+  it('switches a special on and off by tapping its name', async () => {
+    const user = setupUser();
+    const onChange = vi.fn<DotSpecialsSettingsProps['onChange']>();
+    render(<Editor mode="individual" supportedKinds={allKinds} onChange={onChange} />);
+    await user.click(screen.getByText('Hogan', { selector: '.dots-chip-label' }));
+    expect(onChange).toHaveBeenLastCalledWith([{ kind: 'sandy', units: 7 }, { kind: 'hogan', units: 1 }]);
+    await user.click(screen.getByText('Sandy', { selector: '.dots-chip-label' }));
+    expect(onChange).toHaveBeenLastCalledWith([{ kind: 'hogan', units: 1 }]);
+  });
+
+  it('opens the value sheet from the number and returns focus there after a change', async () => {
+    const user = setupUser();
+    const onChange = vi.fn<DotSpecialsSettingsProps['onChange']>();
+    render(<Editor mode="individual" supportedKinds={allKinds} onChange={onChange} />);
+    const number = specialUnitsButton('Sandy');
+    await user.click(number);
+    const sheet = screen.getByRole('dialog', { name: 'Sandy pays' });
+    await user.click(within(sheet).getByRole('button', { name: '3' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Use 3 dots for Sandy' }));
+    expect(onChange).toHaveBeenLastCalledWith([{ kind: 'sandy', units: 3 }]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(specialUnitsButton('Sandy')).toHaveFocus();
+  });
+
+  it('switches on an off special when its value is set from the sheet', () => {
+    const onChange = vi.fn<DotSpecialsSettingsProps['onChange']>();
+    render(<Editor mode="individual" supportedKinds={allKinds} onChange={onChange} />);
+    expect(specialUnits('Hogan')).toBe(1);
+    setSpecialUnits('Hogan', '2');
+    expect(onChange).toHaveBeenLastCalledWith([{ kind: 'sandy', units: 7 }, { kind: 'hogan', units: 2 }]);
+    expect(screen.getByLabelText('Hogan')).toBeChecked();
+  });
+
+  it('cancels without changing anything', async () => {
+    const user = setupUser();
+    const onChange = vi.fn();
+    render(<Editor mode="individual" supportedKinds={allKinds} onChange={onChange} />);
+    await user.click(specialUnitsButton('Sandy'));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '10' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(specialUnits('Sandy')).toBe(7);
+  });
+
+  it('reads Custom once a value differs from the applied preset', () => {
+    render(<Editor mode="linked" context="churchie" supportedKinds={allKinds} onChange={vi.fn()} />);
+    expect(screen.getByText('Custom')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:churcie-default' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply preset' }));
+    expect(screen.getByText('Churchie familiar', { selector: 'strong' })).toBeVisible();
+    setSpecialUnits('Birdie', '3');
+    expect(screen.getByText('Custom, from Churchie familiar')).toBeVisible();
+    setSpecialUnits('Birdie', '2');
+    expect(screen.getByText('Churchie familiar', { selector: 'strong' })).toBeVisible();
+  });
+
+  it('names Dots common when every usable special is on at its starting value', () => {
+    const onChange = vi.fn();
+    render(<Editor mode="individual" supportedKinds={allKinds} manualSweep onChange={onChange} />);
+    setSpecialUnits('Sandy', '1');
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    expect(screen.getByText('Dots common', { selector: 'strong' })).toBeVisible();
+  });
+
+  it('leaves out Sweep on Select all when High/Low already adds it', () => {
+    const onChange = vi.fn<DotSpecialsSettingsProps['onChange']>();
+    render(<Editor mode="rotating" supportedKinds={allKinds} manualSweep highLowSweep onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    const selected = onChange.mock.lastCall?.[0] ?? [];
+    expect(selected.some((special) => special.kind === 'sweep')).toBe(false);
+    expect(selected.find((special) => special.kind === 'sandy')?.units).toBe(7);
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeDisabled();
+    expect(screen.getByLabelText('Manual Sweep')).toBeEnabled();
+  });
+
+  it('disables both targets of a special the game cannot use and says why', () => {
+    render(<Editor mode="individual" supportedKinds={allKinds} onChange={vi.fn()} />);
+    const assassin = screen.getByLabelText('Assassin · Automatic');
+    expect(assassin).toBeDisabled();
+    expect(specialUnitsButton('Assassin')).toBeDisabled();
+    expect(assassin).toHaveAccessibleDescription('Assassin requires partnered 2-v-2 play, not individual mode.');
+  });
+
 });

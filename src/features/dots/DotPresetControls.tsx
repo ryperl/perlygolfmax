@@ -2,7 +2,8 @@ import { useId, useState } from 'react';
 import type { DotPreset, DotPresetStore } from '../../client/dot-presets';
 import { DotPresetStorageError } from '../../client/dot-presets';
 import type { DotsGameDefinition, DotsSpecialKind, DotsSpecialSelection } from '../../domain/dots';
-import { allDotSelections, builtInDotPresets, fitPresetSpecials, leftOutNote } from './dot-preset-options';
+import type { PresetFitRules } from './dot-preset-options';
+import { builtInDotPresets, fitDotsCommon, fitPresetSpecials, leftOutNote, sameSpecials } from './dot-preset-options';
 
 interface LoadedPresets {
   readonly store: DotPresetStore | undefined;
@@ -14,6 +15,18 @@ const errorMessage = (error: unknown) => error instanceof Error ? error.message 
 function readPresets(store: DotPresetStore | undefined): LoadedPresets {
   try { return { store, entries: store?.load() ?? [], error: null }; }
   catch (error) { return { store, entries: [], error: errorMessage(error) }; }
+}
+
+const dotsCommonId = 'dots-common';
+
+/**
+ * The preset the specials match now. Once a value or switch differs from every preset it reads Custom,
+ * naming the preset last applied, if any, as the starting point.
+ */
+function currentPresetLabel(matchingName: string | undefined, appliedFrom: string | null): string {
+  if (matchingName !== undefined) return matchingName;
+  if (appliedFrom === null) return 'Custom';
+  return `Custom, from ${appliedFrom}`;
 }
 
 export function DotPresetControls({ specials, mode, supportedKinds, context, onChange, store, manualSweep = false,
@@ -41,30 +54,23 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
   const selectedPreset = selected.startsWith('built-in:')
     ? builtInDotPresets.find((preset) => `built-in:${preset.id}` === selected)
     : custom.find((preset) => `device:${preset.id}` === selected);
-  const common = selected === 'built-in:dots-common';
-  /** Dots common adds every special the game can use and keeps custom units on those already chosen. */
-  function applyCommon() {
-    const all = allDotSelections(specials, mode, supportedKinds, context, manualSweep);
-    // As with other presets, High/Low already adds Sweep; a Sweep the scorer chose by hand stays.
-    const addsSweep = highLowSweep && !specials.some((special) => special.kind === 'sweep');
-    if (!addsSweep || !all.some((special) => special.kind === 'sweep')) {
-      onChange(all);
-      setAppliedNote(null);
-      return;
-    }
-    onChange(all.filter((special) => special.kind !== 'sweep'));
-    setAppliedNote(leftOutNote([{ kind: 'sweep', reason: 'high-low-sweep' }], context));
+  const [appliedFrom, setAppliedFrom] = useState<string | null>(null);
+  const rules: PresetFitRules = { mode, supportedKinds, manualSweep, highLowSweep };
+  function presetSpecials(preset: DotPreset): readonly DotsSpecialSelection[] {
+    if (preset.id === dotsCommonId) return fitDotsCommon([], rules, context).specials;
+    return fitPresetSpecials(preset.specials, rules).specials;
   }
   function applyPreset() {
     if (!selectedPreset) return;
-    if (common) {
-      applyCommon();
-      return;
-    }
-    const fit = fitPresetSpecials(selectedPreset.specials, { mode, supportedKinds, manualSweep, highLowSweep });
+    // Dots common keeps the custom units of specials already chosen; other presets replace the list.
+    const fit = selectedPreset.id === dotsCommonId
+      ? fitDotsCommon(specials, rules, context)
+      : fitPresetSpecials(selectedPreset.specials, rules);
     onChange(fit.specials);
     setAppliedNote(leftOutNote(fit.leftOut, context));
+    setAppliedFrom(selectedPreset.name);
   }
+  const matching = [...builtInDotPresets, ...custom].find((preset) => sameSpecials(presetSpecials(preset), specials));
   return <div className="dot-presets">
     <div className="dot-preset-apply">
       <label>Specials preset<select value={selected} onChange={(event) => {
@@ -80,6 +86,7 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
       <button type="button" disabled={!selectedPreset} onClick={applyPreset}>Apply preset</button>
     </div>
     {appliedNote !== null && <small role="status">{appliedNote}</small>}
+    <p className="dot-preset-current">Preset: <strong>{currentPresetLabel(matching?.name, appliedFrom)}</strong></p>
     <details className="dot-preset-custom">
       <summary>Save a device preset</summary>
       <small>Only enabled specials and units. Stored on this device, not shared or linked to games.</small>

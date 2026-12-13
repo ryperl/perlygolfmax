@@ -6,26 +6,6 @@
 .dots-specials { display: block; margin: 0; padding: .5rem; min-width: 0; border-color: var(--cp-border); }
 .dots-specials-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .4rem; }
 .dots-specials-toolbar button { min-height: 44px; margin: 0; padding: .35rem .65rem; white-space: nowrap; }
-.dots-specials-grid { display: grid; gap: .35rem .75rem; min-width: 0; }
-.dots-special { min-width: 0; padding-block: .2rem; border-bottom: 1px solid var(--cp-border); }
-.dots-special-row { display: grid; grid-template-columns: minmax(0, 1fr) 3rem 44px; gap: .35rem; align-items: center; min-width: 0; }
-.dots-specials .dots-special-toggle { display: flex; align-items: center; gap: .5rem; min-width: 0; min-height: 44px; cursor: pointer; }
-.dots-special-toggle > span { min-width: 0; font-size: .85rem; font-weight: 500; }
-.dots-specials .dots-special-toggle input[type="checkbox"] {
-  width: 1.1rem;
-  min-width: 1.1rem;
-  height: 1.1rem;
-  min-height: 1.1rem;
-  margin: 0;
-  padding: 0;
-  flex-shrink: 0;
-  accent-color: var(--cp-accent);
-}
-.dots-special-auto { display: inline-block; margin-inline-start: .35rem; color: var(--cp-text-muted); font-size: .65rem; font-weight: 400; }
-.dots-specials .dots-special-units { grid-column: 2; width: 100%; min-width: 44px; min-height: 44px; padding: .35rem; text-align: center; font-size: .85rem; }
-.dots-specials .dots-special-info { grid-column: 3; display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; padding: .4rem; border: 0; background: var(--cp-surface); color: var(--cp-text-muted); }
-.dots-special-info svg { width: 1rem; height: 1rem; }
-.dots-special-description, .dots-specials .dots-special-reason { display: block; margin: .25rem 0 .4rem; color: var(--cp-text-muted); font-size: .8rem; }
 .dot-presets { display: grid; gap: .5rem; margin-bottom: .65rem; min-width: 0; }
 .dot-preset-apply, .dot-preset-save { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; min-width: 0; }
 .dot-preset-apply label { flex: 1 1 10rem; min-width: 0; }
@@ -35,8 +15,129 @@
 .dot-preset-custom > small { display: block; margin-bottom: .5rem; color: var(--cp-text-muted); }
 .dot-preset-save label { flex-basis: 100%; }
 .dot-preset-save input { flex: 1 1 9rem; width: auto; }
+.dot-preset-current { margin: 0; color: var(--cp-text-muted); font-size: .8rem; }
+.dot-preset-current strong { color: var(--cp-text); }
 /* Two columns once the form is about 44rem wide, at most two. Not a container query: inline-size containment on
    the Dots section left it at zero height when the Advanced section mounted beside it (Chromium and WebKit). */
-.dots-setup-fields, .dots-specials-grid {
+.dots-setup-fields {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(21rem, calc((100% - .75rem) / 2))), 1fr));
+}
+
+/* Specials grid (QD04): three even columns of chips. A chip has two tap targets, the name (on or off) and the
+   number (opens the value sheet). On chips take the header band's dark fill with a small lime number; the check
+   mark and the edge say "on" too, so color is never the only sign. */
+.dots-special-group { min-width: 0; }
+.dots-special-group-heading { margin: .6rem 0 .3rem; color: var(--cp-text-muted); font-size: .75rem; font-weight: 700; }
+.dots-specials-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 6px; min-width: 0;
+}
+/* Every chip is the same size. Phones: chips are tiles, the name (room for two lines) above its 44px number,
+   since a third of the form cannot hold both side by side. Wider screens put name and number in one row. */
+.dots-chip {
+  display: flex; flex-direction: column; align-items: stretch; min-width: 0;
+  border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-tile);
+  background: var(--cp-surface); color: var(--cp-text);
+}
+.dots-chip[data-on] { border-color: var(--cp-accent); background: var(--cp-band-solid); color: var(--cp-band-fg); }
+.dots-chip[data-unavailable] { opacity: .6; }
+/* :has(> .dots-chip-check) outranks the generic `.game-settings label:has(> input[type="checkbox"])` row rule. */
+.dots-specials .dots-chip-name:has(> .dots-chip-check) {
+  position: relative; display: flex; flex: 1 0 auto; align-items: center; justify-content: center; min-width: 0;
+  min-height: max(44px, calc(2.3em + 12px)); /* 2.3em = two lines at line-height 1.15 */ padding: 6px 4px;
+  border-radius: var(--cp-radius-tile) var(--cp-radius-tile) 0 0; text-align: center; font-size: .75rem; font-weight: 700; line-height: 1.15; cursor: pointer;
+}
+.dots-chip[data-unavailable] .dots-chip-name { cursor: not-allowed; }
+/* A transparent checkbox covers the whole name, so the name area is the real control: taps, keyboard focus and
+   screen readers all reach the checkbox itself. */
+/* Outranks the generic `.game-settings label > input[type="checkbox"]` size. */
+.dots-specials .dots-chip-name > .dots-chip-check {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0;
+  border-radius: inherit; opacity: 0; cursor: inherit;
+}
+.dots-chip-name:has(.dots-chip-check:focus-visible) { outline: 3px solid currentColor; outline-offset: -3px; }
+/* Two lines fit every name at phone sizes, so chips share one height. With enlarged text on the narrowest screens a
+   longer name may need more: it is never cut off, and its group's chips grow together (grid-auto-rows: 1fr). */
+.dots-chip-label { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+.dots-chip-mark { display: none; }
+.dots-chip[data-on] .dots-chip-mark {
+  display: block; flex: none; width: 9px; height: 5px; margin: -3px 5px 0 0;
+  border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(-45deg);
+}
+.dots-specials .dots-chip-units {
+  display: flex; flex: none; align-items: center; justify-content: center;
+  min-width: 44px; max-width: 100%; min-height: 44px; margin: 0; padding: 0 4px; border: 0; border-radius: 0 0 var(--cp-radius-tile) var(--cp-radius-tile);
+  background: transparent; color: inherit;
+}
+.dots-specials .dots-chip-units:disabled { opacity: 1; cursor: not-allowed; }
+.dots-specials .dots-chip-units:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+/* A very large value shows its start and an ellipsis; the full value is in the button's name and the sheet. */
+.dots-chip-number {
+  display: inline-block; min-width: 24px; max-width: 100%; height: 24px; padding: 0 6px; overflow: hidden;
+  flex: 0 1 auto; line-height: 24px; text-align: center; text-overflow: ellipsis; white-space: nowrap;
+  border-radius: 12px; background: var(--cp-surface-soft); color: var(--cp-text); font-size: .75rem; font-weight: 800;
+}
+.dots-chip[data-on] .dots-chip-number { background: var(--cp-lime); color: var(--cp-lime-fg); }
+@media (min-width: 600px) {
+  .dots-chip { flex-direction: row; border-radius: var(--cp-radius-pill); }
+  .dots-specials .dots-chip-name:has(> .dots-chip-check) {
+    flex: 1 1 auto; justify-content: flex-start; min-height: max(44px, calc(2.3em + 8px)); padding: 4px 2px 4px 12px;
+    border-radius: var(--cp-radius-pill) 0 0 var(--cp-radius-pill); text-align: start;
+  }
+  .dots-specials .dots-chip-units {
+    flex: 0 1 auto; max-width: 50%; border-radius: 0 var(--cp-radius-pill) var(--cp-radius-pill) 0;
+  }
+}
+.dots-special-reasons { margin: .5rem 0 0; padding-inline-start: 1.1rem; color: var(--cp-text-muted); font-size: .8rem; }
+.dots-special-meanings { margin-top: .5rem; }
+.dots-special-meanings summary { display: list-item; min-height: 44px; align-content: center; cursor: pointer; }
+.dots-special-meanings dl { display: grid; gap: .35rem; margin: 0; font-size: .8rem; }
+.dots-special-meanings dt { font-weight: 700; }
+.dots-special-meanings dd { margin: 0; color: var(--cp-text-muted); }
+
+/* Value sheet (QD04b): a modal bottom sheet. */
+.special-sheet {
+  position: fixed; inset: auto 0 0; width: 100%; max-width: 32rem; max-height: calc(100dvh - 2rem); margin: 0 auto;
+  padding: .6rem 1rem calc(1rem + env(safe-area-inset-bottom)); overflow-y: auto;
+  border: 1px solid var(--cp-border-strong); border-bottom: 0; border-radius: 28px 28px 0 0;
+  background: var(--cp-surface); color: var(--cp-text);
+}
+.special-sheet[open] { display: grid; gap: .75rem; }
+.special-sheet::backdrop { background: color-mix(in srgb, var(--cp-text) 50%, transparent); }
+.special-sheet .special-sheet-grip { justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--cp-border-strong); }
+.special-sheet .special-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; }
+.special-sheet .special-sheet-head h3 { margin: 0; min-width: 0; font-size: 1.375rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.special-sheet .special-sheet-head h3:focus { outline: none; }
+.special-sheet button { margin: 0; }
+.special-sheet .special-sheet-cancel { flex: none; border-color: var(--cp-border-strong); background: var(--cp-surface-soft); }
+.special-sheet .special-sheet-stepper { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; gap: 10px; }
+.special-sheet .special-sheet-stepper > button {
+  color: var(--cp-text);
+  min-height: 64px; padding: 0; border-color: var(--cp-border-strong); border-radius: 20px;
+  background: var(--cp-surface-soft); font-size: 1.8rem; font-weight: 700;
+}
+.special-sheet .special-sheet-number {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 64px;
+  border: 3px solid var(--cp-accent); border-radius: 20px; font-size: 2rem; font-weight: 800;
+}
+.special-sheet .special-sheet-number:has(input:focus-visible) { outline: 3px solid var(--cp-text); outline-offset: 2px; }
+.special-sheet .special-sheet-number input {
+  width: 3.5ch; min-width: 0; min-height: 0; padding: 0; border: 0; background: transparent;
+  font-size: inherit; font-weight: inherit; text-align: right;
+}
+.special-sheet .special-sheet-number input:focus-visible { outline: none; }
+.special-sheet .special-sheet-number span { color: var(--cp-text-muted); font-size: 1rem; font-weight: 600; }
+.special-sheet .special-sheet-quick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.special-sheet .special-sheet-quick button {
+  min-height: 44px; padding: 0; border-color: var(--cp-border-strong); border-radius: 14px;
+  background: var(--cp-surface-soft); font-size: 1rem; font-weight: 800;
+}
+.special-sheet .special-sheet-quick button[aria-pressed="true"] { border-color: var(--cp-accent); background: var(--cp-band-solid); color: var(--cp-band-fg); }
+.special-sheet .special-sheet-hint { margin: 0; color: var(--cp-text-muted); font-size: .85rem; }
+.special-sheet .special-sheet-error { margin: 0; padding-inline-start: .5rem; border-inline-start: 3px solid var(--cp-danger); font-size: .85rem; }
+.special-sheet .special-sheet-apply {
+  min-height: 54px; border-color: var(--cp-accent); border-radius: 18px;
+  background: var(--cp-accent); color: var(--cp-accent-fg); font-size: 1rem; font-weight: 800;
+}
+.special-sheet .special-sheet-reset {
+  min-height: 44px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px;
 }
