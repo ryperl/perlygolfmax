@@ -182,6 +182,12 @@ describe('draft after a game save', () => {
     expect(savedSetupChangedElsewhere(bound, unbound, fictionalId(999))).toBe(true);
   });
 
+  it('treats a round that started scoring meanwhile as a change made elsewhere', () => {
+    const started: EventWorkspace = { ...bound, etag: 'after-game-save',
+      rounds: bound.rounds.map((round) => ({ ...round, scoringStarted: true })) };
+    expect(savedSetupChangedElsewhere(bound, started, roundId)).toBe(true);
+  });
+
   it('treats a binding replaced or added for the saved round as a change made elsewhere', () => {
     const rebound: EventWorkspace = { ...bound, etag: 'after-game-save',
       overallCompetition: { kind: 'stableford', credit: 'individual', roundGames: [{ roundId, gameId: fictionalId(802) }] } };

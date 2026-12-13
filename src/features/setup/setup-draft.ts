@@ -105,7 +105,13 @@ export function savedSetupChangedElsewhere(before: EventWorkspace, after: EventW
   const savedBefore = inputFrom(before);
   const savedAfter = inputFrom(after);
   if (!competitionExplainedByGameSave(savedBefore.overallCompetition, savedAfter.overallCompetition, roundId)) return true;
+  // A round that started scoring locks inputs the draft may have edited; Refresh workspace review handles those locks.
+  if (scoringStartedRoundIds(before) !== scoringStartedRoundIds(after)) return true;
   return !sameSetupInput({ ...savedBefore, overallCompetition: null }, { ...savedAfter, overallCompetition: null });
+}
+
+function scoringStartedRoundIds(workspace: EventWorkspace): string {
+  return workspace.rounds.filter((round) => round.scoringStarted === true).map((round) => round.id).join(',');
 }
 
 /** Unchanged, or exactly this round's binding dropped. A binding added or replaced was saved somewhere else. */
