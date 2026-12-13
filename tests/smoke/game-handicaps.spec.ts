@@ -116,11 +116,12 @@ test('game templates, the three questions and the Advanced section fit 320px at 
     const templates = editor.getByRole('region', { name: 'Start from a template' });
     // This fixture advertises Stroke Play but not Nassau, Match Play, Wolf, Sixes, Nines or Ball Drop 3 Net.
     const common = templates.getByRole('list', { name: 'Common templates' });
-    await expect(common.getByRole('button')).toHaveCount(6);
+    // Of the common eight only Ball Drop is open here; Stableford, Skins and Stroke Play wait behind More.
+    await expect(common.getByRole('button')).toHaveCount(1);
     const more = templates.locator('details.game-templates-more');
     await expect(more).not.toHaveAttribute('open');
     await more.locator('summary').click();
-    await expect(templates.getByRole('list', { name: 'More templates' }).getByRole('button')).toHaveCount(1);
+    await expect(templates.getByRole('list', { name: 'More templates' }).getByRole('button')).toHaveCount(6);
     const targets = templates.locator('button, summary');
     for (const box of await targets.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect()))) {
       expect(box.height).toBeGreaterThanOrEqual(44);
