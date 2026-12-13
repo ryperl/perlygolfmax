@@ -79,14 +79,19 @@ for (const view of ['overview', 'rounds', 'group'] as const) {
       await expect(page.locator('dt').filter({ hasText: /^Event End$/ }).locator('..').locator('time')).toHaveText('03/04/2024');
     }
     if (view === 'overview') {
-      // Dates stay on one line inside their tiles; the tiles stack instead of breaking "02/29/2024".
-      for (const value of await page.locator('.event-trip-stats dd').all()) {
-        const fit = await value.evaluate((element) => ({
-          fits: element.scrollWidth <= element.clientWidth,
-          oneLine: element.getBoundingClientRect().height < parseFloat(getComputedStyle(element).fontSize) * 1.6,
-        }));
-        expect(fit).toEqual({ fits: true, oneLine: true });
+      // Dates stay on one line inside their tiles at every phone width and text size; tiles stack instead.
+      for (const size of ['100%', '125%']) {
+        await page.evaluate((value) => { document.documentElement.style.fontSize = value; }, size);
+        for (let width = 320; width <= 440; width += 10) {
+          await page.setViewportSize({ width, height: 740 });
+          const values = await page.locator('.event-trip-stats dd').evaluateAll((elements) => elements.map((element) => ({
+            fits: element.scrollWidth <= element.clientWidth,
+            oneLine: element.getBoundingClientRect().height < parseFloat(getComputedStyle(element).fontSize) * 1.6,
+          })));
+          for (const value of values) expect(value, `${size} at ${String(width)}px`).toEqual({ fits: true, oneLine: true });
+        }
       }
+      await page.setViewportSize({ width: 320, height: 740 });
     }
     // Event links are pill buttons with a 3:1 edge in both themes.
     for (const theme of ['light', 'dark']) {

@@ -186,8 +186,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .avatar-chip > .avatar { width: 30px; height: 30px; font-size: 0.7rem; }
 
 /* The demo's own tabs sit under the main navigation, so they take a smaller track and text. */
-.preview-tabs { margin-bottom: 20px; }
-.preview-tabs > a { padding-inline: 4px; font-size: 0.85rem; }
+/* Content-sized segments that wrap as whole targets when enlarged text no longer fits one row. */
+.preview-tabs { display: flex; flex-wrap: wrap; margin-bottom: 20px; }
+.preview-tabs > a { flex: 1 0 auto; padding-inline: 10px; font-size: 0.85rem; white-space: nowrap; }
 .event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 20px; }
 .public-event-actions { margin-top: 16px; }
 .public-event-actions > button { margin: 0; }
