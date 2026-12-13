@@ -26,7 +26,7 @@ describe('event API handlers', () => {
     expect(await createHandler(() => api, 'me')(new HttpRequest({
       url: 'https://fictional.example.test/api/me', method: 'GET',
     }), context)).toMatchObject({ status: 200, jsonBody: { canCreateEvents: true, canManageCatalog: false,
-      playerHandicapUpdatesSupported: true, eventAdministrationSupported: true } });
+      playerHandicapUpdatesSupported: true, eventAdministrationSupported: true, gameTemplatesSupported: true } });
   });
   it('uses only verified server identity, never client-supplied owner or principal headers', async () => {
     const { api, request, context } = fixture();

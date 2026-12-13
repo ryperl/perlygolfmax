@@ -28,5 +28,7 @@ describe('player Handicap Index update contracts', () => {
     expect(isEventCapabilities({ ...old, eventAdministrationSupported: true })).toBe(true);
     expect(isEventCapabilities({ ...old, eventAdministrationSupported: false })).toBe(true);
     expect(isEventCapabilities({ ...old, eventAdministrationSupported: 'true' })).toBe(false);
+    expect(isEventCapabilities({ ...old, gameTemplatesSupported: true })).toBe(true);
+    expect(isEventCapabilities({ ...old, gameTemplatesSupported: 1 })).toBe(false);
   });
 });

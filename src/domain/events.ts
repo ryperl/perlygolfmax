@@ -32,6 +32,8 @@ export interface EventCapabilities {
   readonly canManageCatalog: boolean;
   readonly playerHandicapUpdatesSupported?: boolean;
   readonly eventAdministrationSupported?: boolean;
+  /** The API stores game templates for signed-in event owners (`/organizer/game-templates`). */
+  readonly gameTemplatesSupported?: boolean;
 }
 
 export interface EventPage {
