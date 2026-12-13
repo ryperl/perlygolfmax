@@ -1,0 +1,106 @@
+import { HttpRequest, InvocationContext } from '@azure/functions';
+import { describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
+import type { GameTemplateInput } from '../../../src/domain/game-templates.js';
+import { maximumQuickRoundGameTemplates } from '../../../src/domain/game-templates.js';
+import { isQuickRoundGameTemplateList } from '../../../src/contracts/game-templates.js';
+import { ApiError } from '../errors.js';
+import type { RequestLimiter } from '../limits.js';
+import { createQuickRoundHandler } from '../quick-round/handlers.js';
+import { identifier, memoryTable } from '../../test/catalog-fixtures.js';
+import { event, member } from '../../test/fixtures.js';
+import { TableGameTemplateStore, eventOwnerAuthor } from './store.js';
+
+const shared = (name: string, usableInQuickRounds = true): GameTemplateInput => ({
+  name, content: { kind: 'specials', specials: [{ kind: 'birdie', units: 2 }] }, usableInQuickRounds,
+});
+const churchie: GameTemplateInput = {
+  name: 'Fictional Shared Churchie', usableInQuickRounds: true,
+  content: { kind: 'game', game: { kind: 'churchy', version: 3, basis: 'net', currency: 'USD', amountPerDotMinor: 50,
+    orderMode: 'approach', specials: [{ kind: 'birdie', units: 2 }] } },
+};
+
+/** `member` owns the fictional event; `enabled` is the Churchie switch. */
+function fixture() {
+  const memory = memoryTable();
+  memory.seed({ partitionKey: event.id, rowKey: 'event', ...event, status: 'active' });
+  memory.seed({ partitionKey: event.id, rowKey: `member:${member.objectId}`, ...member, role: 'owner' });
+  const switches = { churchie: true };
+  const store = new TableGameTemplateStore(memory.table, eventOwnerAuthor(memory.table, () => false),
+    () => switches.churchie);
+  const quickRows = () => [...memory.rows.values()].filter((row) => String(row.rowKey).startsWith('quick:'));
+  return { ...memory, store, switches, quickRows };
+}
+
+describe('templates shared with Quick rounds', () => {
+  it('keeps one public row per shared template, in step with renames, unsharing and deletes', async () => {
+    const f = fixture();
+    const kept = await f.store.create(member, event.id, identifier(1), shared('Fictional Kept', false));
+    const sharedOne = await f.store.create(member, event.id, identifier(2), shared('Fictional Shared'));
+    expect(await f.store.quickRoundList()).toEqual({ templates: [
+      { id: sharedOne.id, name: 'Fictional Shared', content: sharedOne.content },
+    ] });
+    const renamed = await f.store.replace(member, event.id, sharedOne.id, identifier(3), sharedOne.etag,
+      shared('Fictional Renamed'));
+    expect((await f.store.quickRoundList()).templates.map((template) => template.name)).toEqual(['Fictional Renamed']);
+    await f.store.replace(member, event.id, kept.id, identifier(4), kept.etag, shared('Fictional Kept'));
+    expect(f.quickRows()).toHaveLength(2);
+    const unshared = await f.store.replace(member, event.id, renamed.id, identifier(5), renamed.etag,
+      shared('Fictional Renamed', false));
+    expect((await f.store.quickRoundList()).templates.map((template) => template.name)).toEqual(['Fictional Kept']);
+    await f.store.remove(member, event.id, unshared.id, identifier(6), unshared.etag);
+    const keptNow = (await f.store.list(member)).templates.find((template) => template.id === kept.id);
+    if (!keptNow) throw new Error('Expected the kept template');
+    await f.store.remove(member, event.id, kept.id, identifier(7), keptNow.etag);
+    expect(f.quickRows()).toEqual([]);
+  });
+
+  it('shows no owner, revision or time, and leaves Churchie out while it is switched off', async () => {
+    const f = fixture();
+    await f.store.create(member, event.id, identifier(1), churchie);
+    await f.store.create(member, event.id, identifier(2), shared('Fictional Dots'));
+    const listed = await f.store.quickRoundList();
+    expect(isQuickRoundGameTemplateList(listed)).toBe(true);
+    expect(JSON.stringify(listed)).not.toContain(member.objectId);
+    f.switches.churchie = false;
+    expect((await f.store.quickRoundList()).templates.map((template) => template.name)).toEqual(['Fictional Dots']);
+  });
+
+  it('reads at most one bounded page', async () => {
+    const f = fixture();
+    for (let index = 0; index < maximumQuickRoundGameTemplates + 5; index++) {
+      f.seed({ partitionKey: 'game-templates', rowKey: `quick:${identifier(5000 + index)}`,
+        templateId: identifier(5000 + index), name: `Fictional ${String(index)}`,
+        content: JSON.stringify({ kind: 'specials', specials: [] }) });
+    }
+    expect((await f.store.quickRoundList()).templates).toHaveLength(maximumQuickRoundGameTemplates);
+  });
+});
+
+describe('Quick round template route', () => {
+  function call(query: string, resolve: () => { limiter: { check: Mock<RequestLimiter['check']> };
+    gameTemplates?: TableGameTemplateStore }, method = 'GET') {
+    const request = new HttpRequest({
+      url: `https://fictional.example.test/api/public/quick-rounds/game-templates?${query}`, method,
+    });
+    const context = new InvocationContext({ invocationId: 'fictional-test', logHandler: () => undefined });
+    return createQuickRoundHandler(resolve, 'game-templates')(request, context);
+  }
+
+  it('lists shared templates for anyone, charged to the shared browse budget', async () => {
+    const f = fixture();
+    await f.store.create(member, event.id, identifier(1), shared('Fictional Shared'));
+    const limiter = { check: vi.fn<RequestLimiter['check']>(() => Promise.resolve()) };
+    const result = await call('gameTemplates=1', () => ({ limiter, gameTemplates: f.store }));
+    expect(result.status).toBe(200);
+    expect(isQuickRoundGameTemplateList(result.jsonBody)).toBe(true);
+    expect(limiter.check).toHaveBeenCalledWith({ kind: 'public-browse' }, 'setup-read');
+    expect((await call('gameTemplates=1', () => ({ limiter, gameTemplates: f.store }), 'POST')).status).toBe(405);
+  });
+
+  it('sends 426 to an older client before the API is even resolved', async () => {
+    const unconfigured = () => { throw new ApiError(503, 'SERVICE_NOT_CONFIGURED'); };
+    expect(await call('', unconfigured)).toMatchObject({ status: 426,
+      jsonBody: { code: 'GAME_TEMPLATES_CLIENT_UPDATE_REQUIRED' } });
+  });
+});

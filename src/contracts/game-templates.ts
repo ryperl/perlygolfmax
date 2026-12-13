@@ -3,10 +3,12 @@ import type { DotsSpecialSelection } from '../domain/dots.js';
 import type { RoundGameDefinition } from '../domain/games.js';
 import { teamSize } from '../domain/games.js';
 import type {
-  DeletedGameTemplate, GameTemplateContent, GameTemplateInput, GameTemplateList, SavedGameTemplate, TemplateGameSettings,
+  DeletedGameTemplate, GameTemplateContent, GameTemplateInput, GameTemplateList, QuickRoundGameTemplate,
+  QuickRoundGameTemplateList, SavedGameTemplate, TemplateGameSettings,
 } from '../domain/game-templates.js';
 import {
-  gameTemplateBlockReason, maximumGameTemplateNameLength, maximumGameTemplates, roundBoundGameFields,
+  gameTemplateBlockReason, maximumGameTemplateNameLength, maximumGameTemplates, maximumQuickRoundGameTemplates,
+  roundBoundGameFields,
 } from '../domain/game-templates.js';
 import { boundedText } from './catalog.js';
 import { isEventRevision, isRecord, isUuid } from './events.js';
@@ -198,6 +200,20 @@ export function isGameTemplateList(value: unknown): value is GameTemplateList {
 
 export function isDeletedGameTemplate(value: unknown): value is DeletedGameTemplate {
   return isRecord(value) && hasExactly(value, ['id', 'deleted']) && isUuid(value.id) && value.deleted === true;
+}
+
+export function isQuickRoundGameTemplate(value: unknown): value is QuickRoundGameTemplate {
+  return isRecord(value) && hasExactly(value, ['id', 'name', 'content']) && isUuid(value.id)
+    && isGameTemplateName(value.name) && isGameTemplateContent(value.content);
+}
+
+/** The public Quick round list: shared templates, each once, within the read bound. */
+export function isQuickRoundGameTemplateList(value: unknown): value is QuickRoundGameTemplateList {
+  if (!isRecord(value) || !hasExactly(value, ['templates']) || !Array.isArray(value.templates)) return false;
+  const templates: unknown[] = value.templates;
+  if (templates.length > maximumQuickRoundGameTemplates || !templates.every(isQuickRoundGameTemplate)) return false;
+  const ids = templates.map((template: QuickRoundGameTemplate) => template.id);
+  return new Set(ids).size === ids.length;
 }
 
 /**

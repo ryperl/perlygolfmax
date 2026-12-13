@@ -115,6 +115,8 @@ export interface RoundScores {
   readonly supportedGameKinds?: readonly RoundGameKind[];
   readonly gameInputContext?: { readonly courseVersionId: string; readonly teeProfileId: number };
   readonly quickRound?: true;
+  /** A Quick round may offer the templates organizers share with Quick rounds. */
+  readonly quickRoundGameTemplates?: true;
   readonly kpEnabled?: boolean;
   /** The API lets the owner set up a stale KP again while it holds no entries or tie decisions. */
   readonly kpStaleReplacement?: true;

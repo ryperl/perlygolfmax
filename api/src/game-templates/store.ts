@@ -3,11 +3,13 @@ import type { TableClient, TransactionAction } from '@azure/data-tables';
 import { randomUUID } from 'node:crypto';
 import type { AccountIdentity } from '../../../src/domain/events.js';
 import type {
-  DeletedGameTemplate, GameTemplateInput, GameTemplateList, SavedGameTemplate,
+  DeletedGameTemplate, GameTemplateInput, GameTemplateList, QuickRoundGameTemplate, QuickRoundGameTemplateList,
+  SavedGameTemplate,
 } from '../../../src/domain/game-templates.js';
-import { maximumGameTemplates } from '../../../src/domain/game-templates.js';
+import { maximumGameTemplates, maximumQuickRoundGameTemplates } from '../../../src/domain/game-templates.js';
 import {
-  gameTemplateNameKey, isDeletedGameTemplate, isGameTemplateInput, isSavedGameTemplate,
+  gameTemplateNameKey, isDeletedGameTemplate, isGameTemplateContent, isGameTemplateInput, isQuickRoundGameTemplate,
+  isSavedGameTemplate,
 } from '../../../src/contracts/game-templates.js';
 import { isUuid } from '../../../src/contracts/events.js';
 import { canonical, decode, digest, isConflict, optionalRow, revision } from '../catalog/entities.js';
@@ -32,6 +34,9 @@ const templatePrefix = (identity: AccountIdentity) => `template:${owner(identity
 const templateKey = (identity: AccountIdentity, id: string) => `${templatePrefix(identity)}${id}`;
 const nameKey = (identity: AccountIdentity, name: string) => `name:${owner(identity)}:${digest(gameTemplateNameKey(name))}`;
 const receiptKey = (identity: AccountIdentity, requestId: string) => `receipt:${owner(identity)}:${requestId}`;
+/** One row per template shared with Quick rounds, so the public list is one bounded range read. */
+const quickPrefix = 'quick:';
+const quickKey = (id: string) => `${quickPrefix}${id}`;
 
 type WriteAction = 'create' | 'replace' | 'delete';
 
@@ -83,6 +88,26 @@ function templateFromRow(row: StoredRow): SavedGameTemplate {
     id: row.templateId, ...stored, createdAt: row.createdAt, updatedAt: row.updatedAt, etag: row.revision,
   };
   if (!isSavedGameTemplate(template) || !isUuid(template.etag)) throw new ApiError(503, 'INVALID_STORED_GAME_TEMPLATE');
+  return template;
+}
+
+/**
+ * Keeps the template's public Quick round row in step with its owner's choice, in the same transaction:
+ * written while shared (with the current name and settings), removed when sharing stops or the template goes.
+ */
+function quickRoundActions(before: SavedGameTemplate | null, after: SavedGameTemplate | null): TransactionAction[] {
+  if (after?.usableInQuickRounds) {
+    return [['upsert', {
+      partitionKey, rowKey: quickKey(after.id), templateId: after.id, name: after.name, content: canonical(after.content),
+    }, 'Replace']];
+  }
+  if (before?.usableInQuickRounds) return [['delete', { partitionKey, rowKey: quickKey(before.id) }]];
+  return [];
+}
+
+function quickRoundTemplateFromRow(row: StoredRow): QuickRoundGameTemplate {
+  const template: unknown = { id: row.templateId, name: row.name, content: decode(row.content, isGameTemplateContent) };
+  if (!isQuickRoundGameTemplate(template)) throw new ApiError(503, 'INVALID_STORED_GAME_TEMPLATE');
   return template;
 }
 
@@ -166,6 +191,25 @@ export class TableGameTemplateStore {
     return { templates: listed };
   }
 
+  /**
+   * The templates organizers share with Quick rounds, for any visitor: names and settings only, by name. It reads
+   * at most the public bound; with the Churchie switch off, Churchie templates are left out.
+   */
+  async quickRoundList(): Promise<QuickRoundGameTemplateList> {
+    const filter = odata`PartitionKey eq ${partitionKey} and RowKey ge ${quickPrefix} and RowKey lt ${'quick;'}`;
+    const pages = this.table.listEntities({ queryOptions: { filter } })
+      .byPage({ maxPageSize: maximumQuickRoundGameTemplates })[Symbol.asyncIterator]();
+    // One page holds the whole bound; any further shared templates are simply not offered.
+    const first = await pages.next();
+    const rows: readonly StoredRow[] = first.done === true ? [] : first.value;
+    const shared = rows.map(quickRoundTemplateFromRow);
+    const listed = this.churchieEnabled()
+      ? shared
+      : shared.filter((template) => !isChurchieTemplate(template.content));
+    listed.sort((left, right) => gameTemplateNameKey(left.name).localeCompare(gameTemplateNameKey(right.name)));
+    return { templates: listed.slice(0, maximumQuickRoundGameTemplates) };
+  }
+
   async create(identity: AccountIdentity, eventId: string | undefined, requestId: string,
     input: unknown): Promise<SavedGameTemplate> {
     if (!isUuid(requestId) || !isGameTemplateInput(input)) throw new ApiError(400, 'INVALID_GAME_TEMPLATE');
@@ -189,6 +233,7 @@ export class TableGameTemplateStore {
             ['create', templateRow(identity, result)],
             ['create', { partitionKey, rowKey: nameKey(identity, input.name), templateId: id }],
             countAction(identity, counter, count + 1),
+            ...quickRoundActions(null, result),
             receiptAction({ identity, requestId, action: 'create', templateId: id, requestDigest, before: null,
               after: input, result, recordedAt: now }),
           ]);
@@ -226,6 +271,7 @@ export class TableGameTemplateStore {
         const actions: TransactionAction[] = [
           ['update', templateRow(identity, result), 'Replace', { etag: revision(row) }],
           countAction(identity, counter, storedCount(counter)),
+          ...quickRoundActions(before, result),
         ];
         if (renamed) {
           actions.push(['delete', { partitionKey, rowKey: nameKey(identity, before.name) }]);
@@ -270,6 +316,7 @@ export class TableGameTemplateStore {
             ['delete', { partitionKey, rowKey: templateKey(identity, id) }],
             ['delete', { partitionKey, rowKey: nameKey(identity, before.name) }],
             countAction(identity, counter, count - 1),
+            ...quickRoundActions(before, null),
             receiptAction({ identity, requestId, action: 'delete', templateId: id, requestDigest, before,
               after: null, result, recordedAt: new Date().toISOString() }),
           ]);

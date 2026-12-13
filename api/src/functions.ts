@@ -213,3 +213,8 @@ const quickRoutes: readonly { readonly action: QuickRoundAction; readonly route:
 for (const item of quickRoutes) app.http(`quickRound-${item.action}`, {
   route: item.route, methods: item.methods, authLevel: 'anonymous', handler: withGameNegotiation(createQuickRoundHandler(resolvePublicApi, item.action)),
 });
+// Shared templates negotiate only `gameTemplates=1`, like the organizer template routes.
+app.http('quickRound-game-templates', {
+  route: 'public/quick-rounds/game-templates', methods: ['GET'], authLevel: 'anonymous',
+  handler: createQuickRoundHandler(resolvePublicApi, 'game-templates'),
+});

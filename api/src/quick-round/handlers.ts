@@ -7,17 +7,33 @@ import { readCursor, readJson, response } from '../http.js';
 import { privateReadResponse } from '../private-transport.js';
 import type { RequestLimiter } from '../limits.js';
 import type { TableQuickRoundStore } from './store.js';
+import type { TableGameTemplateStore } from '../game-templates/store.js';
+import { requireMarker } from '../game-templates/handlers.js';
 
-export type QuickRoundAction = 'courses' | 'players' | 'create-player' | 'version' | 'create' | 'workspace' | 'archive';
+export type QuickRoundAction = 'courses' | 'players' | 'create-player' | 'version' | 'create' | 'workspace' | 'archive'
+  | 'game-templates';
 export interface QuickRoundApi {
   readonly limiter: RequestLimiter;
   readonly quickRounds?: TableQuickRoundStore;
+  readonly gameTemplates?: TableGameTemplateStore;
+}
+
+/** The templates organizers share with Quick rounds: one public read, charged to the shared browse budget. */
+async function sharedTemplates(api: QuickRoundApi, request: HttpRequest): Promise<HttpResponseInit> {
+  if (request.method !== 'GET') return response(405, { code: 'METHOD_NOT_ALLOWED' });
+  if (!api.gameTemplates) throw new ApiError(503, 'SERVICE_NOT_CONFIGURED');
+  await api.limiter.check({ kind: 'public-browse' }, 'setup-read');
+  return response(200, await api.gameTemplates.quickRoundList());
 }
 
 export function createQuickRoundHandler(resolve: () => QuickRoundApi, action: QuickRoundAction) {
   return async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
     try {
-      const { limiter, quickRounds: store } = resolve();
+      // An older client gets 426 before the API is resolved, as on the organizer template routes.
+      if (action === 'game-templates') requireMarker(request);
+      const api = resolve();
+      if (action === 'game-templates') return await sharedTemplates(api, request);
+      const { limiter, quickRounds: store } = api;
       if (!store) throw new ApiError(503, 'SERVICE_NOT_CONFIGURED');
       if (action === 'create-player') {
         if (request.method !== 'POST') return response(405, { code: 'METHOD_NOT_ALLOWED' });

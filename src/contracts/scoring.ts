@@ -219,6 +219,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
     && value.games.configuration.games.some((game: unknown) => isRecord(game) && game.kind === 'dots' && game.version === 3)
     && (value.dotsHighLowVersion !== 2 || !Array.isArray(value.dotsRulesVersions) || !value.dotsRulesVersions.includes(3))) return false;
   if (isRecord(value) && value.quickRound !== undefined && value.quickRound !== true) return false;
+  if (isRecord(value) && value.quickRoundGameTemplates !== undefined && value.quickRoundGameTemplates !== true) return false;
   if (isRecord(value) && (value.kpEnabled !== undefined && typeof value.kpEnabled !== 'boolean'
     || value.kpCaptureIdentity !== undefined && (typeof value.kpCaptureIdentity !== 'string' || value.kpCaptureIdentity.length === 0)
     || value.kp !== undefined && !isKpConfiguration(value.kp))) return false;

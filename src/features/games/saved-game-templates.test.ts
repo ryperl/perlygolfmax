@@ -29,8 +29,7 @@ function context(overrides: Partial<TemplateContext> = {}): TemplateContext {
 function saved(game: RoundGameDefinition, name = 'Fictional Template'): SavedGameSettingsTemplate {
   const settings = templateGameSettings(game);
   if (settings === null) throw new Error('Expected the fictional game to become a template');
-  return { id: other(50), name, content: { kind: 'game', game: settings }, usableInQuickRounds: false,
-    createdAt: '2026-12-13T10:00:00.000Z', updatedAt: '2026-12-13T10:00:00.000Z', etag: 'fictional-v1' };
+  return { id: other(50), name, content: { kind: 'game', game: settings } };
 }
 
 /** Assigns this round's golfers to the sides or teams the form leaves for the organizer to fill. */

@@ -8,6 +8,8 @@ import { needsUpdatedGameCalculations } from '../../contracts/game-calculations'
 import { EventChangedError } from '../../client/events';
 import type { DotPresetStore } from '../../client/dot-presets';
 import type { GameTemplateLibrary } from './template-library';
+import type { LoadTemplates } from './use-saved-templates';
+import type { QuickRoundGameTemplate } from '../../domain/game-templates';
 import type { RoundGameDefinition } from '../../domain/games';
 import { changesSkinsCarryRules, maximumGamesPerRound, sameGameDefinitions, visibleGames } from '../../domain/games';
 import type { GameWriteResult, RoundScores } from '../../domain/scoring';
@@ -40,6 +42,8 @@ export interface RoundGamesPanelProps {
   readonly presetStore?: DotPresetStore | undefined;
   /** The signed-in organizer's saved game templates; absent for visitors. */
   readonly templateLibrary?: GameTemplateLibrary | undefined;
+  /** Reads the templates shared with Quick rounds; offered only when the round advertises them. */
+  readonly sharedTemplates?: LoadTemplates<QuickRoundGameTemplate> | undefined;
   readonly initialAdd?: boolean;
   readonly defaultGroupNumber?: number | undefined;
   /**
@@ -127,7 +131,7 @@ function createEditor(round: RoundScores, game?: RoundGameDefinition, defaultGro
   };
 }
 
-export function RoundGamesPanel({ round, busy, onDirtyChange, onSave, onRefresh, presetStore, templateLibrary, initialAdd, defaultGroupNumber,
+export function RoundGamesPanel({ round, busy, onDirtyChange, onSave, onRefresh, presetStore, templateLibrary, sharedTemplates, initialAdd, defaultGroupNumber,
   editHref, editBlocked }: RoundGamesPanelProps) {
   const accessKey = JSON.stringify([scorePermissions(round), round.quickRound === true]);
   const [initial, setInitial] = useState(() => ({ accessKey, add: initialAdd === true }));
@@ -135,12 +139,12 @@ export function RoundGamesPanel({ round, busy, onDirtyChange, onSave, onRefresh,
   if (round.eventStatus === 'archived' && scorePermissions(round).role !== 'owner') return <p role="alert">Archived game results are available to the event owner only.</p>;
   return <RoundGamesController key={accessKey} round={round} busy={busy}
     onDirtyChange={onDirtyChange} onSave={onSave} onRefresh={onRefresh} presetStore={presetStore}
-    templateLibrary={templateLibrary}
+    templateLibrary={templateLibrary} sharedTemplates={sharedTemplates}
     initialAdd={initial.accessKey === accessKey && initial.add} defaultGroupNumber={defaultGroupNumber} editHref={editHref}
     editBlocked={editBlocked} />;
 }
 
-function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, presetStore, templateLibrary, initialAdd = false, defaultGroupNumber,
+function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, presetStore, templateLibrary, sharedTemplates, initialAdd = false, defaultGroupNumber,
   editHref, editBlocked = false }: RoundGamesPanelProps) {
   const readOnly = editHref !== undefined;
   const [editor, setEditor] = useState<Editor | null>(() =>
@@ -604,6 +608,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         </div>}
         <GameSettings draft={editor.draft} disabled={disabled || editor.latest?.eventStatus === 'archived'} notice={message}
           presetStore={presetStore} templateLibrary={templateLibrary}
+          sharedTemplates={round.quickRoundGameTemplates === true ? sharedTemplates : undefined}
           roster={editor.roster}
           churchieEnabled={round.churchyEnabled === true} groups={editingRound.groups}
           defaultGroupNumber={defaultGroupNumber}

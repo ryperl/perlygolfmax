@@ -50,6 +50,26 @@ export interface GameTemplateList {
   readonly templates: readonly SavedGameTemplate[];
 }
 
+/** What a form needs to offer a template: its ID, name and settings. Saved and shared templates both have it. */
+export interface GameTemplateSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly content: GameTemplateContent;
+}
+
+/**
+ * A template its owner shares with Quick rounds, as any visitor reads it: its name and settings only, never
+ * its owner, revision or times.
+ */
+export type QuickRoundGameTemplate = GameTemplateSummary;
+
+export interface QuickRoundGameTemplateList {
+  readonly templates: readonly QuickRoundGameTemplate[];
+}
+
+/** The public list reads at most this many shared templates, so one Quick round read stays bounded. */
+export const maximumQuickRoundGameTemplates = 100;
+
 /** The acknowledgement of a delete. */
 export interface DeletedGameTemplate {
   readonly id: string;
