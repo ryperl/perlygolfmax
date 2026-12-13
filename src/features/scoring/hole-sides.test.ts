@@ -33,6 +33,13 @@ describe('hole sides for the specials header', () => {
     expect(holeSides(withGames(round, [{ ...game, groupNumber: 2 }]), 1, 1)).toBeNull();
   });
 
+  it('keeps a partnered game’s sides when the group also plays individual Dots', () => {
+    const { round, game, ids } = dotsFixture();
+    const [a, b, c, d] = four(ids);
+    const fixed: DotsGameDefinition = { ...game, id: `${game.id.slice(0, -1)}9`, mode: 'fixed', partnerIds: [a, b, c, d] };
+    expect(holeSides(withGames(round, [game, fixed]), 1, 1)).toEqual([[a, b], [c, d]]);
+  });
+
   it('waits for rotating Dots’ partner order, then shows the staged order’s teams', () => {
     const { round, game, ids } = dotsFixture();
     const [a, b, c, d] = four(ids);

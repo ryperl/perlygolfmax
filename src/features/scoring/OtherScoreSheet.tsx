@@ -68,7 +68,8 @@ export function OtherScoreSheet({
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
   const strokes = parseOtherStrokes(text);
-  const clearable = score !== null && score.kind !== 'unplayed';
+  // An invalid typed draft (score null) can be cleared too; only a blank score has nothing to clear.
+  const clearable = score?.kind !== 'unplayed';
 
   useLayoutEffect(() => {
     const element = dialog.current;

@@ -144,7 +144,7 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
   }, [specialsShown]);
   const otherOpenChanged = useRef(onOtherOpenChange);
   useLayoutEffect(() => { otherOpenChanged.current = onOtherOpenChange; });
-  const otherPlayerId = otherSheet !== null && !specialsShown ? otherSheet.playerId : null;
+  const otherPlayerId = openSheetGolfer(otherSheet, specialsShown, rows);
   useLayoutEffect(() => {
     if (otherPlayerId === null) return;
     otherOpenChanged.current?.(otherPlayerId);
@@ -397,6 +397,17 @@ interface OtherSheetState {
   readonly playerId: string;
   /** The Other button that opened the sheet, which gets focus back when it closes. */
   readonly opener: HTMLButtonElement;
+}
+
+/**
+ * The golfer whose Other sheet is showing, or null. A refresh can move that golfer out of the group; the sheet then
+ * disappears, and reporting null releases the view's hold on background reads.
+ */
+function openSheetGolfer(sheet: OtherSheetState | null, specialsShown: boolean,
+  rows: readonly GroupHoleEntryRow[]): string | null {
+  if (sheet === null || specialsShown) return null;
+  if (!rows.some((row) => row.playerId === sheet.playerId)) return null;
+  return sheet.playerId;
 }
 
 /** The Other sheet for one golfer's row, or nothing when the row left the group meanwhile. */

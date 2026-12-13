@@ -119,6 +119,24 @@ describe('Other score sheet', () => {
     expect(onOtherOpenChange).toHaveBeenLastCalledWith(null);
   });
 
+  it('releases the read hold when a refresh moves the sheet’s golfer out of the group', async () => {
+    const onOtherOpenChange = vi.fn();
+    const input = twoStep({ onOtherOpenChange });
+    const { rerender } = render(<GroupHoleEntry {...input} />);
+    await setupUser().click(screen.getByRole('button', { name: 'Other score for Fictional Player 2' }));
+    rerender(<GroupHoleEntry {...input} rows={input.rows.filter((row) => row.playerId !== ids()[1])} />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onOtherOpenChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('offers Clear for an invalid typed draft', async () => {
+    const invalidDraft = { text: '0', baseEtag: null, status: 'draft' as const };
+    const rows = rowsFor().map((row, index) => (index === 0 ? { ...row, draft: invalidDraft } : row));
+    render(<GroupHoleEntry {...twoStep({ rows })} />);
+    await setupUser().click(screen.getByRole('button', { name: /^Other score for Fictional Player 1/ }));
+    expect(screen.getByRole('button', { name: "Clear Fictional Player 1's score" })).toBeEnabled();
+  });
+
   it('keeps the typed number when the group turns read-only, and cannot apply it', async () => {
     const input = twoStep();
     const { rerender } = render(<GroupHoleEntry {...input} />);

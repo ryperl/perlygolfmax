@@ -59,7 +59,10 @@ function churchieSides(round: RoundScores, game: Extract<RoundGameDefinition, { 
 
 function gameSides(round: RoundScores, game: RoundGameDefinition, groupNumber: number, holeNumber: number,
   staged: StagedSideRecords): HoleSides | null | undefined {
-  if (game.kind === 'dots' && game.groupNumber === groupNumber) return dotsSides(round, game, holeNumber, staged);
+  // Individual Dots has no sides, so it neither shows nor vetoes another game's partners.
+  if (game.kind === 'dots' && game.groupNumber === groupNumber && game.mode !== 'individual') {
+    return dotsSides(round, game, holeNumber, staged);
+  }
   if (game.kind === 'churchy' && game.groupNumber === groupNumber && round.churchyEnabled === true) {
     return churchieSides(round, game, holeNumber, staged);
   }
