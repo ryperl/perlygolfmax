@@ -4,6 +4,7 @@ import { EventChangedError, SessionExpiredError } from '../../client/events';
 import { ArchivedPlayersError, PrivateRequestError } from '../../client/private-request';
 import type { ScoresClient } from '../../client/scoring';
 import type { DotPresetStore } from '../../client/dot-presets';
+import type { GameTemplateLibrary } from '../games';
 import type { SetupClient } from '../../client/setup';
 import { isEventSetupInput } from '../../contracts/setup';
 import type { CourseCatalogEntry, IndexObservation, PlayerProfile } from '../../domain/catalog';
@@ -86,7 +87,7 @@ function selectablePlayers(players: readonly PlayerProfile[], savedIds: readonly
 }
 
 export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, scores, onSessionExpired,
-  earlierEvents, presetStore, initialStep, initialRoundId }: {
+  earlierEvents, presetStore, templateLibrary, initialStep, initialRoundId }: {
   readonly eventId: string;
   readonly canManageCatalog: boolean;
   readonly setup: SetupClient;
@@ -97,6 +98,8 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   readonly earlierEvents?: EarlierEventSource | undefined;
   /** Device-local Dots presets offered on the Games step. */
   readonly presetStore?: DotPresetStore | undefined;
+  /** The signed-in organizer's saved game templates, when the API offers them. */
+  readonly templateLibrary?: GameTemplateLibrary | undefined;
   /** The step and round to open first, such as the Games step from the scoring page's Edit games link. */
   readonly initialStep?: SetupStep | undefined;
   readonly initialRoundId?: string | undefined;
@@ -422,7 +425,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
           <SetupGamesStep eventId={eventId} roundId={round.id} savedKey={`${savedGamesKey(workspace, round.id)}#${String(gamesGeneration)}`}
             block={gamesBlock(workspace, round.id, scores)} setupChanged={changed}
             active={step === 'games' && round.id === selectedRound?.id} busy={busy || conflict}
-            scores={scores} presetStore={presetStore}
+            scores={scores} presetStore={presetStore} templateLibrary={templateLibrary}
             onGamesSaved={() => { reloadAfterGameSave(workspace, round.id); }} onDenied={denyAccess}
             onDirtyChange={(dirty) => { gameDraftChanged(round.id, dirty); }} />
         </div>)}

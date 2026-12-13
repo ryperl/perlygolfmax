@@ -109,3 +109,28 @@
 .game-templates-more > summary::-webkit-details-marker { display: none; }
 .game-templates-more > summary::after { content: '›'; font-size: 1.4rem; line-height: 1; transition: transform .15s; }
 .game-templates-more[open] > summary::after { transform: rotate(90deg); }
+/* Saved templates on the organizer's account: save this game's settings, then rename or delete them. */
+.game-templates-account { display: grid; gap: .5rem; min-width: 0; }
+.save-as-template, .manage-templates { min-width: 0; padding: 0 .9rem; border: 1px solid var(--cp-border-strong);
+  border-radius: var(--cp-radius-tile); background: var(--cp-surface); }
+.save-as-template > summary, .manage-templates > summary { display: flex; align-items: center; min-height: 44px;
+  font-weight: 600; cursor: pointer; }
+.save-as-template > summary:focus-visible, .manage-templates > summary:focus-visible {
+  outline: 3px solid var(--cp-accent); outline-offset: 2px; }
+.save-as-template[open], .manage-templates[open] { padding-bottom: .75rem; }
+.save-as-template[open] { display: grid; gap: .5rem; }
+.save-as-template input, .template-rename input { width: 100%; min-width: 0; min-height: 44px; }
+.save-as-template small { color: var(--cp-text-muted); }
+.save-as-template button, .manage-templates button { min-height: 44px; margin: 0; }
+.manage-templates ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.template-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+  min-width: 0; }
+.template-row-name { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.template-row-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.template-rename, .template-delete { display: grid; gap: .5rem; min-width: 0; }
+.template-delete p { margin: 0; }
+.game-templates-error { display: grid; gap: .5rem; }
+.game-templates-error p { margin: 0; }
+.game-templates-yours { display: grid; gap: .5rem; min-width: 0; }
+.game-templates-yours h4 { margin: 0; font-size: .8rem; font-weight: 600; color: var(--cp-text-muted); }
+.game-templates-yours h4:last-child { margin-top: .25rem; }

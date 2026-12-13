@@ -37,11 +37,28 @@ export class ArchivedPlayersError extends Error {
   }
 }
 
-/** The archived golfer IDs from a `PLAYER_ARCHIVED` refusal, or undefined for any other conflict. */
-async function archivedPlayerIds(response: Response): Promise<readonly string[] | undefined> {
+/** A 409's JSON body, or undefined when it has none. */
+async function conflictBody(response: Response): Promise<unknown> {
   if (!response.headers.get('content-type')?.startsWith('application/json')) return undefined;
-  let failure: unknown;
-  try { failure = await response.json(); } catch { return undefined; }
+  try { return await response.json(); } catch { return undefined; }
+}
+
+/**
+ * Game template conflicts the organizer fixes in place rather than by reloading. A stale template revision
+ * (`GAME_TEMPLATE_CHANGED`) stays an ordinary changed-data conflict.
+ */
+const templateConflictMessages: Readonly<Record<string, string>> = {
+  GAME_TEMPLATE_NAME_TAKEN: 'You already have a template with this name. Choose another name.',
+  GAME_TEMPLATE_LIMIT_REACHED: 'You have reached the limit of 50 templates. Delete one before saving another.',
+};
+
+function templateConflictMessage(failure: unknown): string | undefined {
+  if (!isRecord(failure) || typeof failure.code !== 'string') return undefined;
+  return templateConflictMessages[failure.code];
+}
+
+/** The archived golfer IDs from a `PLAYER_ARCHIVED` refusal, or undefined for any other conflict. */
+function archivedPlayerIds(failure: unknown): readonly string[] | undefined {
   if (!isRecord(failure) || failure.code !== 'PLAYER_ARCHIVED' || !Array.isArray(failure.playerIds)) return undefined;
   const ids = failure.playerIds.filter((id): id is string => typeof id === 'string');
   return ids.length === failure.playerIds.length ? ids : undefined;
@@ -58,8 +75,9 @@ function retryAfterSeconds(header: string | null): number | undefined {
 }
 
 interface Write {
-  readonly method: 'POST' | 'PUT' | 'PATCH';
-  readonly body: unknown;
+  readonly method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** Omitted for a DELETE, which sends no body. */
+  readonly body?: unknown;
   readonly etag?: string;
   readonly requestId?: string;
   readonly createOnly?: boolean;
@@ -69,7 +87,7 @@ export function createPrivateRequest(apiUrl: string, getToken: () => Promise<str
   authorization: 'Bearer' | 'Tester' | 'None' = 'Bearer') {
   return async (path: string, signal: AbortSignal, write?: Write): Promise<unknown> => {
     signal.throwIfAborted();
-    const body = write ? JSON.stringify(write.body) : undefined;
+    const body = write && write.body !== undefined ? JSON.stringify(write.body) : undefined;
     if (body !== undefined && new TextEncoder().encode(body).byteLength > maximumBytes) {
       throw new PrivateRequestError(413, 'These changes are too large for one save. Your draft is kept. Reduce the changes and retry.');
     }
@@ -83,7 +101,7 @@ export function createPrivateRequest(apiUrl: string, getToken: () => Promise<str
       ...(body !== undefined ? { body } : {}),
       headers: {
         ...(authorization === 'None' ? {} : { Authorization: `${authorization} ${token ?? ''}` }),
-        ...(write ? { 'Content-Type': 'application/json' } : {}),
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(write?.etag ? { 'If-Match': write.etag } : {}),
         ...(write?.createOnly ? { 'If-None-Match': '*' } : {}),
         ...(write?.requestId ? { 'Idempotency-Key': write.requestId } : {}),
@@ -110,9 +128,14 @@ export function createPrivateRequest(apiUrl: string, getToken: () => Promise<str
       if (isRecord(failure) && failure.code === 'SKINS_FOURSOME_REQUIRED') throw new PrivateRequestError(400,
         'Skins carryovers require the entire round to be one saved foursome. Turn carryovers off or change round setup. Your draft is retained.');
     }
-    const archived = response.status === 409 ? await archivedPlayerIds(response) : undefined;
-    if (archived) throw new ArchivedPlayersError(archived);
-    if (response.status === 409) throw new EventChangedError('This data changed. Refresh before approving and retrying. Your draft was preserved.');
+    if (response.status === 409) {
+      const failure = await conflictBody(response);
+      const archived = archivedPlayerIds(failure);
+      if (archived) throw new ArchivedPlayersError(archived);
+      const templateMessage = templateConflictMessage(failure);
+      if (templateMessage !== undefined) throw new PrivateRequestError(409, templateMessage);
+      throw new EventChangedError('This data changed. Refresh before approving and retrying. Your draft was preserved.');
+    }
     if (!response.ok) throw new PrivateRequestError(response.status, response.status === 403
       ? 'You do not have permission for this operation. Nothing was confirmed saved.'
       : response.status === 429 ? 'Too many requests. Wait before retrying. Nothing was confirmed saved.'

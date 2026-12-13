@@ -28,6 +28,8 @@ import { clearInvitationReturn } from '../client/invitation-return';
 import type { TesterAccessClient } from '../client/test-access';
 import type { RoundCorrectionsClient } from '../client/round-corrections';
 import type { EventAdministrationClient } from '../client/event-administration';
+import type { GameTemplateClient } from '../client/game-templates';
+import { createGameTemplateCache } from './game-template-library';
 import { ArchivedEventDeletion, QuickRoundAdministration } from '../features/event-administration';
 const PursePage = lazy(async () => ({ default: (await import('./PursePage')).PursePage }));
 const JoinEventPage = lazy(async () => ({ default: (await import('./JoinEventPage')).JoinEventPage }));
@@ -56,6 +58,7 @@ export interface EventServices {
   readonly purse?: PurseClient;
   readonly admissions?: AdmissionsClient;
   readonly testerAccess?: TesterAccessClient;
+  readonly gameTemplates?: GameTemplateClient;
 }
 
 function subscribe(onChange: () => void) {
@@ -217,6 +220,12 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
   }
 
   const signedIn = services && identity?.services === services && identity.signedIn;
+  // One template cache per signed-in session: signing out (or in as someone else) starts a fresh one, and
+  // nothing is read until a game form asks.
+  const templateCache = useMemo(() => {
+    if (!signedIn || !services.gameTemplates) return undefined;
+    return createGameTemplateCache(services.gameTemplates);
+  }, [services, signedIn]);
   const checkingAccount = services && identity?.services !== services;
   const retryAccount = services && identityFailure === services;
   const account = <div className="account-control">
@@ -324,6 +333,8 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
         : route.startsWith('event:') ? <EventWorkspaceView key={route} eventId={route.slice(6)}
         canManageCatalog={state.capabilities.canManageCatalog} setup={services.setup} catalog={services.catalog}
         scores={services.scores} onSessionExpired={expire} presetStore={browserDotPresets}
+        templateLibrary={state.capabilities.gameTemplatesSupported === true
+          ? templateCache?.(route.slice(6)) : undefined}
         initialStep={setupFocus.step} initialRoundId={setupFocus.roundId}
         earlierEvents={earlierEventSource(services.events, services.setup, state.page.events, view,
           previousDirectory.current)} />

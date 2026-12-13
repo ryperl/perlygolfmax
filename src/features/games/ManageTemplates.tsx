@@ -1,0 +1,149 @@
+import { useId, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { isGameTemplateName } from '../../contracts/game-templates';
+import type { SavedGameTemplate } from '../../domain/game-templates';
+import { maximumGameTemplateNameLength } from '../../domain/game-templates';
+import type { GameTemplateLibrary } from './template-library';
+import type { SavedTemplates } from './use-saved-templates';
+import { nextRetryId } from './use-saved-templates';
+
+type Edit =
+  | { readonly kind: 'rename'; readonly template: SavedGameTemplate; readonly name: string }
+  | { readonly kind: 'delete'; readonly template: SavedGameTemplate };
+
+interface WriteState {
+  readonly busy: boolean;
+  readonly error: string | null;
+  readonly status: string | null;
+  readonly attempt: { readonly payload: string; readonly id: string } | null;
+}
+
+const idle: WriteState = { busy: false, error: null, status: null, attempt: null };
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return 'The change could not be confirmed. Try again.';
+}
+
+function RenameRow({ edit, busy, onName, onSave, onCancel }: {
+  readonly edit: Extract<Edit, { kind: 'rename' }>;
+  readonly busy: boolean;
+  readonly onName: (name: string) => void;
+  readonly onSave: () => void;
+  readonly onCancel: () => void;
+}) {
+  const id = useId();
+  const valid = isGameTemplateName(edit.name.trim());
+  function keyDown(event: KeyboardEvent<HTMLInputElement>) {
+    // The row sits inside the game form; Enter renames instead of saving the game.
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    if (valid && !busy) onSave();
+  }
+  return <div className="template-rename">
+    <label htmlFor={id}>New name for {edit.template.name}</label>
+    <input id={id} value={edit.name} maxLength={maximumGameTemplateNameLength} disabled={busy}
+      onChange={(event) => { onName(event.target.value); }} onKeyDown={keyDown} />
+    <div className="template-row-actions">
+      <button type="button" disabled={busy || !valid} onClick={onSave}>Save name</button>
+      <button type="button" disabled={busy} onClick={onCancel}>Cancel</button>
+    </div>
+  </div>;
+}
+
+function DeleteRow({ template, busy, onDelete, onCancel }: {
+  readonly template: SavedGameTemplate;
+  readonly busy: boolean;
+  readonly onDelete: () => void;
+  readonly onCancel: () => void;
+}) {
+  return <div className="template-delete" role="group" aria-label={`Delete ${template.name}`}>
+    <p>Delete {template.name}? Games already set up from it don't change.</p>
+    <div className="template-row-actions">
+      <button type="button" disabled={busy} onClick={onDelete}>Delete template</button>
+      <button type="button" disabled={busy} onClick={onCancel}>Keep it</button>
+    </div>
+  </div>;
+}
+
+/** Rename and delete for the organizer's saved templates, one change at a time. */
+export function ManageTemplates({ saved, library }: {
+  readonly saved: SavedTemplates;
+  readonly library: GameTemplateLibrary;
+}) {
+  const [edit, setEdit] = useState<Edit | null>(null);
+  const [write, setWrite] = useState<WriteState>(idle);
+  if (saved.state.status !== 'ready' || saved.state.templates.length === 0) return null;
+  const templates = [...saved.state.templates].sort((left, right) => left.name.localeCompare(right.name));
+
+  function start(next: Edit) {
+    setEdit(next);
+    setWrite(idle);
+  }
+
+  async function rename(current: Extract<Edit, { kind: 'rename' }>) {
+    const name = current.name.trim();
+    const { content, usableInQuickRounds } = current.template;
+    const input = { name, content, usableInQuickRounds };
+    const attempt = nextRetryId(write.attempt, `rename:${current.template.id}:${current.template.etag}:${name}`);
+    setWrite({ busy: true, error: null, status: null, attempt });
+    try {
+      const renamed = await library.replace(current.template, input, attempt.id, new AbortController().signal);
+      saved.saved(renamed);
+      setEdit(null);
+      setWrite({ ...idle, status: `Renamed to ${renamed.name}.` });
+    } catch (error) {
+      setWrite({ busy: false, error: messageOf(error), status: null, attempt });
+    }
+  }
+
+  async function remove(template: SavedGameTemplate) {
+    const attempt = nextRetryId(write.attempt, `delete:${template.id}:${template.etag}`);
+    setWrite({ busy: true, error: null, status: null, attempt });
+    try {
+      await library.remove(template, attempt.id, new AbortController().signal);
+      saved.removed(template.id);
+      setEdit(null);
+      setWrite({ ...idle, status: `Deleted ${template.name}.` });
+    } catch (error) {
+      setWrite({ busy: false, error: messageOf(error), status: null, attempt });
+    }
+  }
+
+  function cancel() {
+    setEdit(null);
+    setWrite(idle);
+  }
+
+  function row(template: SavedGameTemplate) {
+    const editing = edit?.template.id === template.id ? edit : null;
+    if (editing?.kind === 'rename') {
+      return <RenameRow edit={editing} busy={write.busy}
+        onName={(name) => { setEdit({ ...editing, name }); }}
+        onSave={() => { void rename(editing); }} onCancel={cancel} />;
+    }
+    if (editing?.kind === 'delete') {
+      return <DeleteRow template={template} busy={write.busy}
+        onDelete={() => { void remove(template); }} onCancel={cancel} />;
+    }
+    return <div className="template-row">
+      <span className="template-row-name">{template.name}</span>
+      <div className="template-row-actions">
+        <button type="button" disabled={write.busy} aria-label={`Rename ${template.name}`}
+          onClick={() => { start({ kind: 'rename', template, name: template.name }); }}>Rename</button>
+        <button type="button" disabled={write.busy} aria-label={`Delete ${template.name}`}
+          onClick={() => { start({ kind: 'delete', template }); }}>Delete</button>
+      </div>
+    </div>;
+  }
+
+  return <details className="manage-templates">
+    <summary>Manage your templates</summary>
+    <ul aria-label="Your saved templates">
+      {templates.map((template) => <li key={template.id}>{row(template)}</li>)}
+    </ul>
+    {write.busy && <p role="status">Saving…</p>}
+    {write.status !== null && <p role="status">{write.status}</p>}
+    {write.error !== null && <p role="alert">{write.error}</p>}
+  </details>;
+}

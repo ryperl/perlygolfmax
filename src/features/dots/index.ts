@@ -9,4 +9,6 @@ export { InternalSettlement } from './InternalSettlement';
 export { DotsHighLowPreview } from './DotsHighLowPreview';
 export { DotsAdvancedSettings } from './DotsAdvancedSettings';
 export { hasDotsAdvancedSettings, hasLegacySweep, onOlderRotatingRules, playsHighLow } from './dots-advanced';
-export { dotsCommonSpecials, fitPresetSpecials, legacyDotsSpecialKinds } from './dot-preset-options';
+export { dotsCommonSpecials, fitPresetSpecials, leftOutNote, legacyDotsSpecialKinds } from './dot-preset-options';
+export type { LeftOutSpecial } from './dot-preset-options';
+export type { AccountSpecialsPresets } from './account-presets';
