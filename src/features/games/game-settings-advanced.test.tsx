@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { RoundGameKind } from '../../domain/games';
 import { churchieFixture } from '../../domain/churchie.test-support';
+import type { ChurchieGameDefinitionV2, ChurchieSpecialKey } from '../../domain/churchie';
+import { defaultChurchieSpecials } from '../../domain/churchie';
 import type { GameDraft } from './game-draft';
 import { draftFromGame, newGameDraft, setGameKind } from './game-draft';
 import { GameSettings } from './GameSettings';
 
 const supported: readonly RoundGameKind[] = ['stableford', 'ball-drop', 'skins', 'stroke-play', 'nassau', 'match-play',
-  'wolf', 'sixes', 'nines'];
+  'wolf', 'sixes', 'nines', 'dots'];
 
 interface HarnessProps {
   readonly initial: GameDraft;
@@ -26,6 +28,8 @@ function Harness({ initial, existing = false, setupLocked = false, onDraft }: Ha
     onChange={(next) => { setDraft(next); onDraft?.(next); }} onSave={vi.fn()} onCancel={vi.fn()}
     roster={f.cards} groups={f.snapshot.groups} supportedGameKinds={supported} gameHandicapsSupported
     wolfV2Supported wolfOrderSupported ballDropThreeNetSupported
+    churchieEnabled churchieV2Supported churchieV3Supported allowChurchieCreation={!existing}
+    dotsV2Supported dotsV3Supported dotsHighLowSupported dotsManualSweepSupported
     disabled={false} saveDisabled={false} cancelDisabled={false} retry={false} />;
 }
 
@@ -94,10 +98,10 @@ describe('GameSettings templates and Advanced section', () => {
     expect(screen.getByText('In use: Modified points')).toBeInTheDocument();
   });
 
-  it('keeps the Net handicap rule in place for Churchie, which has no Advanced section yet', () => {
+  it('moves the Churchie net rule under a collapsed Advanced section', () => {
     render(<Harness initial={setGameKind(newGameDraft(true), 'churchy', 4)} />);
-    expect(screen.queryByText('Advanced settings')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Net handicap rule')).toBeInTheDocument();
+    expect(advancedSection()).not.toHaveAttribute('open');
+    expect(within(advancedSection()).getByLabelText('Net handicap rule')).toHaveValue('full-course-v1');
   });
 });
 
@@ -187,5 +191,94 @@ describe('GameSettings templates and Advanced for Wolf, Sixes and Nines', () => 
       expect(within(templates).queryByRole('button', { name })).not.toBeInTheDocument();
     }
     expect(within(templates).getByRole('button', { name: /^Ball Drop · 3 Net/ })).toBeInTheDocument();
+  });
+});
+
+/** A saved Churchie game on legacy version 2 rules, with Sweep switched off. */
+function savedChurchieVersion2(): GameDraft {
+  const f = churchieFixture();
+  const enabledSpecials: readonly ChurchieSpecialKey[] = defaultChurchieSpecials.filter((key) => key !== 'sweep');
+  const game: ChurchieGameDefinitionV2 = { ...f.game, version: 2, enabledSpecials };
+  return draftFromGame(game);
+}
+
+/** A saved 3s Dots game on version 2 rules. */
+function savedDotsVersion2(): GameDraft {
+  const f = churchieFixture();
+  return draftFromGame({ id: 'fictional-dots', name: 'Fictional 3s', kind: 'dots', version: 2, mode: 'rotating',
+    rotationHoles: 3, groupNumber: 1, playerIds: f.game.playerIds, specials: [{ kind: 'kp', units: 1 }],
+    stakeMinor: null });
+}
+
+describe('GameSettings templates and Advanced for Dots and Churchie', () => {
+  it('lists Dots, Churchie and Wolf as the first templates', () => {
+    render(<Harness initial={newGameDraft(true)} />);
+    const common = screen.getByRole('list', { name: 'Common templates' });
+    const labels = within(common).getAllByRole('button').slice(0, 3)
+      .map((button) => button.querySelector('.game-template-label')?.textContent);
+    expect(labels).toEqual(['Dots', 'Churchie', 'Wolf']);
+  });
+
+  it('fills individual Dots with common specials and draws no Advanced section', async () => {
+    const user = setupUser();
+    render(<Harness initial={newGameDraft(true)} />);
+    const common = screen.getByRole('list', { name: 'Common templates' });
+    await user.click(within(common).getByRole('button', { name: /^Dots/ }));
+    expect(screen.getByLabelText('Game type')).toHaveValue('dots');
+    expect(screen.getByLabelText('Dots mode')).toHaveValue('individual');
+    expect(screen.getByLabelText('KP')).toBeChecked();
+    expect(screen.getByLabelText('Manual Sweep')).toBeChecked();
+    expect(screen.queryByText('Advanced settings')).not.toBeInTheDocument();
+  });
+
+  it('fills 3s from More templates and keeps the High/Low rule under Advanced', async () => {
+    const user = setupUser();
+    render(<Harness initial={newGameDraft(true)} />);
+    const more = screen.getByRole('list', { name: 'More templates' });
+    await user.click(within(more).getByRole('button', { name: /^Dots · 3s/ }));
+    expect(screen.getByLabelText('Dots mode')).toHaveValue('rotating-3');
+    expect(screen.getByLabelText('Net High/Low')).toBeChecked();
+    expect(screen.getByLabelText('Manual Sweep')).not.toBeChecked();
+    expect(advancedSection()).not.toHaveAttribute('open');
+    const rule = within(advancedSection()).getByLabelText('High/Low net strokes');
+    expect(rule).toHaveValue('full-course-v1');
+    fireEvent.change(rule, { target: { value: 'group-low-v1' } });
+    expect(screen.getByText('In use: SO High/Low')).toBeInTheDocument();
+    expect(screen.getAllByLabelText('High/Low net strokes')).toHaveLength(1);
+  });
+
+  it('fills a version 3 Churchie from its template', async () => {
+    const user = setupUser();
+    render(<Harness initial={newGameDraft(true)} />);
+    const common = screen.getByRole('list', { name: 'Common templates' });
+    await user.click(within(common).getByRole('button', { name: /^Churchie/ }));
+    expect(screen.getByLabelText('Game type')).toHaveValue('churchy');
+    expect(screen.getByLabelText('Choose Churchie partners')).toHaveValue('approach');
+    expect(screen.getByText(/^Specials and presets · 11 selected/)).toBeInTheDocument();
+  });
+
+  it('keeps a saved version 2 Churchie readable and editable under an open Advanced section', async () => {
+    const user = setupUser();
+    const onDraft = vi.fn<(draft: GameDraft) => void>();
+    render(<Harness initial={savedChurchieVersion2()} existing onDraft={onDraft} />);
+    expect(advancedSection()).toHaveAttribute('open');
+    // The fixture also saved no explicit handicap rule, which is named alongside.
+    expect(screen.getByText('In use: Saved legacy net rule, Churchie version 2 rules')).toBeInTheDocument();
+    const legacy = within(advancedSection()).getByRole('region', { name: 'Legacy Churchie rules' });
+    expect(within(legacy).getByLabelText(/^Sweep/)).not.toBeChecked();
+    await user.click(within(legacy).getByLabelText(/^Sweep/));
+    expect(onDraft.mock.lastCall?.[0]).toMatchObject({ churchieVersion: 2 });
+    expect(onDraft.mock.lastCall?.[0].churchieSpecials).toContain('sweep');
+    // Saved games are never converted: the upgrade waits for an explicit choice.
+    expect(within(legacy).getByRole('button', { name: 'Use updated Churchie rules' })).toBeEnabled();
+  });
+
+  it('offers the version 3 Dots upgrade only under Advanced for a saved version 2 game', () => {
+    render(<Harness initial={savedDotsVersion2()} existing />);
+    expect(advancedSection()).toHaveAttribute('open');
+    expect(screen.getByText('In use: Version 2 team rules')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Use updated team and scoring rules' })).toHaveLength(1);
+    expect(within(advancedSection()).getByRole('button', { name: 'Use updated team and scoring rules' }))
+      .toBeInTheDocument();
   });
 });

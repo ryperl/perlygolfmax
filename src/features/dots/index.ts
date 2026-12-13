@@ -7,3 +7,6 @@ export { DotsEntryButton } from './DotsEntryButton';
 export { DotsResults, DotSpecialReviewNotice } from './DotsResults';
 export { InternalSettlement } from './InternalSettlement';
 export { DotsHighLowPreview } from './DotsHighLowPreview';
+export { DotsAdvancedSettings } from './DotsAdvancedSettings';
+export { hasDotsAdvancedSettings, hasLegacySweep, onRotatingVersion2, playsHighLow } from './dots-advanced';
+export { dotsCommonSpecials, fitPresetSpecials, legacyDotsSpecialKinds } from './dot-preset-options';

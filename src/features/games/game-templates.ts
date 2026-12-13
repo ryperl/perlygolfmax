@@ -1,11 +1,14 @@
+import type { DotsSpecialKind } from '../../domain/dots';
 import type { RoundGameKind } from '../../domain/games';
 import type { RoundGroup } from '../../domain/setup';
+import { dotsCommonSpecials, fitPresetSpecials } from '../dots';
 import type { GameDraft } from './game-draft';
 import { defaultGameGroup, setFormat, setGameKind, setNassauVariant, setPreset, setSixesRotation } from './game-draft';
 
-/** Kinds that have built-in templates. Dots and Churchie keep their plain form for now. */
+/** Kinds that have built-in templates: every kind a new game can be. */
 export type TemplateGameKind =
-  | 'stableford' | 'nassau' | 'skins' | 'ball-drop' | 'stroke-play' | 'match-play' | 'wolf' | 'sixes' | 'nines';
+  | 'stableford' | 'nassau' | 'skins' | 'ball-drop' | 'stroke-play' | 'match-play' | 'wolf' | 'sixes' | 'nines'
+  | 'dots' | 'churchy';
 
 /**
  * A built-in, one-tap starting point for a new game. It only fills the game form: nothing is stored,
@@ -29,11 +32,10 @@ const matchPlayTemplateStake = '5';
 /** Full Course Handicap, the "full CH" in the Stableford template. */
 const fullHandicapAllowance = '100';
 
-/**
- * Listed in the order the picker shows them. The group's own money games lead: Wolf first, with Dots and
- * Churchie to join it at the front when they get templates.
- */
+/** Listed in the order the picker shows them. The group's own money games lead: Dots, Churchie, then Wolf. */
 export const gameTemplates: readonly GameTemplate[] = [
+  { id: 'dots', kind: 'dots', label: 'Dots', detail: 'Individual · Dots common specials' },
+  { id: 'churchie', kind: 'churchy', label: 'Churchie', detail: 'Foursome · familiar specials · partners after approaches' },
   { id: 'wolf', kind: 'wolf', label: 'Wolf', detail: 'Net · earned dots · order on the first tee' },
   { id: 'net-stableford', kind: 'stableford', label: 'Net Stableford', detail: 'Full handicap · standard points' },
   { id: 'gross-stableford', kind: 'stableford', label: 'Gross Stableford', detail: 'No handicap · standard points' },
@@ -50,6 +52,8 @@ export const gameTemplates: readonly GameTemplate[] = [
   { id: 'sixes', kind: 'sixes', label: 'Sixes', detail: 'Foursome · new partners every 6', more: true },
   { id: 'threes', kind: 'sixes', label: '3s', detail: 'Foursome · new partners every 3', more: true },
   { id: 'nines', kind: 'nines', label: 'Nines', detail: 'Group of three · 5, 3, 1 points', more: true },
+  { id: 'dots-threes', kind: 'dots', label: 'Dots · 3s', detail: 'Foursome · net High/Low · new partners every 3',
+    more: true },
 ];
 
 /** What decides whether a template may be offered: the same rules as the Game type list. */
@@ -63,10 +67,16 @@ export interface TemplateAvailability {
   readonly wolfOrderSupported: boolean;
   /** The API takes the Ball Drop 3 Net format (`ballDropThreeNet`). */
   readonly ballDropThreeNetSupported: boolean;
+  /** The API takes new rotating Dots on version 3 rules with High/Low version 2. */
+  readonly dotsV3Supported: boolean;
+  /** A new Churchie can be created here: the game is on, version 3 is advertised and this is a new game. */
+  readonly churchieCreatable: boolean;
 }
 
 /** Game types the Game type list closes once scoring locks setup. */
-const kindsClosedBySetupLock: readonly TemplateGameKind[] = ['nassau', 'match-play', 'wolf', 'sixes', 'nines'];
+const kindsClosedBySetupLock: readonly TemplateGameKind[] = [
+  'nassau', 'match-play', 'wolf', 'sixes', 'nines', 'dots', 'churchy',
+];
 
 /** Game types every API version takes, so the Game type list never needs them advertised. */
 const kindsAlwaysOffered: readonly TemplateGameKind[] = ['stableford', 'skins', 'ball-drop'];
@@ -79,6 +89,10 @@ export function templateAvailable(template: GameTemplate, availability: Template
   if (availability.setupLocked && kindsClosedBySetupLock.includes(template.kind)) return false;
   // A new Wolf is version 2 with the order chosen on the first tee; without both, Save would stay disabled.
   if (template.kind === 'wolf' && !(availability.wolfV2Supported && availability.wolfOrderSupported)) return false;
+  // A new rotating Dots uses version 3 rules; an older API would fall back to version 2 instead.
+  if (template.id === 'dots-threes' && !availability.dotsV3Supported) return false;
+  // Churchie is never in the advertised game kinds; it has its own switch and version support.
+  if (template.kind === 'churchy') return availability.churchieCreatable;
   return availability.supportedGameKinds?.includes(template.kind) === true;
 }
 
@@ -89,13 +103,19 @@ export interface TemplateContext {
   readonly preferredGroupNumber: number | undefined;
   /** The API takes explicit handicap rules, so new net games save full Course Handicap. */
   readonly explicitHandicapRules: boolean;
+  /** Group sizes the API takes for individual Dots. */
+  readonly dotsIndividualPlayerCounts: readonly number[];
+  /** Dots specials the API takes; a template leaves out the rest. */
+  readonly dotsSpecialKinds: readonly DotsSpecialKind[];
+  /** The API takes a scorer-declared manual Sweep in standalone Dots. */
+  readonly dotsManualSweepSupported: boolean;
 }
 
 /** Switches the draft to the template's game type, as the Game type list would. */
 function draftOfKind(draft: GameDraft, kind: TemplateGameKind, context: TemplateContext): GameDraft {
   const withRule: GameDraft = context.explicitHandicapRules ? { ...draft, handicapRule: 'full-course-v1' } : draft;
   const switched = setGameKind(withRule, kind, context.rosterCount);
-  return defaultGameGroup(switched, context.groups, [4], context.preferredGroupNumber);
+  return defaultGameGroup(switched, context.groups, context.dotsIndividualPlayerCounts, context.preferredGroupNumber);
 }
 
 /** A gross game never keeps the SO rule, which only applies to net scores. */
@@ -143,6 +163,38 @@ function sixesTemplate(draft: GameDraft, rotationHoles: 3 | 6): GameDraft {
   return setSixesRotation(withBasis(draft, 'gross'), rotationHoles);
 }
 
+/**
+ * Dots with the "Dots common" specials the game can use. A Sweep stays manual, as choosing it in the form
+ * would make it; in 3s it is left out, because High/Low already adds the Sweep.
+ */
+function withCommonSpecials(draft: GameDraft, context: TemplateContext): GameDraft {
+  const fit = fitPresetSpecials(dotsCommonSpecials(), { mode: draft.dotsMode ?? 'individual',
+    supportedKinds: context.dotsSpecialKinds, manualSweep: context.dotsManualSweepSupported,
+    highLowSweep: draft.dotsMode === 'rotating' && draft.dotsHighLow === true });
+  const sweep = fit.specials.some((special) => special.kind === 'sweep');
+  return { ...draft, dotsSpecials: fit.specials, ...(sweep ? { dotsSweepRule: 'manual-v1' as const } : {}) };
+}
+
+/** Individual Dots on version 1 rules. Picked over a 3s draft, it turns High/Low off as the mode list would. */
+function dotsTemplate(draft: GameDraft, context: TemplateContext): GameDraft {
+  return withCommonSpecials({ ...draft, dotsMode: 'individual', dotsVersion: 1, dotsHighLow: false }, context);
+}
+
+/** Rotating Dots needs a saved foursome; prefer the group already chosen. */
+function dotsFoursome(draft: GameDraft, context: TemplateContext): GameDraft {
+  const foursomes = context.groups.filter((group) => group.playerIds.length === 4);
+  const group = foursomes.find((entry) => entry.number === context.preferredGroupNumber) ?? foursomes[0];
+  if (!group) return draft;
+  return { ...draft, groupNumber: group.number, dotsPlayers: group.playerIds, dotsPlayerIds: group.playerIds };
+}
+
+/** 3s on version 3 rules: tee-flip first teams and net High/Low on full Course Handicap. */
+function dotsThreesTemplate(draft: GameDraft, context: TemplateContext): GameDraft {
+  const threes: GameDraft = { ...dotsFoursome(draft, context), dotsMode: 'rotating', dotsRotationHoles: 3,
+    dotsVersion: 3, dotsOrderMode: 'tee-flip', dotsHighLow: true, dotsHighLowHandicapRule: 'full-course-v1' };
+  return withCommonSpecials(threes, context);
+}
+
 /** Fills a new game's form from a built-in template. Saved games are never passed here. */
 export function applyGameTemplate(draft: GameDraft, template: GameTemplate, context: TemplateContext): GameDraft {
   const kinded = draftOfKind(draft, template.kind, context);
@@ -161,6 +213,10 @@ export function applyGameTemplate(draft: GameDraft, template: GameTemplate, cont
     case 'sixes': return sixesTemplate(kinded, 6);
     case 'threes': return sixesTemplate(kinded, 3);
     case 'nines': return withBasis(kinded, 'gross');
+    case 'dots': return dotsTemplate(kinded, context);
+    case 'dots-threes': return dotsThreesTemplate(kinded, context);
+    // Choosing Churchie already fills version 3 with approach order and the familiar specials.
+    case 'churchie': return kinded;
     default: return kinded;
   }
 }

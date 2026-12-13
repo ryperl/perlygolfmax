@@ -15,6 +15,8 @@ export interface DotSpecialsSettingsProps {
   readonly context?: 'dots' | 'churchie';
   readonly presetStore?: DotPresetStore;
   readonly manualSweep?: boolean;
+  /** The game's High/Low already adds an automatic Sweep, so presets leave Sweep out. */
+  readonly highLowSweep?: boolean;
 }
 
 // Churchie calls Dime "Sticky", but Super Dime keeps its own name, so only a standalone Dime is aliased.
@@ -26,7 +28,7 @@ function churchieDescription(description: string): string {
 }
 
 export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds = legacyDotsSpecialKinds,
-  context = 'dots', presetStore, manualSweep = false }: DotSpecialsSettingsProps) {
+  context = 'dots', presetStore, manualSweep = false, highLowSweep = false }: DotSpecialsSettingsProps) {
   const [expanded, setExpanded] = useState<DotsSpecialKind | null>(null);
   const helpId = useId();
   const defaults = context === 'churchie' ? builtInDefaultUnits : undefined;
@@ -41,7 +43,7 @@ export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds =
         shared with current teammates. Carries do not increase this bonus. Separate from linked High/Low Sweep.
       </p>}
     <DotPresetControls specials={specials} mode={mode} supportedKinds={supportedKinds} context={context} manualSweep={manualSweep}
-      onChange={onChange} store={presetStore} />
+      highLowSweep={highLowSweep} onChange={onChange} store={presetStore} />
     <div className="dots-specials-toolbar">
       <small>{specials.length} selected · Whole-dot values</small>
       <button type="button" disabled={allSelected} onClick={() => {

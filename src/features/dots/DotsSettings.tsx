@@ -15,6 +15,8 @@ import { DotSpecialsSettings } from './DotSpecialsSettings';
 import { DotsGameDescription } from './DotsGameDescription';
 import { dotSpecialModeCompatible } from './dot-preset-options';
 import { dotsModeChange } from './dots-mode-change';
+import { HighLowRuleSelect, LegacySweepControls, RotatingUpgradeButton } from './DotsAdvancedSettings';
+import { hasLegacySweep } from './dots-advanced';
 import './dots-settings.css';
 
 export interface DotsSetupDraft {
@@ -103,7 +105,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   sixes = [], sixesLinkSupported = false, onChange,
   v2Supported = false, individualPlayerCounts = [4],
   supportedKinds, presetStore, hidePlayingGroup = false, manualSweepSupported = false, highLowSupported = false,
-  v3Supported = false, locked = false, handicaps = [], defaultStartingHole, existing = true }: {
+  v3Supported = false, locked = false, handicaps = [], defaultStartingHole, existing = true, advancedElsewhere = false }: {
   readonly draft: DotsSetupDraft;
   readonly groups: readonly RoundGroup[];
   readonly players: readonly { readonly playerId: string; readonly displayName: string }[];
@@ -131,6 +133,11 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   readonly handicaps?: readonly PlayerCourseHandicap[];
   readonly defaultStartingHole?: number | undefined;
   readonly existing?: boolean;
+  /**
+   * The game form shows the High/Low rule, the version 2 upgrade and legacy Sweep in its Advanced
+   * section, so they are left out here.
+   */
+  readonly advancedElsewhere?: boolean;
 }) {
   const group = groups.find((entry) => entry.number === draft.groupNumber);
   const linkedWolf = wolves.find((game) => game.id === draft.linkedGameId);
@@ -148,7 +155,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   // Nines golfers each play alone, so a Nines link follows individual Dots rules for specials.
   const linkedToNines = mode === 'linked' && (linkedNines !== undefined || ninesTrio);
   const specialsMode = linkedToNines ? 'individual' : mode;
-  const legacySweep = draft.dotsLegacySweep === true && draft.dotsSweepRule !== 'manual-v1';
+  const legacySweep = hasLegacySweep(draft);
   const manualSweep = draft.dotsSweepRule === 'manual-v1' || manualSweepSupported && !legacySweep;
   const compatible = (kind: DotsSpecialKind, mode: DotsGameDefinition['mode']) => dotSpecialModeCompatible(kind, mode, manualSweep);
   const updated = draft.dotsVersion === 3;
@@ -193,9 +200,8 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
         {!v3Supported && <small>These team and scoring rules are temporarily unavailable. Your draft is kept.</small>}
       </> : <>
         <p>Choose P1–P4 on your first played hole in score entry. Partners rotate in your playing circuit.</p>
-        {draft.dotsVersion === 2 && v3Supported && !locked && <button type="button"
-          onClick={() => { onChange({ dotsVersion: 3, dotsOrderMode: 'tee-flip' }); }}>
-          Use updated team and scoring rules</button>}
+        {draft.dotsVersion === 2 && v3Supported && !locked && !advancedElsewhere
+          && <RotatingUpgradeButton onChange={onChange} />}
       </>}
       <small>Names are chosen in score entry, not now. Saving that order locks it for this game.</small>
     </section>}
@@ -204,14 +210,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       <label><input type="checkbox" checked={draft.dotsHighLow === true} disabled={locked || !netAvailable}
         onChange={(event) => { onChange({ dotsHighLow: event.target.checked }); }} />Net High/Low</label>
       {draft.dotsHighLow && <>
-        <label>High/Low net strokes<select value={rule} disabled={!netAvailable}
-          onChange={(event) => {
-            const rule = event.target.value;
-            if (rule === 'full-course-v1' || rule === 'group-low-v1') onChange({ dotsHighLowHandicapRule: rule });
-          }}>
-          <option value="full-course-v1">Full Course Handicap</option>
-          <option value="group-low-v1">SO · Off lowest player in saved group</option>
-        </select></label>
+        {!advancedElsewhere && <HighLowRuleSelect draft={draft} onChange={onChange} disabled={!netAvailable} />}
         <small>High and Low each earn one dot per winning teammate. Ties push; no carry. Specials still use gross scores.</small>
         {updated && <p>Automatic High/Low Sweep: win both contests and each teammate earns one extra dot.
           High 1 + Low 1 + Sweep 1 = 3 each. Do not enter this bonus manually.</p>}
@@ -267,10 +266,8 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
         onChange={(event) => { onChange({ stake: event.target.value }); }} /></span></label>
       <small>Blank or 0: points only. Enter dollars, e.g. .50.</small>
     </>}
-    {legacySweep && <p>Saved legacy Sweep awards linked High/Low wins. It stays automatic until you explicitly change it before scoring.</p>}
-    {legacySweep && manualSweepSupported && <button type="button" onClick={() => {
-      onChange({ dotsSweepRule: 'manual-v1', dotsLegacySweep: false });
-    }}>Use manual Sweep</button>}
+    {legacySweep && !advancedElsewhere
+      && <LegacySweepControls onChange={onChange} manualSweepSupported={manualSweepSupported} />}
     {!manualSweepSupported && <small>Manual Sweep is temporarily unavailable in this app version.</small>}
     <h4>{mode === 'rotating' ? '4. Special dots' : 'Special dots'}</h4>
     <small>Qualifying scores are gross. Automatic dots are calculated from saved scores and selections.</small>
@@ -279,6 +276,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       {...(mode === 'linked' && linkedSixes ? { linkedSixesName: sixesGameName(linkedSixes.rotationHoles) } : {})} />
     <details open={!updated}><summary>Choose special dots ({specials.length})</summary>
     <DotSpecialsSettings specials={specials} mode={specialsMode} manualSweep={manualSweep}
+      highLowSweep={describedHighLowVersion(draft) === 2}
       {...(supportedKinds === undefined ? {} : { supportedKinds })}
       {...(presetStore === undefined ? {} : { presetStore })}
       onChange={(dotsSpecials) => { onChange({ dotsSpecials,

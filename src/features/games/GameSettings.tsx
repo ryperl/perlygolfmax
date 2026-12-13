@@ -14,9 +14,10 @@ import type { GameDraft } from './game-draft';
 import { addBand, buildGame, defaultGameGroup, resetTeamAssignments, setFormat, setGameKind, setNassauVariant, setPreset,
   setSixesRotation, teamDraftFeedback, upgradeChurchieDraft } from './game-draft';
 import type { RoundGroup } from '../../domain/setup';
-import { churchiePairs, defaultChurchieSpecials } from '../../domain/churchie';
+import { churchiePairs } from '../../domain/churchie';
 import type { RoundGameDefinition } from '../../domain/games';
-import { DotsPlayingGroupSelect, DotsSettings, DotSpecialsSettings } from '../dots';
+import { DotsAdvancedSettings, DotsPlayingGroupSelect, DotsSettings, DotSpecialsSettings, legacyDotsSpecialKinds }
+  from '../dots';
 import type { DotPresetStore } from '../../client/dot-presets';
 import type { DotsSpecialKind } from '../../domain/dots';
 import type { PlayerCourseHandicap } from '../../domain/scoring';
@@ -28,6 +29,7 @@ import { savedGameKindChangeAllowed } from '../../domain/internal-game-managemen
 import { dotsNetHint } from './dots-net-hint';
 import { AdvancedGameSettings } from './AdvancedGameSettings';
 import { GameTemplatePicker } from './GameTemplatePicker';
+import { ChurchieLegacySettings } from './ChurchieLegacySettings';
 import { advancedOptionsInUse, hasAdvancedSettings, usesAdvancedSection } from './game-advanced';
 import type { GameTemplate } from './game-templates';
 import { applyGameTemplate, gameTemplates, templateAvailable } from './game-templates';
@@ -283,12 +285,19 @@ export function GameSettings({
   // Built-in templates start new games only; a saved game keeps its exact rules.
   const templates = existing ? [] : gameTemplates.filter((template) =>
     templateAvailable(template, { internalOnly, setupLocked, supportedGameKinds, wolfV2Supported, wolfOrderSupported,
-      ballDropThreeNetSupported }));
+      ballDropThreeNetSupported, dotsV3Supported: dotsV2Supported && dotsV3Supported,
+      churchieCreatable: churchieEnabled && churchieV3Supported && allowChurchieCreation }));
   function pickTemplate(template: GameTemplate) {
     onChange(applyGameTemplate(draft, template, { rosterCount: roster.length, groups,
-      preferredGroupNumber: draft.groupNumber ?? defaultGroupNumber, explicitHandicapRules: gameHandicapsSupported }));
+      preferredGroupNumber: draft.groupNumber ?? defaultGroupNumber, explicitHandicapRules: gameHandicapsSupported,
+      dotsIndividualPlayerCounts, dotsSpecialKinds: dotsSpecialKinds ?? legacyDotsSpecialKinds,
+      dotsManualSweepSupported }));
   }
-  const advanced = hasAdvancedSettings(draft);
+  // Scored Dots show every setting in their own section below the locked form.
+  const advanced = hasAdvancedSettings(draft) && !scoredDots;
+  function upgradeChurchie() {
+    onChange(upgradeChurchieDraft(draft, selectedChurchieGroup?.startingHole ?? numbers[0] ?? 1));
+  }
   const netRuleField = draft.kind !== 'dots' && draft.basis === 'net' && <div><label>Net handicap rule
     <select value={draft.handicapRule ?? 'legacy'} aria-describedby={netHint}
       disabled={setupLocked && !(draft.kind === 'churchy' && scoredSettingsSupported) || !gameHandicapsSupported}
@@ -374,8 +383,6 @@ export function GameSettings({
           <small>Shared by every game in the playing group. {setupLocked ? 'Locked by saved scoring.'
             : internalOnly ? 'Only authorized round setup can change the start; game editing does not grant setup access.'
               : 'Cancel game editing and change the start in round setup before scoring.'}</small>
-          {draft.kind === 'churchy' && draft.churchieVersion !== 3 && <small>Legacy Churchie retains printed-hole partner/stake rules.
-            An eligible unstarted version-2 game can explicitly upgrade to version 3 below.</small>}
         </section>
         {draft.kind === 'dots' && <DotsPlayingGroupSelect draft={draft} groups={groups}
           individualPlayerCounts={dotsIndividualPlayerCounts} ninesLinkSupported={ninesLinkedDotsSupported}
@@ -494,7 +501,7 @@ export function GameSettings({
           wolves={games.filter((game) => game.kind === 'wolf')}
           nines={games.filter((game) => game.kind === 'nines')} ninesLinkSupported={ninesLinkedDotsSupported}
           sixes={games.filter((game) => game.kind === 'sixes')} sixesLinkSupported={sixesLinkedDotsSupported}
-          onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
+          advancedElsewhere onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
         {draft.kind === 'churchy' && <section aria-label="Churchie setup">
           {draft.churchieGroup && <h3>Group {draft.churchieGroup} · Churchie</h3>}
           {draft.churchieVersion === 3 && <>
@@ -526,18 +533,6 @@ export function GameSettings({
           }}>{groups.find((group) => group.number === draft.churchieGroup)?.playerIds.map((playerId) => <option key={playerId} value={playerId}>
             {roster.find((player) => player.playerId === playerId)?.displayName ?? 'Golfer unavailable'}
           </option>)}</select></label>)}
-          {draft.churchieVersion === 2 && <fieldset disabled={churchieSettingsLocked}><legend>Enabled specials · fixed dots</legend>
-            {defaultChurchieSpecials.map((key) => <label key={key}><input type="checkbox"
-              checked={draft.churchieSpecials?.includes(key) ?? true} onChange={(event) => {
-                const current = draft.churchieSpecials ?? defaultChurchieSpecials;
-                onChange({ ...draft, churchieSpecials: event.target.checked ? [...current, key] : current.filter((entry) => entry !== key) });
-              }} />{key[0]?.toUpperCase()}{key.slice(1)} · {key === 'birdie' ? '2' : key === 'eagle' ? '4' : key === 'murphy' ? '1 / 2 / 3' : key === 'sweep' ? 'current stake' : '1'}</label>)}
-            <small>Other dots always available.</small>
-          </fieldset>}
-          {draft.churchieVersion === 2 && churchieV3Supported && !churchieLocked && <>
-            <p>Saved legacy rules are unchanged. Updated rules add approach ordering, shared specials and par-or-better Sandy.</p>
-            <button type="button" onClick={() => { onChange(upgradeChurchieDraft(draft, selectedChurchieGroup?.startingHole ?? numbers[0] ?? 1)); }}>Use updated Churchie rules</button>
-          </>}
           <details><summary>Partners and rules</summary>
           {draft.churchieVersion !== 3 && [1, 4, 7].map((number) => <p key={number}>Holes {number}–{number + 2} and {number + 9}–{number + 11}: {churchiePairs(draft.churchiePlayers ?? [], number)?.map((pair) =>
             pair.map((id) => roster.find((entry) => entry.playerId === id)?.displayName ?? 'Golfer unavailable').join(' + ')).join(' vs ') ?? 'Choose a foursome'}</p>)}
@@ -625,6 +620,11 @@ export function GameSettings({
         </section>}
         {advanced && <AdvancedGameSettings inUse={advancedOptionsInUse(draft)}>
           {netRuleField}
+          {draft.kind === 'dots' && <DotsAdvancedSettings draft={draft} v3Supported={dotsV3Supported}
+            highLowSupported={dotsHighLowSupported} manualSweepSupported={dotsManualSweepSupported} locked={setupLocked}
+            onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
+          {draft.kind === 'churchy' && <ChurchieLegacySettings draft={draft} onChange={onChange} locked={churchieLocked}
+            settingsLocked={churchieSettingsLocked} v3Supported={churchieV3Supported} onUpgrade={upgradeChurchie} />}
           {stableford && draft.basis === 'net' && draft.handicapRule !== 'group-low-v1' && <div><label>Handicap allowance (%)
           <input inputMode="numeric" aria-describedby={allowanceHint} value={draft.allowance}
             onChange={(event) => { onChange({ ...draft, allowance: event.target.value, allowanceConfigured: true }); }} />
