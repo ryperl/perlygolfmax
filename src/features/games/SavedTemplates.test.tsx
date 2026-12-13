@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameTemplateInput, SavedGameTemplate } from '../../domain/game-templates';
@@ -196,7 +196,8 @@ describe('saved game templates in the game form', () => {
     await user.type(screen.getByLabelText('New name for Fictional Club Skins'), ' 2{Enter}');
     expect(await screen.findByRole('alert')).toHaveTextContent('changed or deleted on another device');
     await user.click(screen.getByRole('button', { name: 'Refresh templates' }));
-    expect(library.load).toHaveBeenCalledTimes(2);
+    // The fake has no shared cache, so the list and the refreshed rename each read it.
+    expect(library.load.mock.calls.length).toBeGreaterThan(1);
     expect(screen.getByLabelText('New name for Fictional Club Skins')).toHaveValue('Fictional Club Skins 2');
     await user.click(screen.getByRole('button', { name: 'Save name' }));
     expect(await screen.findByText('Renamed to Fictional Club Skins 2.')).toBeVisible();
@@ -246,5 +247,26 @@ describe('saved game templates in the game form', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Fictional outage');
     await user.click(screen.getByRole('button', { name: 'Retry loading templates' }));
     expect(await screen.findByText('Manage your templates')).toBeVisible();
+  });
+
+  it('after a refresh, keeps the refreshed revision rather than following later changes', async () => {
+    const user = setupUser();
+    const { library, changeElsewhere } = fakeLibrary();
+    const newer = { ...netSkins, etag: templateId(150) };
+    render(<Harness library={library} />);
+    await user.click(await screen.findByText('Manage your templates'));
+    await user.click(screen.getByRole('button', { name: 'Rename Fictional Club Skins' }));
+    // Another device changes the template while this rename is being typed.
+    changeElsewhere(newer);
+    await user.type(screen.getByLabelText('New name for Fictional Club Skins'), ' 2{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Refresh templates' }));
+    await waitFor(() => { expect(library.load.mock.calls.length).toBeGreaterThan(1); });
+    // Another open form then saves a rename of its own, which this form's list hears about.
+    const input = { name: 'Fictional Other Skins', content: newer.content, usableInQuickRounds: false };
+    await act(async () => { await library.replace(newer, input, templateId(160), new AbortController().signal); });
+    await user.click(screen.getByRole('button', { name: 'Save name' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('changed or deleted on another device');
+    expect(library.replace).toHaveBeenLastCalledWith(newer, expect.objectContaining({ name: 'Fictional Club Skins 2' }),
+      expect.any(String), expect.any(AbortSignal));
   });
 });

@@ -11,13 +11,12 @@ import { nextRetryId } from './use-saved-templates';
 
 /**
  * One change being made. It keeps the template revision it started from, so a change acknowledged elsewhere
- * meanwhile is reported as a conflict, never silently overwritten. Only an explicit refresh (`refreshed`)
- * lets it adopt the listed revision.
+ * meanwhile is reported as a conflict, never silently overwritten. Only an explicit refresh replaces that
+ * revision, once, with the one the refresh read.
  */
 type Edit =
-  | { readonly kind: 'rename'; readonly template: SavedGameTemplate; readonly name: string;
-    readonly refreshed?: boolean }
-  | { readonly kind: 'delete'; readonly template: SavedGameTemplate; readonly refreshed?: boolean };
+  | { readonly kind: 'rename'; readonly template: SavedGameTemplate; readonly name: string }
+  | { readonly kind: 'delete'; readonly template: SavedGameTemplate };
 
 interface WriteState {
   readonly busy: boolean;
@@ -48,6 +47,13 @@ function failed(error: unknown, attempt: WriteState['attempt']): WriteState {
 function sharingStatus(template: SavedGameTemplate): string {
   if (template.usableInQuickRounds) return `${template.name} is offered in Quick rounds.`;
   return `${template.name} is no longer offered in Quick rounds.`;
+}
+
+/** The change being made, moved onto the refreshed revision; it ends if the template is gone. */
+function refreshedEdit(current: Edit | null, id: string, fresh: SavedGameTemplate | undefined): Edit | null {
+  if (current?.template.id !== id) return current;
+  if (fresh === undefined) return null;
+  return { ...current, template: fresh };
 }
 
 function messageOf(error: unknown): string {
@@ -111,22 +117,26 @@ export function ManageTemplates({ saved, library }: {
     setWrite(idle);
   }
 
-  /** The revision the change writes against: its own snapshot, or the listed one after an explicit refresh. */
-  function target(current: Edit): SavedGameTemplate {
-    if (current.refreshed !== true) return current.template;
-    return templates.find((entry) => entry.id === current.template.id) ?? current.template;
-  }
-
-  /** Reads the list again for every open form; a rename being typed keeps its text. */
-  function refresh() {
+  /**
+   * Reads the list again for every open form (one shared read), then moves the change being made onto the
+   * revision that read returned, keeping a rename's typed text. A template deleted elsewhere ends the change.
+   */
+  async function refresh() {
     setWrite(idle);
-    if (edit !== null) setEdit({ ...edit, refreshed: true });
     library.refresh();
+    if (edit === null) return;
+    const id = edit.template.id;
+    try {
+      const fresh = (await library.load(new AbortController().signal)).find((entry) => entry.id === id);
+      setEdit((current) => refreshedEdit(current, id, fresh));
+    } catch (error) {
+      setWrite({ ...idle, error: messageOf(error) });
+    }
   }
 
   async function rename(current: Extract<Edit, { kind: 'rename' }>) {
     const name = current.name.trim();
-    const template = target(current);
+    const { template } = current;
     const { content, usableInQuickRounds } = template;
     const input = { name, content, usableInQuickRounds };
     const attempt = nextRetryId(write.attempt, `rename:${template.id}:${template.etag}:${name}`);
@@ -182,7 +192,7 @@ export function ManageTemplates({ saved, library }: {
     }
     if (editing?.kind === 'delete') {
       return <DeleteRow template={template} busy={write.busy}
-        onDelete={() => { void remove(target(editing)); }} onCancel={cancel} />;
+        onDelete={() => { void remove(editing.template); }} onCancel={cancel} />;
     }
     return <div className="template-row">
       <span className="template-row-name">{template.name}</span>
@@ -208,6 +218,6 @@ export function ManageTemplates({ saved, library }: {
     {write.busy && <p role="status">Saving…</p>}
     {write.status !== null && <p role="status">{write.status}</p>}
     {write.error !== null && <p role="alert">{write.error}</p>}
-    {write.stale && <button type="button" onClick={refresh}>Refresh templates</button>}
+    {write.stale && <button type="button" onClick={() => { void refresh(); }}>Refresh templates</button>}
   </details>;
 }
