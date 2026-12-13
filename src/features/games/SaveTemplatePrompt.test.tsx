@@ -35,10 +35,11 @@ function fakeLibrary(initial: readonly SavedGameTemplate[] = []) {
   } satisfies GameTemplateLibrary;
 }
 
-function setup(library: GameTemplateLibrary, round: RoundScores = fictionalRoundScores, initialAdd = true) {
+function setup(library: GameTemplateLibrary, round: RoundScores = fictionalRoundScores, initialAdd = true,
+  onDirtyChange = vi.fn<RoundGamesPanelProps['onDirtyChange']>()) {
   const onSave = vi.fn<RoundGamesPanelProps['onSave']>().mockImplementation(
     (games, etag, requestId) => Promise.resolve(gameResult(games, etag, requestId, round)));
-  render(<RoundGamesPanel round={round} busy={false} onSave={onSave} onRefresh={vi.fn()} onDirtyChange={vi.fn()}
+  render(<RoundGamesPanel round={round} busy={false} onSave={onSave} onRefresh={vi.fn()} onDirtyChange={onDirtyChange}
     initialAdd={initialAdd} templateLibrary={library} />);
   return onSave;
 }
@@ -123,15 +124,28 @@ describe('offering a template after a new game is saved', () => {
     library.create.mockImplementationOnce((input) => new Promise((resolve) => {
       finish = () => { resolve({ id: id(50), ...input, createdAt: stamp, updatedAt: stamp, etag: id(150) }); };
     }));
-    setup(library);
+    const onDirtyChange = vi.fn<RoundGamesPanelProps['onDirtyChange']>();
+    setup(library, fictionalRoundScores, true, onDirtyChange);
     saveNewGame('Fictional slow template');
     const offer = await screen.findByRole('region', { name: 'Save this setup as a template?' });
     await waitFor(() => { expect(within(offer).getByRole('button', { name: 'Save template' })).toBeEnabled(); });
     fireEvent.click(within(offer).getByRole('button', { name: 'Save template' }));
     expect(within(offer).getByRole('button', { name: 'Not now' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Add game' })).toBeDisabled();
+    // The workspace keeps Refresh blocked while the write is out, as it does for an open editor.
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     finish?.();
     expect(await screen.findByText(/^Saved Fictional slow template to your templates\./)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Add game' })).toBeEnabled();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('starts a long game name within the template name limit, so it can be saved', async () => {
+    setup(fakeLibrary());
+    saveNewGame(`Fictional ${'very '.repeat(14)}long game`); // 89 characters: a valid game name
+    const offer = await screen.findByRole('region', { name: 'Save this setup as a template?' });
+    const name = within(offer).getByLabelText<HTMLInputElement>('Template name');
+    expect(name.value.length).toBeLessThanOrEqual(60);
+    await waitFor(() => { expect(within(offer).getByRole('button', { name: 'Save template' })).toBeEnabled(); });
   });
 });

@@ -48,7 +48,8 @@ function messageOf(error: unknown): string {
  */
 export function SaveAsTemplate({ game, suggestedName, library, saved, open = false, onSaved, onBusyChange }: SaveAsTemplateProps) {
   const nameId = useId();
-  const [name, setName] = useState(suggestedName);
+  // A game name can be longer than a template name may be, so the suggestion starts within the limit.
+  const [name, setName] = useState(suggestedName.slice(0, maximumGameTemplateNameLength).trimEnd());
   const [offered, setOffered] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
