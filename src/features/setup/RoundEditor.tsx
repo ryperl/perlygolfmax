@@ -94,6 +94,10 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
   }
   const locked = saved?.scoringStarted === true;
   return <section>
+    {/* Both halves depend on the version read (the tee here, personal tees on Groups), so its error shows on both. */}
+    {error && <div><p role="alert">{error} No new tee was selected.</p>
+      <button type="button" onClick={() => { setAttempt((previous) => previous + 1); }}>Retry round {number} version</button>
+    </div>}
     <div className="setup-round-part" hidden={show === 'golfers'}>
     <label>Round {number} date<input type="date" min="0001-01-01" max="9999-12-31" value={round.startDate ?? ''} onChange={(event) => {
       onChange({ ...round, startDate: event.target.value });
@@ -169,20 +173,18 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
     {tee && <p className="setup-tee-summary">{tee.holeCount} holes · Par {tee.totalPar} · {tee.totalYardage.toLocaleString('en-US')} yards
       {totalRating ? ` · Rating ${String(totalRating.course)} / Slope ${String(totalRating.slope)}` : ' · Total rating unavailable'}
     </p>}
-    {error && <div><p role="alert">{error} No new tee was selected.</p>
-      <button type="button" onClick={() => { setAttempt((previous) => previous + 1); }}>Retry round {number} version</button>
-    </div>}
     {teeNotice && <p role="status">{teeNotice}</p>}
     </fieldset>
     </div>
     <div className="setup-round-part" hidden={show === 'course'}>
-    <fieldset className="setup-round" disabled={locked}>
-    <legend>Round {number} golfers and groups</legend>
-    {locked && <p>Locked after scoring. Saved players and groups cannot be changed.</p>}
+    {/* Search and paging only browse, so they stay usable after scoring locks the assignments below. */}
     <label>Find round golfers<input type="search" value={playerQuery} onChange={(event) => {
       setPlayerQuery(event.target.value); setPlayerPage(0);
     }} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} /></label>
     <SetupPager page={page} count={visiblePlayers.length} size={pageSize} label="round golfers" onChange={setPlayerPage} />
+    <fieldset className="setup-round" disabled={locked}>
+    <legend>Round {number} golfers and groups</legend>
+    {locked && <p>Locked after scoring. Saved players and groups cannot be changed.</p>}
     <p>{rosterIds.length} {rosterIds.length === 1 ? 'golfer' : 'golfers'} · {round.groups.length} playing {round.groups.length === 1 ? 'group' : 'groups'} · {rosterIds.length - unassigned.length} assigned. Search and paging retain all selections.</p>
     {visiblePlayers.length === 0 && rosterIds.length > 0 && <p>No golfers match your search. Existing assignments are retained.</p>}
     {allowPerGolferTees && <fieldset><legend>Personal tees · round {number}</legend>

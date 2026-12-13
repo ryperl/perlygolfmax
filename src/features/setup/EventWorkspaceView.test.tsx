@@ -99,12 +99,14 @@ describe('setup steps', () => {
 
     await user.click(screen.getByRole('button', { name: 'Next: Players' }));
     expect(stepButton('Players')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('heading', { name: /^Players \(/ })).toHaveFocus();
     expect(screen.getByRole('group', { name: /Saved player roster/ })).toBeVisible();
     expect(screen.getByLabelText('Round 1 name')).not.toBeVisible();
     expect(screen.getByLabelText('Selected round')).not.toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Next: Groups' }));
     expect(stepButton('Groups')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('heading', { name: 'Playing groups' })).toHaveFocus();
     expect(screen.getByLabelText('Fictional Player 1 — round 1 group')).toBeVisible();
     expect(screen.getByLabelText('Selected round')).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Next:/ })).not.toBeInTheDocument();

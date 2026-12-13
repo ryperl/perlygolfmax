@@ -75,3 +75,4 @@
 }
 .setup-view > .setup-steps { padding: 12px; border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-card);
   background: var(--cp-surface); box-shadow: var(--cp-card-shadow); }
+.setup-form h3[tabindex="-1"]:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; }

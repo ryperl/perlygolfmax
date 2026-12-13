@@ -107,6 +107,8 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   const [versionPending, setVersionPending] = useState<ReadonlySet<string>>(new Set());
   const [selectedRoundId, setSelectedRoundId] = useState('');
   const [step, setStep] = useState<SetupStep>('event');
+  // Next hides the section the focus was in, so it moves focus to the new step's heading once that step is shown.
+  const focusStepHeading = useRef(false);
   const active = useRef<AbortController | null>(null);
   const expiryHandler = useRef(onSessionExpired);
   useEffect(() => { expiryHandler.current = onSessionExpired; }, [onSessionExpired]);
@@ -227,6 +229,19 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
       ],
     });
     return superseded;
+  }
+  useEffect(() => {
+    if (!focusStepHeading.current) return;
+    focusStepHeading.current = false;
+    const heading = document.getElementById(stepHeadingIds[step]);
+    if (!heading) return;
+    heading.focus();
+    // jsdom has no scrollIntoView; browsers always do.
+    if (typeof heading.scrollIntoView === 'function') heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [step]);
+  function goToNextStep(target: SetupStep) {
+    focusStepHeading.current = true;
+    setStep(target);
   }
   const onVersionPending = useCallback((id: string, pending: boolean) => {
     setVersionPending((previous) => {
@@ -405,8 +420,8 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
       </div>}
       {catalogPending && <p role="status">Loading saved catalog selections...</p>}
       <fieldset className="setup-fields" disabled={busy || catalogPending || catalogError !== '' || versionPending.size > 0 || courses === null || players === null}>
-        <section className="setup-section" hidden={step !== 'event'} aria-labelledby="setup-event-heading">
-          <h3 id="setup-event-heading">Event details</h3>
+        <section className="setup-section" hidden={step !== 'event'} aria-labelledby={stepHeadingIds.event}>
+          <h3 id={stepHeadingIds.event} tabIndex={-1}>Event details</h3>
           <label>Workspace name<input required maxLength={100} value={draft.name} onChange={(event) => { editDraft({ ...draft, name: event.target.value }); }} /></label>
           <label>General location<input maxLength={200} value={draft.location} onChange={(event) => { editDraft({ ...draft, location: event.target.value }); }} /></label>
           <label>Event start date (optional)<input type="date" min="0001-01-01" max="9999-12-31" value={draft.startDate ?? ''} onChange={(event) => { editDraft({ ...draft, startDate: event.target.value }); }} /></label>
@@ -427,8 +442,8 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
               off clears unscored personal selections; every golfer uses the default tee.</p>
           </HowThisWorks>
         </section>
-        <section className="setup-section" hidden={step !== 'players'} aria-labelledby="setup-players-heading">
-          <h3 id="setup-players-heading">Players ({draft.playerIds.length} selected)</h3>
+        <section className="setup-section" hidden={step !== 'players'} aria-labelledby={stepHeadingIds.players}>
+          <h3 id={stepHeadingIds.players} tabIndex={-1}>Players ({draft.playerIds.length} selected)</h3>
           <SetupRoster players={selectablePlayers(players ?? [], workspace.roster.map((entry) => entry.playerId), draft.playerIds)} selectedIds={draft.playerIds} savedRoster={workspace.roster} locked={rosterLocked}
             onChange={(ids) => {
               editDraft({ ...draft, playerIds: ids, rounds: draft.rounds.map((round) => ({
@@ -437,7 +452,8 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
               })) });
             }} />
         </section>
-        <h3 hidden={step === 'players'}>{step === 'groups' ? 'Playing groups' : 'Rounds'}</h3>
+        <h3 id={stepHeadingIds.groups} tabIndex={-1} hidden={step === 'players'}>
+          {step === 'groups' ? 'Playing groups' : 'Rounds'}</h3>
         {draft.rounds.map((round, index) => <div key={round.id} hidden={step === 'players' || round.id !== selectedRound?.id}>
           <RoundEditor round={round} number={index + 1} show={step === 'groups' ? 'golfers' : 'course'}
           saved={workspace.rounds.find((item) => item.id === round.id)} courses={courses ?? []}
@@ -456,7 +472,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
       <div className="setup-save-bar">
         <p role={conflict ? 'alert' : 'status'}>{busy ? 'Working...' : notice || (changed ? 'Unsaved changes across this event' : 'Selections match saved setup')}</p>
         <div className="setup-save-actions">
-          {next && <button type="button" className="button-tonal" onClick={() => { setStep(next.step); }}>
+          {next && <button type="button" className="button-tonal" onClick={() => { goToNextStep(next.step); }}>
             Next: {next.label}</button>}
           <button className="button-primary" disabled={busy || conflict || catalogPending || catalogError !== ''
             || versionPending.size > 0 || courses === null || players === null || !isEventSetupInput(draft)}>
@@ -472,6 +488,13 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
     </HowThisWorks>
   </section>;
 }
+
+/** Where Next moves focus. Groups reuses the rounds heading, which reads "Playing groups" on that step. */
+const stepHeadingIds: Readonly<Record<SetupStep, string>> = {
+  event: 'setup-event-heading',
+  players: 'setup-players-heading',
+  groups: 'setup-groups-heading',
+};
 
 function indexLabel(observation: IndexObservation | null | undefined): string {
   return observation ? `${observation.value} — effective ${observation.effectiveDate}; ${observation.source}` : 'Unknown — no handicap observation';

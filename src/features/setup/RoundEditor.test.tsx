@@ -130,6 +130,27 @@ describe('round setup editor', () => {
     expect(screen.getByLabelText('Round 1 Group 1 starting hole')).toBeDisabled();
     expect(screen.getByLabelText('Round 1 tee time')).toBeEnabled();
   });
+  it('keeps golfer search usable after scoring locks the group assignments', async () => {
+    const round = fictionalWorkspace.rounds[0];
+    if (!round) throw new Error('Missing fictional round.');
+    render(<RoundEditor round={roundInput(round)} saved={{ ...round, scoringStarted: true }} number={1}
+      courses={[fictionalEntry]} players={fictionalPlayers} rosterIds={fictionalSetup.playerIds}
+      client={fakeCatalog()} onPending={vi.fn()} onChange={vi.fn()} show="golfers" />);
+    await screen.findByText('Locked after scoring. Saved players and groups cannot be changed.');
+    expect(screen.getByLabelText('Find round golfers')).toBeEnabled();
+    expect(screen.getByLabelText('Fictional Player 1 — round 1 group')).toBeDisabled();
+  });
+  it('shows a failed version read and its retry on the golfers half too', async () => {
+    const round = fictionalWorkspace.rounds[0];
+    if (!round) throw new Error('Missing fictional round.');
+    const client = fakeCatalog();
+    vi.mocked(client.version).mockRejectedValue(new Error('Fictional version read failed.'));
+    render(<RoundEditor round={roundInput(round)} saved={round} number={1} courses={[fictionalEntry]}
+      players={fictionalPlayers} rosterIds={fictionalSetup.playerIds} client={client} onPending={vi.fn()}
+      onChange={vi.fn()} allowPerGolferTees show="golfers" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Fictional version read failed.');
+    expect(screen.getByRole('button', { name: 'Retry round 1 version' })).toBeVisible();
+  });
   it('distinguishes an optional new group from the one existing foursome without creating empty groups', async () => {
     const f = renderEditor();
     const user = userEvent.setup();
