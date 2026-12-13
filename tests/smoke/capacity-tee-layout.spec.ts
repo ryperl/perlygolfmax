@@ -27,10 +27,13 @@ test('real large controls and mixed-tee cards retain choices at 390/320 and enla
     await page.getByRole('button', { name: 'Next selected players' }).click();
     await expect(page.getByRole('list', { name: 'In this event' }).getByRole('button', { name: 'Remove Fictional golfer 13' }))
       .toBeVisible();
+    // The groups board shows all ten foursomes at once; personal tees keep their own search and paging.
+    await expect(page.getByRole('region', { name: 'Group 4', exact: true })).toContainText('Fictional golfer 13');
+    await expect(page.getByRole('region', { name: 'Group 10', exact: true })).toContainText('Fictional golfer 40');
     await page.getByRole('button', { name: 'Next round golfers' }).click();
-    await expect(page.getByRole('combobox', { name: 'Fictional golfer 13 — round 1 group', exact: true })).toHaveValue('4');
+    await expect(page.getByRole('combobox', { name: 'Fictional golfer 13 — round 1 tee', exact: true })).toBeVisible();
     await page.getByLabel('Find round golfers', { exact: true }).fill('40');
-    await expect(page.getByRole('combobox', { name: 'Fictional golfer 40 — round 1 group', exact: true })).toHaveValue('10');
+    await expect(page.getByRole('combobox', { name: 'Fictional golfer 40 — round 1 tee', exact: true })).toBeVisible();
     await page.getByLabel('Find round golfers', { exact: true }).fill('01');
     await expect(page.getByRole('combobox', { name: 'Fictional golfer 01 — round 1 tee', exact: true })).toHaveValue('990');
     await page.getByRole('combobox', { name: 'Team 1 member 1', exact: true }).selectOption({ label: 'Fictional golfer 01' });
