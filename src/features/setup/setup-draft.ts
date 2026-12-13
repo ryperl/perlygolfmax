@@ -104,10 +104,15 @@ export function setupProblems(draft: EventSetupInput): readonly string[] {
 export function savedSetupChangedElsewhere(before: EventWorkspace, after: EventWorkspace, roundId: string): boolean {
   const savedBefore = inputFrom(before);
   const savedAfter = inputFrom(after);
-  const competitionBefore = withoutRoundBinding(savedBefore.overallCompetition, roundId);
-  const competitionAfter = withoutRoundBinding(savedAfter.overallCompetition, roundId);
-  if (!sameOverallCompetition(competitionBefore, competitionAfter)) return true;
+  if (!competitionExplainedByGameSave(savedBefore.overallCompetition, savedAfter.overallCompetition, roundId)) return true;
   return !sameSetupInput({ ...savedBefore, overallCompetition: null }, { ...savedAfter, overallCompetition: null });
+}
+
+/** Unchanged, or exactly this round's binding dropped. A binding added or replaced was saved somewhere else. */
+function competitionExplainedByGameSave(before: OverallCompetition | null | undefined,
+  after: OverallCompetition | null | undefined, roundId: string): boolean {
+  if (sameOverallCompetition(before, after)) return true;
+  return sameOverallCompetition(withoutRoundBinding(before, roundId), after);
 }
 
 function withoutRoundBinding(competition: OverallCompetition | null | undefined,

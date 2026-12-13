@@ -182,6 +182,14 @@ describe('draft after a game save', () => {
     expect(savedSetupChangedElsewhere(bound, unbound, fictionalId(999))).toBe(true);
   });
 
+  it('treats a binding replaced or added for the saved round as a change made elsewhere', () => {
+    const rebound: EventWorkspace = { ...bound, etag: 'after-game-save',
+      overallCompetition: { kind: 'stableford', credit: 'individual', roundGames: [{ roundId, gameId: fictionalId(802) }] } };
+    expect(savedSetupChangedElsewhere(bound, rebound, roundId)).toBe(true);
+    expect(savedSetupChangedElsewhere(unbound, bound, roundId)).toBe(true);
+    expect(savedSetupChangedElsewhere(bound, { ...bound, etag: 'after-game-save' }, roundId)).toBe(false);
+  });
+
   it('keeps an overall competition the organizer changed meanwhile', () => {
     const changed = { ...inputFrom(bound), overallCompetition: { kind: 'stroke-play' as const, basis: 'gross' as const } };
     expect(draftAfterGameSave(changed, bound, unbound).overallCompetition).toEqual(changed.overallCompetition);
