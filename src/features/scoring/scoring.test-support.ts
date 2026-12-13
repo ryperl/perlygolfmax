@@ -1,4 +1,6 @@
+import { screen } from '@testing-library/react';
 import { vi } from 'vitest';
+import type { TestUser } from '../../test/user-event';
 import type { ScoresClient } from '../../client/scoring';
 import { EventChangedError } from '../../client/events';
 import { fictionalChange, fictionalRoundScores, gameResult, scoreResult } from '../../client/scoring.test-support';
@@ -54,4 +56,30 @@ export function deferred<T>() {
   let resolve: ((value: T) => void) | undefined;
   const promise = new Promise<T>((complete) => { resolve = complete; });
   return { promise, resolve(value: T) { if (!resolve) throw new Error('Uninitialized fictional promise'); resolve(value); } };
+}
+
+/** Escapes a golfer's name for use inside a regular expression. */
+function literal(text: string): RegExp {
+  return new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ·`);
+}
+
+/**
+ * Moves hole entry to its specials step (when it is not there yet) and picks the golfer's tab. The golfer's
+ * Dots controls then show in place, as they did inside the old per-golfer dialog.
+ */
+export async function openGolferSpecials(user: TestUser, golferName: string, step = 'specials'): Promise<void> {
+  const next = screen.queryByRole('button', { name: `Next: ${step}` });
+  if (next) await user.click(next);
+  await user.click(screen.getByRole('tab', { name: literal(golferName) }));
+}
+
+/** Moves hole entry from the specials step back to everyone's scores. */
+export async function backToScores(user: TestUser): Promise<void> {
+  await user.click(screen.getByRole('button', { name: 'Back to scores' }));
+}
+
+/** Moves hole entry to its second step (when it is not there yet), for group choices such as KP. */
+export async function openSpecialsStep(user: TestUser, step = 'specials'): Promise<void> {
+  const next = screen.queryByRole('button', { name: `Next: ${step}` });
+  if (next) await user.click(next);
 }

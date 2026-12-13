@@ -55,12 +55,13 @@ test('one-hole group entry fits a narrow screen with usable touch targets', asyn
   const panel = page.getByRole('region', { name: 'Group hole entry' });
   const compact = await panel.boundingBox();
   if (!compact) throw new Error('Group entry panel is missing.');
-  expect(compact.height).toBeLessThanOrEqual(650);
+  // Each golfer card carries its quick scores, so four golfers fill about one phone screen.
+  expect(compact.height).toBeLessThanOrEqual(900);
   const lastPlayer = await page.getByRole('textbox').last().boundingBox();
   if (!lastPlayer) throw new Error('Fourth player entry is missing.');
   expect(lastPlayer.y + lastPlayer.height).toBeLessThanOrEqual(844);
   await expect(page.getByRole('button', { name: 'Save & Next Hole', exact: true })).toBeVisible();
-  await expect(page.locator('.quick-scores')).toHaveCount(0);
+  await expect(page.locator('.quick-scores')).toHaveCount(4);
   if (testInfo.project.name === 'desktop-chromium') {
     await panel.screenshot({ path: '.azure/compact-group-entry.png' });
   }
@@ -75,7 +76,7 @@ test('one-hole group entry fits a narrow screen with usable touch targets', asyn
     expect(box?.height).toBeGreaterThanOrEqual(44);
     expect(box?.width).toBeGreaterThanOrEqual(44);
   }
-  for (const button of await panel.locator('.entry-value button').all()) {
+  for (const button of await panel.locator('.entry-value button, .quick-scores button').all()) {
     const box = await button.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
     expect(box?.width).toBeGreaterThanOrEqual(44);

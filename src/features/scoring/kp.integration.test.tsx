@@ -3,7 +3,7 @@ import { setupUser, type TestUser } from '../../test/user-event';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { OwnerScoresView } from './OwnerScoresView';
 import { fictionalKpRound } from '../kp/kp.test-support';
-import { deferred, memoryScores } from './scoring.test-support';
+import { backToScores, deferred, memoryScores, openSpecialsStep } from './scoring.test-support';
 import { EventChangedError } from '../../client/events';
 import { fictionalChange, scoreResult } from '../../client/scoring.test-support';
 
@@ -29,6 +29,7 @@ async function saveOtherScorersKp(store: ReturnType<typeof memoryScores>, player
 
 /** Opens the group's KP sheet, chooses the closest golfer, types whole feet and stages them with Save. */
 async function stageFeet(user: TestUser, name: string, feet: string) {
+  await openSpecialsStep(user);
   await user.click(screen.getByRole('button', { name: /^KP · / }));
   const sheet = within(screen.getByRole('dialog'));
   await user.click(sheet.getByRole('radio', { name }));
@@ -45,6 +46,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+    await openSpecialsStep(user);
     expect(screen.getByRole('button', { name: /^KP · / })).toBeDisabled();
     expect(screen.getByText('KP entries are closed. Reopen them on the KP screen.')).toBeVisible();
   });
@@ -80,6 +82,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     if (!first) throw new Error('Missing fixture');
     await stageFeet(user, first.displayName, '6');
     expect(blocked).toHaveBeenLastCalledWith(true);
+    await backToScores(user);
     await user.click(screen.getByRole('button', { name: 'Next hole' }));
     expect(screen.getByRole('heading', { name: 'Hole 1' })).toBeVisible();
     const original = vi.mocked(store.client.save).getMockImplementation();
@@ -194,6 +197,7 @@ describe('atomic KP + raw score drafts and after-round entry', () => {
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     await stageFeet(user, first.displayName, '6');
+    await backToScores(user);
     await user.type(screen.getByRole('textbox', { name: `${fourth.displayName} score` }), '4');
     await saveOtherScorersKp(store, second.playerId, second.etag, 96);
     // The KP write succeeds, then the fourth golfer's stroke write fails.

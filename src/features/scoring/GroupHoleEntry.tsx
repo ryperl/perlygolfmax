@@ -1,5 +1,5 @@
 import type { CourseHole } from '../../domain/catalog';
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { HoleScore, PlayerCourseHandicap } from '../../domain/scoring';
 import type { RoundGroup } from '../../domain/setup';
 import { parseScoreEntry, scoreEntryText } from '../../contracts/scoring';
@@ -25,6 +25,10 @@ import { KpClosedNotice, KpGroupEntry } from '../kp';
 import type { KpSheetGolfer } from '../kp';
 import type { KpEntry } from '../../domain/kp';
 import type { ReactNode } from 'react';
+import { InlineDotsEntry } from '../dots';
+import type { AfterHoleStep } from './after-hole-step';
+import { GolferSpecialsTabs } from './GolferSpecialsTabs';
+import { QuickScores } from './QuickScores';
 
 // Allow a pause between digits (including 10/12) before moving to another score.
 const scoreTypingPauseMs = 850;
@@ -43,10 +47,16 @@ export interface GroupHoleEntryRow {
   readonly hole?: CourseHole;
   readonly teeLabel?: string;
   readonly grossProgress?: SavedGrossProgress;
+  /** Dots specials this golfer holds on the hole, for the specials step's tab; absent when not counted. */
+  readonly specialsHeld?: number;
 }
 export interface GroupHoleEntryProps {
   readonly beforeScores?: ReactNode;
+  /** The specials step after everyone's score; absent or null keeps entry to one step. */
+  readonly afterHole?: AfterHoleStep | null;
   readonly gameControls?: ReactNode;
+  /** Shown with the scores as they are typed, such as the Dots High/Low net comparison. */
+  readonly scoresPreview?: ReactNode;
   readonly playerGameControls?: (playerId: string) => ReactNode;
   readonly kpEligible?: boolean;
   readonly kpClosed?: boolean;
@@ -79,7 +89,8 @@ export interface GroupHoleEntryProps {
 
 export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, readOnly, unsavedCount, focusHole, feedbackState,
   onGroupChange, onHoleChange, onEdit, onReview, onDiscard, onDiscardAll, onSave, onRefresh, churchie, gameEtag, onDotsEdit,
-  kpEligible, kpClosed, kpReopenable = false, onKpEdit, gameControls, playerGameControls, beforeScores, churchieV2Supported = false }: GroupHoleEntryProps) {
+  kpEligible, kpClosed, kpReopenable = false, onKpEdit, gameControls, playerGameControls, beforeScores, churchieV2Supported = false,
+  afterHole, scoresPreview }: GroupHoleEntryProps) {
   const previous = adjacentHole(layout, hole.number, -1);
   const next = adjacentHole(layout, hole.number, 1);
   const last = next?.number === groupStartingHole(groups.find((group) => group.number === groupNumber), layout);
@@ -87,11 +98,34 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
   const scoreInputs = useRef<Array<HTMLInputElement | null>>([]);
   const primaryAction = useRef<HTMLButtonElement | null>(null);
   const heading = useRef<HTMLHeadingElement | null>(null);
+  const stepHeading = useRef<HTMLHeadingElement | null>(null);
+  // A step belongs to one group's hole: moving to another hole or group always starts on its scores.
+  const place = `${String(groupNumber)}:${String(hole.number)}`;
+  const [stepState, setStepState] = useState<StepState>({ place, step: 'scores', golferId: null });
+  const focusStepHeading = useRef(false);
+  const groupConflict = rows.some((row) => row.draft?.status === 'conflict');
+  // Another hole or group, or a conflict to review, returns entry to the scores step and keeps it there.
+  const leaveSpecials = stepState.step === 'specials' && groupConflict;
+  if (stepState.place !== place || leaveSpecials) {
+    setStepState({ place, step: 'scores', golferId: null });
+  }
+  const onPlace = stepState.place === place;
+  const specialsShown = afterHole != null && onPlace && stepState.step === 'specials' && !groupConflict;
+  const golferIds = afterHole?.golferIds ?? [];
+  const chosenGolfer = chosenSpecialsGolfer(golferIds, onPlace ? stepState.golferId : null);
   useLayoutEffect(() => {
     if (focusHole !== hole.number) return;
     heading.current?.focus({ preventScroll: true });
     if (typeof heading.current?.scrollIntoView === 'function') heading.current.scrollIntoView({ block: 'center', behavior: 'instant' });
   }, [focusHole, hole.number]);
+  useLayoutEffect(() => {
+    if (!focusStepHeading.current) return;
+    focusStepHeading.current = false;
+    const target = specialsShown ? stepHeading.current : heading.current;
+    target?.focus({ preventScroll: true });
+    // The Next and Back actions sit below a tall step, so bring the new step's heading to the top of the screen.
+    if (typeof target?.scrollIntoView === 'function') target.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [specialsShown]);
   const composing = useRef(false);
   const context = JSON.stringify([groupNumber, hole.number, rows.slice(0, 4).map((row) => row.playerId)]);
   const current = useRef({ rows, disabled, context });
@@ -137,7 +171,46 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
   const parCandidates = rows.slice(0, 4).filter((row) => row.saved.kind === 'unplayed' && !row.draft?.rawEdited
     && !row.draft?.attempt?.sent && (!row.draft || row.draft.status === 'draft')
     && parseScoreEntry(row.draft?.text ?? '')?.kind === 'unplayed');
-  const groupConflict = rows.some((row) => row.draft?.status === 'conflict');
+  function openSpecials() {
+    cancelMovement();
+    focusStepHeading.current = true;
+    setStepState({ place, step: 'specials', golferId: chosenGolfer ?? null });
+  }
+  function backToScores() {
+    focusStepHeading.current = true;
+    setStepState({ place, step: 'scores', golferId: chosenGolfer ?? null });
+  }
+  function selectGolfer(playerId: string) {
+    setStepState({ place, step: 'specials', golferId: playerId });
+  }
+  function churchieControls(row: GroupHoleEntryRow) {
+    if (churchie?.kind !== 'churchy' || churchie.version === 3 || !churchie.playerIds.includes(row.playerId)) return null;
+    if (!gameEtag || !onDotsEdit) return null;
+    const unsupported = churchie.version === 2 && !churchieV2Supported;
+    const value = row.draft?.churchie ?? row.saved.churchy ?? emptyChurchieSpecials(churchie, gameEtag);
+    return <>
+      <ChurchieDots name={row.displayName} number={hole.number} game={churchie}
+        disabled={disabled || unsupported} counts={row.draft?.churchieCounts} value={value}
+        onChange={(next, counts) => { cancelMovement(); onDotsEdit(row.playerId, { ...next, gameId: churchie.id, gameEtag }, counts); }} />
+      {unsupported && <p className="entry-error">Churchie special edits are temporarily unavailable in this app version. Your changes are kept.</p>}
+    </>;
+  }
+  const stepTitle = afterHole?.title.toLowerCase() ?? '';
+  const opensSpecials = afterHole != null && !specialsShown;
+  const chosenRow = rows.find((row) => row.playerId === chosenGolfer);
+  const tabGolfers = rows.filter((row) => golferIds.includes(row.playerId)).map((row) => ({
+    playerId: row.playerId, name: row.displayName, scoreText: row.draft?.text ?? scoreEntryText(row.saved),
+    specialsHeld: row.specialsHeld,
+  }));
+  const groupChoices = <>
+    {kpEligible && onKpEdit && <div onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>
+      <KpGroupEntry holeNumber={hole.number} golfers={kpGolfers(rows, !disabled && kpClosed !== true)}
+        disabled={disabled || kpClosed === true} onOpen={cancelMovement}
+        onChange={(playerId, value) => { cancelMovement(); onKpEdit(playerId, value); }} />
+      {kpClosed === true && <KpClosedNotice canReopen={kpReopenable} />}
+    </div>}
+    {gameControls && <div onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>{gameControls}</div>}
+  </>;
   return <section className="group-hole-entry" aria-label="Group hole entry">
     <div className="score-selection">
       <label>View group<select value={groupNumber} disabled={busy} onChange={(event) => { onGroupChange(Number(event.target.value)); }}>
@@ -147,16 +220,19 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
         {layout.map((item) => <option value={item.number} key={item.number}>Hole {item.number}</option>)}
       </select></label>
     </div>
-    <header className="hole-heading">
+    {specialsShown && <header className="hole-heading specials-heading">
+      <button type="button" aria-label="Back to scores" disabled={busy} onClick={backToScores}>←</button>
+      <div><h2 ref={stepHeading} tabIndex={-1}>Hole {hole.number} · {stepTitle}</h2><p>Par {hole.par}</p></div>
+    </header>}
+    {!specialsShown && <header className="hole-heading">
       <button type="button" aria-label="Previous hole" disabled={busy || !previous || layout.length < 2} onClick={() => { if (previous) onHoleChange(previous.number); }}>←</button>
       <div><h2 ref={heading} tabIndex={-1}>Hole {hole.number}</h2><p>{personalContext ? 'Golfer tee details shown below' : `Par ${String(hole.par)} · ${String(hole.length)} yards · Stroke index ${String(hole.allocation)}`}</p></div>
       <button type="button" aria-label="Next hole" disabled={busy || !next || layout.length < 2} onClick={() => { if (next) onHoleChange(next.number); }}>→</button>
-    </header>
+    </header>}
     <form aria-label={`Group ${String(groupNumber)} hole ${String(hole.number)} entry`} onSubmit={(event) => { event.preventDefault(); onSave(); }}>
-      {beforeScores}
-      <div className="group-entry-rows">{rows.slice(0, 4).map((row, rowIndex) => {
+      {!specialsShown && beforeScores}
+      {!specialsShown && <div className="group-entry-rows">{rows.slice(0, 4).map((row, rowIndex) => {
         const playerHole = row.hole ?? hole;
-        const quickScores = [...new Set([playerHole.par - 1, playerHole.par, playerHole.par + 1, playerHole.par + 2])].filter((value) => value > 0);
         const text = row.draft?.text ?? scoreEntryText(row.saved);
         const score = parseScoreEntry(text);
         const pickedUp = score?.kind === 'picked-up';
@@ -228,6 +304,8 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
               onEdit(row.playerId, pickedUp ? numeric === undefined ? '' : String(numeric) : numeric === undefined ? 'X' : `X${String(numeric)}`);
             }}>X</button>
           </div>
+          <QuickScores displayName={row.displayName} par={playerHole.par} score={score} disabled={disabled}
+            onPick={(value) => { cancelMovement(); onEdit(row.playerId, value); }} />
           {row.netGames?.map((game, index) => {
             const received = game.strokesReceived;
             const net = score?.kind === 'strokes' && received !== null ? BigInt(score.strokes) - BigInt(received) : null;
@@ -240,22 +318,10 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
               {' · '}Net {exact ? String(net) : received === null || net !== null ? 'unavailable' : '—'}
             </p>;
           })}
-          <div className="entry-player-actions" onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>
+          {!afterHole && <div className="entry-player-actions" onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>
           {playerGameControls?.(row.playerId)}
-          </div>
-          {churchie?.kind === 'churchy' && churchie.version !== 3 && churchie.playerIds.includes(row.playerId) && gameEtag && onDotsEdit && <>
-            <ChurchieDots name={row.displayName} number={hole.number} game={churchie}
-              disabled={disabled || churchie.version === 2 && !churchieV2Supported}
-              counts={row.draft?.churchieCounts} value={
-                row.draft?.churchie ?? row.saved.churchy ?? emptyChurchieSpecials(churchie, gameEtag)
-              } onChange={(value, counts) => { cancelMovement(); onDotsEdit(row.playerId, { ...value, gameId: churchie.id, gameEtag }, counts); }} />
-            {churchie.version === 2 && !churchieV2Supported && <p className="entry-error">Churchie special edits are temporarily unavailable in this app version. Your changes are kept.</p>}
-          </>}
-          {rows.length === 1 && <div className="quick-scores" aria-label={`Quick scores for ${row.displayName}`}>{quickScores.map((value) => <button type="button" key={value}
-            aria-label={`${pickedUp ? 'X' : ''}${String(value)} ${pickedUp ? 'pickup' : 'strokes'} for ${row.displayName}`}
-            disabled={disabled} onClick={() => { cancelMovement(); onEdit(row.playerId, `${pickedUp ? 'X' : ''}${String(value)}`); }}>
-            {pickedUp ? 'X' : ''}{value}{value === playerHole.par && <small>par</small>}
-          </button>)}</div>}
+          </div>}
+          {!afterHole && churchieControls(row)}
           {!score && <p className="entry-error" role="alert">Enter a valid whole-number score above zero, X or X with a number, or leave this blank.</p>}
           {row.draft?.status === 'conflict' && <div className="entry-conflict">
             <p>Saved: {scoreLabel(row.saved)} · Intended: {score ? scoreEntryText(score) || 'unplayed' : row.draft.text}</p>
@@ -264,21 +330,27 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
             <button type="button" disabled={disabled} onClick={() => { onDiscard(row.playerId); }}>Use saved value for {row.displayName}</button>
           </div>}
         </article>;
-      })}</div>
-      {kpEligible && onKpEdit && <div onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>
-        <KpGroupEntry holeNumber={hole.number} golfers={kpGolfers(rows, !disabled && kpClosed !== true)}
-          disabled={disabled || kpClosed === true} onOpen={cancelMovement}
-          onChange={(playerId, value) => { cancelMovement(); onKpEdit(playerId, value); }} />
-        {kpClosed === true && <KpClosedNotice canReopen={kpReopenable} />}
-      </div>}
-      {gameControls && <div onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>{gameControls}</div>}
+      })}</div>}
+      {!specialsShown && scoresPreview}
+      {specialsShown && <InlineDotsEntry>
+        {chosenGolfer !== undefined && <GolferSpecialsTabs golfers={tabGolfers} selectedId={chosenGolfer} onSelect={selectGolfer}>
+          <div className="entry-player-actions" onFocusCapture={cancelMovement} onPointerDownCapture={cancelMovement}>
+            {playerGameControls?.(chosenGolfer)}
+          </div>
+          {chosenRow && churchieControls(chosenRow)}
+        </GolferSpecialsTabs>}
+      </InlineDotsEntry>}
+      {(!afterHole || specialsShown) && groupChoices}
       <div className="group-save-actions">
-        <div className="group-save-primary-actions">
-        <button type="button" disabled={disabled || groupConflict || parCandidates.length === 0} onClick={() => {
+        <div className="group-save-primary-actions" data-single={specialsShown || undefined}>
+        {!specialsShown && <button type="button" disabled={disabled || groupConflict || parCandidates.length === 0} onClick={() => {
           cancelMovement();
           for (const row of parCandidates) onEdit(row.playerId, String((row.hole ?? hole).par));
-        }}>Par for blanks</button>
-        <button ref={primaryAction} className="primary-score-action" disabled={disabled}>{last ? 'Save Hole' : 'Save & Next Hole'}</button>
+        }}>Par for blanks</button>}
+        {opensSpecials && <button ref={primaryAction} type="button" className="primary-score-action next-step-action"
+          disabled={busy || groupConflict} onClick={openSpecials}>Next: {stepTitle}</button>}
+        <button ref={opensSpecials ? null : primaryAction} className={saveActionClass(opensSpecials)}
+          disabled={disabled}>{last ? 'Save Hole' : 'Save & Next Hole'}</button>
         </div>
         <div className="score-secondary-actions">
           <button className="refresh-score-action" type="button" aria-label="Refresh saved round" title="Refresh saved round" disabled={busy} onClick={onRefresh}>
@@ -292,6 +364,27 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
       </div>
     </form>
   </section>;
+}
+
+type EntryStep = 'scores' | 'specials';
+
+interface StepState {
+  /** The group and hole this step belongs to, as "group:hole". */
+  readonly place: string;
+  readonly step: EntryStep;
+  readonly golferId: string | null;
+}
+
+/** The golfer whose specials show: the last one picked on this hole, else the group's first. */
+function chosenSpecialsGolfer(golferIds: readonly string[], picked: string | null): string | undefined {
+  if (picked !== null && golferIds.includes(picked)) return picked;
+  return golferIds[0];
+}
+
+/** On the scores step of a two-step entry, saving skips the specials, so it is the quieter action. */
+function saveActionClass(opensSpecials: boolean): string {
+  if (opensSpecials) return 'skip-specials-action';
+  return 'primary-score-action';
 }
 
 /** The group's golfers for the KP sheet, showing each staged draft until a save acknowledges it. */

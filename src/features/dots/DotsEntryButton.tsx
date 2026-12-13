@@ -1,6 +1,15 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import './dots-entry.css';
+
+// The two-step hole entry shows one golfer's specials at a time on its own screen, so a dialog per golfer
+// would only add a tap. Inside that screen the entry renders its controls in place.
+const InlineEntry = createContext(false);
+
+/** Renders every Dots entry inside it in place instead of behind a "Dots for …" dialog button. */
+export function InlineDotsEntry({ children }: { readonly children: ReactNode }) {
+  return <InlineEntry.Provider value={true}>{children}</InlineEntry.Provider>;
+}
 
 export function DotsEntryButton({ name, gameName, disabled, staged, children, showGameName = false, holeNumber }: {
   readonly name: string;
@@ -10,6 +19,24 @@ export function DotsEntryButton({ name, gameName, disabled, staged, children, sh
   readonly children: ReactNode;
   readonly showGameName?: boolean;
   readonly holeNumber?: number;
+}) {
+  const inline = useContext(InlineEntry);
+  if (inline) {
+    const label = showGameName ? `Dots · ${name} · ${gameName}` : `Dots · ${name}`;
+    return <div className="dots-entry-inline" role="group" aria-label={label}>{children}</div>;
+  }
+  return <DotsEntryDialog name={name} gameName={gameName} disabled={disabled} staged={staged}
+    showGameName={showGameName} holeNumber={holeNumber}>{children}</DotsEntryDialog>;
+}
+
+function DotsEntryDialog({ name, gameName, disabled, staged, children, showGameName, holeNumber }: {
+  readonly name: string;
+  readonly gameName: string;
+  readonly disabled: boolean;
+  readonly staged: boolean;
+  readonly children: ReactNode;
+  readonly showGameName: boolean;
+  readonly holeNumber: number | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
