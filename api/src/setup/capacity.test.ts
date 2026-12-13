@@ -55,9 +55,11 @@ function isPublication(actions: readonly TransactionAction[]): boolean {
 }
 
 /**
- * Every score write reloads the whole workspace and every scorecard, as it must in production, so writing
- * one score for each of 120 golfers does quadratic work. It takes about a second alone but has passed 5s
- * (Vitest's default) on a busy machine or CI runner, so only that case gets this longer limit.
+ * A deliberate exception to the "speed it up rather than raise its time limit" test rule, for the 120-golfer
+ * case only. Every score write reloads the whole workspace and every scorecard, as it must in production, so
+ * writing one score for each of 120 golfers does quadratic work in the store itself, not in the test. Making
+ * it faster would mean writing fewer scores, which drops the capacity coverage. It takes about a second alone
+ * but has passed 5s (Vitest's default) on a busy machine or CI runner.
  */
 const largestCapacityTimeoutMs = 20_000;
 
