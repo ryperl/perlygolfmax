@@ -12,6 +12,7 @@ function renderShortcut(load: Parameters<typeof SameAsLastEvent>[0]['load'], onL
   const onSessionExpired = vi.fn();
   render(<SameAsLastEvent load={load} disabled={false} onLoaded={onLoaded} onBusyChange={onBusyChange}
     onSessionExpired={onSessionExpired} />);
+  // Default user-event delays: busy and create assertions read state that settles a tick after each click.
   return { onLoaded, onBusyChange, onSessionExpired, user: userEvent.setup() };
 }
 

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuickPage, QuickPlayer } from '../../domain/quick-round';
 import { fictionalCourse, fictionalId, fictionalVersion } from '../../client/catalog.test-support';
@@ -593,7 +593,7 @@ describe('public Quick round controller', () => {
 
   it('keeps setup retry identity until explicit refresh/review, preserves the draft and blocks new stale writes', async () => {
     const source = quickSource();
-    const user = userEvent.setup();
+    const user = setupUser();
     vi.mocked(source.client.save).mockRejectedValueOnce(new Error('Fictional uncertain save'));
     render(<QuickRoundView {...source} eventId={source.workspace.event.id} />);
     await screen.findByLabelText('Course', { exact: true });

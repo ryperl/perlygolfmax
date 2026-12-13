@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { mixedTeeRound } from './tees.test-support';
 import { fictionalChange, fictionalRoundScores, scoreResult } from '../../client/scoring.test-support';
@@ -22,7 +22,7 @@ describe('golfer-facing round scorecards', () => {
     const base = strokeGamesRound({ ...source, cards });
     const round = { ...base, roundDifferentials: calculateRoundDifferentials(source.snapshot, cards) };
     const view = render(<SavedScorecards {...props()} round={round} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     const disclosure = screen.getByText('Round differentials', { selector: 'summary' });
     expect(view.container.querySelector('.round-differentials')).not.toBeVisible();
     expect(screen.getByRole('table', { name: 'Front nine scorecard' })).toBeVisible();
@@ -66,7 +66,7 @@ describe('golfer-facing round scorecards', () => {
     }
     checkNine('Front nine');
     checkNine('Back nine');
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Front 9' }));
     checkNine('Front nine');
     expect(screen.queryByRole('table', { name: 'Back nine scorecard' })).not.toBeInTheDocument();
@@ -99,14 +99,14 @@ describe('golfer-facing round scorecards', () => {
     expect(screen.getAllByRole('row', { name: /Fictional Ball Drop team to par/ })).toHaveLength(1);
     expect(screen.queryByText(/same saved team score to par/)).not.toBeInTheDocument();
     expect(screen.getByText('Counting balls: N net · G gross')).toBeVisible();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Open scorecard for Fictional golfer 1' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Open scorecard for Fictional golfer 1' }));
     expect(screen.getByRole('row', { name: 'Fictional team 1 · Fictional Ball Drop team to par' })).toHaveTextContent('-1');
     expect(screen.getByText('1/4 golfers shown')).toBeVisible();
-    await userEvent.setup().selectOptions(screen.getByLabelText('Game'), f.skins.id);
+    await setupUser().selectOptions(screen.getByLabelText('Game'), f.skins.id);
     expect(screen.getByRole('row', { name: 'Fictional golfer 1 · Fictional Skins skins' })).toHaveTextContent('1');
     expect(screen.queryByRole('row', { name: /team to par$/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Fictional team 1: counting net ball')).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Back to group scorecard' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Back to group scorecard' }));
     expect(screen.getByRole('row', { name: 'Fictional golfer 2 · Fictional Skins skins' })).toHaveTextContent('0');
   });
   it('keeps split competition teams distinct from the selected playing group', () => {
@@ -147,7 +147,7 @@ describe('golfer-facing round scorecards', () => {
     for (const game of games) expect(roundGames).toHaveTextContent(`${game.name} · ${gameScoringLabel(game)}`);
     expect(screen.getByLabelText('Game')).toHaveValue(games[0]?.id);
     expect(screen.getByRole('row', { name: 'Fictional Player 1 · Fictional standard points' })).toBeVisible();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.selectOptions(screen.getByLabelText('Game'), games[1]?.id ?? '');
     expect(screen.getByRole('row', { name: 'Fictional Player 1 · Fictional modified points' })).toHaveTextContent('0');
     await user.click(screen.getByRole('button', { name: 'Open scorecard for Fictional Player 1' }));
@@ -163,10 +163,10 @@ describe('golfer-facing round scorecards', () => {
     render(<SavedScorecards {...props()} round={teamLeaderboardRound} />);
     expect(screen.queryByText(/individual component points|See Games or Leaderboard for team totals/)).not.toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Front nine scorecard' })).toBeVisible();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Open scorecard for Fictional golfer 1' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Open scorecard for Fictional golfer 1' }));
     expect(screen.getByRole('region', { name: 'Fictional golfer 1 full scorecard' })).toBeVisible();
     expect(screen.queryByText(/individual component points|See Games or Leaderboard for team totals/)).not.toBeInTheDocument();
-    await userEvent.setup().selectOptions(screen.getByLabelText('Game'), '');
+    await setupUser().selectOptions(screen.getByLabelText('Game'), '');
     expect(screen.queryByText(/individual component points/)).not.toBeInTheDocument();
   });
 
@@ -180,7 +180,7 @@ describe('golfer-facing round scorecards', () => {
     const back = screen.getByRole('region', { name: 'Back nine scorecard' });
     expect(within(back).getByRole('row', { name: 'Fictional Player 1 · Fictional standard points' })).toHaveTextContent('54');
     rerender(<SavedScorecards {...props()} round={round} />);
-    await userEvent.setup().selectOptions(screen.getByLabelText('Game'), games[2]?.id ?? '');
+    await setupUser().selectOptions(screen.getByLabelText('Game'), games[2]?.id ?? '');
     expect(screen.getAllByText(/Fictional Player 3: No captured Handicap Index/)).toHaveLength(1);
     expect(screen.getAllByRole('row', { name: 'Fictional Player 3 · Fictional net points' })).toHaveLength(2);
   });
@@ -207,7 +207,7 @@ describe('golfer-facing round scorecards', () => {
   });
   it('opens an individual card directly from a golfer name and returns to the group', async () => {
     render(<SavedScorecards {...props()} round={scoreResult({ ...fictionalChange, after: { kind: 'picked-up', reportedStrokes: 7 } }).round} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Open scorecard for Fictional Player 1' }));
     const card = screen.getByRole('region', { name: 'Fictional Player 1 full scorecard' });
     expect(card).toBeVisible();
@@ -226,7 +226,7 @@ describe('golfer-facing round scorecards', () => {
       ...input.round.groups, { number: 2, playerIds: extra.map((card) => card.playerId) },
     ] };
     const { rerender } = render(<SavedScorecards {...input} round={round} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.selectOptions(screen.getByLabelText('Scorecard'), fictionalChange.playerId);
     await user.selectOptions(screen.getByLabelText('Group'), '2');
     expect(input.onGroupChange).toHaveBeenCalledWith(2);
@@ -244,7 +244,7 @@ describe('golfer-facing round scorecards', () => {
       ...card, holes: layout.map((hole) => ({ number: hole.number, score: { kind: 'strokes' as const, strokes: 4 } })),
     })) };
     const { rerender } = render(<SavedScorecards {...input} round={round} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     expect(screen.getAllByRole('table')).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Back 9' }));
     expect(screen.queryByRole('table', { name: 'Front nine scorecard' })).not.toBeInTheDocument();

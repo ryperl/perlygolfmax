@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it } from 'vitest';
 import type { TiltEventInput } from '../../domain/tilt-standings';
 import type { TiltScore } from '../../domain/tilt';
@@ -46,7 +46,7 @@ describe('TiltEventView', () => {
   });
 
   it('recalculates when a setting changes', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<TiltEventView event={event} exploreSettings />);
     await user.click(screen.getByText('Organizer settings'));
     await user.click(screen.getByRole('radio', { name: 'Off: 0' }));
@@ -55,7 +55,7 @@ describe('TiltEventView', () => {
   });
 
   it('locks scoring rules once a score is saved, but keeps payout editable', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<TiltEventView event={event} />);
     await user.click(screen.getByText('Organizer settings'));
     expect(screen.getByRole('group', { name: 'Scoring' })).toBeDisabled();
@@ -63,7 +63,7 @@ describe('TiltEventView', () => {
   });
 
   it('lets the demo explore scoring rules after scores exist', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<TiltEventView event={event} exploreSettings />);
     await user.click(screen.getByText('Organizer settings'));
     expect(screen.getByRole('group', { name: 'Scoring' })).toBeEnabled();

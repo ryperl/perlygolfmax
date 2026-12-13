@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { RoundGameKind } from '../../domain/games';
@@ -35,7 +35,7 @@ function advancedSection(): HTMLElement {
 
 describe('GameSettings templates and Advanced section', () => {
   it('fills a new game from the $5 Nassau template without saving', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onDraft = vi.fn();
     render(<Harness initial={newGameDraft(true)} onDraft={onDraft} />);
     await user.click(screen.getByRole('button', { name: /^\$5 Nassau/ }));

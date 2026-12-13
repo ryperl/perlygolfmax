@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it } from 'vitest';
 import { fictionalProfile } from '../../client/catalog.test-support';
 import { TeeProfilePreview, TeeProfileSelector } from './TeeProfilePreview';
@@ -11,7 +11,7 @@ describe('tee profile hole preview', () => {
     const { container } = render(<TeeProfileSelector profiles={[fictionalProfile, second]} />);
     expect(screen.getByLabelText('Preview tee')).toHaveValue('');
     expect(container.querySelectorAll('.tee-preview')).toHaveLength(0);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.selectOptions(screen.getByLabelText('Preview tee'), '905');
     expect(container.querySelectorAll('.tee-preview')).toHaveLength(1);
     const summary = screen.getByText(/Fictional Teal \/ Fictional B/, { selector: 'summary' });
@@ -29,14 +29,14 @@ describe('tee profile hole preview', () => {
 
   it('does not retain an unavailable tee after the profile set changes, and handles an empty course', async () => {
     const { rerender, container } = render(<TeeProfileSelector profiles={[fictionalProfile]} />);
-    await userEvent.setup().selectOptions(screen.getByLabelText('Preview tee'), String(fictionalProfile.id));
+    await setupUser().selectOptions(screen.getByLabelText('Preview tee'), String(fictionalProfile.id));
     rerender(<TeeProfileSelector profiles={[]} />);
     expect(screen.getByLabelText('Preview tee')).toHaveValue('');
     expect(screen.getByText('No tee profiles available.')).toBeVisible();
     expect(container.querySelectorAll('.tee-preview')).toHaveLength(0);
   });
   it('opens an accessible preview with source yardage, par, allocation and all rating sections', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<TeeProfilePreview profile={fictionalProfile} />);
     const summary = screen.getByText(/Fictional Teal \/ Fictional A/);
     expect(summary.closest('details')).not.toHaveAttribute('open');
@@ -59,7 +59,7 @@ describe('tee profile hole preview', () => {
       ...fictionalProfile, category: 'Fictional B',
       holes: [...fictionalProfile.holes].reverse().map((hole) => ({ ...hole, allocation: 10 - hole.number })),
     };
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<TeeProfilePreview profile={profile} />);
     await user.click(screen.getByText(/Fictional Teal \/ Fictional B/));
     const rows = within(screen.getByRole('table', { name: 'Hole yardage, par and stroke index' })).getAllByRole('row');

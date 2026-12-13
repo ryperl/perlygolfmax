@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser, type TestUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EventChangedError, SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
@@ -13,6 +14,13 @@ import type { EventSetupInput, EventWorkspace } from '../../domain/setup';
 import { EventWorkspaceView } from './EventWorkspaceView';
 import { boardGroupOf, golferOnBoard, placeOnBoard } from './groups-board.test-support';
 import type { LoadPreviousEventRoster } from './SameAsLastEvent';
+
+/**
+ * Every test here renders the whole setup workspace, and since the groups board (PR #48) several flows
+ * click through it. On shared CI runners two of them took just over Vitest's 5s default while passing
+ * in under 2s locally, so this file gets explicit headroom instead of a per-test limit.
+ */
+vi.setConfig({ testTimeout: 15_000 });
 
 const oldIndex: IndexObservation = {
   id: fictionalId(301), value: '10.2', effectiveDate: '2026-01-01', source: 'Fictional manual report',
@@ -59,7 +67,7 @@ function savedInput(input: EventSetupInput): EventWorkspace {
     })),
   };
 }
-async function configureRound(user: ReturnType<typeof userEvent.setup>, number: number) {
+async function configureRound(user: TestUser, number: number) {
   await user.type(screen.getByLabelText(`Round ${String(number)} name`), `Fictional round ${String(number)}`);
   await user.selectOptions(screen.getByLabelText(`Round ${String(number)} course`), fictionalVersion.courseId);
   expect(screen.getByLabelText(`Round ${String(number)} course version`)).toHaveValue('');
@@ -75,7 +83,7 @@ async function configureRound(user: ReturnType<typeof userEvent.setup>, number: 
 }
 
 /** Waits for the editable form and opens the collapsed saved-inputs review. */
-async function openSetupSections(user = userEvent.setup()) {
+async function openSetupSections(user = setupUser()) {
   await screen.findByRole('heading', { name: 'Configure event setup' });
   const summary = screen.queryByText('Saved round inputs and handicap review');
   if (summary?.closest('details')?.open === false) await user.click(summary);
@@ -83,9 +91,15 @@ async function openSetupSections(user = userEvent.setup()) {
 
 /** The Players step button that adds or removes one golfer, as the old checkbox toggled them. */
 async function golferToggle(name: string) {
-  const remove = screen.queryByRole('button', { name: `Remove ${name}`, hidden: true });
-  if (remove) return remove;
-  return screen.findByRole('button', { name: new RegExp(`^Add ${name},`), hidden: true });
+  // Searching only the roster keeps this fast: a role query over the whole setup form, with its hidden steps
+  // and rounds, made the longer flows time out on CI. The roster may be hidden while another step shows.
+  return waitFor(() => {
+    const roster = document.querySelector<HTMLElement>('fieldset.setup-roster');
+    if (!roster) throw new Error('The Players roster is not on the page yet.');
+    const remove = within(roster).queryByRole('button', { name: `Remove ${name}`, hidden: true });
+    if (remove) return remove;
+    return within(roster).getByRole('button', { name: new RegExp(`^Add ${name},`), hidden: true });
+  });
 }
 
 /** Any add or remove control for the fictional golfers, to check the catalog-dependent list is absent. */
@@ -102,7 +116,7 @@ describe('players step shortcuts', () => {
   /** An empty event on the Players step, with the organizer's four fictional golfers to choose from. */
   async function openPlayersStep(previousEventRoster?: LoadPreviousEventRoster, onSessionExpired = vi.fn()) {
     const catalog = fakeCatalog();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={fakeSetup()} catalog={catalog}
       previousEventRoster={previousEventRoster} onSessionExpired={onSessionExpired} />);
     await screen.findByText('No saved rounds.');
@@ -162,7 +176,7 @@ describe('players step shortcuts', () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
     const read = deferred<{ readonly name: string; readonly playerIds: readonly string[] }>();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
       previousEventRoster={() => read.promise} />);
     await screen.findByLabelText('Round 1 name');
@@ -229,7 +243,7 @@ describe('setup steps', () => {
   it('opens on the Event step and walks to Players, Groups and Games with Next, keeping the draft', async () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} />);
     const name = await screen.findByLabelText('Round 1 name');
     await waitFor(() => { expect(name).toBeEnabled(); });
@@ -269,7 +283,7 @@ describe('setup steps', () => {
   it('summarizes each step from the draft and counts golfers still needing a group', async () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} />);
     await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeEnabled(); });
     expect(stepButton('Players')).toHaveTextContent(`${String(fictionalWorkspace.roster.length)} selected`);
@@ -525,7 +539,7 @@ describe('saved event workspace', () => {
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
     vi.mocked(setup.save).mockImplementation((_event, _etag, input) => Promise.resolve(savedInput(input)));
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await openSetupSections(user);
     for (const player of fictionalPlayers.slice(count)) {
       const toggle = await golferToggle(player.displayName);
@@ -644,7 +658,7 @@ describe('saved event workspace', () => {
     vi.mocked(setup.load).mockResolvedValue(workspace);
     vi.mocked(setup.save).mockRejectedValueOnce(new EventChangedError('Refresh and review personal tees.'))
       .mockImplementation((_id, _etag, input) => Promise.resolve(savedInput(input)));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} />);
     await openSetupSections(user);
     await waitFor(() => { expect(screen.getByLabelText('Allow organizer-assigned personal tees')).toBeEnabled(); });
@@ -686,7 +700,7 @@ describe('saved event workspace', () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(workspace);
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await openSetupSections(user);
     const flag = screen.getByLabelText('Allow organizer-assigned personal tees');
     expect(flag).toBeChecked();
@@ -755,7 +769,7 @@ describe('saved event workspace', () => {
     vi.mocked(setup.save).mockImplementation((_id, _etag, input) => Promise.resolve({ ...savedInput(input), rounds: scored.rounds }));
     const scores = fakeScores();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} scores={scores} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     const enable = await screen.findByRole('checkbox', { name: 'Enable overall leaderboard' });
     await user.click(enable);
     await user.selectOptions(screen.getByLabelText('Competition'), 'stroke-play');
@@ -785,7 +799,7 @@ describe('saved event workspace', () => {
     vi.mocked(setup.load).mockResolvedValue(workspace);
     vi.mocked(setup.save).mockRejectedValueOnce(new EventChangedError('Refresh and review the current event.'));
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} scores={fakeScores()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     const allowance = await screen.findByLabelText('Net handicap allowance (%)');
     expect(allowance).toHaveValue(90);
     await user.clear(allowance);
@@ -819,7 +833,7 @@ describe('saved event workspace', () => {
   it('focuses one round, distinguishes unsaved changes and retains drafts when switching or adding rounds', async () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} />);
     const first = await screen.findByLabelText('Round 1 name');
     await waitFor(() => { expect(first).toBeEnabled(); });
@@ -867,7 +881,7 @@ describe('saved event workspace', () => {
     const first = new Promise<CourseVersion>((resolve) => { finishFirst = resolve; });
     const second = new Promise<CourseVersion>((resolve) => { finishSecond = resolve; });
     vi.mocked(catalog.version).mockReturnValueOnce(first).mockReturnValueOnce(second);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     const picker = await screen.findByLabelText('Selected round');
     await waitFor(() => { expect(catalog.version).toHaveBeenCalledTimes(2); });
@@ -919,7 +933,7 @@ describe('saved event workspace', () => {
   it('locks scored-round setup, roster and captured-index refresh, but allows event metadata and new rounds', async () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue({ ...fictionalWorkspace, rounds: fictionalWorkspace.rounds.map((round) => ({ ...round, scoringStarted: true })) });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} />);
     await openSetupSections(user);
     await screen.findByLabelText('Round 1 name');
@@ -951,7 +965,7 @@ describe('saved event workspace', () => {
     vi.mocked(setup.save).mockImplementation((_eventId, _etag, input) => Promise.resolve({
       ...scored, event: { ...scored.event, name: input.name }, location: input.location, etag: 'workspace-v3',
     }));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()} />);
     await openSetupSections(user);
     await screen.findByLabelText('Round 1 name');
@@ -1017,7 +1031,7 @@ describe('saved event workspace', () => {
     vi.mocked(setup.refreshIndices).mockReturnValueOnce(response);
     const catalog = fakeCatalog();
     vi.mocked(catalog.players).mockResolvedValue({ players: currentPlayers });
-    const user = userEvent.setup();
+    const user = setupUser();
     const { unmount } = render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await openSetupSections(user);
     const confirmation = await screen.findByRole('checkbox', { name: /I confirm replacing captured setup HI/ });
@@ -1061,7 +1075,7 @@ describe('saved event workspace', () => {
     vi.mocked(setup.load).mockResolvedValue(capturedWorkspace);
     const catalog = fakeCatalog();
     vi.mocked(catalog.players).mockResolvedValueOnce({ players: fictionalPlayers.map((player, index) => ({ ...player, currentIndex: index === 0 ? oldIndex : null })) });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await openSetupSections(user);
     const name = await screen.findByLabelText('Workspace name');
@@ -1101,7 +1115,7 @@ describe('saved event workspace', () => {
     vi.mocked(setup.refreshIndices).mockRejectedValueOnce(new Error('Setup refresh response lost.')).mockReturnValueOnce(refresh);
     const catalog = fakeCatalog();
     vi.mocked(catalog.players).mockResolvedValue({ players: currentPlayers });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await openSetupSections(user);
     const name = await screen.findByLabelText('Workspace name');
@@ -1148,7 +1162,7 @@ describe('saved event workspace', () => {
       .mockResolvedValueOnce(refreshedWorkspace);
     const catalog = fakeCatalog();
     vi.mocked(catalog.players).mockResolvedValue({ players: currentPlayers });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await openSetupSections(user);
     const name = await screen.findByLabelText('Workspace name');
@@ -1181,7 +1195,7 @@ describe('saved event workspace', () => {
     const initial = new Promise<EventWorkspace>((resolve) => { finish = resolve; });
     vi.mocked(setup.load).mockReturnValueOnce(initial)
       .mockResolvedValue({ ...fictionalWorkspace, event: { ...fictionalEvent, name: 'Fictional refreshed title', etag: 'workspace-v2' }, etag: 'workspace-v2' });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     const refresh = screen.getByRole('button', { name: 'Refresh workspace' });
     expect(refresh).toBeDisabled();
@@ -1202,7 +1216,7 @@ describe('saved event workspace', () => {
     let reject: ((reason: Error) => void) | undefined;
     const initial = new Promise<EventWorkspace>((_resolve, fail) => { reject = fail; });
     vi.mocked(setup.load).mockReturnValueOnce(initial);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await act(async () => { reject?.(new Error('Initial workspace unavailable.')); await initial.catch(() => undefined); });
     expect(await screen.findByRole('alert')).toHaveTextContent('Initial workspace unavailable');
@@ -1221,7 +1235,7 @@ describe('saved event workspace', () => {
     let finish: ((page: CourseCatalogPage) => void) | undefined;
     const retry = new Promise<CourseCatalogPage>((resolve) => { finish = resolve; });
     vi.mocked(replacement.courses).mockRejectedValueOnce(new Error('Catalog selections unavailable.')).mockReturnValueOnce(retry);
-    const user = userEvent.setup();
+    const user = setupUser();
     const { rerender } = render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={original} />);
     await openSetupSections(user);
     const name = await screen.findByLabelText('Workspace name');
@@ -1256,7 +1270,7 @@ describe('saved event workspace', () => {
       currentIndex: null, etag: 'player-v1', createdAt: '2026-01-01',
     }));
     vi.mocked(catalog.players).mockResolvedValue({ players });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     for (const player of players.slice(0, 8)) await user.click(await golferToggle(player.displayName));
     expect(await golferToggle('Fictional Player 9')).toBeEnabled();
@@ -1291,7 +1305,7 @@ describe('saved event workspace', () => {
     const catalog = fakeCatalog();
     vi.mocked(catalog.version).mockRejectedValueOnce(new Error('Selected course version unavailable.'));
     const setup = fakeSetup();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await waitFor(() => { expect(screen.getByRole('button', { name: 'Add Round' })).toBeEnabled(); });
     await user.click(screen.getByRole('button', { name: 'Add Round' }));
@@ -1309,7 +1323,7 @@ describe('saved event workspace', () => {
     const catalog = fakeCatalog();
     const setup = fakeSetup();
     vi.mocked(setup.save).mockImplementation((_id, _etag, input) => Promise.resolve(savedInput(input)));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await screen.findByText('No saved rounds.');
     const save = screen.getByRole('button', { name: 'Save event workspace' });
@@ -1365,7 +1379,7 @@ describe('saved event workspace', () => {
     const setup = fakeSetup();
     vi.mocked(setup.load).mockResolvedValue(fictionalWorkspace);
     vi.mocked(setup.save).mockRejectedValueOnce(new EventChangedError('Workspace changed. Refresh first.'));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await openSetupSections(user);
     const name = await screen.findByLabelText('Workspace name');
@@ -1395,7 +1409,7 @@ describe('saved event workspace', () => {
     let reject: ((reason: Error) => void) | undefined;
     const response = new Promise<EventWorkspace>((_resolve, fail) => { reject = fail; });
     vi.mocked(setup.save).mockReturnValueOnce(response);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await openSetupSections(user);
     const name = await screen.findByLabelText('Workspace name');
@@ -1416,7 +1430,7 @@ describe('saved event workspace', () => {
     let finish: ((version: CourseVersion) => void) | undefined;
     const response = new Promise<CourseVersion>((resolve) => { finish = resolve; });
     vi.mocked(catalog.version).mockReturnValue(response);
-    const user = userEvent.setup();
+    const user = setupUser();
     const { unmount } = render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await openSetupSections(user);
     await screen.findByLabelText('Workspace name');
@@ -1443,7 +1457,7 @@ describe('saved event workspace', () => {
     const archivedElsewhere = { ...first, id: fictionalId(9), displayName: 'Fictional Archived Stranger',
       archivedAt: '2026-01-02T00:00:00Z' };
     vi.mocked(catalog.players).mockResolvedValue({ players: [archivedOnRoster, ...others, archivedElsewhere] });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await openSetupSections(user);
     await user.click(stepButton('Players'));

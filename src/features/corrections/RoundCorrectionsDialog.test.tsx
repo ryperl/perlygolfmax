@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RoundCorrectionsDialog } from './RoundCorrectionsDialog';
 import { fictionalCorrection, fictionalCorrectionResult } from './corrections.test-support';
@@ -22,7 +22,7 @@ describe('explicit audited round correction editor', () => {
     const model = fictionalCorrection();
     const client = { load: vi.fn().mockResolvedValue(model),
       save: vi.fn<RoundCorrectionsClient['save']>().mockRejectedValue(new PrivateRequestError(403, 'Owner access ended')) };
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<RoundCorrectionsDialog client={client} eventId={model.eventId} roundId={model.roundId}
       roundName="Fictional round" onClose={vi.fn()} onSessionExpired={vi.fn()} />);
     const index = await screen.findByLabelText('Captured Handicap Index');
@@ -41,7 +41,7 @@ describe('explicit audited round correction editor', () => {
       .mockImplementation((_event, _round, body) => Promise.resolve(fictionalCorrectionResult(model, body)));
     const client = { load: vi.fn().mockResolvedValue(model), save };
     const close = vi.fn();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<RoundCorrectionsDialog client={client} eventId={model.eventId} roundId={model.roundId}
       roundName="Fictional round" onClose={close} onSessionExpired={vi.fn()} />);
     const index = await screen.findByLabelText('Captured Handicap Index');
@@ -72,7 +72,7 @@ describe('explicit audited round correction editor', () => {
   it('explicitly discards/reloads, validates NH and isolates late results after a connection change', async () => {
     const model = fictionalCorrection();
     const first = { load: vi.fn().mockResolvedValue(model), save: vi.fn<RoundCorrectionsClient['save']>() };
-    const user = userEvent.setup();
+    const user = setupUser();
     const props = { eventId: model.eventId, roundId: model.roundId, roundName: 'Fictional round', onClose: vi.fn(), onSessionExpired: vi.fn() };
     const view = render(<RoundCorrectionsDialog {...props} client={first} />);
     await screen.findByLabelText('Captured Handicap Index');

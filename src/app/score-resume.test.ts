@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SavedScoreLocation } from '../domain/score-location';
 import { clearScoreLocation, isSavedScoreLocation, loadScoreLocation, isResumeLink, readScoreLocation, sameScoreLocation, saveScoreLocation, scoreLocationHref } from './score-resume';

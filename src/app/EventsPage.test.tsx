@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../test/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventsPage } from './EventsPage';
 import type { EventServices } from './EventsPage';
@@ -99,7 +100,7 @@ describe('EventsPage composition', () => {
     expect(screen.getByRole('button', { name: 'Checking account…' })).toBeDisabled();
     await act(async () => { initialize?.(true); await Promise.resolve(); });
     await screen.findByLabelText('Event name');
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled();
     expect(onSignedOut).toHaveBeenCalledOnce();
@@ -115,7 +116,7 @@ describe('EventsPage composition', () => {
     let fail: ((error: Error) => void) | undefined;
     vi.mocked(services.session.signIn).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
     render(<EventsPage services={services} preview />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await waitFor(() => { expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled(); });
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled();
@@ -132,7 +133,7 @@ describe('EventsPage composition', () => {
     vi.mocked(first.session.signOut).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
     const { rerender } = render(<EventsPage services={first} />);
     await screen.findByLabelText('Event name');
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     rerender(<EventsPage services={second} preview />);
     await waitFor(() => { expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled(); });
@@ -154,7 +155,7 @@ describe('EventsPage composition', () => {
     rerender(<EventsPage services={second} preview />);
     await waitFor(() => { expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled(); });
     await act(async () => { initialize?.(true); await Promise.resolve(); });
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Sign in' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Sign in' }));
     expect(second.session.signIn).toHaveBeenCalledOnce();
     expect(first.session.signIn).not.toHaveBeenCalled();
     expect(first.events.list).not.toHaveBeenCalled();
@@ -165,7 +166,7 @@ describe('EventsPage composition', () => {
     const services = service();
     vi.mocked(services.session.initialize).mockRejectedValueOnce(new Error('fictional unavailable account'));
     render(<EventsPage services={services} preview />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(await screen.findByRole('button', { name: 'Retry account' }));
     expect(await screen.findByRole('button', { name: 'Sign out' })).toBeEnabled();
     expect(services.session.initialize).toHaveBeenCalledTimes(2);
@@ -181,7 +182,7 @@ describe('EventsPage composition', () => {
     const { rerender } = render(<EventsPage services={services} onSignedOut={first} />);
     await screen.findByLabelText('Event name');
     rerender(<EventsPage services={services} onSignedOut={current} preview />);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Sign out' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Sign out' }));
     expect(first).not.toHaveBeenCalled();
     expect(current).toHaveBeenCalledOnce();
     expect(services.session.initialize).toHaveBeenCalledOnce();
@@ -220,7 +221,7 @@ describe('EventsPage composition', () => {
     expect(await screen.findByRole('heading', { name: 'Round scores' })).toBeVisible();
     await screen.findByRole('table', { name: 'Front nine scorecard' });
     expect(services.catalog.players).not.toHaveBeenCalled();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     await screen.findByRole('button', { name: /Sign in/ });
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
@@ -245,9 +246,9 @@ describe('EventsPage composition', () => {
     window.history.replaceState(null, '', `#events?event=${fictionalRoundScores.eventId}&round=${fictionalRoundScores.roundId}`);
     render(<EventsPage services={services} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Enter scores' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Enter scores' }));
     const form = within(await screen.findByRole('form', { name: 'Group 1 hole 1 entry' }));
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.type(form.getByRole('textbox', { name: 'Fictional Player 1 score' }), 'X7');
     await user.click(form.getByRole('button', { name: 'Save & Next Hole' }));
     expect(services.scores.save).toHaveBeenCalledOnce();
@@ -304,7 +305,7 @@ describe('EventsPage composition', () => {
     const response = new Promise<EventPage>((resolve) => { finish = resolve; });
     vi.mocked(services.events.list).mockReturnValueOnce(response);
     vi.mocked(services.events.create).mockRejectedValueOnce(new Error('network lost'));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventsPage services={services} />);
     expect(screen.queryByLabelText('Event name')).not.toBeInTheDocument();
     await waitFor(() => { expect(finish).toBeDefined(); });
@@ -326,7 +327,7 @@ describe('EventsPage composition', () => {
     let finish: ((event: EventSummary) => void) | undefined;
     const response = new Promise<EventSummary>((resolve) => { finish = resolve; });
     vi.mocked(services.events.create).mockReturnValueOnce(response);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventsPage services={services} />);
     const name = await screen.findByLabelText('Event name');
     await user.type(name, saved.name);
@@ -357,7 +358,7 @@ describe('EventsPage composition', () => {
   it('reinitializes identity and recovers after a transient initialization failure', async () => {
     const services = service();
     vi.mocked(services.session.initialize).mockRejectedValueOnce(new Error('temporary initialization failure'));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventsPage services={services} />);
     await screen.findByRole('alert');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
@@ -378,7 +379,7 @@ describe('EventsPage composition', () => {
     vi.mocked(services.events.capabilities).mockResolvedValue({ canCreateEvents: false, canManageCatalog: false });
     vi.mocked(services.events.list).mockResolvedValueOnce({ events: [saved] }).mockResolvedValueOnce({ events: [archived] }).mockResolvedValueOnce({ events: [saved] });
     vi.mocked(services.events.setStatus).mockResolvedValueOnce(archived).mockResolvedValueOnce({ ...saved, etag: 'event-v3' });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventsPage services={services} />);
     await user.click(await screen.findByRole('button', { name: 'Archive Fictional Open' }));
     await screen.findByText('Event archived. Its data was preserved.');
@@ -400,7 +401,7 @@ describe('EventsPage composition', () => {
     const response = new Promise<EventSummary>((_resolve, reject) => { fail = reject; });
     vi.mocked(services.events.setStatus).mockReturnValueOnce(response)
       .mockRejectedValueOnce(new EventChangedError('The event changed. Refresh events before trying again.'));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventsPage services={services} />);
     await user.click(await screen.findByRole('button', { name: 'Archive Fictional Open' }));
     expect(screen.getByRole('button', { name: 'Archived events' })).toBeDisabled();

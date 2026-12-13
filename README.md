@@ -33,6 +33,8 @@ outside version control. Never bypass organizational network restrictions.
 | `npm run lint` | Type-aware ESLint with zero warnings |
 | `npm run lint:docs` | Check README and contributor Markdown |
 | `npm test` | Run component, module, and lockfile-tooling tests once |
+| `npm run test:web` | Only the web unit and component tests (Vitest) |
+| `npm run test:changed` | Web tests affected by uncommitted changes; CI still runs all |
 | `npm run test:watch` | Interactive unit/component test runner |
 | `npm run build` | Type check and generate production assets in `dist/` |
 | `npm run preview` | Serve the production build locally |

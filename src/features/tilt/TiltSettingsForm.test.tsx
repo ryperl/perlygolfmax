@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultTiltSettings } from '../../domain/tilt-settings';
 import type { TiltSettings } from '../../domain/tilt-settings';
@@ -28,14 +28,14 @@ describe('TiltSettingsForm', () => {
   });
 
   it('applies a valid change, such as a 4x cap', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onChange = renderForm();
     await user.selectOptions(screen.getByLabelText('Maximum multiplier'), '4x');
     expect(lastSettings(onChange)?.multiplierCap).toBe(4);
   });
 
   it('keeps an invalid split in the form, explains it and does not apply it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onChange = renderForm();
     await user.clear(screen.getByLabelText('3rd (%)'));
     await user.type(screen.getByLabelText('3rd (%)'), '10');
@@ -45,7 +45,7 @@ describe('TiltSettingsForm', () => {
   });
 
   it('adds a paid place and applies it once the split totals 100', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onChange = renderForm();
     await user.selectOptions(screen.getByLabelText('Paid places'), '4');
     await user.clear(screen.getByLabelText('3rd (%)'));
@@ -56,7 +56,7 @@ describe('TiltSettingsForm', () => {
   });
 
   it('asks for dollars when the pool is not an amount', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderForm();
     await user.clear(screen.getByLabelText('Pool ($)'));
     await user.type(screen.getByLabelText('Pool ($)'), 'five hundred');
@@ -64,7 +64,7 @@ describe('TiltSettingsForm', () => {
   });
 
   it('offers missed-round handling only with Best N', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onChange = renderForm();
     expect(screen.queryByRole('radio', { name: 'Is excluded' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'Best rounds' }));
@@ -74,21 +74,21 @@ describe('TiltSettingsForm', () => {
   });
 
   it('turns on a daily prize with an amount', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onChange = renderForm();
     await user.click(screen.getByRole('checkbox', { name: 'Daily prize for the best round' }));
     expect(lastSettings(onChange)?.dailyPrizeMinor).toBe(50_00);
   });
 
   it('disables the allowance on the Gross basis', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderForm();
     await user.click(screen.getByRole('radio', { name: 'Gross' }));
     expect(screen.getByLabelText('Handicap allowance (%)')).toBeDisabled();
   });
 
   it('applies Gross even after the allowance was cleared, and keeps the typed allowance', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onChange = renderForm();
     await user.clear(screen.getByLabelText('Handicap allowance (%)'));
     await user.click(screen.getByRole('radio', { name: 'Gross' }));

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
   fakeCatalog, fictionalEntry, fictionalId, fictionalProfile, fictionalPlayers, fictionalSetup, fictionalVersion, fictionalWorkspace,
@@ -116,7 +117,7 @@ describe('round setup editor', () => {
     expect(screen.getByLabelText('Round 1 Group 2 starting hole')).toHaveValue('7');
     await userEvent.selectOptions(start, '5');
     expect(changed.mock.lastCall?.[0].groups.map((group) => group.startingHole)).toEqual([5, 7]);
-    await placeOnBoard(userEvent.setup(), 'Fictional Player 1', 'new');
+    await placeOnBoard(setupUser(), 'Fictional Player 1', 'new');
     expect(changed.mock.lastCall?.[0].groups.find((group) => group.number === 1)?.startingHole).toBe(5);
     expect(screen.getByLabelText('Round 1 Group 3 starting hole')).toHaveValue('1');
     expect(within(start).queryByRole('option', { name: 'Hole 10' })).not.toBeInTheDocument();
@@ -156,7 +157,7 @@ describe('round setup editor', () => {
   });
   it('starts an optional new group from the one existing foursome without creating empty groups', async () => {
     const f = renderEditor();
-    const user = userEvent.setup();
+    const user = setupUser();
     await waitFor(() => { expect(screen.getByLabelText('Round 1 tee profile')).toBeEnabled(); });
     expect(screen.getByRole('region', { name: 'Group 1' })).toHaveTextContent('4 of 4');
     expect(screen.queryByRole('region', { name: 'Group 2' })).not.toBeInTheDocument();
@@ -215,7 +216,7 @@ describe('round setup editor', () => {
     const client = fakeCatalog();
     const pending = vi.fn();
     render(<Fixture />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await waitFor(() => { expect(screen.getByLabelText('Round 1 tee profile')).toBeEnabled(); });
     // Every golfer and every group is on the board at once; nothing is paged away.
     expect(screen.getAllByRole('region', { name: /^Group \d+$/ })).toHaveLength(10);
@@ -249,7 +250,7 @@ describe('round setup editor', () => {
     }
     const pending = vi.fn();
     render(<Fixture />);
-    const user = userEvent.setup();
+    const user = setupUser();
     const tee = screen.getByLabelText('Fictional Player 1 — round 1 tee');
     await waitFor(() => { expect(tee).toBeEnabled(); });
     expect(within(tee).queryByRole('option', { name: /incompatible/ })).not.toBeInTheDocument();
@@ -294,7 +295,7 @@ describe('round setup editor', () => {
   });
   it('offers no place in a full group and lets a fifth golfer start Group 2', async () => {
     const changed = renderGroups([{ number: 1, playerIds: groupPlayers.slice(0, 4).map((player) => player.id) }]);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Fictional Player 5' }));
     expect(screen.queryByRole('button', { name: 'Place Fictional Player 5 in Group 1' })).not.toBeInTheDocument();
     expect(changed).not.toHaveBeenCalled();
@@ -307,7 +308,7 @@ describe('round setup editor', () => {
       { number: 1, playerIds: groupPlayers.slice(0, 4).map((player) => player.id) },
       { number: 2, playerIds: groupPlayers.slice(4).map((player) => player.id) },
     ]);
-    const user = userEvent.setup();
+    const user = setupUser();
     await placeOnBoard(user, 'Fictional Player 4', 'none');
     await placeOnBoard(user, 'Fictional Player 8', 1);
     expect(boardGroupOf('Fictional Player 8')).toBe('Group 1');
@@ -337,7 +338,7 @@ describe('round setup editor', () => {
 
   it('filters courses by name or location while keeping the selected course and explicit version', async () => {
     const { client, changed } = renderEditor();
-    const user = userEvent.setup();
+    const user = setupUser();
     const course = screen.getByLabelText('Round 1 course');
     const search = screen.getByRole('searchbox', { name: 'Find courses for round 1' });
     await user.type(search, 'COAST');
@@ -355,7 +356,7 @@ describe('round setup editor', () => {
 
   it('shows only the selected tee summary, including its Total rating, without automatically selecting another profile', async () => {
     renderEditor();
-    const user = userEvent.setup();
+    const user = setupUser();
     const tee = screen.getByLabelText('Round 1 tee profile');
     await waitFor(() => { expect(within(tee).getAllByRole('option')).toHaveLength(3); });
     expect(tee).toHaveValue('901');
@@ -394,7 +395,7 @@ describe('round setup editor', () => {
         rosterIds={fictionalSetup.playerIds} client={client} onChange={vi.fn()} onPending={vi.fn()} />
       <button>Save</button>
     </form>);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.type(screen.getByRole('searchbox', { name: 'Find courses for round 1' }), 'Fictional{Enter}');
     expect(submitted).not.toHaveBeenCalled();
   });

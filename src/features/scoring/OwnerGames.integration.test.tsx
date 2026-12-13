@@ -1,5 +1,5 @@
 import { act, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser, type TestUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { fictionalRoundScores, gameResult, scoreResult } from '../../client/scoring.test-support';
 import type { GameWriteResult } from '../../domain/scoring';
@@ -16,7 +16,7 @@ function mount(store = memoryScores(scoreResult().round)) {
   return { ...store, onSessionExpired, ...render(<OwnerScoresView client={store.client}
     eventId={fictionalRoundScores.eventId} roundId={fictionalRoundScores.roundId} onSessionExpired={onSessionExpired} />) };
 }
-async function openGames(user: ReturnType<typeof userEvent.setup>) {
+async function openGames(user: TestUser) {
   await screen.findByRole('heading', { name: 'Round scorecard' });
   await user.click(screen.getByRole('button', { name: 'Games' }));
 }
@@ -45,7 +45,7 @@ describe('games integrated with owner stroke entry', () => {
     const source = memoryScores(round);
     render(<OwnerScoresView client={source.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Enter scores' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Enter scores' }));
     for (const [index, ch] of [11, 4, 8, 3].entries()) {
       const article = within(screen.getByRole('article', { name: `Fictional golfer ${String(index + 1)} scorecard` }));
       expect(article.getByRole('heading')).toHaveTextContent(`CH ${String(ch)}`);
@@ -75,7 +75,7 @@ describe('games integrated with owner stroke entry', () => {
     const source = memoryScores(round);
     render(<OwnerScoresView client={source.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     for (const index of [1, 2, 3, 4]) {
       const article = within(screen.getByRole('article', { name: `Fictional golfer ${String(index)} scorecard` }));
@@ -91,7 +91,7 @@ describe('games integrated with owner stroke entry', () => {
   it('saves customized gross and net games on existing strokes without writing or changing the raw card', async () => {
     const view = mount();
     const originalCards = view.read().cards;
-    const user = userEvent.setup();
+    const user = setupUser();
     await openGames(user);
     await user.click(screen.getByRole('button', { name: 'Add game' }));
     await user.clear(screen.getByLabelText('Game name'));
@@ -136,7 +136,7 @@ describe('games integrated with owner stroke entry', () => {
 
   it('retains both rule and stroke drafts across tabs and explicitly warns about unsaved settings', async () => {
     const view = mount();
-    const user = userEvent.setup();
+    const user = setupUser();
     await openGames(user);
     await user.click(screen.getByRole('button', { name: 'Add game' }));
     await user.clear(screen.getByLabelText('Game name'));
@@ -159,7 +159,7 @@ describe('games integrated with owner stroke entry', () => {
     const pending = deferred<GameWriteResult>();
     vi.mocked(store.client.saveGames).mockReturnValueOnce(pending.promise);
     const view = mount(store);
-    const user = userEvent.setup();
+    const user = setupUser();
     await openGames(user);
     await user.click(screen.getByRole('button', { name: 'Add game' }));
     await user.click(screen.getByRole('button', { name: 'Save game' }));
@@ -175,7 +175,7 @@ describe('games integrated with owner stroke entry', () => {
     const store = memoryScores();
     vi.mocked(store.client.saveGames).mockRejectedValueOnce(new SessionExpiredError('Sign in again.'));
     const view = mount(store);
-    const user = userEvent.setup();
+    const user = setupUser();
     await openGames(user);
     await user.click(screen.getByRole('button', { name: 'Add game' }));
     await user.click(screen.getByRole('button', { name: 'Save game' }));
@@ -192,7 +192,7 @@ describe('games integrated with owner stroke entry', () => {
       throw new Error('Fictional response timed out.');
     });
     mount(store);
-    const user = userEvent.setup();
+    const user = setupUser();
     await openGames(user);
     await user.click(screen.getByRole('button', { name: 'Add game' }));
     await user.click(screen.getByRole('button', { name: 'Save game' }));

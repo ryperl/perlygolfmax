@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { strokeGameFixture, strokeGameId, strokeGamesRound } from '../../domain/stroke-games.test-support';
 import type { RoundScores } from '../../domain/scoring';
@@ -30,7 +30,7 @@ describe('Sixes in the scoring workflow', () => {
   it('chooses P1-P4 above the score fields, saves it once on the group-first card, then shows only current teams', async () => {
     const { ids, game, round } = fixture();
     const store = memoryScores(round);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
@@ -71,7 +71,7 @@ describe('Sixes in the scoring workflow', () => {
       etag: 'fictional-card-1', updatedAt: '2026-01-01T00:00:00Z',
       holes: card.holes.map((hole) => hole.number === 4 ? { ...hole, score: { kind: 'strokes' as const, strokes: 4 } } : hole) }) };
     const store = memoryScores({ ...scored, lastUpdatedAt: '2026-01-01T00:00:00Z' });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
@@ -137,7 +137,7 @@ describe('Sixes in the scoring workflow', () => {
   it('lets the scorer clear a half-chosen order and save the scores, leaving the order pending', async () => {
     const { ids, round } = fixture();
     const store = memoryScores(round);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));

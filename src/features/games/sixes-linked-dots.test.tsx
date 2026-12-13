@@ -1,5 +1,5 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { RoundGameDefinition } from '../../domain/games';
@@ -44,7 +44,7 @@ function renderHoleControls(round: RoundScores, holeNumber = 1, stagedSixes?: re
 
 describe('Dots linked to Sixes and 3s', () => {
   it('sets up a new Dots game linked to the 3s game through the form, naming 3s and its stake', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const save = vi.fn();
     const { sixes } = sixesLinkedRound({ rotationHoles: 3 });
     render(<NewDotsForm save={save} rotationHoles={3} />);
@@ -77,7 +77,7 @@ describe('Dots linked to Sixes and 3s', () => {
   });
 
   it('keeps the draft and explains when the API cannot save a Sixes link', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const { round } = sixesLinkedRound({ sixesLinkedDots: false });
     const { onSave } = renderPanel(round);
     await user.click(screen.getByRole('button', { name: /^Edit Fictional Dots/u }));

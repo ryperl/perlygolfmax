@@ -21,7 +21,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  # The checks run as parallel jobs, each on its own runner, so CI takes about as long as the slowest one rather than
+  # the sum of all. Every job must pass: the deploy workflows call this whole workflow and wait for all of it.
+  static:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -38,9 +40,60 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run lint:docs
-      - run: npm test
+
+  # Vitest splits the web test files across the shards. Each shard prints its slowest tests and warns about any
+  # single test over 2 seconds (src/test/slow-tests-reporter.ts).
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    name: unit (${{ matrix.shard }}/4)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: Verify public package sources
+        run: npm run check:lockfile
+      - run: npm ci
+      - run: npm run test:web -- --shard=${{ matrix.shard }}/4
+
+  api-and-scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: Verify public package sources
+        run: npm run check:lockfile
+      - run: npm ci
+      - run: npm run test:api
+      - run: npm run test:scripts
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: Verify public package sources
+        run: npm run check:lockfile
+      - run: npm ci
       - run: npm run build
-      # Callers deploy this only after the whole workflow, smoke shards included, has passed.
+      # Callers deploy this only after the whole workflow, every test job and smoke shard included, has passed.
       - name: Save verified production assets
         uses: actions/upload-artifact@v4
         with:

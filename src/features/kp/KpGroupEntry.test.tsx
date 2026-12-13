@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { KpEntry } from '../../domain/kp';
 import { KpGroupEntry } from './KpGroupEntry';
@@ -54,7 +54,7 @@ describe('group KP entry', () => {
   it('saves the chosen golfer and feet alone as a whole-foot on-green measurement', async () => {
     const { change } = renderEntry(group());
     const sheet = openSheet();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(sheet.getByRole('radio', { name: 'Fictional golfer 2' }));
     await user.type(sheet.getByLabelText('Feet'), '12');
     await user.click(sheet.getByRole('button', { name: 'Save' }));
@@ -65,7 +65,7 @@ describe('group KP entry', () => {
   it('moves the KP to a closer golfer and removes the previous holder', async () => {
     const { change } = renderEntry(group([measured(200)]));
     const sheet = openSheet();
-    const user = userEvent.setup();
+    const user = setupUser();
     expect(sheet.getByRole('radio', { name: 'Fictional golfer 1' })).toBeChecked();
     expect(sheet.getByLabelText('Feet')).toHaveValue('16');
     await user.click(sheet.getByRole('radio', { name: 'Fictional golfer 3' }));
@@ -111,7 +111,7 @@ describe('group KP entry', () => {
   it('keeps the sheet open and explains what is missing instead of guessing', async () => {
     const { change } = renderEntry(group());
     const sheet = openSheet();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.type(sheet.getByLabelText('Feet'), '9');
     await user.click(sheet.getByRole('button', { name: 'Save' }));
     expect(sheet.getByRole('alert')).toHaveTextContent("Choose who's closest.");

@@ -193,6 +193,11 @@ hole. Tee-order Churchie v3 uses the saved player order and has no receipt.
   module.
 - Run `npm run check:lockfile`, `npm run typecheck`, `npm run lint`, `npm test`,
   `npm run build`, and `npm run test:smoke`. Inspect each suite's outcome.
+- Keep unit tests fast. `.test.ts` files run in node; one that needs browser
+  APIs starts with `// @vitest-environment jsdom`. UI tests use `setupUser()`
+  from `src/test/user-event.ts`. A test over 2 seconds is flagged: speed it up
+  rather than raise its time limit. `npm run test:changed` runs only the tests
+  your uncommitted changes affect.
 - Before adding offline behavior, define private-data caching, update handling,
   and storage and synchronization semantics. Only then add a service worker.
 - Read `docs/operations.md` before identity, infrastructure, deployment or

@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../test/user-event';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fakeCatalog, fakeSetup, fictionalId, fictionalPlayers } from '../client/catalog.test-support';
 import { fakePublicServices, fictionalPublicWorkspace } from '../client/public-events.test-support';
@@ -52,7 +52,7 @@ describe('public group protected HI access', () => {
     }));
     render(<PublicGroupPage services={services} eventId={fictionalPublicWorkspace.event.id}
       onUnavailable={vi.fn()} organizer={privateServices} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     const edit = await screen.findByRole('button', { name: `Update Handicap Index for ${profile.displayName}` });
     await user.click(edit);
     const input = await screen.findByRole('textbox', { name: 'Handicap Index' });
@@ -72,7 +72,7 @@ describe('public group protected HI access', () => {
     vi.mocked(privateServices.catalog.player).mockRejectedValueOnce(new PrivateRequestError(403, 'Manager access ended'));
     render(<PublicGroupPage services={services} eventId={fictionalPublicWorkspace.event.id}
       onUnavailable={onUnavailable} organizer={privateServices} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     const profile = fictionalPlayers[0];
     if (!profile) throw new Error('Missing fictional player.');
     await user.click(await screen.findByRole('button', { name: `Update Handicap Index for ${profile.displayName}` }));

@@ -1,11 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it } from 'vitest';
 import { DotsGameDescription } from './DotsGameDescription';
 
 describe('selected Dots game description', () => {
   it('opens on demand and separates entered facts from automatic score awards', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<DotsGameDescription mode="fixed" manualSweep specials={[
       { kind: 'hogan', units: 1 }, { kind: 'murphy', units: 1 },
       { kind: 'birdie', units: 2 }, { kind: 'string', units: 1 }, { kind: 'sweep', units: 1 },
@@ -27,7 +27,7 @@ describe('selected Dots game description', () => {
   });
 
   it('explains Category Sweep only when both categories are selected and never multiplies it', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const view = render(<DotsGameDescription mode="rotating" highLowVersion={2}
       specials={[{ kind: 'long-drive', units: 3 }, { kind: 'blue-plate', units: 5 }]} />);
     await user.click(screen.getByText('How Dots works'));
@@ -43,7 +43,7 @@ describe('selected Dots game description', () => {
   });
 
   it('keeps legacy linked Sweep automatic without claiming the new rotating High/Low bonus', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<DotsGameDescription mode="linked" specials={[{ kind: 'sweep', units: 2 }]} />);
     await user.click(screen.getByText('How Dots works'));
     const help = screen.getByRole('region', { name: 'Dots game description' });
@@ -54,7 +54,7 @@ describe('selected Dots game description', () => {
   });
 
   it('describes older High/Low without silently adding an automatic Sweep', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<DotsGameDescription mode="rotating" highLowVersion={1} specials={[]} />);
     await user.click(screen.getByText('How Dots works'));
     const help = screen.getByRole('region', { name: 'Dots game description' });
@@ -64,7 +64,7 @@ describe('selected Dots game description', () => {
   });
 
   it('keeps empty individual games honest about awards, partners and solo money', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<DotsGameDescription mode="individual" specials={[]} />);
     await user.click(screen.getByText('How Dots works'));
     const help = screen.getByRole('region', { name: 'Dots game description' });
@@ -76,7 +76,7 @@ describe('selected Dots game description', () => {
   });
 
   it('describes Nines-linked Dots as every golfer alone, with one Nines settlement', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<DotsGameDescription mode="linked" linkedToNines
       specials={[{ kind: 'long-drive', units: 1 }, { kind: 'blue-plate', units: 1 }]} />);
     await user.click(screen.getByText('How Dots works'));
@@ -89,7 +89,7 @@ describe('selected Dots game description', () => {
   });
 
   it('describes Murphy as succeeding at the called par or birdie target or better', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<DotsGameDescription specials={[{ kind: 'murphy', units: 1 }]} mode="fixed" />);
     await user.click(screen.getByText('How Dots works'));
     const help = screen.getByRole('region', { name: 'Dots game description' });

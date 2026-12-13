@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { DotsGameDefinition, DotsPlayerDeclaration } from '../../domain/dots';
 import { dotsSpecialCatalog } from '../../domain/dots';
@@ -96,7 +96,7 @@ describe('quick per-golfer Dots choices', () => {
     expect(screen.getByRole('button', { name: 'Increase Sandy for Fictional golfer' })).toBeEnabled();
   });
   it('offers a scorer-declared Sweep checkbox and custom count without requiring High/Low or gross par', async () => {
-    const user = userEvent.setup(), changed = vi.fn<(declaration: DotsPlayerDeclaration) => void>();
+    const user = setupUser(), changed = vi.fn<(declaration: DotsPlayerDeclaration) => void>();
     const manual: DotsGameDefinition = { ...game, specials: [{ kind: 'sweep', units: 2 }], sweepRule: 'manual-v1' };
     render(<DotsPlayerControls game={manual} declaration={{ playerId: 'a', counts: {}, calls: [] }}
       saved={undefined} name="Fictional golfer" par={4} score={{ kind: 'picked-up', reportedStrokes: 7 }} onChange={changed} />);
@@ -111,7 +111,7 @@ describe('quick per-golfer Dots choices', () => {
     expect(screen.queryByText(/The same partnered pair wins linked High and Low/)).not.toBeInTheDocument();
   });
   it('prevents missed calls and par-or-better choices in both directions without clearing existing input', async () => {
-    const user = userEvent.setup(), changed = vi.fn();
+    const user = setupUser(), changed = vi.fn();
     render(<CompatibleEditor initial={{ playerId: 'a', counts: { sandy: 1 },
       calls: [{ id: 'fictional-paree', kind: 'paree', result: 'pending' }] }} changed={changed} />);
     const paree = screen.getByRole('combobox', { name: 'Paree call 1 · Fictional golfer' });
@@ -137,7 +137,7 @@ describe('quick per-golfer Dots choices', () => {
   });
 
   it('shows legacy conflicts without removing values and allows explicit count repair while preserving presses and call identities', async () => {
-    const user = userEvent.setup(), changed = vi.fn();
+    const user = setupUser(), changed = vi.fn();
     const calls: DotsPlayerDeclaration['calls'] = [{ id: 'fictional-murphy', kind: 'murphy', result: 'failure', murphyPresses: 2 }];
     render(<CompatibleEditor initial={{ playerId: 'a', counts: { sandy: 2, dime: 1 }, calls }} changed={changed} />);
     expect(screen.getByRole('alert')).toHaveTextContent('saved values have not been removed');
@@ -156,7 +156,7 @@ describe('quick per-golfer Dots choices', () => {
   });
 
   it('lets the scorer correct a failed outcome to made without clearing the compatible special', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CompatibleEditor initial={{ playerId: 'a', counts: { sandy: 1 },
       calls: [{ id: 'fictional-paree', kind: 'paree', result: 'failure' }] }} />);
     expect(screen.getByRole('alert')).toBeVisible();
@@ -167,7 +167,7 @@ describe('quick per-golfer Dots choices', () => {
   });
 
   it('uses the Sticky alias without emitting a disabled Super Dime claim, but still clears a selected unsaved alternative', async () => {
-    const user = userEvent.setup(), onChange = vi.fn<(value: DotsPlayerDeclaration) => void>();
+    const user = setupUser(), onChange = vi.fn<(value: DotsPlayerDeclaration) => void>();
     const props = { game: { ...game, specials: [{ kind: 'dime' as const, units: 1 }] },
       declaration: { playerId: 'a', counts: {}, calls: [] }, saved: undefined,
       name: 'Fictional golfer', par: 4, specialLabels: { dime: 'Sticky' }, onChange };
@@ -183,7 +183,7 @@ describe('quick per-golfer Dots choices', () => {
   });
 
   it('keeps common choices and the Sandy counter visible while optional count editing stays collapsed', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<Editor />);
     const hogan = screen.getByRole('checkbox', { name: 'Hogan for Fictional golfer' });
     expect(hogan).toBeVisible();

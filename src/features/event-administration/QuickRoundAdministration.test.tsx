@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { RateLimitedError } from '../../client/event-administration';
@@ -26,7 +27,7 @@ function fixture() {
 
 describe('Organizer Quick round lifecycle UI', () => {
   it('retains loaded page progress on error and retries the same cursor without presenting a partial list as complete', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const client = fixture();
     client.listQuick.mockResolvedValueOnce({ events: [{ ...event, status: 'active' }], continuationToken: 'fictional-page-2' })
       .mockRejectedValueOnce(new Error('Fictional page unavailable'))
@@ -45,7 +46,7 @@ describe('Organizer Quick round lifecycle UI', () => {
   });
 
   it('keeps archive management separate from public links, retries restore with the same identity and refreshes the host only after acknowledgement', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const client = fixture();
     client.restore.mockRejectedValueOnce(new Error('Fictional restore unavailable'));
     const changed = vi.fn();
@@ -63,7 +64,7 @@ describe('Organizer Quick round lifecycle UI', () => {
   });
 
   it('requires exact confirmation, retries with the same identity, then finishes automatically with few requests', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const client = fixture();
     client.deleteArchived.mockRejectedValueOnce(new Error('Fictional deletion unavailable'))
       .mockRejectedValueOnce(new Error('Fictional deletion unavailable'))
@@ -95,7 +96,7 @@ describe('Organizer Quick round lifecycle UI', () => {
   });
 
   it('shows live progress while running and spaces automatic requests to respect the API limit', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const client = fixture();
     const sentAt: number[] = [];
     let finish: (() => void) | undefined;
@@ -127,7 +128,7 @@ describe('Organizer Quick round lifecycle UI', () => {
   });
 
   it('stops without retrying when the session expires, and waits out a rate limit before continuing', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const client = fixture();
     client.continueDeletion.mockRejectedValueOnce(new RateLimitedError('Fictional rate limit'))
       .mockRejectedValueOnce(new SessionExpiredError('Fictional session expired'))
@@ -147,7 +148,7 @@ describe('Organizer Quick round lifecycle UI', () => {
   });
 
   it('cancels without a request and restores keyboard focus, and never offers deletion for active events', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const client = fixture();
     const { rerender } = render(<ArchivedEventDeletion client={client} event={event} onDeleted={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: `Permanently delete ${event.name}` }));
@@ -159,7 +160,7 @@ describe('Organizer Quick round lifecycle UI', () => {
   });
 
   it('resumes an unfinished server job to completion with one click and reports the records removed', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const client = fixture();
     client.listDeletions.mockResolvedValue({ deletions: [{ eventId: id, requestId, state: 'deleting' }] });
     client.continueDeletion.mockResolvedValueOnce({ eventId: id, requestId, state: 'deleting', progress: { stage: 'records', removed: 400 } })
@@ -173,7 +174,7 @@ describe('Organizer Quick round lifecycle UI', () => {
   });
 
   it('disables restoration once deletion starts, including while deletion is paused', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const client = fixture();
     client.continueDeletion.mockRejectedValue(new EventChangedError('Fictional pending operation'));
     render(<QuickRoundAdministration client={client} deletionPacing={instant} />);
@@ -187,7 +188,7 @@ describe('Organizer Quick round lifecycle UI', () => {
   });
 
   it('stops sending deletion requests when the page closes mid-deletion, leaving the job resumable', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const client = fixture();
     let respond: (() => void) | undefined;
     client.continueDeletion.mockImplementation(() => new Promise((done) => {
@@ -206,6 +207,7 @@ describe('Organizer Quick round lifecycle UI', () => {
   });
 
   it('releases the busy lock when a deletion finishes, so other events can be managed without refreshing', async () => {
+    // Default user-event delays: the assertions below read state that settles a tick after the awaited request.
     const user = userEvent.setup();
     const client = fixture();
     const second = { ...event, id: requestId, name: 'Fictional Second round' };
@@ -225,7 +227,7 @@ describe('Organizer Quick round lifecycle UI', () => {
   });
 
   it('tells its host it is no longer busy when it is removed mid-deletion or after finishing', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const client = fixture();
     client.deleteArchived.mockResolvedValue({ eventId: id, requestId, state: 'deleted', progress: { stage: 'finished', removed: 2 } });
     const busy = vi.fn();
@@ -244,7 +246,7 @@ describe('Organizer Quick round lifecycle UI', () => {
   });
 
   it('aborts superseded reads on unmount and never publishes their result', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const client = fixture();
     let resolve: ((page: QuickRoundAdministrationPage) => void) | undefined;
     client.listQuick.mockImplementation(() => new Promise((done) => { resolve = done; }));

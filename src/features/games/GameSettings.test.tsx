@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { GameSettings } from './GameSettings';
@@ -116,7 +116,7 @@ describe('GameSettings', () => {
         retry={false} onChange={setDraft} onSave={vi.fn()} onCancel={vi.fn()} />;
     }
     render(<Fixture />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.selectOptions(screen.getByLabelText('Team 1 member 1'), fictionalId(1));
     await user.click(screen.getByRole('button', { name: 'Next teams' }));
     await user.selectOptions(screen.getByLabelText('Team 7 member 1'), fictionalId(14));
@@ -158,7 +158,7 @@ describe('GameSettings', () => {
   });
 
   it('supports keyboard focus and horizontal-region access and disables archived/busy inputs', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onCancel = vi.fn();
     const view = render(<GameSettings draft={newGameDraft()} onChange={vi.fn()} onSave={vi.fn()} onCancel={onCancel}
       disabled={false} saveDisabled={false} cancelDisabled={false} retry={false} />);

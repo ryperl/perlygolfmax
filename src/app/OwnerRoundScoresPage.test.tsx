@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeSetup, fictionalId, fictionalWorkspace } from '../client/catalog.test-support';
 import { fakeScores, fictionalRoundScores, gameResult } from '../client/scoring.test-support';
@@ -36,7 +36,7 @@ describe('owner round navigation', () => {
     const trigger = screen.getByRole('button', { name: 'Correct saved handicap, tees or groups' });
     expect(trigger).toBeEnabled();
     expect(corrections.load).not.toHaveBeenCalled();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Fictional Player 1 score' }), { target: { value: '6' } });
     expect(trigger).toBeDisabled();
@@ -57,7 +57,7 @@ describe('owner round navigation', () => {
     expect(firstTone).toBeTruthy();
     expect(within(picker).getAllByRole('option').map((option) => option.textContent))
       .toEqual([f.second.name, fictionalWorkspace.rounds[0]?.name]);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Games' }));
     await user.click(screen.getByRole('button', { name: 'Add game' }));
     expect(picker).toBeDisabled();
@@ -80,7 +80,7 @@ describe('owner round navigation', () => {
   it('blocks round switching for score drafts and in-flight reads without losing drafts when changing views', async () => {
     const f = fixture();
     await screen.findByRole('heading', { name: 'Round scorecard' });
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     const field = screen.getByRole('textbox', { name: 'Fictional Player 1 score' });
     fireEvent.change(field, { target: { value: '6' } });
@@ -119,7 +119,7 @@ describe('owner round navigation', () => {
   it('keeps the picker blocked until a game save is acknowledged and recovers a failed workspace read explicitly', async () => {
     const f = fixture();
     await screen.findByRole('heading', { name: 'Round scorecard' });
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Games' }));
     await user.click(screen.getByRole('button', { name: 'Add game' }));
     let acknowledge: (() => void) | undefined;

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InteractionRequiredAuthError, PublicClientApplication } from '@azure/msal-browser';
 import type * as Msal from '@azure/msal-browser';

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { fictionalId, fictionalWorkspace } from '../../client/catalog.test-support';
 import { fakeScores, fictionalRoundScores } from '../../client/scoring.test-support';
@@ -52,7 +53,7 @@ describe('optional overall competition editor', () => {
   });
   it('supports gross and net with new 95% allowance and preserves deliberate credit and selected saved game', async () => {
     const view = mount();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('checkbox'));
     await screen.findByRole('option', { name: 'Fictional custom points' });
     await user.selectOptions(screen.getByLabelText('Event points credit'), 'team');

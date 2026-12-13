@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EventsView } from './EventsView';
 import type { EventsState } from './EventsView';
@@ -53,7 +53,7 @@ describe('EventsView', () => {
     expect(screen.queryByRole('button', { name: 'Create event' })).not.toBeInTheDocument();
   });
   it('renders authorized saved events and submits a bounded name only through its callback', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<EventsView {...actions} state={{
       kind: 'ready', page: { events: [{ id: 'fictional', name: 'Fictional Open', createdAt: '2026-01-01', role: 'owner', status: 'active', etag: 'fictional-v1' }] },
       capabilities: { canCreateEvents: true, canManageCatalog: false },
@@ -70,7 +70,7 @@ describe('EventsView', () => {
   });
 
   it('clears the submitted name only after the callback confirms a saved event', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const onCreate = vi.fn().mockResolvedValue(true);
     render(<EventsView {...actions} onCreate={onCreate} state={{
       kind: 'ready', page: { events: [] }, capabilities: { canCreateEvents: true, canManageCatalog: false },
@@ -83,7 +83,7 @@ describe('EventsView', () => {
   });
 
   it('offers archive only for owners and restore only in the owner archived list', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const owned = { id: 'fictional', name: 'Fictional Open', createdAt: '2026-01-01', role: 'owner', status: 'active', etag: 'event-v1' } as const;
     const { rerender } = render(<EventsView {...actions} state={{
       kind: 'ready', page: { events: [owned, { ...owned, id: 'member', name: 'Member Trip', role: 'member' }] }, capabilities: { canCreateEvents: false, canManageCatalog: false },

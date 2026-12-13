@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { OwnerScoresView } from './OwnerScoresView';
 import { churchieFixture } from '../../domain/churchie.test-support';
@@ -40,7 +41,7 @@ describe('Churchie workflow integration', () => {
     } };
     const store = memoryScores(initial);
     render(<OwnerScoresView client={store.client} eventId={initial.eventId} roundId={initial.roundId} onSessionExpired={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Fictional golfer 2 score' }), { target: { value: '6' } });
@@ -121,7 +122,7 @@ describe('Churchie workflow integration', () => {
         }} />;
     }
     render(<Harness />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Add game' }));
     await user.selectOptions(screen.getByLabelText('Game type'), 'churchy');
     await user.selectOptions(screen.getByLabelText('Churchie playing group'), '1');
@@ -148,7 +149,7 @@ describe('Churchie workflow integration', () => {
     const original = vi.mocked(store.client.save).getMockImplementation();
     if (!original) throw new Error('Missing fictional saver');
     render(<OwnerScoresView client={store.client} eventId={initial.eventId} roundId={initial.roundId} onSessionExpired={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     await user.click(screen.getByRole('button', { name: 'Dots for Fictional golfer 1' }));
@@ -176,7 +177,7 @@ describe('Churchie workflow integration', () => {
     const initial = f.round();
     const store = memoryScores(initial);
     render(<OwnerScoresView client={store.client} eventId={initial.eventId} roundId={initial.roundId} onSessionExpired={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     await user.click(screen.getByRole('button', { name: 'Dots for Fictional golfer 1' }));

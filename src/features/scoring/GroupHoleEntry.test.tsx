@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { maximumExactHoleStrokes } from '../../domain/scoring';
 import { fictionalRoundScores } from '../../client/scoring.test-support';
@@ -250,7 +251,7 @@ describe('pure mobile group hole entry', () => {
     const first = rows[0];
     if (!first) throw new Error('Missing fictional golfer.');
     const { rerender } = render(<GroupHoleEntry {...input} rows={rows} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     expect(screen.queryByText('Par 4 · 100 yards · Stroke index 1')).not.toBeInTheDocument();
     expect(screen.getByText('Fictional Gold / Personal category · Par 5 · 210 yards · Stroke index 9')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Increase score for Fictional Player 1' }));
@@ -286,7 +287,7 @@ describe('pure mobile group hole entry', () => {
     const first = input.rows[0];
     if (!first) throw new Error('Missing fictional row');
     const { rerender } = render(<GroupHoleEntry {...input} rows={[first]} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: '4 strokes for Fictional Player 1' }));
     expect(input.onEdit).toHaveBeenLastCalledWith(first.playerId, '4');
     rerender(<GroupHoleEntry {...input} rows={[{ ...first, draft: { text: 'X7', baseEtag: null, status: 'draft' } }]} />);
@@ -302,7 +303,7 @@ describe('pure mobile group hole entry', () => {
   it('moves Enter between score boxes without submitting, then focuses the explicit group action; buttons retain Enter/Space activation', async () => {
     const input = props();
     render(<ControlledEntry {...input} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     const field = screen.getByRole('textbox', { name: 'Fictional Player 1 score' });
     await user.click(field);
     expect(field).toHaveFocus();

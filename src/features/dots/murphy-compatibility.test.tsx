@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { DotsGameDefinition, DotsPlayerDeclaration } from '../../domain/dots';
 import type { HoleScore } from '../../domain/scoring';
@@ -23,7 +23,7 @@ function Editor({ score, initial, changed }: {
 
 describe('Murphy target-aware special compatibility', () => {
   it('allows Sandy and Poley with a missed birdie Murphy followed by gross par and recomputes when the target changes', async () => {
-    const user = userEvent.setup(), changed = vi.fn();
+    const user = setupUser(), changed = vi.fn();
     render(<Editor score={{ kind: 'strokes', strokes: 4 }} changed={changed}
       initial={{ playerId: 'a', counts: {}, calls: [{ id: 'call', kind: 'murphy',
         result: 'pending', murphyTarget: 'birdie' }] }} />);
