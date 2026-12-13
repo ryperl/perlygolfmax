@@ -25,8 +25,9 @@
   --cp-success: #16a34a;
   --cp-danger: #dc2626;
   /* Settlement amounts: green when a golfer collects, red when they pay. Darker than success and danger
-     so 16px text keeps 4.5:1 on white. */
-  --cp-money-due: #15803d;
+     so 16px text keeps 4.5:1 on white cards and on the page background (#166534: 7.1:1 and 6.3:1;
+     #b91c1c: 6.5:1 and 5.7:1). */
+  --cp-money-due: #166534;
   --cp-money-owes: #b91c1c;
   --cp-warning: #f59e0b;
   --cp-link: var(--cp-accent);
