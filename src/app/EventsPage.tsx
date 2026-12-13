@@ -297,8 +297,12 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
     // Setup reads its first step once, when it opens; an Edit games link asks for the Games step.
     const setupFocus = readSetupFocus(window.location.hash);
     return <>{accountControl}<section>
-      {(kind === 'courses' || kind === 'players') && <nav className="event-actions" aria-label="Saved event navigation"><a href="#organizer">Organizer events</a>
-        {state.capabilities.canManageCatalog && <><a href="#events?catalog=courses">Course catalog</a><a href="#events?catalog=players">Player catalog</a></>}
+      {(kind === 'courses' || kind === 'players') && <nav className="event-actions" aria-label="Saved event navigation">
+        <a className="pill-link" href="#organizer">Organizer events</a>
+        {state.capabilities.canManageCatalog && <>
+          <a className="pill-link" href="#events?catalog=courses">Course catalog</a>
+          <a className="pill-link" href="#events?catalog=players">Player catalog</a>
+        </>}
       </nav>}
       {route === 'invalid-score' ? <p role="alert">Invalid event or round identifier. No score request was made.</p>
         : route === 'invalid-event' ? <p role="alert">Invalid event identifier. Choose an event from Events.</p>

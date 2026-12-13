@@ -185,11 +185,28 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   background: var(--cp-surface-soft); font-size: 0.85rem; font-weight: 700; }
 .avatar-chip > .avatar { width: 30px; height: 30px; font-size: 0.7rem; }
 
+/* A secondary action that navigates: a pill with a 3:1 edge, never lime (lime is for the main action). */
+.pill-link {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-pill); background: var(--cp-surface);
+  color: var(--cp-text); font-size: 0.9rem; font-weight: 700; text-decoration: none; overflow-wrap: anywhere;
+}
+.pill-link:hover { border-color: var(--cp-accent); color: var(--cp-text); }
+.pill-link:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
+/* Organizer events: compact cards; Active / Archived is a segmented control. */
+.event-list-toggle { max-width: 24rem; margin-bottom: 20px; }
+/* Two classes, so the tighter card gap wins over the later shared .round-list rule. */
+.round-list.event-list { gap: 12px; }
+.event-list > .panel { min-width: 0; padding: 16px 20px; overflow-wrap: anywhere; }
+.event-list h2 { font-size: 1.15rem; }
+.event-list .event-card-actions { gap: 8px; margin-top: 12px; }
 /* The demo's own tabs sit under the main navigation, so they take a smaller track and text. */
 /* Content-sized segments that wrap as whole targets when enlarged text no longer fits one row. */
 .preview-tabs { display: flex; flex-wrap: wrap; margin-bottom: 20px; }
 .preview-tabs > a { flex: 1 0 auto; padding-inline: 10px; font-size: 0.85rem; white-space: nowrap; }
 .event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 20px; }
+/* Buttons in an action row are spaced by the row gap alone, so two short actions share a phone-width row. */
+.event-actions > button { margin: 0; }
 .public-event-actions { margin-top: 16px; }
 .public-event-actions > button { margin: 0; }
 .button-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 18px; border: 1px solid var(--cp-accent); border-radius: var(--cp-radius-pill); background: var(--cp-accent); color: var(--cp-accent-fg); text-decoration: none; font-weight: 700; }
@@ -245,8 +262,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   text-align: center; }
 .event-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .event-card-actions a { min-width: 0; overflow-wrap: anywhere; }
+.event-card-actions .button-tonal { min-height: 44px; }
 .event-form { display: grid; gap: 12px; margin-top: 24px; max-width: 560px; }
 .event-form button { justify-self: start; }
+/* WebKit sizes a text input from its default width; let the form's column shrink to a 320px screen. */
+.event-form > * { min-width: 0; }
+.event-form input { width: 100%; min-width: 0; box-sizing: border-box; }
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(2.25rem, 5vw, 4.25rem); line-height: 1.08; letter-spacing: -0.035em; font-weight: 800; }
 h2 { font-size: 1.5rem; line-height: 1.25; letter-spacing: -0.02em; font-weight: 750; }
