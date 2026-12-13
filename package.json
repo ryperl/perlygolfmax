@@ -20,7 +20,11 @@
     "check:lockfile": "node scripts/check-lockfile.mjs",
     "lockfile:public": "node scripts/public-lockfile.mjs && npm run check:lockfile",
     "icons": "node scripts/generate-icons.mjs",
-    "test": "vitest run && npm test --workspace api && node --test scripts/lockfile.test.mjs scripts/package-api.test.mjs scripts/configure-test-apps.test.mjs scripts/test-origins.test.mjs scripts/verify-test-signin.test.mjs",
+    "test": "npm run test:web && npm run test:api && npm run test:scripts",
+    "test:web": "vitest run",
+    "test:api": "npm test --workspace api",
+    "test:scripts": "node --test scripts/lockfile.test.mjs scripts/package-api.test.mjs scripts/configure-test-apps.test.mjs scripts/test-origins.test.mjs scripts/verify-test-signin.test.mjs",
+    "test:changed": "vitest run --changed",
     "test:watch": "vitest",
     "test:smoke": "playwright test",
     "test:smoke:built-app": "playwright test tests/smoke/app.spec.ts tests/smoke/build-version.spec.ts tests/smoke/catalog-layout.spec.ts tests/smoke/games-layout.spec.ts tests/smoke/public-scoring-styles.spec.ts tests/smoke/round-differential.spec.ts tests/smoke/saved-event-layout.spec.ts tests/smoke/scoring-layout.spec.ts tests/smoke/stroke-dots.spec.ts"

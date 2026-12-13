@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { RoundGameDefinition } from '../../domain/games';
@@ -46,7 +46,7 @@ describe('Sixes and 3s game setup', () => {
   });
 
   it('saves 3s for the saved foursome with approach rank, net SO, Sweep and a stake per point', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const f = fixture([3, 4]);
     const save = vi.fn();
     render(<Harness groups={f.groups} roster={f.cards} save={save} />);
@@ -68,7 +68,7 @@ describe('Sixes and 3s game setup', () => {
   });
 
   it('switching between Sixes and 3s keeps the setup and renames an unchanged name', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const f = fixture();
     const save = vi.fn();
     render(<Harness groups={f.groups} roster={f.cards} save={save} />);

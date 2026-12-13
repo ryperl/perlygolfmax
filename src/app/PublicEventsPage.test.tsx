@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../test/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicEventsPage } from './PublicEventsPage';
 import { fakePublicServices, fictionalPublicScores, fictionalPublicWorkspace } from '../client/public-events.test-support';
@@ -22,7 +22,7 @@ describe('public directory date order', () => {
     const normal = { ...fictionalPublicWorkspace.event, id: fictionalId(55), name: 'Fictional ordinary event' };
     vi.mocked(base.events.list).mockResolvedValueOnce({ events: [quick, normal] }).mockResolvedValueOnce({ events: [normal] });
     render(<PublicEventsPage services={{ ...base, quickRounds: { ...source.client, archive } }} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(await screen.findByRole('button', { name: `Archive Quick round: ${quick.name}` }));
     expect(archive).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Archive Quick round: Fictional ordinary event' })).not.toBeInTheDocument();
@@ -51,7 +51,7 @@ describe('public directory date order', () => {
     // Creation is secondary: it follows the event list, and Refresh follows it.
     const list = screen.getByRole('list', { name: 'Active events' });
     expect(list.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const user = userEvent.setup();
+    const user = setupUser();
     create.focus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Refresh events' })).toHaveFocus();
@@ -112,7 +112,7 @@ describe('public directory date order', () => {
       expect(picker).toBeVisible();
       expect(screen.queryByText(/Online only|Finish setup first|Enter scores for any saved playing group|Reopening restores|Saved scores loaded|Auto-checks while visible|Ready for scores/))
         .not.toBeInTheDocument();
-      const user = userEvent.setup();
+      const user = setupUser();
       await user.type(screen.getByRole('textbox', { name: 'Fictional Player 1 score' }), '6');
       expect(picker).toBeDisabled();
       const location = window.location.hash;
@@ -136,7 +136,7 @@ describe('public directory date order', () => {
     render(<PublicEventsPage services={services} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Wait 1 seconds');
     expect(screen.queryByRole('list', { name: 'Active events' })).not.toBeInTheDocument();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByRole('heading', { level: 3, name: fictionalPublicWorkspace.event.name });
     expect(services.events.list).toHaveBeenLastCalledWith(expect.any(AbortSignal), 'next', 'active');

@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it } from 'vitest';
 import { useState } from 'react';
 import { calculateEventSkinsDetails } from '../../domain/event-skins';
@@ -47,7 +48,7 @@ describe('saved skins hole navigator', () => {
     const unordered = { ...value, holes: [...value.holes].reverse() };
     const before = JSON.stringify(unordered);
     const view = render(<Details value={unordered} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     const nav = within(screen.getByRole('navigation', { name: 'Skins holes' }));
     expect(screen.getByRole('navigation', { name: 'Skins holes' }).closest('.event-skins-details')).toHaveAttribute('data-round-tone', 'sage');
     expect(nav.getAllByRole('button').map((button) => button.textContent)).toEqual(['1Skin', '2None', '3None']);

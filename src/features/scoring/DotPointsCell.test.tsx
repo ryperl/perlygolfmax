@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { churchieFixture } from '../../domain/churchie.test-support';
 import { DotPointsCell } from './DotPointsCell';
@@ -46,7 +46,7 @@ describe('existing dot cell details', () => {
   });
 
   it('closes when its own cell is clicked again, even though focus moves from the popover to the cell first', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<DotPointsCell {...openableProps()} />);
     const button = screen.getByRole('button', { name: /Show breakdown/ });
     await user.click(button);
@@ -58,7 +58,7 @@ describe('existing dot cell details', () => {
   });
 
   it('returns focus to the cell after a tap on plain text, but leaves it on another control that was tapped', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<>
       <p>Plain scorecard text</p>
       <button type="button">Another control</button>
@@ -79,7 +79,7 @@ describe('existing dot cell details', () => {
   });
 
   it('places an open breakdown again when refreshed results make it taller', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const props = openableProps();
     const view = render(<DotPointsCell {...props} />);
     const button = screen.getByRole('button', { name: /Show breakdown/ });

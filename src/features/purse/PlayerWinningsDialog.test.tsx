@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PublicPurseResults } from './PublicPurseResults';
 import { fictionalPurse } from '../../../tests/smoke/purse-fixture-data';
@@ -60,7 +61,7 @@ describe('lazy public winnings breakdown', () => {
     if (!first) throw new Error('Missing fixture');
     const detail = playerWinningsBreakdown(value, first.playerId);
     const load = vi.fn().mockResolvedValue(detail);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PublicPurseResults value={{ ...summary, players: summary.players.map((player) => ({ ...player, amountMinor: 0 })) }} loadPlayer={load} />);
     expect(load).not.toHaveBeenCalled();
     const button = screen.getByRole('button', { name: `View winnings breakdown for ${first.displayName}` });
@@ -86,7 +87,7 @@ describe('lazy public winnings breakdown', () => {
     const load = vi.fn<(playerId: string, signal: AbortSignal) => Promise<PlayerWinningsBreakdown>>()
       .mockRejectedValueOnce(new Error('Read failed'))
       .mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PublicPurseResults value={summary} loadPlayer={load} />);
     await user.click(screen.getByRole('button', { name: `View winnings breakdown for ${first.displayName}` }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Read failed');

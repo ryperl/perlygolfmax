@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeCatalog, fictionalId, fictionalPlayers } from '../../client/catalog.test-support';
 import type { PlayerIndexHistory } from '../../domain/catalog';
@@ -17,14 +17,14 @@ describe('focused player editor', () => {
     vi.mocked(client.history).mockResolvedValue({ observations: [observation] });
     render(<PlayerEditor client={client} player={{ ...player, currentIndex: observation }} onSaved={vi.fn()} onBusy={vi.fn()}
       onDirty={vi.fn()} blocked={false} onClose={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'History' }));
     await user.click(screen.getByText('Observation details', { selector: 'summary' }));
     expect(screen.getByText(/recorded by/)).toHaveTextContent('unverified public player creation');
     expect(screen.getByText(/recorded by/)).not.toHaveTextContent('undefined');
   });
   it('keeps untouched defaults clean and saves HI with today/GHIN without requiring date or source editing', async () => {
-    const client = fakeCatalog(), dirty = vi.fn(), user = userEvent.setup();
+    const client = fakeCatalog(), dirty = vi.fn(), user = setupUser();
     render(<PlayerEditor client={client} player={player} onSaved={vi.fn()} onBusy={vi.fn()} onDirty={dirty} blocked={false} onClose={vi.fn()} />);
     await screen.findByText('Current HI:', { exact: false });
     expect(dirty).toHaveBeenLastCalledWith(false);
@@ -52,7 +52,7 @@ describe('focused player editor', () => {
     }] }); await history; });
     expect(screen.getByRole('heading', { name: `Edit saved player: ${player.displayName}` })).toHaveFocus();
     expect(screen.queryByRole('heading', { name: 'Audited index history' })).not.toBeInTheDocument();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'History' }));
     const audit = screen.getByText(/recorded by/);
     expect(audit).not.toBeVisible();
@@ -69,7 +69,7 @@ describe('focused player editor', () => {
     vi.mocked(client.history).mockResolvedValueOnce({ observations: [] }).mockRejectedValueOnce(new Error('History unavailable'));
     const saved = vi.fn();
     render(<PlayerEditor client={client} player={player} onSaved={saved} onBusy={vi.fn()} onDirty={vi.fn()} blocked={false} onClose={vi.fn()} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Handicap' }));
     await user.type(screen.getByLabelText('Handicap index (explicit + supported)'), '+1.2');
     await user.clear(screen.getByLabelText('Effective date'));

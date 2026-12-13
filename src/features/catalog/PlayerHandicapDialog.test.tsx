@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fakeCatalog, fakeSetup, fictionalId, fictionalPlayers, fictionalWorkspace } from '../../client/catalog.test-support';
 import type { ManualIndexInput, PlayerProfile } from '../../domain/catalog';
@@ -44,7 +44,7 @@ function mount() {
 async function enter(value = '+1.2') {
   const field = await screen.findByRole('textbox', { name: 'Handicap Index' });
   await waitFor(() => { expect(field).toBeEnabled(); });
-  const user = userEvent.setup();
+  const user = setupUser();
   await user.clear(field);
   await user.type(field, value);
   return { user, field };

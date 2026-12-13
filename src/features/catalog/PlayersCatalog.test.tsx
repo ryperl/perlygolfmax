@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EventChangedError } from '../../client/events';
 import { fakeCatalog, fictionalId, fictionalPlayers } from '../../client/catalog.test-support';
@@ -26,14 +27,14 @@ describe('manager player catalog', () => {
     await screen.findByText('3 of 3 players');
     const names = () => within(screen.getByRole('list', { name: 'Saved players' })).getAllByRole('heading').map((heading) => heading.textContent);
     expect(names()).toEqual(['Zoe Adams', 'Chris Baker', 'Amy Zulu']);
-    await userEvent.setup().type(screen.getByRole('searchbox', { name: 'Search players' }), 'a');
+    await setupUser().type(screen.getByRole('searchbox', { name: 'Search players' }), 'a');
     expect(names()).toEqual(['Zoe Adams', 'Chris Baker', 'Amy Zulu']);
   });
   it('resumes incomplete pages before enabling whole-catalog search or creation', async () => {
     const client = fakeCatalog();
     vi.mocked(client.players).mockResolvedValueOnce({ players: fictionalPlayers.slice(0, 2), continuationToken: 'next' })
       .mockRejectedValueOnce(new Error('Player catalog limited.')).mockResolvedValueOnce({ players: fictionalPlayers.slice(2) });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Player catalog limited');
     await user.type(screen.getByRole('searchbox', { name: 'Search players' }), 'Player 4');
@@ -48,7 +49,7 @@ describe('manager player catalog', () => {
   });
   it('keeps name-first creation drafts across close/search and reveals date/source only for an explicit HI', async () => {
     const client = fakeCatalog();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     await user.click(screen.getByRole('button', { name: 'Add player' }));
     await user.type(screen.getByLabelText('Player display name'), 'Fictional draft');
@@ -69,6 +70,7 @@ describe('manager player catalog', () => {
   });
   it('preserves profile and handicap drafts across sections and requires an explicit discard before closing', async () => {
     const client = fakeCatalog();
+    // Default user-event delays: the assertions below read state that settles a tick after the awaited request.
     const user = userEvent.setup();
     render(<PlayersCatalog client={client} />);
     await user.click(await screen.findByRole('button', { name: `Edit ${player.displayName}` }));
@@ -91,7 +93,7 @@ describe('manager player catalog', () => {
   });
   it('clears private editor/create state when the bound catalog client changes', async () => {
     const first = fakeCatalog(), second = fakeCatalog();
-    const user = userEvent.setup();
+    const user = setupUser();
     const view = render(<PlayersCatalog client={first} />);
     await user.click(screen.getByRole('button', { name: 'Add player' }));
     await user.type(screen.getByLabelText('Player display name'), 'Fictional unsaved private draft');
@@ -106,7 +108,7 @@ describe('manager player catalog', () => {
     let finish: ((profile: PlayerProfile) => void) | undefined;
     const saved = new Promise<PlayerProfile>((resolve) => { finish = resolve; });
     vi.mocked(client.createPlayer).mockRejectedValueOnce(new Error('Atomic creation response lost.')).mockReturnValueOnce(saved);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     await user.click(screen.getByRole('button', { name: 'Add player' }));
     const name = screen.getByLabelText('Player display name');
@@ -143,7 +145,7 @@ describe('manager player catalog', () => {
   it('requires a date and source only when an initial index is supplied, and keys uncertain retries on the complete payload', async () => {
     const client = fakeCatalog();
     vi.mocked(client.createPlayer).mockRejectedValue(new Error('Create not confirmed.'));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     await user.click(screen.getByRole('button', { name: 'Add player' }));
     await waitFor(() => { expect(screen.getByLabelText('Player display name')).toBeEnabled(); });
@@ -181,7 +183,7 @@ describe('manager player catalog', () => {
     const third = fictionalPlayers[2];
     if (!third) throw new Error('Missing fictional player.');
     vi.mocked(client.renamePlayer).mockResolvedValue({ ...third, displayName: 'Fictional Third Revised', etag: 'player-v2' });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     const edit = await screen.findByRole('button', { name: `Edit ${third.displayName}` });
     const card = edit.closest('li');
@@ -219,7 +221,7 @@ describe('manager player catalog', () => {
     vi.mocked(client.players).mockReturnValueOnce(initial);
     const created = { ...player, id: fictionalId(20), displayName: 'Fictional Additional Player' };
     vi.mocked(client.createPlayer).mockResolvedValue(created);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     await user.click(screen.getByRole('button', { name: 'Add player' }));
     const name = screen.getByLabelText('Player display name');
@@ -244,7 +246,7 @@ describe('manager player catalog', () => {
     let reject: ((reason: Error) => void) | undefined;
     const initial = new Promise<PlayerCatalogPage>((_resolve, fail) => { reject = fail; });
     vi.mocked(client.players).mockReturnValueOnce(initial);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     await act(async () => { reject?.(new Error('Initial player list failed.')); await initial.catch(() => undefined); });
     expect(await screen.findByRole('alert')).toHaveTextContent('Initial player list failed');
@@ -263,7 +265,7 @@ describe('manager player catalog', () => {
     const recorded = { ...observation, id: fictionalId(210), value: '+2.1', previousObservationId: observation.id };
     vi.mocked(client.history).mockReturnValueOnce(initial).mockResolvedValue({ observations: [recorded, observation] });
     vi.mocked(client.recordIndex).mockResolvedValue({ ...player, etag: 'player-v2', currentIndex: recorded });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     await user.click(await screen.findByRole('button', { name: 'Edit Fictional Player 1' }));
     await user.click(screen.getByRole('button', { name: 'Handicap' }));
@@ -296,7 +298,7 @@ describe('manager player catalog', () => {
     const client = fakeCatalog();
     vi.mocked(client.renamePlayer).mockRejectedValueOnce(new Error('Rename not confirmed.'))
       .mockResolvedValueOnce({ ...player, displayName: 'Fictional Revised', etag: 'player-v2' });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     await user.click(await screen.findByRole('button', { name: 'Edit Fictional Player 1' }));
     const name = screen.getByLabelText('Saved player name');
@@ -317,7 +319,7 @@ describe('manager player catalog', () => {
   it('shows unknown indices, preserves failed creation drafts and request IDs, and clears only a confirmed save', async () => {
     const client = fakeCatalog();
     vi.mocked(client.createPlayer).mockRejectedValueOnce(new Error('Nothing was confirmed saved.'));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     await waitFor(() => { expect(screen.getByRole('list', { name: 'Saved players' }).querySelectorAll('li')).toHaveLength(4); });
     for (const row of within(screen.getByRole('list', { name: 'Saved players' })).getAllByRole('listitem')) expect(row).toHaveTextContent('Current HI: Unknown');
@@ -337,7 +339,7 @@ describe('manager player catalog', () => {
     const client = fakeCatalog();
     vi.mocked(client.recordIndex).mockResolvedValue({ ...player, currentIndex: observation, etag: 'player-v2' });
     vi.mocked(client.history).mockResolvedValueOnce({ observations: [] }).mockResolvedValue({ observations: [observation] });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     await user.click(await screen.findByRole('button', { name: 'Edit Fictional Player 1' }));
     await user.click(screen.getByRole('button', { name: 'History' }));
@@ -366,7 +368,7 @@ describe('manager player catalog', () => {
   it('retains failed index input, blocks stale writes until refresh, and preserves input against the new player revision', async () => {
     const client = fakeCatalog();
     vi.mocked(client.recordIndex).mockRejectedValueOnce(new EventChangedError('Player changed. Refresh first.'));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     await user.click(await screen.findByRole('button', { name: 'Edit Fictional Player 1' }));
     await user.click(screen.getByRole('button', { name: 'Handicap' }));
@@ -397,7 +399,7 @@ describe('manager player catalog', () => {
     let finish: ((value: { observations: [] }) => void) | undefined;
     const response = new Promise<{ observations: [] }>((resolve) => { finish = resolve; });
     vi.mocked(client.history).mockResolvedValueOnce({ observations: [] }).mockReturnValueOnce(response);
-    const user = userEvent.setup();
+    const user = setupUser();
     const { unmount } = render(<PlayersCatalog client={client} />);
     await user.click(await screen.findByRole('button', { name: 'Edit Fictional Player 1' }));
     await user.click(screen.getByRole('button', { name: 'Handicap' }));
@@ -427,7 +429,7 @@ describe('manager player catalog', () => {
       { ...player, id: fictionalId(13), displayName: 'Fictional Single' },
     ];
     vi.mocked(client.players).mockResolvedValueOnce({ players: twins });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     await user.click(await screen.findByText('Possible duplicates (1 name)'));
     const group = screen.getByRole('list', { name: 'Players named Fictional Twin' });
@@ -444,7 +446,7 @@ describe('manager player catalog', () => {
     vi.mocked(client.players).mockResolvedValueOnce({ players: [archived] });
     let finish: ((result: Awaited<ReturnType<typeof client.deletePlayer>>) => void) | undefined;
     vi.mocked(client.deletePlayer).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<PlayersCatalog client={client} />);
     await user.click(await screen.findByRole('button', { name: `Edit ${archived.displayName}` }));
     await user.click(await screen.findByRole('button', { name: `Permanently delete ${archived.displayName}` }));
@@ -467,6 +469,7 @@ describe('manager player catalog', () => {
     if (!other) throw new Error('Missing fictional player.');
     vi.mocked(client.players).mockResolvedValueOnce({ players: [archived, other] });
     vi.mocked(client.deletePlayer).mockRejectedValue(new Error('Fictional lost acknowledgement'));
+    // Default user-event delays: the close prompt reads state that settles a tick after the rejected deletion.
     const user = userEvent.setup();
     render(<PlayersCatalog client={client} />);
     await user.click(await screen.findByRole('button', { name: `Edit ${archived.displayName}` }));

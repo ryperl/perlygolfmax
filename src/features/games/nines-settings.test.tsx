@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { RoundGameDefinition } from '../../domain/games';
@@ -41,7 +41,7 @@ function Harness({ groups, roster, save }: {
 
 describe('Nines game setup', () => {
   it('picks the saved group of three, plays net strokes off the low golfer, and saves an optional stake per point', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const f = fixture([4, 3]);
     const save = vi.fn();
     render(<Harness groups={f.groups} roster={f.cards} save={save} />);
@@ -100,7 +100,7 @@ describe('Nines after round setup changes the group', () => {
   }
 
   it('asks to choose the group again, then takes its current golfers and keeps the basis and stake', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     // Seven golfers in a foursome and a threesome. The saved game still names golfer 1 (now in the
     // foursome) instead of the threesome's current third golfer.
     const f = fixture([4, 3]);

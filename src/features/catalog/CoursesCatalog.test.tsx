@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EventChangedError } from '../../client/events';
 import { fakeCatalog, fictionalEntry, fictionalImport, fictionalSource, fictionalVersion } from '../../client/catalog.test-support';
@@ -15,7 +15,7 @@ function sourceFile(value: unknown = fictionalSource()) {
 describe('manager course catalog', () => {
   it('starts with compact searchable rows, keeps version IDs secondary and retains a closed import draft', async () => {
     const client = fakeCatalog();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CoursesCatalog client={client} />);
     await screen.findByRole('heading', { name: fictionalEntry.name });
     expect(screen.queryByRole('heading', { name: 'Add a course' })).not.toBeInTheDocument();
@@ -36,7 +36,7 @@ describe('manager course catalog', () => {
     const later = { ...fictionalEntry, id: 'ghin:902:999', name: 'Fictional Later Course' };
     vi.mocked(client.courses).mockResolvedValueOnce({ courses: [fictionalEntry], continuationToken: 'next' })
       .mockRejectedValueOnce(new Error('Course catalog limited.')).mockResolvedValueOnce({ courses: [later] });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CoursesCatalog client={client} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Course catalog limited');
     await user.type(screen.getByRole('searchbox', { name: 'Search courses' }), 'Later');
@@ -49,7 +49,7 @@ describe('manager course catalog', () => {
   });
   it('binds Update to the selected course and refuses an export for another course before staging', async () => {
     const client = fakeCatalog();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CoursesCatalog client={client} />);
     await user.click(await screen.findByRole('button', { name: `Update ${fictionalEntry.name}` }));
     expect(screen.getByRole('heading', { name: `Update ${fictionalEntry.name}` })).toHaveFocus();
@@ -60,7 +60,7 @@ describe('manager course catalog', () => {
   });
   it('validates and stages fictional nullable tee metadata without defaulting or auto-publishing', async () => {
     const client = fakeCatalog();
-    const user = userEvent.setup();
+    const user = setupUser();
     const source = fictionalSource();
     render(<CoursesCatalog client={client} />);
     await user.click(screen.getByRole('button', { name: 'Add course' }));
@@ -83,7 +83,7 @@ describe('manager course catalog', () => {
     const initial = new Promise<CourseCatalogPage>((resolve) => { finish = resolve; });
     vi.mocked(client.courses).mockReturnValueOnce(initial)
       .mockResolvedValue({ courses: [{ ...fictionalEntry, etag: 'course-v2' }] });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CoursesCatalog client={client} />);
     const refresh = screen.getByRole('button', { name: 'Refresh course catalog' });
     expect(refresh).toBeDisabled();
@@ -107,7 +107,7 @@ describe('manager course catalog', () => {
     let reject: ((error: Error) => void) | undefined;
     const initial = new Promise<CourseCatalogPage>((_resolve, fail) => { reject = fail; });
     vi.mocked(client.courses).mockReturnValueOnce(initial);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CoursesCatalog client={client} />);
     await act(async () => { reject?.(new Error('Initial courses unavailable.')); await initial.catch(() => undefined); });
     expect(await screen.findByRole('alert')).toHaveTextContent('Initial courses unavailable');
@@ -124,7 +124,7 @@ describe('manager course catalog', () => {
     let fail: ((reason: Error) => void) | undefined;
     const publish = new Promise<CourseVersion>((_resolve, reject) => { fail = reject; });
     vi.mocked(client.publish).mockReturnValueOnce(publish);
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CoursesCatalog client={client} />);
     await user.click(screen.getByRole('button', { name: 'Add course' }));
     await user.upload(screen.getByLabelText('Course JSON file'), sourceFile());
@@ -156,7 +156,7 @@ describe('manager course catalog', () => {
   it('checks a complete import status before retrying an uncertain publish, with no second POST for an already-saved version', async () => {
     const client = fakeCatalog();
     vi.mocked(client.publish).mockRejectedValueOnce(new Error('Uncertain publish.'));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CoursesCatalog client={client} />);
     await user.click(screen.getByRole('button', { name: 'Add course' }));
     await user.upload(screen.getByLabelText('Course JSON file'), sourceFile());
@@ -173,7 +173,7 @@ describe('manager course catalog', () => {
   });
   it('previews published version provenance without treating import time as source freshness or choosing a tee', async () => {
     const client = fakeCatalog();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CoursesCatalog client={client} />);
     await user.click(await screen.findByRole('button', { name: 'View Fictional Meadows version' }));
     expect(await screen.findByRole('region', { name: 'Published course version' })).toHaveTextContent('freshness unknown');
@@ -193,7 +193,7 @@ describe('manager course catalog', () => {
   });
   it('rejects oversized or malformed JSON before sending any import and does not render raw parse snippets', async () => {
     const client = fakeCatalog();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CoursesCatalog client={client} />);
     const read = vi.fn().mockResolvedValue('not read');
     await user.click(screen.getByRole('button', { name: 'Add course' }));
@@ -217,7 +217,7 @@ describe('manager course catalog', () => {
       .mockResolvedValueOnce({ ...fictionalImport, profilesReceived: [901, 905] });
     vi.mocked(client.importStatus).mockResolvedValueOnce({ ...fictionalImport, profilesReceived: [901] })
       .mockResolvedValue({ ...fictionalImport, profilesReceived: [901, 905] });
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CoursesCatalog client={client} />);
     await screen.findByText('Fictional City');
     await user.click(screen.getByRole('button', { name: 'Add course' }));
@@ -254,7 +254,7 @@ describe('manager course catalog', () => {
     const client = fakeCatalog();
     vi.mocked(client.beginImport).mockRejectedValueOnce(new Error('Manifest response lost.'));
     vi.mocked(client.publish).mockRejectedValueOnce(new EventChangedError('Data changed. Refresh before approving.'));
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CoursesCatalog client={client} />);
     await user.click(screen.getByRole('button', { name: 'Add course' }));
     await user.upload(screen.getByLabelText('Course JSON file'), sourceFile());
@@ -280,7 +280,7 @@ describe('manager course catalog', () => {
 
   it('rejects invalid files locally and suppresses late file reads after the draft is cleared', async () => {
     const client = fakeCatalog();
-    const user = userEvent.setup();
+    const user = setupUser();
     render(<CoursesCatalog client={client} />);
     await user.click(screen.getByRole('button', { name: 'Add course' }));
     await user.upload(screen.getByLabelText('Course JSON file'), sourceFile({ CourseId: 1 }));
@@ -302,7 +302,7 @@ describe('manager course catalog', () => {
     let finish: ((value: typeof fictionalImport) => void) | undefined;
     const response = new Promise<typeof fictionalImport>((resolve) => { finish = resolve; });
     vi.mocked(client.beginImport).mockReturnValue(response);
-    const user = userEvent.setup();
+    const user = setupUser();
     const { unmount } = render(<CoursesCatalog client={client} />);
     await user.click(screen.getByRole('button', { name: 'Add course' }));
     await user.upload(screen.getByLabelText('Course JSON file'), sourceFile());

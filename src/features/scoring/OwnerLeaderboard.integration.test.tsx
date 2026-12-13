@@ -1,5 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser, type TestUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
@@ -14,7 +14,7 @@ function mount(round = leaderboardRound) {
   render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={onSessionExpired} />);
   return { ...store, onSessionExpired };
 }
-async function openLeaderboard(user: ReturnType<typeof userEvent.setup>) {
+async function openLeaderboard(user: TestUser) {
   await screen.findByRole('heading', { name: 'Round scorecard' });
   await user.click(screen.getByRole('button', { name: 'Leaderboard' }));
   return screen.getByRole('region', { name: 'Round leaderboard' });
@@ -23,7 +23,7 @@ async function openLeaderboard(user: ReturnType<typeof userEvent.setup>) {
 describe('leaderboard in the owner round workflow', () => {
   it('links back to the event overview and retains the selected game without ranking unsaved stroke edits', async () => {
     const store = mount();
-    const user = userEvent.setup();
+    const user = setupUser();
     const board = await openLeaderboard(user);
     expect(screen.getByRole('link', { name: 'Back to event overview' })).toHaveAttribute('href', `#overview?event=${leaderboardRound.eventId}`);
     const gross = leaderboardGames[1];
@@ -49,7 +49,7 @@ describe('leaderboard in the owner round workflow', () => {
 
   it('reorders only after refreshed server results arrive, retaining the selected game', async () => {
     const store = mount();
-    const user = userEvent.setup();
+    const user = setupUser();
     const board = await openLeaderboard(user);
     const gross = leaderboardGames[1];
     if (!gross) throw new Error('Missing fictional gross game.');
@@ -67,7 +67,7 @@ describe('leaderboard in the owner round workflow', () => {
 
   it.each(['expired', 'denied'] as const)('removes private standings when refreshed access is %s', async (failure) => {
     const store = mount();
-    const user = userEvent.setup();
+    const user = setupUser();
     await openLeaderboard(user);
     vi.mocked(store.client.load).mockRejectedValueOnce(failure === 'expired'
       ? new SessionExpiredError('Sign in again.') : new PrivateRequestError(403, 'Round access denied.'));
@@ -80,7 +80,7 @@ describe('leaderboard in the owner round workflow', () => {
 
   it('opens game configuration from an empty leaderboard without writing scores or games', async () => {
     const store = mount(fictionalRoundScores);
-    const user = userEvent.setup();
+    const user = setupUser();
     await openLeaderboard(user);
     await user.click(screen.getByRole('button', { name: 'Configure a game' }));
     expect(screen.getByRole('heading', { name: `Games · ${fictionalRoundScores.roundName}` })).toBeVisible();

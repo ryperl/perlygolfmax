@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import type { RoundScores, Scorecard } from '../../domain/scoring';
 import { fictionalRoundScores } from '../../client/scoring.test-support';
 import { PlayerScorecardRecap } from './PlayerScorecardRecap';
@@ -48,7 +48,7 @@ describe('individual traditional scorecard recap', () => {
     const available = { playerId: card.playerId, method: 'estimated-18-hole' as const, pcc: 0 as const,
       status: 'available' as const, adjustedGross: 72, differentialTenths: 19 };
     const view = render(<PlayerScorecardRecap round={{ ...round, roundDifferentials: [available] }} card={card} />);
-    const user = userEvent.setup();
+    const user = setupUser();
     const disclosure = screen.getByText('Estimated differential', { selector: 'summary' });
     expect(view.container.querySelector('.player-differential')).not.toBeVisible();
     await user.click(disclosure);

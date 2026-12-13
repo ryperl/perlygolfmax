@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { fictionalId, fictionalPlayers, fictionalWorkspace } from '../../client/catalog.test-support';
 import type { IndexObservation, PlayerProfile } from '../../domain/catalog';
@@ -39,14 +39,14 @@ describe('setup roster selection', () => {
     const changed = renderRoster([fictionalId(1), fictionalId(3)], players);
     expect(inEvent().getAllByRole('listitem').map((row) => row.textContent))
       .toEqual(['CBChris BakerHI unknown×', 'AZAmy ZuluHI unknown×']);
-    await userEvent.setup().click(toAdd().getByRole('button', { name: 'Add Zoe Adams, HI unknown' }));
+    await setupUser().click(toAdd().getByRole('button', { name: 'Add Zoe Adams, HI unknown' }));
     expect(changed).toHaveBeenLastCalledWith([fictionalId(1), fictionalId(3), fictionalId(2)]);
     expect(inEvent().getByRole('button', { name: 'Remove Zoe Adams' })).toBeVisible();
   });
 
   it('removes a golfer with one tap and moves them back to the golfers to add', async () => {
     const changed = renderRoster([fictionalId(1), fictionalId(2)]);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Remove Fictional Player 1' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Remove Fictional Player 1' }));
     expect(changed).toHaveBeenLastCalledWith([fictionalId(2)]);
     expect(toAdd().getByRole('button', { name: /^Add Fictional Player 1,/ })).toBeVisible();
     expect(screen.getByText('Saved player roster (1 selected)')).toBeInTheDocument();
@@ -54,7 +54,7 @@ describe('setup roster selection', () => {
 
   it('keeps keyboard focus in the list after Remove and Add, not back at the top of the page', async () => {
     renderRoster([fictionalId(1), fictionalId(2)]);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(inEvent().getByRole('button', { name: 'Remove Fictional Player 1' }));
     expect(inEvent().getByRole('button', { name: 'Remove Fictional Player 2' })).toHaveFocus();
     await user.click(toAdd().getByRole('button', { name: /^Add Fictional Player 3,/ }));
@@ -63,7 +63,7 @@ describe('setup roster selection', () => {
 
   it('moves focus to the search box when the last golfer to add is added', async () => {
     renderRoster([fictionalId(1), fictionalId(2), fictionalId(3)]);
-    await userEvent.setup().click(toAdd().getByRole('button', { name: /^Add Fictional Player 4,/ }));
+    await setupUser().click(toAdd().getByRole('button', { name: /^Add Fictional Player 4,/ }));
     expect(screen.getByRole('searchbox', { name: 'Find players' })).toHaveFocus();
   });
 
@@ -80,7 +80,7 @@ describe('setup roster selection', () => {
 
   it('filters golfers to add case-insensitively without touching the chosen ones', async () => {
     renderRoster([fictionalId(3)]);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.type(screen.getByRole('searchbox', { name: 'Find players' }), 'PLAYER 1');
     expect(toAdd().getAllByRole('button')).toHaveLength(1);
     expect(inEvent().getByRole('button', { name: 'Remove Fictional Player 3' })).toBeVisible();
@@ -88,7 +88,7 @@ describe('setup roster selection', () => {
 
   it('shows no-match results without clearing selections', async () => {
     renderRoster([fictionalId(1)]);
-    await userEvent.setup().type(screen.getByRole('searchbox'), 'no fictional match');
+    await setupUser().type(screen.getByRole('searchbox'), 'no fictional match');
     expect(screen.getByText('No other players match your search. Selected players stay above.')).toBeVisible();
     expect(inEvent().getAllByRole('listitem')).toHaveLength(1);
   });
@@ -96,7 +96,7 @@ describe('setup roster selection', () => {
   it('allows a ninth player without imposing a roster cap', async () => {
     const players = namedPlayers(9, (index) => `Fictional Player ${String(index + 1)}`);
     renderRoster(players.slice(0, 8).map((player) => player.id), players);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Add Fictional Player 9, HI unknown' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Add Fictional Player 9, HI unknown' }));
     expect(screen.getByText('Saved player roster (9 selected)')).toBeInTheDocument();
     expect(screen.getByText('In this event · 9')).toBeVisible();
   });
@@ -104,7 +104,7 @@ describe('setup roster selection', () => {
   it('pages both lists of a large roster without losing chosen golfers', async () => {
     const players = namedPlayers(40, (index) => `Fictional golfer ${String(index + 1).padStart(2, '0')}`);
     const changed = renderRoster(players.slice(0, 20).map((player) => player.id), players);
-    const user = userEvent.setup();
+    const user = setupUser();
     expect(inEvent().getAllByRole('listitem')).toHaveLength(12);
     expect(toAdd().getAllByRole('button')).toHaveLength(12);
     await user.click(screen.getByRole('button', { name: 'Next selected players' }));
@@ -134,7 +134,7 @@ describe('setup roster selection', () => {
     expect(screen.getByRole('group', { name: 'Saved player roster (40 selected)' })).toBeDisabled();
     const next = screen.getByRole('button', { name: 'Next selected players' });
     expect(next).toBeEnabled();
-    await userEvent.setup().click(next);
+    await setupUser().click(next);
     expect(inEvent().getByText('Fictional golfer 13')).toBeVisible();
   });
 
@@ -146,7 +146,7 @@ describe('setup roster selection', () => {
     expect(screen.getByText('Saved roster player unavailable in catalog')).toBeVisible();
     expect(screen.getByText('No saved players yet. Add a new golfer above.')).toBeVisible();
     expect(screen.queryByText('No players selected.')).not.toBeInTheDocument();
-    await userEvent.setup().type(screen.getByRole('searchbox'), 'Fictional{Enter}');
+    await setupUser().type(screen.getByRole('searchbox'), 'Fictional{Enter}');
     expect(submit).not.toHaveBeenCalled();
   });
 });

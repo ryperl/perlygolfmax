@@ -17,6 +17,7 @@ function renderForm(players: readonly PlayerProfile[] = fictionalPlayers, select
   const onSessionExpired = vi.fn();
   render(<NewGolferForm client={catalog} players={players} selectedIds={selectedIds} disabled={false} onCreated={onCreated}
     onPickExisting={onPickExisting} onBusyChange={onBusyChange} onSessionExpired={onSessionExpired} />);
+  // Default user-event delays: busy and create assertions read state that settles a tick after each click.
   return { catalog, onCreated, onPickExisting, onBusyChange, onSessionExpired, user: userEvent.setup() };
 }
 

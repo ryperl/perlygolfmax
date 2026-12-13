@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setupUser } from '../../test/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateInvitationSecret } from '../../client/admission';
 import type * as AdmissionModule from '../../client/admission';
@@ -53,7 +54,7 @@ describe('owner invitation management', () => {
     expect(screen.queryByLabelText('Private share link')).not.toBeInTheDocument();
   });
   it('handles clipboard failure explicitly and provides a selectable manual copy fallback', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('Fictional denied clipboard'));
     mount();
     await selectFirst();
