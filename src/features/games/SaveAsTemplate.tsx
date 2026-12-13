@@ -1,0 +1,99 @@
+import { useId, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { isGameTemplateName, templateGameSettings } from '../../contracts/game-templates';
+import type { RoundGameDefinition } from '../../domain/games';
+import type { GameTemplateInput, TemplateGameSettings } from '../../domain/game-templates';
+import { gameTemplateBlockReason, maximumGameTemplateNameLength } from '../../domain/game-templates';
+import type { GameTemplateLibrary } from './template-library';
+import type { SavedTemplates } from './use-saved-templates';
+import { nextRetryId } from './use-saved-templates';
+
+interface SaveAsTemplateProps {
+  /** The game as the form would save it, or null while the form is incomplete. */
+  readonly game: RoundGameDefinition | null;
+  readonly suggestedName: string;
+  readonly library: GameTemplateLibrary;
+  readonly saved: SavedTemplates;
+}
+
+type Templatable =
+  | { readonly ok: true; readonly settings: TemplateGameSettings }
+  | { readonly ok: false; readonly reason: string };
+
+const incomplete = 'Finish this game\'s settings to save them as a template.';
+
+function templatable(game: RoundGameDefinition | null): Templatable {
+  if (game === null) return { ok: false, reason: incomplete };
+  const blocked = gameTemplateBlockReason(game);
+  if (blocked !== null) return { ok: false, reason: blocked };
+  const settings = templateGameSettings(game);
+  if (settings === null) return { ok: false, reason: incomplete };
+  return { ok: true, settings };
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return 'The template could not be confirmed. Try again.';
+}
+
+/**
+ * Saves this game's settings to the organizer's account as a template: its rules, stakes and specials, never its
+ * golfers, group, sides or order. Saving a template does not save the game.
+ */
+export function SaveAsTemplate({ game, suggestedName, library, saved }: SaveAsTemplateProps) {
+  const nameId = useId();
+  const [name, setName] = useState(suggestedName);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState<{ readonly payload: string; readonly id: string } | null>(null);
+  const check = templatable(game);
+  const trimmed = name.trim();
+  const ready = check.ok && isGameTemplateName(trimmed) && saved.state.status === 'ready';
+
+  async function save() {
+    if (!check.ok || !ready || busy) return;
+    const input: GameTemplateInput = {
+      name: trimmed, content: { kind: 'game', game: check.settings }, usableInQuickRounds: false,
+    };
+    const next = nextRetryId(attempt, JSON.stringify(input));
+    setAttempt(next);
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      const template = await library.create(input, next.id, new AbortController().signal);
+      saved.saved(template);
+      setAttempt(null);
+      setStatus(`Saved ${template.name} to your templates.`);
+    } catch (failure) {
+      setError(messageOf(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function keyDown(event: KeyboardEvent<HTMLInputElement>) {
+    // The field sits inside the game form; Enter saves the template, never the game.
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    void save();
+  }
+
+  return <details className="save-as-template">
+    <summary>Save as template</summary>
+    {!check.ok && <p>{check.reason}</p>}
+    {check.ok && <>
+      <label htmlFor={nameId}>Template name</label>
+      <input id={nameId} value={name} maxLength={maximumGameTemplateNameLength} disabled={busy}
+        onChange={(event) => { setName(event.target.value); }} onKeyDown={keyDown} />
+      <small>Keeps the rules, stakes and specials. Golfers, groups, sides and order stay with this round.</small>
+      <button type="button" disabled={!ready || busy} onClick={() => { void save(); }}>
+        {busy ? 'Saving template…' : 'Save template'}
+      </button>
+    </>}
+    {saved.state.status === 'loading' && <p role="status">Loading your templates…</p>}
+    {status !== null && <p role="status">{status}</p>}
+    {error !== null && <p role="alert">{error}</p>}
+  </details>;
+}

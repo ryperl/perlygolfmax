@@ -113,7 +113,7 @@ export interface TemplateContext {
 }
 
 /** Switches the draft to the template's game type, as the Game type list would. */
-function draftOfKind(draft: GameDraft, kind: TemplateGameKind, context: TemplateContext): GameDraft {
+export function draftOfKind(draft: GameDraft, kind: TemplateGameKind, context: TemplateContext): GameDraft {
   const withRule: GameDraft = context.explicitHandicapRules ? { ...draft, handicapRule: 'full-course-v1' } : draft;
   const switched = setGameKind(withRule, kind, context.rosterCount);
   return defaultGameGroup(switched, context.groups, context.dotsIndividualPlayerCounts, context.preferredGroupNumber);

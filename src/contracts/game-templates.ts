@@ -96,8 +96,11 @@ function roundPlaceholders(settings: Readonly<Record<string, unknown>>): Record<
   return null;
 }
 
-/** The template's settings as a whole game for the fictional foursome, or null when that isn't a valid game. */
-function asPlaceholderGame(settings: Readonly<Record<string, unknown>>): RoundGameDefinition | null {
+/**
+ * The template's settings as a whole game for a fictional foursome, or null when that isn't a valid game.
+ * Callers that fill a form from it must take only the settings, never its stand-in group or golfers.
+ */
+export function asPlaceholderGame(settings: Readonly<Record<string, unknown>>): RoundGameDefinition | null {
   const placeholders = roundPlaceholders(settings);
   if (placeholders === null) return null;
   const game: unknown = { ...settings, ...placeholders };

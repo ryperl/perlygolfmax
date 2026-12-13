@@ -4,3 +4,4 @@ export { canManageAllRoundGames, canManageRoundGames } from './game-permissions'
 export { gameUnavailableMessage, gameScoringLabel, gameDisplayName } from './game-presentation';
 export { RoundGameHoleControls } from './RoundGameHoleControls';
 export type { RoundGameHoleControlsProps } from './RoundGameHoleControls';
+export type { GameTemplateLibrary } from './template-library';

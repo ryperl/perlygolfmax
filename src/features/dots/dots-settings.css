@@ -141,3 +141,9 @@
 .special-sheet .special-sheet-reset {
   min-height: 44px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px;
 }
+.dot-preset-account summary { display: list-item; align-content: center; min-height: 44px; cursor: pointer; }
+.dot-preset-account > small { display: block; margin-bottom: .5rem; color: var(--cp-text-muted); }
+.dot-preset-account ul { display: grid; gap: .5rem; margin: 0 0 .5rem; padding: 0; list-style: none; }
+.dot-preset-account li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+  min-width: 0; }
+.dot-preset-account li span { min-width: 0; overflow-wrap: anywhere; }

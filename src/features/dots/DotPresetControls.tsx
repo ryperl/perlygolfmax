@@ -2,6 +2,8 @@ import { useId, useState } from 'react';
 import type { DotPreset, DotPresetStore } from '../../client/dot-presets';
 import { DotPresetStorageError } from '../../client/dot-presets';
 import type { DotsGameDefinition, DotsSpecialKind, DotsSpecialSelection } from '../../domain/dots';
+import type { AccountSpecialsPresets } from './account-presets';
+import { devicePresetsToCopy } from './account-presets';
 import type { PresetFitRules } from './dot-preset-options';
 import { builtInDotPresets, fitDotsCommon, fitPresetSpecials, leftOutNote, sameSpecials } from './dot-preset-options';
 
@@ -19,6 +21,13 @@ function readPresets(store: DotPresetStore | undefined): LoadedPresets {
 
 const dotsCommonId = 'dots-common';
 
+/** The preset a select value names: `built-in:`, `account:` or `device:` followed by its ID. */
+function findPreset(value: string, device: readonly DotPreset[], account: readonly DotPreset[]): DotPreset | undefined {
+  if (value.startsWith('built-in:')) return builtInDotPresets.find((preset) => `built-in:${preset.id}` === value);
+  if (value.startsWith('account:')) return account.find((preset) => `account:${preset.id}` === value);
+  return device.find((preset) => `device:${preset.id}` === value);
+}
+
 /**
  * The preset the specials match now. Once a value or switch differs from every preset it reads Custom,
  * naming the preset last applied, if any, as the starting point.
@@ -29,14 +38,62 @@ function currentPresetLabel(matchingName: string | undefined, appliedFrom: strin
   return `Custom, from ${appliedFrom}`;
 }
 
-export function DotPresetControls({ specials, mode, supportedKinds, context, onChange, store, manualSweep = false,
-  highLowSweep = false }: {
+function copyFailure(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return 'The copy could not be confirmed. Try again.';
+}
+
+/**
+ * A one-time copy of device presets to the organizer's account. A preset leaves this list once the account has
+ * a template with its name; the device copy always stays where it is.
+ */
+function CopyToAccount({ device, account }: {
+  readonly device: readonly DotPreset[];
+  readonly account: AccountSpecialsPresets;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const waiting = devicePresetsToCopy(device, account.takenNames);
+  if (waiting.length === 0 && status === null) return null;
+  async function copy(preset: DotPreset) {
+    setBusy(preset.id);
+    setError(null);
+    setStatus(null);
+    try {
+      await account.saveToAccount(preset);
+      setStatus(`Saved ${preset.name} to your account. It stays on this device too.`);
+    } catch (failure) {
+      setError(copyFailure(failure));
+    } finally {
+      setBusy(null);
+    }
+  }
+  return <details className="dot-preset-account">
+    <summary>Save device presets to your account</summary>
+    <small>Your account keeps a copy you can use on any device. Nothing is removed from this device.</small>
+    <ul aria-label="Device presets not yet in your account">
+      {waiting.map((preset) => <li key={preset.id}>
+        <span>{preset.name}</span>
+        <button type="button" disabled={busy !== null} aria-label={`Save ${preset.name} to my account`}
+          onClick={() => { void copy(preset); }}>{busy === preset.id ? 'Saving…' : 'Save to my account'}</button>
+      </li>)}
+    </ul>
+    {status !== null && <small role="status">{status}</small>}
+    {error !== null && <small role="alert">{error}</small>}
+  </details>;
+}
+
+export function DotPresetControls({ specials, mode, supportedKinds, context, onChange, store, account,
+  manualSweep = false, highLowSweep = false }: {
   readonly specials: readonly DotsSpecialSelection[];
   readonly mode: DotsGameDefinition['mode'];
   readonly supportedKinds: readonly DotsSpecialKind[];
   readonly context: 'dots' | 'churchie';
   readonly onChange: (specials: readonly DotsSpecialSelection[]) => void;
   readonly store: DotPresetStore | undefined;
+  /** The organizer's specials templates; absent for visitors. */
+  readonly account?: AccountSpecialsPresets | undefined;
   readonly manualSweep?: boolean;
   /** The game's High/Low already adds an automatic Sweep, so presets leave Sweep out. */
   readonly highLowSweep?: boolean;
@@ -51,9 +108,8 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
   const id = useId();
   if (loaded.store !== store) setLoaded(readPresets(store));
   const custom = loaded.store === store ? loaded.entries : [];
-  const selectedPreset = selected.startsWith('built-in:')
-    ? builtInDotPresets.find((preset) => `built-in:${preset.id}` === selected)
-    : custom.find((preset) => `device:${preset.id}` === selected);
+  const accountPresets = account?.presets ?? [];
+  const selectedPreset = findPreset(selected, custom, accountPresets);
   const [appliedFrom, setAppliedFrom] = useState<string | null>(null);
   const rules: PresetFitRules = { mode, supportedKinds, manualSweep, highLowSweep };
   function presetSpecials(preset: DotPreset): readonly DotsSpecialSelection[] {
@@ -70,7 +126,7 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
     setAppliedNote(leftOutNote(fit.leftOut, context));
     setAppliedFrom(selectedPreset.name);
   }
-  const matching = [...builtInDotPresets, ...custom].find((preset) => sameSpecials(presetSpecials(preset), specials));
+  const matching = [...builtInDotPresets, ...accountPresets, ...custom].find((preset) => sameSpecials(presetSpecials(preset), specials));
   return <div className="dot-presets">
     <div className="dot-preset-apply">
       <label>Specials preset<select value={selected} onChange={(event) => {
@@ -80,6 +136,8 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
         <option value="">Choose preset</option>
         <optgroup label="Built-in">{builtInDotPresets.map((preset) =>
           <option key={preset.id} value={`built-in:${preset.id}`}>{preset.name}</option>)}</optgroup>
+        {accountPresets.length > 0 && <optgroup label="Your templates">{accountPresets.map((preset) =>
+          <option key={preset.id} value={`account:${preset.id}`}>{preset.name}</option>)}</optgroup>}
         {custom.length > 0 && <optgroup label="This device">{custom.map((preset) =>
           <option key={preset.id} value={`device:${preset.id}`}>{preset.name}</option>)}</optgroup>}
       </select></label>
@@ -114,6 +172,7 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
       </div>
       {saved && <small role="status">Preset saved on this device.</small>}
     </details>
+    {account !== undefined && <CopyToAccount device={custom} account={account} />}
     {!store && <small>Custom presets unavailable here. Built-in presets still work.</small>}
     {loaded.error !== null && <small role="alert">{loaded.error}</small>}
     {saveError !== null && <small role="alert">{saveError}</small>}
