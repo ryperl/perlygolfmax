@@ -59,6 +59,12 @@ function savedInput(input: EventSetupInput): EventWorkspace {
     })),
   };
 }
+/**
+ * Whole-workspace flows render the full setup form on every event; on shared CI runners one such test
+ * took 5.2s against the default 5s limit, so the longest flow gets explicit headroom.
+ */
+const SLOW_FLOW_TIMEOUT_MS = 15_000;
+
 async function configureRound(user: ReturnType<typeof userEvent.setup>, number: number) {
   await user.type(screen.getByLabelText(`Round ${String(number)} name`), `Fictional round ${String(number)}`);
   await user.selectOptions(screen.getByLabelText(`Round ${String(number)} course`), fictionalVersion.courseId);
@@ -1152,7 +1158,10 @@ describe('saved event workspace', () => {
     const catalog = fakeCatalog();
     const setup = fakeSetup();
     vi.mocked(setup.save).mockImplementation((_id, _etag, input) => Promise.resolve(savedInput(input)));
-    const user = userEvent.setup();
+    // Two full rounds of typing and board placement take well over a hundred user events. Skipping the
+    // per-event timer pause keeps this test far inside the 5s limit on slow CI machines (it timed out
+    // after the groups board added clicks); the events still run in order.
+    const user = userEvent.setup({ delay: null });
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
     await screen.findByText('No saved rounds.');
     const save = screen.getByRole('button', { name: 'Save event workspace' });
@@ -1177,7 +1186,7 @@ describe('saved event workspace', () => {
     expect(screen.getAllByText(/Immutable saved course version/)).toHaveLength(2);
     expect(screen.getAllByText(/Tee: Fictional Teal \/ Fictional B/)).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /delete|remove round/i })).not.toBeInTheDocument();
-  });
+  }, SLOW_FLOW_TIMEOUT_MS);
 
   it.each([
     ['member', 'active', true], ['owner', 'active', false], ['owner', 'archived', true],
