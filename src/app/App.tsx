@@ -30,8 +30,19 @@ function legacyPublicRoute(hash: string): string | null {
   return values.length === 1 && isUuid(values[0]) ? `#overview?event=${values[0]}` : '#events?choose=1';
 }
 
+/**
+ * A reload, or the browser restoring a tab, reopens the address the golfer was on. A fresh navigation to the same
+ * address (such as a tab shortcut opened in a new tab) is an explicit choice of tab and is not a resume.
+ */
+function isReloadOrRestore(): boolean {
+  const entry: unknown = performance.getEntriesByType('navigation')[0];
+  if (typeof entry !== 'object' || entry === null || !('type' in entry)) return false;
+  return entry.type === 'reload' || entry.type === 'back_forward';
+}
+
 function isLaunchAtRememberedPlace(location: SavedScoreLocation | null): location is SavedScoreLocation {
   if (!location) return false;
+  if (!isReloadOrRestore()) return false;
   const opened = readScoreLocation(getHash());
   return opened !== null && sameScoreLocation(opened, location);
 }

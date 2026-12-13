@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { EventServices } from './EventsPage';
 import type * as EventsPageModule from './EventsPage';
@@ -347,7 +347,15 @@ describe('public app and organizer boundary', () => {
 describe('returning to the remembered place', () => {
   const onCards: SavedScoreLocation = { ...position, view: 'cards' };
 
+  /** Makes the page look as if the browser reloaded it, or navigated to it fresh. */
+  function launchedBy(type: NavigationTimingType) {
+    const entry = { type, name: '', entryType: 'navigation', startTime: 0, duration: 0, toJSON: () => ({}) };
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([entry]);
+  }
+  afterEach(() => { vi.restoreAllMocks(); });
+
   it('treats a reload at the remembered place as a resume and opens Score for an unfinished group', async () => {
+    launchedBy('reload');
     saveScoreLocation(onCards);
     // The address a reload or restored tab opens with: the remembered place, without the resume marker.
     window.history.replaceState(null, '', `/${scoreLocationHref(onCards)}`);
@@ -357,7 +365,17 @@ describe('returning to the remembered place', () => {
     expect(window.location.hash).toBe(scoreLocationHref({ ...onCards, view: 'entry' }));
   });
 
+  it('opens the remembered tab as named when it is a fresh navigation, such as a shortcut in a new tab', async () => {
+    launchedBy('navigate');
+    saveScoreLocation(onCards);
+    window.history.replaceState(null, '', `/${scoreLocationHref(onCards)}`);
+    render(<App publicServices={fakePublicServices()} />);
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    expect(screen.getByRole('button', { name: 'Scorecards' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('opens a different tab than the remembered one as named', async () => {
+    launchedBy('reload');
     saveScoreLocation(onCards);
     window.history.replaceState(null, '', `/${scoreLocationHref({ ...onCards, view: 'games' })}`);
     render(<App publicServices={fakePublicServices()} />);
