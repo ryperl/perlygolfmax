@@ -90,7 +90,8 @@ function ResumeCard({ event, place }: { readonly event: EventSummary; readonly p
     <h2 id="resume-card-title">{event.name}</h2>
     <p className="resume-card-place">Group {group} · hole {hole}</p>
     {/* Marked as a resume, so the round page opens Score while the group is unfinished. */}
-    <a className="resume-card-primary" href={scoreLocationHref(place, { resume: true })}>Score hole {hole}</a>
+    <a className="resume-card-primary" href={scoreLocationHref(place, { resume: true })}>
+      Score hole {hole} <span aria-hidden="true">→</span></a>
     <nav className="resume-card-links" aria-label={`More from ${event.name}`}>
       <a href={scoreLocationHref({ ...place, view: 'leaderboard' })}>Leaderboard</a>
       <a href={scoreLocationHref({ ...place, view: 'games' })}>Games</a>

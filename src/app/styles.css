@@ -39,6 +39,22 @@
   --cp-lime-fg: #0f1712;
   --cp-card-border: #e3e8e2;
   /*
+   * "Pick up where you left off" card. Lime marks only the stripe, label and main action: a lime-filled card glared
+   * in dark mode. Pill edges keep at least 3:1 against both ends of the card's gradient (WCAG 1.4.11).
+   */
+  --cp-resume-bg: linear-gradient(160deg, #ffffff, #eef8d9);
+  --cp-resume-border: #cfdcc8;
+  --cp-resume-stripe: #7fae2e;
+  --cp-resume-shadow: var(--cp-card-shadow);
+  --cp-resume-text: #0f1712;
+  --cp-resume-label: #2f5a17;
+  --cp-resume-subtle: #4d5c53;
+  --cp-resume-action-bg: #123826;
+  --cp-resume-action-fg: #ffffff;
+  --cp-resume-link-bg: #ffffff;
+  --cp-resume-link-border: #6f8a7b;
+  --cp-resume-link-fg: #0f1712;
+  /*
    * A crisp edge, not a blurred shadow: WebKit paints blur in software on Linux, and soft shadows on every card and
    * pill more than doubled render time there (phone smoke tests neared their 30s limit in CI).
    */
@@ -80,6 +96,18 @@ html[data-theme="dark"] {
   --cp-band: linear-gradient(160deg, #173f2c, #10301f);
   --cp-band-solid: #173f2c;
   --cp-card-border: #2a3b31;
+  --cp-resume-bg: linear-gradient(160deg, #1d4a34, #143424);
+  --cp-resume-border: #2f5a43;
+  --cp-resume-stripe: #c8f26b;
+  --cp-resume-shadow: none;
+  --cp-resume-text: #e8efe9;
+  --cp-resume-label: #c8f26b;
+  --cp-resume-subtle: #b9cbbf;
+  --cp-resume-action-bg: #c8f26b;
+  --cp-resume-action-fg: #0f1712;
+  --cp-resume-link-bg: rgba(255, 255, 255, 0.06);
+  --cp-resume-link-border: #6f9a80;
+  --cp-resume-link-fg: #e8efe9;
   --cp-segment-active: #38503f;
   --cp-card-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
 }
@@ -189,18 +217,26 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .event-directory-actions > .button-link { border-color: var(--cp-card-border); background: var(--cp-surface); color: var(--cp-text);
   box-shadow: var(--cp-card-shadow); }
 .event-directory-actions > .button-link:hover { border-color: var(--cp-border-strong); background: var(--cp-surface); color: var(--cp-text); }
-/* Lime "pick up where you left off" card; it keeps dark text on lime in both themes. */
-.resume-card { display: grid; gap: 10px; padding: 16px; border-radius: 24px; background: var(--cp-lime); color: var(--cp-lime-fg); }
-.resume-card-eyebrow { font-size: 0.75rem; font-weight: 800; }
+/* "Pick up where you left off" card: a tinted card with a stripe on its start edge and one strong action. */
+.resume-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--cp-resume-border);
+  border-inline-start: 4px solid var(--cp-resume-stripe); border-radius: 24px; background: var(--cp-resume-bg);
+  box-shadow: var(--cp-resume-shadow); color: var(--cp-resume-text); }
+.resume-card-eyebrow { display: flex; align-items: center; gap: 8px; color: var(--cp-resume-label); font-size: 0.75rem;
+  font-weight: 800; }
+.resume-card-eyebrow::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%;
+  background: var(--cp-resume-stripe); }
 .resume-card h2 { color: inherit; font-size: 1.5rem; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
-.resume-card-place { font-size: 0.85rem; }
+.resume-card-place { color: var(--cp-resume-subtle); font-size: 0.85rem; }
 .resume-card a { color: inherit; text-decoration: none; }
-.resume-card a:focus-visible { outline: 3px solid var(--cp-lime-fg); outline-offset: 2px; }
-.resume-card .resume-card-primary { display: flex; align-items: center; justify-content: center; min-height: 54px;
-  border-radius: 18px; background: #0e2a1e; color: #ffffff; font-size: 1rem; font-weight: 800; }
+.resume-card a:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 2px; }
+.resume-card .resume-card-primary { display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 54px; border-radius: 18px; background: var(--cp-resume-action-bg); color: var(--cp-resume-action-fg);
+  font-size: 1rem; font-weight: 800; }
 .resume-card-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .resume-card-links a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 4px;
-  border-radius: 14px; background: rgba(255, 255, 255, 0.55); font-size: 0.85rem; font-weight: 700; text-align: center; }
+  border: 1.5px solid var(--cp-resume-link-border); border-radius: var(--cp-radius-pill);
+  background: var(--cp-resume-link-bg); color: var(--cp-resume-link-fg); font-size: 0.85rem; font-weight: 700;
+  text-align: center; }
 .event-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .event-card-actions a { min-width: 0; overflow-wrap: anywhere; }
 .event-form { display: grid; gap: 12px; margin-top: 24px; max-width: 560px; }
