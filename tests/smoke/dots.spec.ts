@@ -2,7 +2,10 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
 import { contrastRatio } from './contrast';
 import { dotsPlayers, openDotsFixture } from './dots-fixture-data';
-import { expectSpecialUnits, setSpecialUnits, specialUnitsButton, backToScores, openGolferSpecials, openSpecialsStep } from './specials-support';
+import {
+  expectSpecialUnits, setSpecialUnits, specialUnitsButton, backToScores, contestChoice, noQualifierChoice, openGolferSpecials,
+  openSpecialsStep,
+} from './specials-support';
 import { dotsSpecialCatalog } from '../../src/domain/dots';
 
 /** Measures every visible specials chip and the first grid's right edge. */
@@ -222,10 +225,12 @@ test('same-source dot choices reject Chippy/Poley and Seve/KP/Long Drive while a
     await dialog.getByRole('checkbox', { name: 'Seve for Fictional golfer 1', exact: true }).check();
     await expect(dialog.getByRole('checkbox', { name: 'Gorilla for Fictional golfer 1', exact: true })).toBeEnabled();
     await dialog.getByRole('checkbox', { name: 'Gorilla for Fictional golfer 1', exact: true }).check();
-    await expect(form.getByRole('combobox', { name: 'Long Drive result', exact: true }).locator(`option[value="${dotsPlayers[0] ?? ''}"]`)).toHaveJSProperty('disabled', true);
-    await expect(form.getByRole('combobox', { name: 'Blue Plate result', exact: true }).locator(`option[value="${dotsPlayers[0] ?? ''}"]`)).toHaveJSProperty('disabled', false);
-    await form.getByRole('combobox', { name: 'Blue Plate result', exact: true }).selectOption(dotsPlayers[0] ?? '');
-    await form.getByRole('combobox', { name: 'Long Drive result', exact: true }).selectOption(dotsPlayers[1] ?? '');
+    await expect(contestChoice(form, 'Long Drive', '1st', 'Fictional golfer 1')).toBeDisabled();
+    await expect(contestChoice(form, 'Long Drive', '1st', 'Fictional golfer 1')).toHaveAccessibleName('Fictional golfer 1 · Seve');
+    await expect(contestChoice(form, 'Blue Plate', '1st', 'Fictional golfer 1')).toBeEnabled();
+    await contestChoice(form, 'Blue Plate', '1st', 'Fictional golfer 1').click();
+    await contestChoice(form, 'Long Drive', '1st', 'Fictional golfer 2').click();
+    await expect(contestChoice(form, 'Long Drive', '1st', 'Fictional golfer 2')).toHaveAttribute('aria-pressed', 'true');
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     const second = page.getByRole('form', { name: 'Group 1 hole 2 entry', exact: true });
     await expect(second).toBeVisible();
@@ -236,14 +241,14 @@ test('same-source dot choices reject Chippy/Poley and Seve/KP/Long Drive while a
     await openGolferSpecials(second, 'Fictional golfer 1');
     const nextDialog = second.getByRole('group', { name: 'Dots · Fictional golfer 1', exact: true });
     await nextDialog.getByRole('checkbox', { name: 'Seve for Fictional golfer 1', exact: true }).check();
-    await expect(second.getByRole('combobox', { name: 'KP result', exact: true }).locator(`option[value="${dotsPlayers[0] ?? ''}"]`)).toHaveJSProperty('disabled', true);
+    await expect(contestChoice(second, 'KP', '1st', 'Fictional golfer 1')).toBeDisabled();
     await openGolferSpecials(second, 'Fictional golfer 1');
     await nextDialog.getByRole('checkbox', { name: 'Seve for Fictional golfer 1', exact: true }).uncheck();
     await nextDialog.getByRole('button', { name: 'Increase Sandy for Fictional golfer 1', exact: true }).click();
-    await expect(second.getByRole('combobox', { name: 'KP result', exact: true }).locator(`option[value="${dotsPlayers[0] ?? ''}"]`)).toHaveJSProperty('disabled', true);
+    await expect(contestChoice(second, 'KP', '1st', 'Fictional golfer 1')).toHaveAccessibleName('Fictional golfer 1 · Sandy');
     await openGolferSpecials(second, 'Fictional golfer 1');
     await nextDialog.getByRole('button', { name: 'Decrease Sandy for Fictional golfer 1', exact: true }).click();
-    await second.getByRole('combobox', { name: 'KP result', exact: true }).selectOption(dotsPlayers[0] ?? '');
+    await contestChoice(second, 'KP', '1st', 'Fictional golfer 1').click();
     await openGolferSpecials(second, 'Fictional golfer 1');
     await expect(nextDialog.getByRole('button', { name: 'Increase Sandy for Fictional golfer 1', exact: true })).toBeDisabled();
     expect(fixture.counters().writes).toBe(4);
@@ -279,6 +284,53 @@ test('two-step hole entry fits 320px: quick scores, golfer tabs and special chip
   } finally { await fixture.close(); }
 });
 
+test('the contest picker takes 1st and 2nd at 320px, names an Assassin and blocks a Sandy golfer from KP', async ({ page }, testInfo) => {
+  const fixture = await openDotsFixture(page, testInfo, 'assassin');
+  try {
+    await page.setViewportSize({ width: 320, height: 740 });
+    // Hole 1 is a par 5: Blue Plate and Long Drive. Golfers 1 + 2 play golfers 3 + 4.
+    const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
+    await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
+    await openSpecialsStep(form);
+    await contestChoice(form, 'Blue Plate', '1st', 'Fictional golfer 1').click();
+    await contestChoice(form, 'Blue Plate', '2nd', 'Fictional golfer 2').click();
+    const bluePlate = form.getByRole('region', { name: 'Blue Plate', exact: true });
+    await expect(bluePlate.getByRole('status')).toHaveText(
+      'Assassin · Fictional golfer 1 + Fictional golfer 2Partners hold 1st and 2nd. Fictional golfer 1 also takes Blue Plate.');
+    await noQualifierChoice(form, 'Long Drive').click();
+    await expect(form.getByText('On Long Drive, Assassin is called Big Dick.', { exact: true })).toBeVisible();
+    await expectTouchTargets(bluePlate.locator('.contest-choice'));
+    await expectUniformChips(bluePlate.locator('.contest-choices').first().locator('.contest-choice'));
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    if (testInfo.project.name !== 'desktop-chromium') await page.screenshot({ path: testInfo.outputPath('contest-picker-320.png') });
+    await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
+    const second = page.getByRole('form', { name: 'Group 1 hole 2 entry', exact: true });
+    await expect(second).toBeVisible();
+    const awards = fixture.read().games?.results.find((game) => game.kind === 'dots')?.dots?.awards ?? [];
+    expect(awards.filter((award) => award.kind === 'assassin').map((award) => award.earnedBy)).toEqual([dotsPlayers[0]]);
+    // Hole 2 is a par 3: a Sandy golfer cannot also take KP, and the chip says why.
+    await second.getByRole('button', { name: 'Par for blanks', exact: true }).click();
+    const sandy = await openGolferSpecials(second, 'Fictional golfer 4');
+    await sandy.getByRole('button', { name: 'Increase Sandy for Fictional golfer 4', exact: true }).click();
+    await expect(contestChoice(second, 'KP', '1st', 'Fictional golfer 4')).toBeDisabled();
+    await expect(contestChoice(second, 'KP', '1st', 'Fictional golfer 4')).toHaveAccessibleName('Fictional golfer 4 · Sandy');
+    await contestChoice(second, 'KP', '1st', 'Fictional golfer 3').click();
+    await contestChoice(second, 'KP', '2nd', 'Fictional golfer 1').click();
+    await expect(second.getByRole('region', { name: 'KP', exact: true }).getByRole('status')).toHaveText(
+      'KP · Fictional golfer 3No Assassin: Fictional golfer 1 plays on the other side.');
+    expect(fixture.counters().writes).toBe(4);
+    expect(fixture.counters().pageErrors).toEqual([]);
+  } finally { await fixture.close(); }
+});
+
+/** Every chip in one grid has the same width and height (the user's rule for chip grids). */
+async function expectUniformChips(chips: Locator) {
+  const boxes = await Promise.all((await chips.all()).map((chip) => chip.boundingBox()));
+  expect(boxes.length).toBeGreaterThan(1);
+  expect(new Set(boxes.map((box) => Math.round(box?.width ?? 0))).size).toBe(1);
+  expect(new Set(boxes.map((box) => Math.round(box?.height ?? 0))).size).toBe(1);
+}
+
 /** Every matched control is at least a 44px square touch target. */
 async function expectTouchTargets(controls: Locator) {
   expect(await controls.count()).toBeGreaterThan(0);
@@ -297,8 +349,8 @@ test('a changed score cannot leave its saved Hogan invalid and partial-save repa
     await openGolferSpecials(form, 'Fictional golfer 1');
     const dialog = form.getByRole('group', { name: 'Dots · Fictional golfer 1', exact: true });
     await dialog.getByRole('checkbox', { name: 'Hogan for Fictional golfer 1', exact: true }).check();
-    await form.getByRole('combobox', { name: 'Blue Plate result', exact: true }).selectOption('none');
-    await form.getByRole('combobox', { name: 'Long Drive result', exact: true }).selectOption('none');
+    await noQualifierChoice(form, 'Blue Plate').click();
+    await noQualifierChoice(form, 'Long Drive').click();
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect(page.getByRole('form', { name: 'Group 1 hole 2 entry', exact: true })).toBeVisible();
     await page.getByRole('combobox', { name: 'Jump to hole', exact: true }).selectOption('1');
@@ -431,14 +483,14 @@ test('existing Dots automatically shares one category sweep, removes split-partn
     const original = fixture.read().cards.map((card) => card.holes.map((hole) => hole.score.kind));
     const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
     await openSpecialsStep(form);
-    await expect(form.getByRole('combobox', { name: 'Long Drive result', exact: true })).toHaveValue(dotsPlayers[0] ?? '');
-    await form.getByRole('combobox', { name: 'Blue Plate result', exact: true }).selectOption(dotsPlayers[1] ?? '');
+    await expect(contestChoice(form, 'Long Drive', '1st', 'Fictional golfer 1')).toHaveAttribute('aria-pressed', 'true');
+    await contestChoice(form, 'Blue Plate', '1st', 'Fictional golfer 2').click();
     fixture.pauseNextFailure();
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect.poll(() => fixture.counters().requests.length).toBe(1);
     fixture.releaseFailure();
     await expect(form.getByRole('button', { name: 'Save & Next Hole', exact: true })).toBeEnabled();
-    await expect(form.getByRole('combobox', { name: 'Blue Plate result', exact: true })).toHaveValue(dotsPlayers[1] ?? '');
+    await expect(contestChoice(form, 'Blue Plate', '1st', 'Fictional golfer 2')).toHaveAttribute('aria-pressed', 'true');
     expect(result()?.players.slice(0, 2).map((player) => player.totalPoints)).toEqual([3, 3]);
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect(page.getByRole('form', { name: 'Group 1 hole 2 entry', exact: true })).toBeVisible();

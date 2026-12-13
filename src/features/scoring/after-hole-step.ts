@@ -18,10 +18,18 @@ type SpecialsGame = Extract<RoundGameDefinition, { readonly kind: 'dots' | 'chur
 
 /** The hole facts that decide which choices it offers. */
 export interface AfterHoleFacts {
+  /** The hole number, which finds each golfer's personal par on their own tee. */
+  readonly number: number;
   /** The captured hole par, which decides the category contests (KP on par 3s, Long Drive and Blue Plate on 5s). */
   readonly par: number;
   /** Whether the round's KP competition takes an entry on this hole. */
   readonly kpEligible: boolean;
+  /**
+   * Golfers who already hold a counted special or call on this hole, saved or staged (see `countedClaimHolders`).
+   * They keep their tab even when nothing new can be entered for them, so a claim that no longer fits can still be
+   * reviewed and cleared.
+   */
+  readonly claimedBy?: ReadonlySet<string>;
 }
 
 const callKinds: readonly DotsSpecialKind[] = ['paree', 'murphy', 'pully-murphy'];
@@ -33,29 +41,65 @@ function contestPar(kind: DotsSpecialKind): number | undefined {
   return undefined;
 }
 
+/** Gorilla is reaching a personal par-5 green in two, so it is offered only on a golfer's own par 5. */
+const gorillaPar = 5;
+
 /**
- * Whether one of the game's switched-on specials is entered on this hole: a tap special, a call, or a category
- * contest played on this par. Automatic awards (Birdie, String and the like) are never entered by hand.
+ * Whether a golfer can enter one of the game's switched-on specials for themself on a hole of this personal par:
+ * a tap special or a call. Category contests are group choices, not personal ones, so they give no golfer a tab.
  */
-function offersEntry(game: SpecialsGame, par: number): boolean {
+function offersPersonalEntry(game: SpecialsGame, personalPar: number): boolean {
   // Legacy Churchie always takes Other dots, whatever named specials are switched on.
   if (game.kind === 'churchy' && game.version !== 3) return true;
   const manual = game.kind === 'dots' ? dotsManualKindsFor(game) : dotsManualKindsFor({});
   return game.specials.some(({ kind }) => {
-    if (manual.includes(kind) || callKinds.includes(kind)) return true;
+    if (kind === 'gorilla') return personalPar === gorillaPar;
+    return manual.includes(kind) || callKinds.includes(kind);
+  });
+}
+
+/** Whether the game has a category contest on a hole of this captured par, as a group choice below the tabs. */
+function offersContest(game: SpecialsGame, par: number): boolean {
+  // Legacy Churchie has no category contests.
+  if (game.kind === 'churchy' && game.version !== 3) return false;
+  return game.specials.some(({ kind }) => {
     // Assassin needs the KP and Blue Plate qualifiers even while those contests are switched off.
     if (kind === 'assassin') return par === 3 || par === 5;
     return contestPar(kind) === par;
   });
 }
 
+/**
+ * Whether one of the game's switched-on specials is entered on this hole: a tap special or call for some golfer,
+ * or a category contest played on this par. Automatic awards (Birdie, String and the like) are never entered by hand.
+ */
+function offersEntry(game: SpecialsGame, hole: AfterHoleFacts, round: RoundScores): boolean {
+  if (offersContest(game, hole.par)) return true;
+  if (game.playerIds.some((playerId) => hole.claimedBy?.has(playerId) === true)) return true;
+  return game.playerIds.some((playerId) => offersPersonalEntry(game, personalPar(round, playerId, hole)));
+}
+
+/** The golfer's par on this hole from their own tee, or the captured hole par when they play the default tee. */
+function personalPar(round: RoundScores, playerId: string, hole: AfterHoleFacts): number {
+  const tee = round.playerTees?.find((entry) => entry.playerId === playerId)?.profile;
+  return tee?.holes.find((entry) => entry.number === hole.number)?.par ?? hole.par;
+}
+
+/** Whether the golfer gets a specials tab: they can enter something themself, or already hold a claim. */
+function hasPersonalTab(round: RoundScores, games: readonly SpecialsGame[], playerId: string,
+  hole: AfterHoleFacts): boolean {
+  if (hole.claimedBy?.has(playerId) === true) return true;
+  return games.some((game) => game.playerIds.includes(playerId)
+    && offersPersonalEntry(game, personalPar(round, playerId, hole)));
+}
+
 /** The group's games with specials to enter on this hole: Dots in any mode and enabled Churchie. */
-function specialsGames(round: RoundScores, groupNumber: number, par?: number): readonly SpecialsGame[] {
+function specialsGames(round: RoundScores, groupNumber: number, hole?: AfterHoleFacts): readonly SpecialsGame[] {
   const found: SpecialsGame[] = [];
   for (const game of round.games?.configuration.games ?? []) {
     const specials = game.kind === 'dots' || game.kind === 'churchy' && round.churchyEnabled === true;
     if (!specials || game.groupNumber !== groupNumber) continue;
-    if (par !== undefined && !offersEntry(game, par)) continue;
+    if (hole !== undefined && !offersEntry(game, hole, round)) continue;
     found.push(game);
   }
   return found;
@@ -69,16 +113,51 @@ function hasGroupChoices(round: RoundScores, groupNumber: number): boolean {
 
 /**
  * Decides whether this group's hole entry has a second step, and for whom. Returns null when the group
- * plays nothing that is called after the hole, so entry stays one step with Save & Next.
+ * plays nothing that is called after the hole, so entry stays one step with Save & Next. A golfer gets a tab
+ * only when the tab would hold something: a contest-only hole has group choices and no tabs.
  */
 export function afterHoleStep(round: RoundScores, group: RoundGroup, hole: AfterHoleFacts): AfterHoleStep | null {
-  const games = specialsGames(round, group.number, hole.par);
+  const games = specialsGames(round, group.number, hole);
   const kpEligible = hole.kpEligible;
   const choices = hasGroupChoices(round, group.number);
   if (games.length === 0 && !kpEligible && !choices) return null;
-  const golferIds = group.playerIds.filter((playerId) => games.some((game) => game.playerIds.includes(playerId)));
+  const golferIds = group.playerIds.filter((playerId) => hasPersonalTab(round, games, playerId, hole));
   const title = games.length > 0 || kpEligible ? 'Specials' : 'Game choices';
   return { title, golferIds };
+}
+
+/**
+ * Golfers who hold a special or call in any of these hole records, as given. Used to keep a tab for a golfer whose
+ * saved claim the hole no longer offers, so it can still be reviewed and cleared.
+ */
+export function golfersHoldingClaims(records: readonly (DotsHoleRecord | undefined)[]): ReadonlySet<string> {
+  const holders = new Set<string>();
+  for (const record of records) {
+    for (const player of record?.players ?? []) {
+      const counted = Object.values(player.counts).some((count) => typeof count === 'number' && count > 0);
+      if (counted || player.calls.length > 0) holders.add(player.playerId);
+    }
+  }
+  return holders;
+}
+
+/**
+ * Golfers holding a counted special or call on this hole in this group's current games: Dots in any mode and enabled
+ * Churchie v3. Records of deleted games, of another group or of switched-off Churchie are ignored, and so are
+ * switched-off claims: they stay saved but the tab shows no control for them, so they must not open a tab.
+ */
+export function countedClaimHolders(round: RoundScores, groupNumber: number,
+  records: readonly (DotsHoleRecord | undefined)[]): ReadonlySet<string> {
+  const games = specialsGames(round, groupNumber);
+  const counted: DotsHoleRecord[] = [];
+  for (const record of records) {
+    const game = games.find((entry) => entry.id === record?.gameId);
+    if (!record || !game) continue;
+    // Legacy Churchie keeps its own record shape and always has a tab, so only Dots-shaped records count here.
+    if (game.kind === 'churchy' && game.version !== 3) continue;
+    counted.push(countedDotsRecord(record, game));
+  }
+  return golfersHoldingClaims(counted);
 }
 
 /**

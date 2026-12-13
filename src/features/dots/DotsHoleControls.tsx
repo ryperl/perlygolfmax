@@ -1,5 +1,4 @@
 import { countedDotsRecord, dotsCoexistenceWriteIssues, dotsSpecialCatalog, isEmptyDotsDeclaration, sameDotsPlayerDeclaration } from '../../domain/dots';
-import { assassinLabelForContest } from '../../domain/dot-award-labels';
 import type { DotsContest, DotsGameDefinition, DotsHoleRecord, DotsPlayerDeclaration, DotsRotationContext, DotsSpecialKind } from '../../domain/dots';
 import type { DotHoleContext } from '../../domain/dot-context';
 import type { HoleScore } from '../../domain/scoring';
@@ -7,6 +6,8 @@ import { sameDotsRecords } from '../../domain/game-declarations';
 import { DotsPlayerControls } from './DotsPlayerControls';
 import { DotsRotationControls } from './DotsRotationControls';
 import { coexistenceMessage } from './coexistence-message';
+import { ContestPicker } from './ContestPicker';
+import { assassinHint } from './contest-picker';
 import './dots-entry.css';
 
 type NameOf = (playerId: string) => string;
@@ -125,9 +126,14 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
   function changePlayer(player: DotsPlayerDeclaration) {
     emit({ ...record, gameEtag: etag, players: playersAfterEdit(record.players, player, saved?.players ?? []) });
   }
-  function changeContest(contest: DotsContest) {
-    emit({ ...record, gameEtag: etag, contests: [...record.contests.filter((entry) => entry.kind !== contest.kind), contest] });
+  /** Records a contest decision, or removes it when the picker takes the contest back to pending. */
+  function changeContest(kind: DotsContest['kind'], contest: DotsContest | undefined) {
+    const others = record.contests.filter((entry) => entry.kind !== kind);
+    emit({ ...record, gameEtag: etag, contests: contest ? [...others, contest] : others });
   }
+  // Seconds only decide an Assassin, so they are hidden in individual, solo and pending-partner play.
+  const assassinSides = enabled('assassin') && partnered ? sides : undefined;
+  const contestHint = assassinSides && eligibleContests.length > 0 ? assassinHint(par, enabled('long-drive')) : undefined;
   function contestIssues(playerId: string, contest: DotsContest) {
     if (!coexistenceRules) return [];
     const declaration = counted.players.find((player) => player.playerId === playerId) ?? { playerId, counts: {}, calls: [] };
@@ -167,26 +173,9 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
     {!selectedPlayerId && eligibleContests.map((kind) => {
       const contest = record.contests.find((entry) => entry.kind === kind);
       const label = dotsSpecialCatalog.find((special) => special.kind === kind)?.label;
-      const assassinName = assassinLabelForContest(kind);
-      return <div key={kind}><label>{label} result<select value={contest?.status === 'no-qualifier' ? 'none' : contest?.winnerId ?? ''}
-        onChange={(event) => {
-          if (event.target.value === 'none') changeContest({ kind, status: 'no-qualifier' });
-          else if (game.playerIds.includes(event.target.value)) changeContest({ kind, status: 'awarded', winnerId: event.target.value });
-          else emit({ ...record, gameEtag: etag, contests: record.contests.filter((entry) => entry.kind !== kind) });
-        }}><option value="">Decision pending</option><option value="none">No qualifier · Carry category</option>
-          {game.playerIds.map((id) => <option key={id} value={id} disabled={contest?.winnerId !== id
-            && contestIssues(id, { kind, status: 'awarded', winnerId: id }).length > 0}>{name(id)}</option>)}</select></label>
-        <small>{kind === 'long-drive' ? 'Par-5 fairway qualifier.' : `Par-${kind === 'kp' ? '3' : '5'} GIR qualifier.`} Missing input is pending, never no qualifier.</small>
-        {enabled('assassin') && partnered && contest?.status === 'awarded' && <label>
-          {label} {kind === 'long-drive' ? 'second-longest' : 'second-closest'} qualifier · {assassinName}<select value={contest.secondId ?? ''} onChange={(event) => {
-            const secondId = event.target.value;
-            const { secondId: previous, ...rest } = contest;
-            void previous;
-            changeContest(secondId ? { ...rest, secondId } : rest);
-          }}><option value="">Not relevant</option>{game.playerIds.filter((id) => id !== contest.winnerId).map((id) =>
-            <option key={id} value={id} disabled={contest.secondId !== id && contestIssues(id, { ...contest, secondId: id }).length > 0}>{name(id)}</option>)}</select>
-          <small>Optional. {assassinName} requires teammates ahead of both opponents; only the first golfer wins the category.</small>
-        </label>}
+      return <div key={kind}>
+        <ContestPicker kind={kind} contest={contest} playerIds={game.playerIds} name={name} counted={enabled(kind)}
+          assassinSides={assassinSides} conflicts={contestIssues} onChange={(next) => { changeContest(kind, next); }} />
         {coexistenceRules && contest?.status === 'awarded' && [...new Set([contest.winnerId, contest.secondId])]
           .filter((id): id is string => id !== undefined).flatMap((id) => contestIssues(id, contest).map((issue) =>
             <p role="alert" key={`${id}:${issue.kinds.join(':')}`}>{name(id)}: {coexistenceMessage(issue, (kind) =>
@@ -196,6 +185,7 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
           && <small>{label} excludes a source golfer&apos;s {kind === 'kp' ? 'Seve or Sandy' : 'Seve'} on this hole. Teammates may earn separate awards.</small>}
       </div>;
     })}
+    {!selectedPlayerId && contestHint && <p className="contest-hint">{contestHint}</p>}
     {!selectedPlayerId && <button type="button" disabled={!clearable} onClick={() => {
       if (clearable) onChange({ ...record, gameEtag: etag, players: [], contests: [] });
     }}>
