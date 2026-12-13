@@ -1482,7 +1482,10 @@ code and status, never template content.
 An owner may mark a whole-game template "usable in Quick rounds". While it is
 marked, the same transaction keeps a `quick:<template id>` row (name and settings
 only) in the partition. Marking, unmarking, renaming, replacing or deleting
-updates or removes that row atomically. `GET
+updates or removes that row atomically. A specials-only template is never
+published, even when marked. A template marked before publishing began has no
+row; the write reads whether the row exists, under the same owner-counter fence,
+and deletes it only when it does. `GET
 /api/public/quick-rounds/game-templates?gameTemplates=1` is anonymous. It reads
 one page of at most 100 of those rows, charged to the shared `public-browse`
 `setup-read` budget, and returns `{ templates: [{ id, name, content }] }` by

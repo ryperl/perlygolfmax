@@ -11,8 +11,12 @@ import { identifier, memoryTable } from '../../test/catalog-fixtures.js';
 import { event, member } from '../../test/fixtures.js';
 import { TableGameTemplateStore, eventOwnerAuthor } from './store.js';
 
+const skins = { kind: 'skins', version: 1, basis: 'net', carryovers: false, handicapRule: 'full-course-v1' } as const;
 const shared = (name: string, usableInQuickRounds = true): GameTemplateInput => ({
-  name, content: { kind: 'specials', specials: [{ kind: 'birdie', units: 2 }] }, usableInQuickRounds,
+  name, content: { kind: 'game', game: skins }, usableInQuickRounds,
+});
+const specials = (name: string): GameTemplateInput => ({
+  name, content: { kind: 'specials', specials: [{ kind: 'birdie', units: 2 }] }, usableInQuickRounds: true,
 });
 const churchie: GameTemplateInput = {
   name: 'Fictional Shared Churchie', usableInQuickRounds: true,
@@ -66,12 +70,33 @@ describe('templates shared with Quick rounds', () => {
     expect((await f.store.quickRoundList()).templates.map((template) => template.name)).toEqual(['Fictional Dots']);
   });
 
+  it('never publishes a specials list, which Quick rounds cannot offer', async () => {
+    const f = fixture();
+    const list = await f.store.create(member, event.id, identifier(1), specials('Fictional Birdies'));
+    expect(f.quickRows()).toEqual([]);
+    await f.store.remove(member, event.id, list.id, identifier(2), list.etag);
+    expect((await f.store.list(member)).templates).toEqual([]);
+  });
+
+  it('unshares and deletes a template marked usable before publishing began, which has no public row', async () => {
+    const f = fixture();
+    const first = await f.store.create(member, event.id, identifier(1), shared('Fictional Early'));
+    const second = await f.store.create(member, event.id, identifier(2), shared('Fictional Earlier'));
+    // The first template API stored the choice without a public row.
+    for (const row of f.quickRows()) f.rows.delete(`${String(row.partitionKey)}|${String(row.rowKey)}`);
+    expect(f.quickRows()).toEqual([]);
+    await f.store.replace(member, event.id, first.id, identifier(3), first.etag, shared('Fictional Early', false));
+    await f.store.remove(member, event.id, second.id, identifier(4), second.etag);
+    expect((await f.store.list(member)).templates.map((template) => template.name)).toEqual(['Fictional Early']);
+    expect(f.quickRows()).toEqual([]);
+  });
+
   it('reads at most one bounded page', async () => {
     const f = fixture();
     for (let index = 0; index < maximumQuickRoundGameTemplates + 5; index++) {
       f.seed({ partitionKey: 'game-templates', rowKey: `quick:${identifier(5000 + index)}`,
         templateId: identifier(5000 + index), name: `Fictional ${String(index)}`,
-        content: JSON.stringify({ kind: 'specials', specials: [] }) });
+        content: JSON.stringify({ kind: 'game', game: skins }) });
     }
     expect((await f.store.quickRoundList()).templates).toHaveLength(maximumQuickRoundGameTemplates);
   });
