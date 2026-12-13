@@ -32,6 +32,7 @@ import { hasCustomChurchieName } from '../../contracts/churchie-names';
 import { hasGameHandicapRules } from '../../contracts/game-handicaps';
 import { skinsCarryCircuit } from '../../domain/round-navigation';
 import './games.css';
+import { dotsPlayedHoles } from '../dots/dots-pending-notes';
 
 export interface RoundGamesPanelProps {
   readonly round: RoundScores;
@@ -567,9 +568,11 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           <summary>{gameDisplayName(game)} · Game standings</summary>
           <GameResults game={game} result={round.games?.results.find((result) => result.gameId === game.id)}
             holeNumbers={round.layout.map((hole) => hole.number)} players={round.cards} holePars={round.layout}
+            playedHoles={game.kind === 'dots' ? dotsPlayedHoles(round.cards, game.playerIds) : undefined}
             stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion} />
         </details> : <GameResults game={game} result={round.games?.results.find((result) => result.gameId === game.id)}
           holeNumbers={round.layout.map((hole) => hole.number)} players={round.cards} holePars={round.layout}
+            playedHoles={game.kind === 'dots' ? dotsPlayedHoles(round.cards, game.playerIds) : undefined}
           stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion} />}
         {canManage && (canManageAllRoundGames(round) || canManageGame(round, game)) && <button type="button"
           disabled={changesBlocked || editor !== null || !supportsRoundGame(round, game.kind ?? 'stableford')

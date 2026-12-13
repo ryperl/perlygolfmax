@@ -357,5 +357,11 @@ describe('round leaderboard pending Dots contests', () => {
 
     rerender(<RoundLeaderboard round={round([2, 6])} busy={false} onManageGames={vi.fn()} />);
     expect(screen.queryByRole('region', { name: 'Waiting on contests' })).not.toBeInTheDocument();
+    // A round nobody has started lists nothing, though every par 3 is technically pending.
+    const blank = round([]);
+    const unplayed = { ...blank, cards: blank.cards.map((card) => ({ ...card,
+      holes: card.holes.map((hole) => ({ ...hole, score: { kind: 'unplayed' as const } })) })) };
+    rerender(<RoundLeaderboard round={unplayed} busy={false} onManageGames={vi.fn()} />);
+    expect(screen.queryByRole('region', { name: 'Waiting on contests' })).not.toBeInTheDocument();
   });
 });

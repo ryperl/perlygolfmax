@@ -14,7 +14,7 @@ import { canManageRoundGames, gameDisplayName, gameScoringLabel, gameUnavailable
 import { InternalSettlement } from '../dots';
 import { gameStandings } from './standings';
 import './leaderboard.css';
-import { dotsPendingNotes } from '../dots/dots-pending-notes';
+import { dotsPendingNotes, dotsPlayedHoles } from '../dots/dots-pending-notes';
 
 function standingId(player: GamePlayerResult | GameTeamResult): string {
   return 'teamId' in player ? player.teamId : player.playerId;
@@ -141,7 +141,7 @@ export function RoundLeaderboard({ round, busy, onManageGames }: {
   const visible = new Set(matching.slice(page * pageSize, (page + 1) * pageSize).map(standingId));
   // A Dots hole held by an undecided KP, Long Drive or Blue Plate looks unscored; say which hole to fix.
   const contestNotes = game?.kind === 'dots' && result?.dots
-    ? dotsPendingNotes(result.dots, round.layout).filter((note) => note.contest) : [];
+    ? dotsPendingNotes(result.dots, round.layout, dotsPlayedHoles(round.cards, game.playerIds)).filter((note) => note.contest) : [];
   if (round.eventStatus === 'archived' && scorePermissions(round).role !== 'owner') return <p role="alert">Archived results are available to the event owner only.</p>;
   return <section className="round-leaderboard" aria-label="Round leaderboard">
     <header className="leaderboard-heading">
