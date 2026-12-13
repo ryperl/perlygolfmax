@@ -43,6 +43,8 @@ function offersEntry(game: SpecialsGame, par: number): boolean {
   const manual = game.kind === 'dots' ? dotsManualKindsFor(game) : dotsManualKindsFor({});
   return game.specials.some(({ kind }) => {
     if (manual.includes(kind) || callKinds.includes(kind)) return true;
+    // Assassin needs the KP and Blue Plate qualifiers even while those contests are switched off.
+    if (kind === 'assassin') return par === 3 || par === 5;
     return contestPar(kind) === par;
   });
 }

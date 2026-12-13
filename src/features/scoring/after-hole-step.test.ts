@@ -110,6 +110,13 @@ describe('after-hole step', () => {
     expect(afterHoleStep(kpOnly, firstGroup(round), { par: 3, kpEligible: false })?.golferIds).toEqual(ids);
   });
 
+  it('opens the specials step for Assassin qualifiers on par 3s and 5s only', () => {
+    const { round, game } = dotsFixture();
+    const assassinOnly = withGames(round, [{ ...game, specials: [{ kind: 'assassin' as const, units: 1 }] }]);
+    expect(afterHoleStep(assassinOnly, firstGroup(round), anyHole)).toBeNull();
+    expect(afterHoleStep(assassinOnly, firstGroup(round), { par: 5, kpEligible: false })?.title).toBe('Specials');
+  });
+
   it('leaves a switched-off special out of the tab count', () => {
     const { round, ids, game } = dotsFixture();
     const [first] = ids;
