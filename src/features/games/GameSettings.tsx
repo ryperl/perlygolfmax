@@ -29,6 +29,7 @@ import { leftOutNote } from '../dots';
 import { dotsNetHint } from './dots-net-hint';
 import { AdvancedGameSettings } from './AdvancedGameSettings';
 import { GameTemplatePicker } from './GameTemplatePicker';
+import { withDotsModeName } from './dots-game-name';
 import { ManageTemplates } from './ManageTemplates';
 import { SaveAsTemplate } from './SaveAsTemplate';
 import type { SavedGameSettingsTemplate } from './saved-game-templates';
@@ -317,7 +318,7 @@ export function GameSettings({
   const [templateNote, setTemplateNote] = useState<string | null>(null);
   function pickTemplate(template: GameTemplate) {
     setTemplateNote(null);
-    onChange(applyGameTemplate(draft, template, templateContext));
+    onChange(withDotsModeName(draft, applyGameTemplate(draft, template, templateContext), existing));
   }
   function pickSavedTemplate(template: SavedGameSettingsTemplate) {
     const applied = applySavedGameTemplate(draft, template, templateContext);
@@ -574,7 +575,8 @@ export function GameSettings({
           wolves={games.filter((game) => game.kind === 'wolf')}
           nines={games.filter((game) => game.kind === 'nines')} ninesLinkSupported={ninesLinkedDotsSupported}
           sixes={games.filter((game) => game.kind === 'sixes')} sixesLinkSupported={sixesLinkedDotsSupported}
-          advancedElsewhere stakeElsewhere onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
+          advancedElsewhere stakeElsewhere firstStep={stakeAsked ? 3 : 2}
+          onChange={(patch) => { onChange(withDotsModeName(draft, { ...draft, ...patch }, existing)); }} />}
         {draft.kind === 'churchy' && <section aria-label="Churchie setup">
           {draft.churchieGroup && <h3>Group {draft.churchieGroup} · Churchie</h3>}
           <label>Choose Churchie partners<select value={draft.churchieOrderMode ?? 'approach'} disabled={churchieLocked}
@@ -619,7 +621,7 @@ export function GameSettings({
             : ' The lowest valid two-ball combination counts, from two different golfers. Par is 0, birdie −1, bogey +1. Lowest team total wins.'}</p>}
         {advanced && <AdvancedGameSettings inUse={advancedOptionsInUse(draft, advancedSupport)}>
           {draft.kind === 'dots' && <DotsAdvancedSettings draft={draft} v3Supported={dotsV3Supported}
-            highLowSupported={dotsHighLowSupported} manualSweepSupported={dotsManualSweepSupported} locked={setupLocked}
+            manualSweepSupported={dotsManualSweepSupported} locked={setupLocked}
             onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
           {stableford && draft.basis === 'net' && draft.handicapRule !== 'group-low-v1' && <div><label>Handicap allowance (%)
           <input inputMode="numeric" aria-describedby={allowanceHint} value={draft.allowance}

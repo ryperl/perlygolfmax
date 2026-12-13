@@ -6,6 +6,7 @@ import type { DotsSetupDraft } from './DotsSettings';
 import { dotsFixture } from './dots.test-support';
 import { dotsSpecialCatalog } from '../../domain/dots';
 import { setSpecialUnits, specialUnits, specialUnitsButton, stubModalDialogs } from './specials.test-support';
+import { chooseDotsMode, dotsModeRadio } from '../../test/dots-mode';
 
 stubModalDialogs();
 
@@ -51,12 +52,12 @@ describe('Dots special mode compatibility', () => {
     render(<Editor />);
     fireEvent.change(screen.getByLabelText('Dots playing group'), { target: { value: '1' } });
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ groupNumber: 1, dotsPlayerIds: ids });
-    for (const name of ['Fixed partners', 'Link to earned Wolf', /^3s · Change/, /^Sixes · Change/]) {
-      expect(screen.getByRole('option', { name })).toBeDisabled();
+    for (const value of ['fixed', 'linked', 'rotating-3', 'rotating-6']) {
+      expect(dotsModeRadio(value)).toBeDisabled();
     }
     const calls = onChange.mock.calls.length;
     for (const value of ['fixed', 'linked', 'rotating-3', 'rotating-6']) {
-      fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value } });
+      chooseDotsMode(value);
     }
     expect(onChange).toHaveBeenCalledTimes(calls);
     if (count === 1) {
@@ -89,18 +90,18 @@ describe('Dots special mode compatibility', () => {
         onChange={(patch) => { setDraft((previous) => ({ ...previous, ...patch })); onChange(patch); }} />;
     }
     const view = render(<Editor supported={false} />);
-    expect(screen.getByRole('option', { name: /^3s · Change/ })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'rotating-3' } });
+    expect(dotsModeRadio('rotating-3')).toBeDisabled();
+    chooseDotsMode('rotating-3');
     expect(onChange).not.toHaveBeenCalled();
     view.rerender(<Editor />);
-    fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'rotating-3' } });
+    chooseDotsMode('rotating-3');
     expect(onChange).toHaveBeenLastCalledWith({ dotsMode: 'rotating', dotsRotationHoles: 3, dotsVersion: 2, dotsSpecials: [{ kind: 'sandy', units: 3 }] });
     expect(screen.getByLabelText('Assassin · Automatic')).toBeEnabled();
     expect(screen.getByLabelText('Sweep · Automatic')).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
     expect(specialUnits('Sandy')).toBe(3);
     expect(screen.getByLabelText('Sweep · Automatic')).not.toBeChecked();
-    fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'rotating-6' } });
+    chooseDotsMode('rotating-6');
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ dotsMode: 'rotating', dotsRotationHoles: 6 });
   });
 
@@ -108,12 +109,12 @@ describe('Dots special mode compatibility', () => {
     const f = dotsFixture(), onChange = vi.fn();
     const common = { groups: f.round.groups, players: f.round.cards, wolves: [], v2Supported: true, onChange };
     const view = render(<DotsSettings {...common} draft={{ dotsVersion: 1, dotsMode: 'individual' }} />);
-    expect(screen.getByRole('option', { name: /^3s · Change/ })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'rotating-3' } });
+    expect(dotsModeRadio('rotating-3')).toBeDisabled();
+    chooseDotsMode('rotating-3');
     expect(onChange).not.toHaveBeenCalled();
     view.rerender(<DotsSettings {...common} draft={{ dotsVersion: 2, dotsMode: 'rotating', dotsRotationHoles: 3 }} />);
-    expect(screen.getByRole('option', { name: 'Fixed partners' })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'individual' } });
+    expect(dotsModeRadio('fixed')).toBeDisabled();
+    chooseDotsMode('individual');
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -168,16 +169,16 @@ describe('Dots special mode compatibility', () => {
     expect(screen.getByLabelText('Assassin · Automatic')).toBeDisabled();
     expect(screen.getByText('Sweep requires a linked game with actual High and Low results.')).toBeVisible();
     expect(screen.getByText('Assassin requires partnered 2-v-2 play, not individual mode.')).toBeVisible();
-    fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'fixed' } });
+    chooseDotsMode('fixed');
     expect(screen.getByLabelText('Assassin · Automatic')).toBeEnabled();
     expect(screen.getByLabelText('Sweep · Automatic')).toBeDisabled();
     fireEvent.click(screen.getByLabelText('Assassin · Automatic'));
-    fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'linked' } });
+    chooseDotsMode('linked');
     expect(screen.getByLabelText('Sweep · Automatic')).toBeEnabled();
     fireEvent.click(screen.getByLabelText('Sweep · Automatic'));
-    fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'fixed' } });
+    chooseDotsMode('fixed');
     expect(onChange.mock.lastCall?.[0].dotsSpecials).toEqual([{ kind: 'sandy', units: 2 }, { kind: 'assassin', units: 1 }]);
-    fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'individual' } });
+    chooseDotsMode('individual');
     expect(onChange.mock.lastCall?.[0].dotsSpecials).toEqual([{ kind: 'sandy', units: 2 }]);
     expect(specialUnits('Sandy')).toBe(2);
   });
@@ -200,9 +201,9 @@ describe('Dots special mode compatibility', () => {
     view.rerender(<DotsSettings {...props} draft={{ ...draft, stake: '0' }} />);
     expect(screen.getByLabelText('Sweep · Automatic')).toBeChecked();
     expect(screen.getByLabelText('Assassin · Automatic')).toBeChecked();
-    fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'individual' } });
+    chooseDotsMode('individual');
     expect(onChange).toHaveBeenCalledOnce();
-    fireEvent.change(screen.getByLabelText('Dots mode'), { target: { value: 'fixed' } });
+    chooseDotsMode('fixed');
     expect(onChange).toHaveBeenLastCalledWith({ dotsMode: 'fixed', dotsSpecials: [{ kind: 'assassin', units: 3 }] });
   });
 });

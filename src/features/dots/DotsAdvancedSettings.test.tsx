@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { setupUser } from '../../test/user-event';
-import { DotsAdvancedSettings } from './DotsAdvancedSettings';
+import { DotsAdvancedSettings, HighLowRuleSelect } from './DotsAdvancedSettings';
 import type { DotsAdvancedSettingsProps } from './DotsAdvancedSettings';
 import { hasDotsAdvancedSettings } from './dots-advanced';
 import { DotsSettings } from './DotsSettings';
@@ -11,16 +11,18 @@ const threes: DotsSetupDraft = { dotsMode: 'rotating', dotsRotationHoles: 3, dot
 
 function renderAdvanced(draft: DotsSetupDraft, overrides: Partial<DotsAdvancedSettingsProps> = {}) {
   const onChange = vi.fn<(patch: DotsSetupDraft) => void>();
-  render(<DotsAdvancedSettings draft={draft} onChange={onChange} v3Supported highLowSupported manualSweepSupported
+  render(<DotsAdvancedSettings draft={draft} onChange={onChange} v3Supported manualSweepSupported
     locked={false} {...overrides} />);
   return onChange;
 }
 
 describe('Dots Advanced settings', () => {
-  it('changes the High/Low rule to SO', async () => {
+  it('chooses strokes off low for High/Low from two equal choices', async () => {
     const user = setupUser();
-    const onChange = renderAdvanced(threes);
-    await user.selectOptions(screen.getByLabelText('High/Low net strokes'), 'group-low-v1');
+    const onChange = vi.fn();
+    render(<HighLowRuleSelect draft={threes} onChange={onChange} disabled={false} />);
+    expect(screen.getByRole('radio', { name: 'Full handicap' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Strokes off low' }));
     expect(onChange).toHaveBeenCalledWith({ dotsHighLowHandicapRule: 'group-low-v1' });
   });
 
@@ -48,19 +50,20 @@ describe('Dots Advanced settings', () => {
 
   it('has nothing to show for individual Dots, or for version 2 when the API offers no version 3', () => {
     expect(hasDotsAdvancedSettings({ dotsMode: 'individual' }, true)).toBe(false);
-    expect(hasDotsAdvancedSettings(threes, true)).toBe(true);
+    // The High/Low rule is its own setup step, so updated 3s have nothing for Advanced.
+    expect(hasDotsAdvancedSettings(threes, true)).toBe(false);
     const version2: DotsSetupDraft = { ...threes, dotsVersion: 2, dotsHighLow: false };
     expect(hasDotsAdvancedSettings(version2, false)).toBe(false);
     expect(hasDotsAdvancedSettings(version2, true)).toBe(true);
   });
 
-  it('leaves these options out of the Dots form when the game form shows them under Advanced', () => {
+  it('shows the High/Low strokes choice in the Dots form, also when Advanced is elsewhere', () => {
     const props = { groups: [], players: [], wolves: [], onChange: vi.fn(), v2Supported: true, v3Supported: true,
       highLowSupported: true, existing: false };
     const view = render(<DotsSettings draft={threes} {...props} />);
-    expect(screen.getByLabelText('High/Low net strokes')).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'High/Low net strokes' })).toBeInTheDocument();
     view.rerender(<DotsSettings draft={threes} {...props} advancedElsewhere />);
-    expect(screen.queryByLabelText('High/Low net strokes')).not.toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'High/Low net strokes' })).toBeInTheDocument();
     expect(screen.getByLabelText('Net High/Low')).toBeChecked();
   });
 });

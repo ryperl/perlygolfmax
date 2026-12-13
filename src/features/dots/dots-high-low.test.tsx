@@ -8,6 +8,7 @@ import { matchGamesFixture } from '../../domain/match-games.test-support';
 import { gameScoringLabel } from '../games/game-presentation';
 import { scorecardStrokeHandicap } from '../scoring/scorecard-presentation';
 import type { DotsGameDefinition } from '../../domain/dots';
+import { chooseDotsMode } from '../../test/dots-mode';
 
 describe('3s net contest setup', () => {
   it('offers explicit net High/Low and SO, keeps gross specials, and clears the contest on six-hole rotations', () => {
@@ -21,10 +22,10 @@ describe('3s net contest setup', () => {
     render(<Editor />);
     expect(screen.getByRole('checkbox', { name: 'Net High/Low' })).not.toBeChecked();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Net High/Low' }));
-    expect(screen.getByRole('combobox', { name: 'High/Low net strokes' })).toHaveValue('full-course-v1');
-    fireEvent.change(screen.getByRole('combobox', { name: 'High/Low net strokes' }), { target: { value: 'group-low-v1' } });
+    expect(screen.getByRole('radio', { name: 'Full handicap' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Strokes off low' }));
     expect(screen.getByText(/Specials still use gross scores/)).toBeVisible();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Dots mode' }), { target: { value: 'rotating-6' } });
+    chooseDotsMode('rotating-6');
     expect(screen.queryByRole('checkbox', { name: 'Net High/Low' })).not.toBeInTheDocument();
     expect(screen.getByText('Specials only · No base match points.')).toBeVisible();
   });
@@ -37,7 +38,7 @@ describe('3s net contest setup', () => {
     render(<DotsSettings draft={draftFromGame(game)} groups={f.snapshot.groups} players={f.cards} wolves={[]}
       v2Supported onChange={() => undefined} />);
     expect(screen.getByRole('checkbox', { name: 'Net High/Low' })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'High/Low net strokes' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Strokes off low' })).toBeDisabled();
     expect(buildGame(draftFromGame(game), f.ids)).toEqual(game);
     expect(gameScoringLabel(game)).toContain('Net High/Low + gross specials');
     expect(scorecardStrokeHandicap({ definition: game, result: undefined }, f.ids[0] ?? '',

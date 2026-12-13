@@ -1,5 +1,6 @@
+import { useId } from 'react';
 import type { DotsSetupDraft } from './DotsSettings';
-import { hasLegacySweep, onOlderRotatingRules, playsHighLow } from './dots-advanced';
+import { hasLegacySweep, onOlderRotatingRules } from './dots-advanced';
 
 interface HighLowRuleProps {
   readonly draft: DotsSetupDraft;
@@ -7,16 +8,18 @@ interface HighLowRuleProps {
   readonly disabled: boolean;
 }
 
-/** The High/Low handicap rule: full Course Handicap, or SO off the lowest golfer in the saved group. */
+/** The High/Low handicap rule as two equal choices: full Course Handicap, or strokes off the lowest golfer in the saved group. */
 export function HighLowRuleSelect({ draft, onChange, disabled }: HighLowRuleProps) {
-  return <label>High/Low net strokes<select value={draft.dotsHighLowHandicapRule ?? 'full-course-v1'}
-    disabled={disabled} onChange={(event) => {
-      const rule = event.target.value;
-      if (rule === 'full-course-v1' || rule === 'group-low-v1') onChange({ dotsHighLowHandicapRule: rule });
-    }}>
-    <option value="full-course-v1">Full Course Handicap</option>
-    <option value="group-low-v1">SO · Off lowest player in saved group</option>
-  </select></label>;
+  const name = useId();
+  const current = draft.dotsHighLowHandicapRule ?? 'full-course-v1';
+  const choices = [{ value: 'full-course-v1', label: 'Full handicap' }, { value: 'group-low-v1', label: 'Strokes off low' }] as const;
+  return <div className="game-basis" role="radiogroup" aria-label="High/Low net strokes">
+    {choices.map((choice) => <label key={choice.value} className="game-basis-option">
+      <input type="radio" name={name} value={choice.value} checked={choice.value === current} disabled={disabled}
+        onChange={() => { onChange({ dotsHighLowHandicapRule: choice.value }); }} />
+      <span>{choice.label}</span>
+    </label>)}
+  </div>;
 }
 
 interface RotatingUpgradeProps {
@@ -48,28 +51,19 @@ export interface DotsAdvancedSettingsProps {
   readonly draft: DotsSetupDraft;
   readonly onChange: (patch: DotsSetupDraft) => void;
   readonly v3Supported: boolean;
-  readonly highLowSupported: boolean;
   readonly manualSweepSupported: boolean;
   /** Saved scoring locks the rules version; the High/Low rule and Sweep stay editable. */
   readonly locked: boolean;
 }
 
-/** The High/Low net rule for a version 3 game needs version 3 support, and High/Low support otherwise. */
-function highLowRuleAvailable(draft: DotsSetupDraft, v3Supported: boolean, highLowSupported: boolean): boolean {
-  if (draft.dotsVersion === 3) return v3Supported;
-  return highLowSupported;
-}
-
 /**
- * Rarely changed Dots options for the game form's Advanced section: the SO High/Low rule, saved
- * version 2 rotating rules and a saved legacy Sweep. Saved rules stay as they are until changed here.
+ * Rarely changed Dots options for the game form's Advanced section: saved version 2 rotating rules and
+ * a saved legacy Sweep. Saved rules stay as they are until changed here.
  */
-export function DotsAdvancedSettings({ draft, onChange, v3Supported, highLowSupported, manualSweepSupported,
+export function DotsAdvancedSettings({ draft, onChange, v3Supported, manualSweepSupported,
   locked }: DotsAdvancedSettingsProps) {
   const olderRules = onOlderRotatingRules(draft, v3Supported);
   return <div className="dots-advanced">
-    {playsHighLow(draft) && <HighLowRuleSelect draft={draft} onChange={onChange}
-      disabled={!highLowRuleAvailable(draft, v3Supported, highLowSupported)} />}
     {olderRules && <p>Saved version 2 team rules stay unchanged unless you update them.</p>}
     {olderRules && !locked && <RotatingUpgradeButton onChange={onChange} />}
     {hasLegacySweep(draft) && <LegacySweepControls onChange={onChange} manualSweepSupported={manualSweepSupported} />}

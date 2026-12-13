@@ -8,6 +8,7 @@ import type { GameDraft } from './game-draft';
 import { draftFromGame, newGameDraft, setGameKind } from './game-draft';
 import { GameSettings } from './GameSettings';
 import { basisLabels, chooseBasis, chosenBasis } from './handicap-basis.test-support';
+import { dotsModeRadio } from '../../test/dots-mode';
 
 const supported: readonly RoundGameKind[] = ['stableford', 'ball-drop', 'skins', 'stroke-play', 'nassau', 'match-play',
   'wolf', 'sixes', 'nines', 'dots'];
@@ -222,26 +223,29 @@ describe('GameSettings templates and Advanced for Dots and Churchie', () => {
     const common = screen.getByRole('list', { name: 'Common templates' });
     await user.click(within(common).getByRole('button', { name: /^Dots/ }));
     expect(screen.getByLabelText('Game type')).toHaveValue('dots');
-    expect(screen.getByLabelText('Dots mode')).toHaveValue('individual');
+    expect(dotsModeRadio('individual')).toBeChecked();
     expect(screen.getByLabelText('KP')).toBeChecked();
     expect(screen.getByLabelText('Manual Sweep')).toBeChecked();
     expect(screen.queryByText('Advanced settings')).not.toBeInTheDocument();
   });
 
-  it('fills 3s from More templates and keeps the High/Low rule under Advanced', async () => {
+  it('fills 3s from More templates and shows Dots setup as numbered cards, High/Low strokes included', async () => {
     const user = setupUser();
     render(<Harness initial={newGameDraft(true)} />);
     const more = screen.getByRole('list', { name: 'More templates' });
     await user.click(within(more).getByRole('button', { name: /^Dots · 3s/ }));
-    expect(screen.getByLabelText('Dots mode')).toHaveValue('rotating-3');
+    expect(dotsModeRadio('rotating-3')).toBeChecked();
     expect(screen.getByLabelText('Net High/Low')).toBeChecked();
     expect(screen.getByLabelText('Manual Sweep')).not.toBeChecked();
-    expect(advancedSection()).not.toHaveAttribute('open');
-    const rule = within(advancedSection()).getByLabelText('High/Low net strokes');
-    expect(rule).toHaveValue('full-course-v1');
-    fireEvent.change(rule, { target: { value: 'group-low-v1' } });
-    expect(screen.getByText('In use: SO High/Low')).toBeInTheDocument();
-    expect(screen.getAllByLabelText('High/Low net strokes')).toHaveLength(1);
+    // Nothing is left for Advanced: the strokes rule is a card of its own.
+    expect(screen.queryByText('Advanced settings')).not.toBeInTheDocument();
+    const titles = [...document.querySelectorAll('.game-question-title')].map((title) => title.textContent);
+    expect(titles).toEqual(['1Golfers', '2Stake', '3How are you playing Dots?', '4First teams', '5High/Low scoring',
+      expect.stringMatching(/^6Which specials count\? \(\d+\)$/), '7Review before saving']);
+    // The specials list is open on the card, not behind a disclosure.
+    expect(screen.getByLabelText('KP')).toBeVisible();
+    await user.click(screen.getByRole('radio', { name: 'Strokes off low' }));
+    expect(screen.getByRole('radio', { name: 'Strokes off low' })).toBeChecked();
   });
 
   it('fills a version 3 Churchie from its template', async () => {

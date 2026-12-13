@@ -44,11 +44,14 @@ export function gameDisplayName(game: RoundGameDefinition): string {
   return game.kind === 'churchy' && game.name === 'Churcie' ? 'Churchie' : game.name;
 }
 
+/** Leads with how the Dots game is played, so an individual game is never mistaken for a partner game. */
 function dotsScoringLabel(game: DotsGameDefinition): string {
-  if (!game.highLow) return 'Dots · Separate earned specials';
-  // Both rotation lengths can score net High/Low, so the name follows the saved rotation.
-  const name = game.rotationHoles === 6 ? 'Sixes' : '3s';
-  const handicap = game.highLow.handicapRule === 'group-low-v1' ? 'SO off lowest in saved group' : 'Full Course Handicap';
+  if (game.mode === 'individual') return 'Individual · Every golfer for themselves · Gross specials';
+  if (game.mode === 'fixed') return 'Fixed partners · Shared gross specials';
+  if (game.mode === 'linked') return 'Linked · Teams from the linked game · Shared gross specials';
+  const name = game.rotationHoles === 6 ? '6s' : '3s';
+  if (!game.highLow) return `${name} · Partners change every ${String(game.rotationHoles)} · Shared gross specials`;
+  const handicap = game.highLow.handicapRule === 'group-low-v1' ? 'Strokes off low' : 'Full handicap';
   return `${name} · Net High/Low + gross specials · ${handicap}`;
 }
 

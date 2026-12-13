@@ -1,3 +1,5 @@
+import { useId, type ReactNode } from 'react';
+import { GameQuestionCard } from '../games/GameQuestionCard';
 import type { DotsGameDefinition, DotsSpecialKind, DotsSpecialSelection } from '../../domain/dots';
 import type { DotPresetStore } from '../../client/dot-presets';
 import type { RoundGroup } from '../../domain/setup';
@@ -83,9 +85,63 @@ function linkedRateText(wolf: WolfGameDefinition | undefined, nines: NinesGameDe
   return `Wolf sides and multiplier · Shared rate: ${rate}`;
 }
 
-/** The linked-mode choice for a foursome, naming every game it may link to. */
-function foursomeLinkLabel(sixesLinkSupported: boolean): string {
-  return sixesLinkSupported ? 'Link to earned Wolf, Sixes or 3s' : 'Link to earned Wolf';
+/** The Dots mode as one value: rotating games carry their rotation length. */
+function modeValue(draft: DotsSetupDraft): string {
+  const mode = draft.dotsMode ?? 'individual';
+  return mode === 'rotating' ? `rotating-${String(draft.dotsRotationHoles ?? 3)}` : mode;
+}
+
+/** The Dots modes as one row of equal choices, in the order the group plays them most. */
+function dotsModeChoices(ninesTrio: boolean, sixesLinkSupported: boolean): readonly { value: string; label: string }[] {
+  return [{ value: 'rotating-3', label: '3s' }, { value: 'rotating-6', label: '6s' },
+    { value: 'individual', label: 'Individual' }, { value: 'fixed', label: 'Fixed partners' },
+    { value: 'linked', label: ninesTrio ? 'Link to Nines' : sixesLinkSupported ? 'Link to a game' : 'Link to Wolf' }];
+}
+
+interface ModeLimits {
+  readonly locked: boolean;
+  readonly smallGroup: boolean;
+  readonly ninesTrio: boolean;
+  readonly v2Supported: boolean;
+  readonly existing: boolean;
+  readonly version: 1 | 2 | 3 | undefined;
+}
+
+/** A saved game keeps its rules family, and partner modes need a foursome. */
+function dotsModeChoiceDisabled(value: string, limits: ModeLimits): boolean {
+  const { locked, smallGroup, ninesTrio, v2Supported, existing, version } = limits;
+  if (locked) return true;
+  const newerRules = existing && (version === 2 || version === 3);
+  if (value === 'rotating-3' || value === 'rotating-6') return smallGroup || !v2Supported || existing && version === 1;
+  if (value === 'individual') return newerRules;
+  if (value === 'fixed') return smallGroup || newerRules;
+  return smallGroup && !ninesTrio || newerRules;
+}
+
+/** One line on what the chosen mode means for whose dots count together. */
+function dotsModeHint(mode: DotsGameDefinition['mode'], rotationHoles: 3 | 6): string {
+  if (mode === 'rotating') return `Partners change every ${String(rotationHoles)} holes, and you share dots with your partner.`;
+  if (mode === 'fixed') return 'The same partners all round, and you share dots with your partner.';
+  if (mode === 'linked') return 'Teams come from the linked game, and dots follow its sides.';
+  return 'Every golfer for themselves: each keeps their own dots, and nothing is shared.';
+}
+
+interface DotsStepProps {
+  readonly cards: boolean;
+  readonly numbered: boolean;
+  readonly number: number;
+  readonly title: string;
+  readonly label?: string;
+  readonly children: ReactNode;
+}
+
+/** One Dots setup step: a numbered card in the game form, or a titled section elsewhere. */
+function DotsStep({ cards, numbered, number, title, label, children }: DotsStepProps) {
+  if (cards) return <GameQuestionCard number={number} title={title}>{children}</GameQuestionCard>;
+  return <section aria-label={label ?? title}>
+    <h4>{numbered ? `${String(number)}. ${title}` : title}</h4>
+    {children}
+  </section>;
 }
 
 /** The empty choice in the linked game picker, naming the games this group can link to. */
@@ -107,7 +163,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   v2Supported = false, individualPlayerCounts = [4],
   supportedKinds, presetStore, accountPresets, hidePlayingGroup = false, manualSweepSupported = false, highLowSupported = false,
   v3Supported = false, locked = false, handicaps = [], defaultStartingHole, existing = true, advancedElsewhere = false,
-  stakeElsewhere = false }: {
+  stakeElsewhere = false, firstStep }: {
   readonly draft: DotsSetupDraft;
   readonly groups: readonly RoundGroup[];
   readonly players: readonly { readonly playerId: string; readonly displayName: string }[];
@@ -146,7 +202,11 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
    * so are this section's step numbers, which would clash with the cards' numbers.
    */
   readonly stakeElsewhere?: boolean;
+  /** The game form's next card number: each Dots step then shows as its own numbered card. */
+  readonly firstStep?: number;
 }) {
+  const modeName = useId();
+  const modeHintId = useId();
   const group = groups.find((entry) => entry.number === draft.groupNumber);
   const linkedWolf = wolves.find((game) => game.id === draft.linkedGameId);
   const linkedNines = nines.find((game) => game.id === draft.linkedGameId);
@@ -172,76 +232,37 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   const name = (id: string) => players.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable';
   const format = (value: number | null) => value === null ? 'Unavailable' : value < 0 ? `+${String(-value)}` : String(value);
   const rate = draft.stake?.trim() ? parseMoney(draft.stake) : 0;
-  const step = (number: number, title: string) => stakeElsewhere ? title : `${String(number)}. ${title}`;
+  const rotationHoles = draft.dotsRotationHoles ?? 3;
+  const scoringShown = mode === 'rotating' && (updated || rotationHoles === 3);
+  // Steps number on from the game form's own cards when it passes firstStep.
+  const base = firstStep ?? 1;
+  const specialsNumber = mode !== 'rotating' ? base + 1 : base + (scoringShown ? 3 : 2);
+  const stepProps = { cards: firstStep !== undefined, numbered: !stakeElsewhere };
+  const modeLocked = (value: string) => dotsModeChoiceDisabled(value, { locked, smallGroup, ninesTrio, v2Supported, existing,
+    version: draft.dotsVersion });
   return <section className="dots-settings" aria-label="Dots setup">
-    <h4>{step(1, 'Game format')}</h4>
+    <DotsStep {...stepProps} number={base} title="How are you playing Dots?">
     <div className="dots-setup-fields">
     {!hidePlayingGroup && <DotsPlayingGroupSelect draft={draft} groups={groups} onChange={onChange}
       individualPlayerCounts={individualPlayerCounts} ninesLinkSupported={ninesLinkSupported} />}
-    <label>Dots mode<select value={mode === 'rotating' ? `rotating-${String(draft.dotsRotationHoles ?? 3)}` : mode}
-      disabled={locked} onChange={(event) => {
-      const patch = dotsModeChange(draft, event.target.value,
-        { existing, smallGroup, ninesLink: ninesTrio, v2Supported, v3Supported, compatible });
-      if (patch) onChange(patch);
-    }}><option value="rotating-3" disabled={smallGroup || !v2Supported || existing && draft.dotsVersion === 1}>3s · Change partners every 3 holes</option>
-      <option value="rotating-6" disabled={smallGroup || !v2Supported || existing && draft.dotsVersion === 1}>Sixes · Change partners every 6 holes</option>
-      <option value="individual" disabled={existing && (draft.dotsVersion === 2 || updated)}>Individual</option><option value="fixed" disabled={smallGroup || existing && (draft.dotsVersion === 2 || updated)}>Fixed partners</option>
-      <option value="linked" disabled={smallGroup && !ninesTrio || existing && (draft.dotsVersion === 2 || updated)}>
-        {ninesTrio ? 'Link to Nines' : foursomeLinkLabel(sixesLinkSupported)}</option></select></label>
     </div>
+    <div className="game-basis dots-mode-choice" role="radiogroup" aria-label="Dots mode" aria-describedby={modeHintId}>
+      {dotsModeChoices(ninesTrio, sixesLinkSupported).map((choice) => <label key={choice.value} className="game-basis-option">
+        <input type="radio" name={modeName} value={choice.value} checked={choice.value === modeValue(draft)}
+          disabled={modeLocked(choice.value)} onChange={() => {
+            const patch = dotsModeChange(draft, choice.value,
+              { existing, smallGroup, ninesLink: ninesTrio, v2Supported, v3Supported, compatible });
+            if (patch) onChange(patch);
+          }} />
+        <span>{choice.label}</span>
+      </label>)}
+    </div>
+    <small id={modeHintId}>{dotsModeHint(mode, rotationHoles)} Changing mode clears specials that don&apos;t fit it.</small>
     {mode === 'individual' && smallGroup && !supportsGroup(mode, group.playerIds.length, individualPlayerCounts)
       && <p role="alert">Individual Dots for this group size is temporarily unavailable in this app version. Your draft is retained.</p>}
     {smallGroup && <small>Partner modes require four players.{ninesTrio && ' A group of three may link to its Nines game.'}</small>}
-    {mode === 'rotating' && <section aria-label="First teams">
-      <h4>{step(2, 'First teams')}</h4>
-      {updated ? <>
-        <label>Choose first teams by<select value={draft.dotsOrderMode ?? 'tee-flip'} disabled={locked || !v3Supported}
-          onChange={(event) => {
-            const method = event.target.value;
-            if (method === 'tee-flip' || method === 'approach') onChange({ dotsOrderMode: method });
-          }}>
-          <option value="tee-flip">Tee flip · Choose first through fourth</option>
-          <option value="approach">Approach ranking · Closest through farthest</option>
-        </select></label>
-        <p>{draft.dotsOrderMode === 'approach'
-          ? 'On your first played hole, rank the approaches. Closest + farthest play the middle two.'
-          : 'On the first tee, choose the flip order. First + second play third + fourth.'}</p>
-        {!v3Supported && <small>These team and scoring rules are temporarily unavailable. Your draft is kept.</small>}
-      </> : <>
-        <p>Choose P1–P4 on your first played hole in score entry. Partners rotate in your playing circuit.</p>
-        {draft.dotsVersion === 2 && v3Supported && !locked && !advancedElsewhere
-          && <RotatingUpgradeButton onChange={onChange} />}
-      </>}
-      <small>Names are chosen in score entry, not now. Saving that order locks it for this game.</small>
-    </section>}
-    {mode === 'rotating' && (updated || (draft.dotsRotationHoles ?? 3) === 3) && <section aria-label="High/Low scoring">
-      <h4>{step(3, 'Scoring')}</h4>
-      <label><input type="checkbox" checked={draft.dotsHighLow === true} disabled={locked || !netAvailable}
-        onChange={(event) => { onChange({ dotsHighLow: event.target.checked }); }} />Net High/Low</label>
-      {draft.dotsHighLow && <>
-        {!advancedElsewhere && <HighLowRuleSelect draft={draft} onChange={onChange} disabled={!netAvailable} />}
-        <small>High and Low each earn one dot per winning teammate. Ties push; no carry. Specials still use gross scores.</small>
-        {updated && <p>Automatic High/Low Sweep: win both contests and each teammate earns one extra dot.
-          High 1 + Low 1 + Sweep 1 = 3 each. Do not enter this bonus manually.</p>}
-        {handicaps.length > 0 && group && <div className="game-scroll"><table>
-          <caption>Net handicap preview · Freezes with first saved scoring</caption>
-          <thead><tr><th scope="col">Golfer</th><th scope="col">CH</th><th scope="col">{rule === 'group-low-v1' ? 'SO' : 'Used for net'}</th></tr></thead>
-          <tbody>{group.playerIds.map((id) => {
-            const ch = handicaps.find((entry) => entry.playerId === id)?.courseHandicap ?? null;
-            const used = gameHandicap(rule, id, handicaps.map((entry) => ({
-              playerId: entry.playerId, handicap: entry.courseHandicap ?? entry.unavailableReason ?? null,
-            })), groups);
-            return <tr key={id}><th scope="row">{name(id)}</th><td>{format(ch)}</td>
-              <td>{format(typeof used === 'number' ? used : null)}</td></tr>;
-          })}</tbody>
-        </table></div>}
-      </>}
-      {!netAvailable && <small>Net High/Low is temporarily unavailable in this app version.</small>}
-    </section>}
-    {mode === 'rotating' && !draft.dotsHighLow && <small>Specials only · No base match points.</small>}
     {existing && draft.dotsVersion === 1 && <small>Saved version-1 rules stay unchanged. Create a separate rotating Dots game before scoring to use 3s or Sixes.</small>}
     {!v2Supported && <small>Rotating Dots is temporarily unavailable in this app version.</small>}
-    <small>Changing mode clears incompatible specials.</small>
     {draft.dotsMode === 'linked' ? <>
       <label>Linked game<select value={draft.linkedGameId ?? ''} disabled={locked} onChange={(event) => {
         const linkedGameId = event.target.value;
@@ -273,15 +294,61 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
           {players.find((player) => player.playerId === playerId)?.displayName ?? 'Golfer unavailable'}</option>)}</select></label>)}
       {!stakeElsewhere && <DotsStakeField draft={draft} onChange={onChange} />}
     </>}
+    </DotsStep>
+    {mode === 'rotating' && <DotsStep {...stepProps} number={base + 1} title="First teams">
+      {updated ? <>
+        <label>Choose first teams by<select value={draft.dotsOrderMode ?? 'tee-flip'} disabled={locked || !v3Supported}
+          onChange={(event) => {
+            const method = event.target.value;
+            if (method === 'tee-flip' || method === 'approach') onChange({ dotsOrderMode: method });
+          }}>
+          <option value="tee-flip">Tee flip · Choose first through fourth</option>
+          <option value="approach">Approach ranking · Closest through farthest</option>
+        </select></label>
+        <p>{draft.dotsOrderMode === 'approach'
+          ? 'On your first played hole, rank the approaches. Closest + farthest play the middle two.'
+          : 'On the first tee, choose the flip order. First + second play third + fourth.'}</p>
+        {!v3Supported && <small>These team and scoring rules are temporarily unavailable. Your draft is kept.</small>}
+      </> : <>
+        <p>Choose P1–P4 on your first played hole in score entry. Partners rotate in your playing circuit.</p>
+        {draft.dotsVersion === 2 && v3Supported && !locked && !advancedElsewhere
+          && <RotatingUpgradeButton onChange={onChange} />}
+      </>}
+      <small>Names are chosen in score entry, not now. Saving that order locks it for this game.</small>
+    </DotsStep>}
+    {scoringShown && <DotsStep {...stepProps} number={base + 2} title="High/Low scoring">
+      <label><input type="checkbox" checked={draft.dotsHighLow === true} disabled={locked || !netAvailable}
+        onChange={(event) => { onChange({ dotsHighLow: event.target.checked }); }} />Net High/Low</label>
+      {draft.dotsHighLow && <>
+        <HighLowRuleSelect draft={draft} onChange={onChange} disabled={!netAvailable} />
+        <small>High and Low each earn one dot per winning teammate. Ties push; no carry. Specials still use gross scores.</small>
+        {updated && <p>Automatic High/Low Sweep: win both contests and each teammate earns one extra dot.
+          High 1 + Low 1 + Sweep 1 = 3 each. Do not enter this bonus manually.</p>}
+        {handicaps.length > 0 && group && <div className="game-scroll"><table>
+          <caption>Net handicap preview · Freezes with first saved scoring</caption>
+          <thead><tr><th scope="col">Golfer</th><th scope="col">CH</th><th scope="col">{rule === 'group-low-v1' ? 'SO' : 'Used for net'}</th></tr></thead>
+          <tbody>{group.playerIds.map((id) => {
+            const ch = handicaps.find((entry) => entry.playerId === id)?.courseHandicap ?? null;
+            const used = gameHandicap(rule, id, handicaps.map((entry) => ({
+              playerId: entry.playerId, handicap: entry.courseHandicap ?? entry.unavailableReason ?? null,
+            })), groups);
+            return <tr key={id}><th scope="row">{name(id)}</th><td>{format(ch)}</td>
+              <td>{format(typeof used === 'number' ? used : null)}</td></tr>;
+          })}</tbody>
+        </table></div>}
+      </>}
+      {!draft.dotsHighLow && <small>Specials only · No base match points.</small>}
+      {!netAvailable && <small>Net High/Low is temporarily unavailable in this app version.</small>}
+    </DotsStep>}
+    {mode === 'rotating' && !scoringShown && <small>Specials only · No base match points.</small>}
     {legacySweep && !advancedElsewhere
       && <LegacySweepControls onChange={onChange} manualSweepSupported={manualSweepSupported} />}
+    <DotsStep {...stepProps} number={specialsNumber} title={`Which specials count? (${String(specials.length)})`}>
     {!manualSweepSupported && <small>Manual Sweep is temporarily unavailable in this app version.</small>}
-    <h4>{mode === 'rotating' ? step(4, 'Special dots') : 'Special dots'}</h4>
     <small>Qualifying scores are gross. Automatic dots are calculated from saved scores and selections.</small>
     <DotsGameDescription specials={specials} mode={mode} manualSweep={manualSweep}
       highLowVersion={describedHighLowVersion(draft)} linkedToNines={linkedToNines}
       {...(mode === 'linked' && linkedSixes ? { linkedSixesName: sixesGameName(linkedSixes.rotationHoles) } : {})} />
-    <details open={!updated}><summary>Choose special dots ({specials.length})</summary>
     <DotSpecialsSettings specials={specials} mode={specialsMode} manualSweep={manualSweep}
       highLowSweep={describedHighLowVersion(draft) === 2}
       {...(supportedKinds === undefined ? {} : { supportedKinds })}
@@ -289,17 +356,16 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       accountPresets={accountPresets}
       onChange={(dotsSpecials) => { onChange({ dotsSpecials,
         ...(manualSweep && dotsSpecials.some((special) => special.kind === 'sweep') ? { dotsSweepRule: 'manual-v1' } : {}) }); }} />
-    </details>
     {specials.some((special) => special.kind === 'long-drive') && specials.some((special) => special.kind === 'blue-plate')
       && <small>Automatic Category Sweep: the same golfer wins Long Drive and Blue Plate on one hole, +1 for each teammate.</small>}
     {manualSweep && specials.some((special) => special.kind === 'sweep') &&
       <small>Manual Sweep is a separate agreed bonus. Never enter it to repeat an automatic sweep.</small>}
     {specials.some((special) => special.kind === 'king-of-the-hill') &&
       <small>King of the Hill is an individual round bonus, not a shared hole award.</small>}
-    {mode === 'rotating' && <section aria-label="Review Dots setup">
-      <h4>{step(5, 'Review before saving')}</h4>
-      <p>{(draft.dotsRotationHoles ?? 3) === 3 ? '3s' : 'Sixes'} · Group {draft.groupNumber ?? 'not chosen'}
-        {' · '}Start: {group?.startingHole ?? defaultStartingHole ?? 'round default'} · Partners change every {draft.dotsRotationHoles ?? 3} played holes.</p>
+    </DotsStep>
+    {mode === 'rotating' && <DotsStep {...stepProps} number={specialsNumber + 1} title="Review before saving" label="Review Dots setup">
+      <p>{rotationHoles === 3 ? '3s' : 'Sixes'} · Group {draft.groupNumber ?? 'not chosen'}
+        {' · '}Start: {group?.startingHole ?? defaultStartingHole ?? 'round default'} · Partners change every {rotationHoles} played holes.</p>
       {group && <p>{group.playerIds.map(name).join(' · ')}</p>}
       {updated && <p>{draft.dotsOrderMode === 'approach' ? 'Approach ranking: closest + farthest versus middle two.'
         : 'Tee flip: first + second versus third + fourth.'}</p>}
@@ -311,7 +377,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
         <p>{specials.map((special) => `${special.kind === 'sweep' && manualSweep ? 'Manual Sweep'
           : dotsSpecialCatalog.find((entry) => entry.kind === special.kind)?.label ?? special.kind}: ${String(special.units)}`).join(' · ') || 'None selected'}</p>
       </details>
-    </section>}
+    </DotsStep>}
   </section>;
 }
 

@@ -14,6 +14,7 @@ import { GameSettings } from './GameSettings';
 import { RoundGamesPanel } from './index';
 import type { RoundGamesPanelProps } from './index';
 import { RoundGameHoleControls } from './RoundGameHoleControls';
+import { dotsModeRadio } from '../../test/dots-mode';
 
 /** New-game form for the group of three, with its Nines game already saved. */
 function NewDotsForm({ save }: { readonly save: (game: RoundGameDefinition | null) => void }) {
@@ -49,7 +50,7 @@ describe('Dots linked to Nines', () => {
     render(<NewDotsForm save={save} />);
     await user.selectOptions(screen.getByLabelText('Game type'), 'dots');
     await user.selectOptions(screen.getByLabelText('Dots playing group'), '1');
-    await user.selectOptions(screen.getByLabelText('Dots mode'), 'linked');
+    await user.click(dotsModeRadio('linked'));
     await user.selectOptions(screen.getByLabelText('Linked game'), nines.id);
     await user.click(screen.getByRole('button', { name: 'Save game' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ kind: 'dots', mode: 'linked', linkedGameId: nines.id,

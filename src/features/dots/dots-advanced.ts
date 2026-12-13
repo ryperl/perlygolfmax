@@ -20,5 +20,6 @@ export function playsHighLow(draft: DotsSetupDraft): boolean {
 
 /** Whether any of the rarely changed Dots options below apply to this draft. */
 export function hasDotsAdvancedSettings(draft: DotsSetupDraft, v3Supported: boolean): boolean {
-  return playsHighLow(draft) || onOlderRotatingRules(draft, v3Supported) || hasLegacySweep(draft);
+  // The High/Low rule is its own setup step now, so it no longer opens Advanced.
+  return onOlderRotatingRules(draft, v3Supported) || hasLegacySweep(draft);
 }

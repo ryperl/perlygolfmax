@@ -13,6 +13,7 @@ import { GameSettings } from './GameSettings';
 import { RoundGamesPanel } from './index';
 import type { RoundGamesPanelProps } from './index';
 import { RoundGameHoleControls } from './RoundGameHoleControls';
+import { dotsModeRadio } from '../../test/dots-mode';
 
 /** New-game form for the foursome, with its Sixes (or 3s) game already saved. */
 function NewDotsForm({ save, rotationHoles = 6 }: { readonly save: (game: RoundGameDefinition | null) => void;
@@ -50,8 +51,8 @@ describe('Dots linked to Sixes and 3s', () => {
     render(<NewDotsForm save={save} rotationHoles={3} />);
     await user.selectOptions(screen.getByLabelText('Game type'), 'dots');
     await user.selectOptions(screen.getByLabelText('Dots playing group'), '1');
-    expect(screen.getByRole('option', { name: 'Link to earned Wolf, Sixes or 3s' })).toBeEnabled();
-    await user.selectOptions(screen.getByLabelText('Dots mode'), 'linked');
+    expect(screen.getByRole('radio', { name: 'Link to a game' })).toBeEnabled();
+    await user.click(dotsModeRadio('linked'));
     await user.selectOptions(screen.getByLabelText('Linked game'), sixes.id);
     expect(screen.getByText('3s: current partners from the saved order · $1.00 per point difference')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Save game' }));
