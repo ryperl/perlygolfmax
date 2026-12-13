@@ -13,6 +13,7 @@ import { canonical } from '../catalog/entities.js';
 import { privateContent } from '../private-values.js';
 import { TableScoreStore } from '../scoring/store.js';
 import { scoringLock } from '../scoring/lock.js';
+import { runWithNinesSupport } from '../game-negotiation.js';
 
 async function fixture(count: number) {
   const f = catalogFixture();
@@ -53,53 +54,68 @@ function isPublication(actions: readonly TransactionAction[]): boolean {
     && row.partitionKey === event.id && row.rowKey === 'event');
 }
 
-describe('large event capacity and atomic publication', () => {
-  it.each([12, 40, 120])('saves/reloads %i captured golfers, manually numbered groups, full teams, scores and permanent locks', async (count) => {
-    const f = await fixture(count);
-    const saved = await f.workspace.save(creator, event.id, f.input, f.empty.etag);
-    expect(isEventWorkspace(saved)).toBe(true);
-    expect(saved.event.startDate).toBe('2026-11-06');
-    expect(saved.rounds.map((round) => round.startDate)).toEqual(['2026-11-08', '2026-11-07']);
-    expect(saved.roster).toHaveLength(count);
-    expect(saved.rounds[0]?.groups.at(-1)?.number).toBe(9 + count / 4);
-    expect(saved.rounds[0]?.groups).toEqual(f.input.rounds[0]?.groups);
-    expect(await f.workspace.get(creator, event.id)).toEqual(saved);
-    const round = saved.rounds[0];
-    if (!round) throw new Error('Missing fictional round');
-    const game: TeamGameDefinition = {
-      id: identifier(600), name: 'Fictional Pairs', preset: 'standard', basis: 'net',
-      handicapAllowancePercent: 100, points: stablefordPoints('standard'), format: 'two-net-better-ball',
-      teams: Array.from({ length: count / 2 }, (_, index) => ({
-        id: identifier(2000 + index), name: `Fictional Team ${String(index)} ${'T'.repeat(50)}`,
-        playerIds: f.input.playerIds.slice(index * 2, (index + 1) * 2),
-      })),
-    };
-    const configured = await f.scores.saveGames(creator, event.id, round.id, [game], null, identifier(700));
-    expect(isRoundScores(configured.round)).toBe(true);
-    expect(configured.round.games?.configuration.games).toEqual([game]);
+/**
+ * Every score write reloads the whole workspace and every scorecard, as it must in production, so writing
+ * one score for each of 120 golfers does quadratic work. It takes about a second alone but has passed 5s
+ * (Vitest's default) on a busy machine or CI runner, so only that case gets this longer limit.
+ */
+const largestCapacityTimeoutMs = 20_000;
+
+async function savesAndReloadsCapacity(count: number) {
+  const f = await fixture(count);
+  const saved = await f.workspace.save(creator, event.id, f.input, f.empty.etag);
+  expect(isEventWorkspace(saved)).toBe(true);
+  expect(saved.event.startDate).toBe('2026-11-06');
+  expect(saved.rounds.map((round) => round.startDate)).toEqual(['2026-11-08', '2026-11-07']);
+  expect(saved.roster).toHaveLength(count);
+  expect(saved.rounds[0]?.groups.at(-1)?.number).toBe(9 + count / 4);
+  expect(saved.rounds[0]?.groups).toEqual(f.input.rounds[0]?.groups);
+  expect(await f.workspace.get(creator, event.id)).toEqual(saved);
+  const round = saved.rounds[0];
+  if (!round) throw new Error('Missing fictional round');
+  const game: TeamGameDefinition = {
+    id: identifier(600), name: 'Fictional Pairs', preset: 'standard', basis: 'net',
+    handicapAllowancePercent: 100, points: stablefordPoints('standard'), format: 'two-net-better-ball',
+    teams: Array.from({ length: count / 2 }, (_, index) => ({
+      id: identifier(2000 + index), name: `Fictional Team ${String(index)} ${'T'.repeat(50)}`,
+      playerIds: f.input.playerIds.slice(index * 2, (index + 1) * 2),
+    })),
+  };
+  const configured = await f.scores.saveGames(creator, event.id, round.id, [game], null, identifier(700));
+  expect(isRoundScores(configured.round)).toBe(true);
+  expect(configured.round.games?.configuration.games).toEqual([game]);
+  // A current client sends every compatibility marker, so the writes skip the older-client scans of all cards.
+  await runWithNinesSupport(true, async () => {
     for (const [index, playerId] of f.input.playerIds.entries()) {
-      await f.scores.write(creator, event.id, round.id, playerId, 1, { kind: 'picked-up', reportedStrokes: 7 }, null, identifier(3000 + index));
-    }
-    const scores = await f.scores.get(creator, event.id, round.id);
-    expect(isRoundScores(scores)).toBe(true);
-    expect(scores.cards).toHaveLength(count);
-    expect(scores.groups).toEqual(round.groups);
-    expect(scores.cards.every((card) => card.holes[0]?.score.kind === 'picked-up')).toBe(true);
-    expect(scores.games?.results[0]?.teams).toHaveLength(count / 2);
-    expect((await scoringLock(f.table, event.id, round.id))?.writtenPlayerIds).toEqual(f.input.playerIds);
-    const first = scores.cards[0];
-    if (!first?.etag) throw new Error('Missing fictional saved card');
-    await f.scores.write(creator, event.id, round.id, first.playerId, 1, { kind: 'unplayed' }, first.etag, identifier(4000));
-    expect((await f.workspace.get(creator, event.id)).rounds[0]?.scoringStarted).toBe(true);
-    await expect(f.workspace.save(creator, event.id, { ...f.input, playerIds: f.input.playerIds.slice(4) }, (await f.workspace.get(creator, event.id)).etag))
-      .rejects.toMatchObject({ status: 400 });
-    expect(f.submit.mock.calls.every(([actions]) => actions.length <= 100)).toBe(true);
-    expect([...f.rows.values()].every((row) => typeof row.content !== 'string' || Buffer.byteLength(row.content, 'utf16le') < 65536)).toBe(true);
-    if (count === 120) {
-      const refreshedRound = await privateContent(f.table, event.id, `round:${round.id}`, f.rows.get(`${event.id}|round:${round.id}`)?.content);
-      expect(Buffer.byteLength(refreshedRound, 'utf16le')).toBeGreaterThan(65536);
+      const pickup = { kind: 'picked-up', reportedStrokes: 7 } as const;
+      await f.scores.write(creator, event.id, round.id, playerId, 1, pickup, null, identifier(3000 + index));
     }
   });
+  const scores = await f.scores.get(creator, event.id, round.id);
+  expect(isRoundScores(scores)).toBe(true);
+  expect(scores.cards).toHaveLength(count);
+  expect(scores.groups).toEqual(round.groups);
+  expect(scores.cards.every((card) => card.holes[0]?.score.kind === 'picked-up')).toBe(true);
+  expect(scores.games?.results[0]?.teams).toHaveLength(count / 2);
+  expect((await scoringLock(f.table, event.id, round.id))?.writtenPlayerIds).toEqual(f.input.playerIds);
+  const first = scores.cards[0];
+  if (!first?.etag) throw new Error('Missing fictional saved card');
+  await f.scores.write(creator, event.id, round.id, first.playerId, 1, { kind: 'unplayed' }, first.etag, identifier(4000));
+  expect((await f.workspace.get(creator, event.id)).rounds[0]?.scoringStarted).toBe(true);
+  await expect(f.workspace.save(creator, event.id, { ...f.input, playerIds: f.input.playerIds.slice(4) }, (await f.workspace.get(creator, event.id)).etag))
+    .rejects.toMatchObject({ status: 400 });
+  expect(f.submit.mock.calls.every(([actions]) => actions.length <= 100)).toBe(true);
+  expect([...f.rows.values()].every((row) => typeof row.content !== 'string' || Buffer.byteLength(row.content, 'utf16le') < 65536)).toBe(true);
+  if (count === 120) {
+    const refreshedRound = await privateContent(f.table, event.id, `round:${round.id}`, f.rows.get(`${event.id}|round:${round.id}`)?.content);
+    expect(Buffer.byteLength(refreshedRound, 'utf16le')).toBeGreaterThan(65536);
+  }
+}
+
+describe('large event capacity and atomic publication', () => {
+  const capacityCase = 'saves/reloads %i captured golfers, manually numbered groups, full teams, scores and permanent locks';
+  it.each([12, 40])(capacityCase, savesAndReloadsCapacity);
+  it.each([120])(capacityCase, savesAndReloadsCapacity, largestCapacityTimeoutMs);
 
   it('stages >12KiB setup, commits atomically, and replays the same publication after an uncertain successful commit', async () => {
     const f = await fixture(120);
