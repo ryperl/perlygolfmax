@@ -123,8 +123,16 @@ test('real setup controls preserve drafts and fit narrow, enlarged and dark layo
     await placeFirst.click();
     await expect(groupTwo).toContainText('2 of 4');
     await expect(page.getByRole('region', { name: 'Group 1', exact: true })).toContainText('3 of 4');
+    // A random source that keeps every golfer in place deals 3 and 2 in roster order, which differs from this board,
+    // so the shuffle always changes it and offers Undo. The browser's own random source comes back right after.
+    const random = await page.evaluateHandle(() => {
+      const original = Math.random;
+      Math.random = () => 0.999;
+      return original;
+    });
     await page.getByRole('button', { name: 'Shuffle' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Shuffled 5 golfers into 2 groups.' })).toBeVisible();
+    await random.evaluate((original) => { Math.random = original; });
     await page.getByRole('button', { name: 'Undo shuffle' }).click();
     await expect(groupTwo).toContainText('2 of 4');
     // Round 1's saved foursome comes across; the fifth golfer, not placed in round 1, waits here too.
@@ -144,10 +152,19 @@ test('real setup controls preserve drafts and fit narrow, enlarged and dark layo
         .find((element) => element.offsetParent !== null);
       const name = label?.firstChild;
       if (!label || !name) return false;
+      // The status line names a moved golfer in full, so it gets the long name too.
+      const status = Array.from(document.querySelectorAll<HTMLElement>('.group-board-status'))
+        .find((element) => element.closest('[hidden]') === null);
+      if (!status) return false;
+      const long = 'FictionalPlayerWithAnUnbrokenDisplayNameForNarrowScreens';
       const original = name.nodeValue;
-      name.nodeValue = 'FictionalPlayerWithAnUnbrokenDisplayNameForNarrowScreens';
-      const fits = label.getBoundingClientRect().right <= narrow && document.documentElement.scrollWidth <= narrow;
+      const originalStatus = status.textContent;
+      name.nodeValue = long;
+      status.textContent = `${long} is in Group 2.`;
+      const fits = label.getBoundingClientRect().right <= narrow && status.getBoundingClientRect().right <= narrow
+        && document.documentElement.scrollWidth <= narrow;
       name.nodeValue = original;
+      status.textContent = originalStatus;
       document.documentElement.style.fontSize = '';
       return fits;
     }, 320);

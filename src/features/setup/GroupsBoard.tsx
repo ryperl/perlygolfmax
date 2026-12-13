@@ -100,10 +100,7 @@ export function GroupsBoard({
 
   function undo() {
     if (!undoable) return;
-    // Golfers removed from the event since the change stay removed.
-    const restored = undoable.before
-      .map((group) => ({ ...group, playerIds: group.playerIds.filter((id) => rosterIds.includes(id)) }))
-      .filter((group) => group.playerIds.length > 0);
+    const restored = restoredGroups(undoable.before, groups, rosterIds);
     setLastBulk(null);
     setSelectedId(null);
     setStatus(`Undid ${undoable.label}.`);
@@ -222,6 +219,24 @@ export function GroupsBoard({
       aria-label={`Place ${selected.name} in new Group ${String(nextGroupNumber(groups))}`}
       onClick={() => { place(selected, 'new'); }}>+ New group</button>}
   </div>;
+}
+
+/**
+ * The groups from before a bulk change, for Undo. Golfers removed from the event since stay removed. Starting holes
+ * come from the round as it is now, never from the snapshot: the layout may have changed since, so a group the change
+ * removed comes back on the round's first hole rather than one the layout may no longer have.
+ */
+function restoredGroups(before: readonly RoundGroup[], current: readonly RoundGroup[],
+  rosterIds: readonly string[]): readonly RoundGroup[] {
+  return before
+    .map((group) => {
+      const restored: RoundGroup = { number: group.number,
+        playerIds: group.playerIds.filter((id) => rosterIds.includes(id)) };
+      const startingHole = current.find((item) => item.number === group.number)?.startingHole;
+      if (startingHole === undefined) return restored;
+      return { ...restored, startingHole };
+    })
+    .filter((group) => group.playerIds.length > 0);
 }
 
 function golferFor(id: string, players: readonly PlayerProfile[]): Golfer {
