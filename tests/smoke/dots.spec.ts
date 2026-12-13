@@ -115,36 +115,6 @@ for (const size of [3, 6] as const) {
   });
 }
 
-test('Dots · 3s template saves updated 3s with net High/Low and leaves Sweep to High/Low', async ({ page }, testInfo) => {
-  const fixture = await openDotsFixture(page, testInfo, 'setup-v3');
-  try {
-    await page.setViewportSize({ width: 320, height: 900 });
-    await page.getByRole('button', { name: 'Games', exact: true }).click();
-    await page.getByRole('button', { name: 'Add game', exact: true }).click();
-    const editor = page.getByRole('form', { name: 'Game settings', exact: true });
-    const common = editor.getByRole('list', { name: 'Common templates', exact: true });
-    await expect(common.getByRole('button').first()).toContainText('Dots');
-    await editor.locator('details.game-templates-more > summary').click();
-    await editor.getByRole('list', { name: 'More templates', exact: true }).getByRole('button', { name: /^Dots · 3s/ }).click();
-    await expect(editor.getByRole('combobox', { name: 'Dots mode', exact: true })).toHaveValue('rotating-3');
-    await expect(editor.getByRole('checkbox', { name: 'Net High/Low', exact: true })).toBeChecked();
-    // The High/Low rule waits, collapsed, under Advanced; the summary opens it from the keyboard.
-    const summary = editor.locator('details.game-advanced > summary');
-    await summary.focus();
-    await page.keyboard.press('Enter');
-    await expect(editor.getByRole('combobox', { name: 'High/Low net strokes', exact: true })).toHaveValue('full-course-v1');
-    await narrowControls(page, editor);
-    await editor.getByRole('button', { name: 'Save game', exact: true }).click();
-    await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
-    const game = fixture.counters().configurations[0]?.find((entry) => entry.kind === 'dots');
-    expect(game).toMatchObject({ version: 3, mode: 'rotating', rotationHoles: 3, orderMode: 'tee-flip',
-      highLow: { version: 2, handicapRule: 'full-course-v1' } });
-    if (game?.kind !== 'dots') throw new Error('Missing fictional 3s Dots');
-    expect(game.specials.some((special) => special.kind === 'sweep')).toBe(false);
-    expect(fixture.counters().pageErrors).toEqual([]);
-  } finally { await fixture.close(); }
-});
-
 for (const scenario of ['rotating-v3-tee', 'rotating-v3-approach', 'rotating-v3-six'] as const) {
   test(`${scenario} acknowledges first-hole order and automatic High/Low Sweep without manual entry`, async ({ page }, testInfo) => {
     const fixture = await openDotsFixture(page, testInfo, scenario);

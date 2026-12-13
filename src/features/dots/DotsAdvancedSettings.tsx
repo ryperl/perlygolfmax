@@ -1,5 +1,5 @@
 import type { DotsSetupDraft } from './DotsSettings';
-import { hasLegacySweep, onRotatingVersion2, playsHighLow } from './dots-advanced';
+import { hasLegacySweep, onOlderRotatingRules, playsHighLow } from './dots-advanced';
 
 interface HighLowRuleProps {
   readonly draft: DotsSetupDraft;
@@ -66,12 +66,12 @@ function highLowRuleAvailable(draft: DotsSetupDraft, v3Supported: boolean, highL
  */
 export function DotsAdvancedSettings({ draft, onChange, v3Supported, highLowSupported, manualSweepSupported,
   locked }: DotsAdvancedSettingsProps) {
-  const upgradable = onRotatingVersion2(draft) && v3Supported && !locked;
+  const olderRules = onOlderRotatingRules(draft, v3Supported);
   return <div className="dots-advanced">
     {playsHighLow(draft) && <HighLowRuleSelect draft={draft} onChange={onChange}
       disabled={!highLowRuleAvailable(draft, v3Supported, highLowSupported)} />}
-    {onRotatingVersion2(draft) && <p>Saved version 2 team rules stay unchanged unless you update them.</p>}
-    {upgradable && <RotatingUpgradeButton onChange={onChange} />}
+    {olderRules && <p>Saved version 2 team rules stay unchanged unless you update them.</p>}
+    {olderRules && !locked && <RotatingUpgradeButton onChange={onChange} />}
     {hasLegacySweep(draft) && <LegacySweepControls onChange={onChange} manualSweepSupported={manualSweepSupported} />}
   </div>;
 }

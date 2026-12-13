@@ -46,9 +46,12 @@ describe('Dots Advanced settings', () => {
     expect(onChange).toHaveBeenCalledWith({ dotsSweepRule: 'manual-v1', dotsLegacySweep: false });
   });
 
-  it('has nothing to show for individual Dots on current rules', () => {
-    expect(hasDotsAdvancedSettings({ dotsMode: 'individual' })).toBe(false);
-    expect(hasDotsAdvancedSettings(threes)).toBe(true);
+  it('has nothing to show for individual Dots, or for version 2 when the API offers no version 3', () => {
+    expect(hasDotsAdvancedSettings({ dotsMode: 'individual' }, true)).toBe(false);
+    expect(hasDotsAdvancedSettings(threes, true)).toBe(true);
+    const version2: DotsSetupDraft = { ...threes, dotsVersion: 2, dotsHighLow: false };
+    expect(hasDotsAdvancedSettings(version2, false)).toBe(false);
+    expect(hasDotsAdvancedSettings(version2, true)).toBe(true);
   });
 
   it('leaves these options out of the Dots form when the game form shows them under Advanced', () => {

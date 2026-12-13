@@ -294,7 +294,8 @@ export function GameSettings({
       dotsManualSweepSupported }));
   }
   // Scored Dots show every setting in their own section below the locked form.
-  const advanced = hasAdvancedSettings(draft) && !scoredDots;
+  const advancedSupport = { dotsV3Supported };
+  const advanced = hasAdvancedSettings(draft, advancedSupport) && !scoredDots;
   function upgradeChurchie() {
     onChange(upgradeChurchieDraft(draft, selectedChurchieGroup?.startingHole ?? numbers[0] ?? 1));
   }
@@ -618,7 +619,7 @@ export function GameSettings({
               onClick={() => { onChange(resetTeamAssignments(draft, roster.length)); }}>Reset team assignments</button>
           </div>}
         </section>}
-        {advanced && <AdvancedGameSettings inUse={advancedOptionsInUse(draft)}>
+        {advanced && <AdvancedGameSettings inUse={advancedOptionsInUse(draft, advancedSupport)}>
           {netRuleField}
           {draft.kind === 'dots' && <DotsAdvancedSettings draft={draft} v3Supported={dotsV3Supported}
             highLowSupported={dotsHighLowSupported} manualSweepSupported={dotsManualSweepSupported} locked={setupLocked}

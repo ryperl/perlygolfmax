@@ -94,7 +94,11 @@ describe('Advanced settings for Dots and Churchie', () => {
   });
 
   it('names saved version 2 team rules and a saved legacy Sweep, which are never converted', () => {
-    expect(advancedOptionsInUse({ ...threes(), dotsHighLow: false, dotsVersion: 2 })).toEqual(['Version 2 team rules']);
+    const version2 = { ...threes(), dotsHighLow: false, dotsVersion: 2 as const };
+    expect(advancedOptionsInUse(version2, { dotsV3Supported: true })).toEqual(['Version 2 team rules']);
+    // Without version 3 support, version 2 is the current rules for a new game, so nothing is named.
+    expect(advancedOptionsInUse(version2)).toEqual([]);
+    expect(hasAdvancedSettings(version2)).toBe(false);
     const legacySweep = { ...setGameKind(newGameDraft(true), 'dots', 4), dotsLegacySweep: true };
     expect(hasAdvancedSettings(legacySweep)).toBe(true);
     expect(advancedOptionsInUse(legacySweep)).toEqual(['Saved legacy Sweep']);

@@ -1,6 +1,6 @@
 import { defaultHandicapAllowancePercent, defaultTeamHandicapAllowancePercent } from '../../domain/games';
 import { stablefordPoints } from '../../domain/stableford';
-import { hasDotsAdvancedSettings, hasLegacySweep, onRotatingVersion2, playsHighLow } from '../dots';
+import { hasDotsAdvancedSettings, hasLegacySweep, onOlderRotatingRules, playsHighLow } from '../dots';
 import type { GameDraft } from './game-draft';
 
 /** Game types whose rarely used options, such as the SO handicap rule, sit in the collapsed Advanced section. */
@@ -25,10 +25,18 @@ function hasKindOptions(draft: GameDraft): boolean {
  * Whether the Advanced section has anything to show. The net handicap rule appears only for net
  * games, so a gross Stroke Play, Sixes or Nines draws no empty section.
  */
-export function hasAdvancedSettings(draft: GameDraft): boolean {
+/** What the API offers that decides whether a saved rule is an older one. */
+export interface AdvancedSupport {
+  /** New rotating Dots use version 3, so a version 2 game keeps older rules. */
+  readonly dotsV3Supported: boolean;
+}
+
+const noSupport: AdvancedSupport = { dotsV3Supported: false };
+
+export function hasAdvancedSettings(draft: GameDraft, support: AdvancedSupport = noSupport): boolean {
   if (!usesAdvancedSection(draft)) return false;
   // Dots has no game net rule: its High/Low keeps its own rule.
-  if (draft.kind === 'dots') return hasDotsAdvancedSettings(draft);
+  if (draft.kind === 'dots') return hasDotsAdvancedSettings(draft, support.dotsV3Supported);
   return draft.basis === 'net' || hasKindOptions(draft);
 }
 
@@ -66,10 +74,10 @@ function stablefordInUse(draft: GameDraft): readonly string[] {
   return used;
 }
 
-function dotsInUse(draft: GameDraft): readonly string[] {
+function dotsInUse(draft: GameDraft, support: AdvancedSupport): readonly string[] {
   const used: string[] = [];
   if (playsHighLow(draft) && draft.dotsHighLowHandicapRule === 'group-low-v1') used.push('SO High/Low');
-  if (onRotatingVersion2(draft)) used.push('Version 2 team rules');
+  if (onOlderRotatingRules(draft, support.dotsV3Supported)) used.push('Version 2 team rules');
   if (hasLegacySweep(draft)) used.push('Saved legacy Sweep');
   return used;
 }
@@ -87,14 +95,14 @@ function churchieInUse(draft: GameDraft): readonly string[] {
  * section's summary. A saved game that uses any of them opens with Advanced expanded, so nothing
  * that changes how it scores is hidden from the person editing it.
  */
-export function advancedOptionsInUse(draft: GameDraft): readonly string[] {
+export function advancedOptionsInUse(draft: GameDraft, support: AdvancedSupport = noSupport): readonly string[] {
   if (!usesAdvancedSection(draft)) return [];
   const used: string[] = [];
   const netRule = netRuleInUse(draft);
   if (netRule) used.push(netRule);
   const kind = draft.kind ?? 'stableford';
   if (kind === 'stableford') used.push(...stablefordInUse(draft));
-  if (kind === 'dots') used.push(...dotsInUse(draft));
+  if (kind === 'dots') used.push(...dotsInUse(draft, support));
   if (kind === 'churchy') used.push(...churchieInUse(draft));
   if (kind === 'nassau' && draft.playOrder === undefined) used.push('Printed hole order');
   if (kind === 'skins' && draft.carryovers === true && draft.carryOrder === undefined) used.push('Printed carry order');
