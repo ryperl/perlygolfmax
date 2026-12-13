@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { churchieV3Fixture } from '../../domain/churchie-v3.test-support';
 import type { ChurchieSpecialsV3 } from '../../domain/churchie';
 import { ChurchieEntryControls } from './ChurchieEntryControls';
+import { contestChoice, noQualifierChoice } from '../dots/contest-picker.test-support';
 
 beforeAll(() => {
   Object.defineProperties(HTMLDialogElement.prototype, {
@@ -153,7 +154,7 @@ describe('Churchie default named category controls', () => {
     expect(screen.getByRole('button', { name: /Call Murphy/ })).toBeVisible();
   });
 
-  it('offers one group-level Blue Plate selector on par 5s and KP on par 3s without inferring an award', () => {
+  it('offers one group-level Blue Plate picker on par 5s and KP on par 3s without inferring an award', () => {
     const f = churchieV3Fixture(9, 1, 'tee');
     const round = { ...f.round(), layout: f.snapshot.teeProfile.holes.map((hole) => ({
       ...hole, par: hole.number === 2 ? 5 : hole.number === 3 ? 3 : 4,
@@ -161,18 +162,19 @@ describe('Churchie default named category controls', () => {
     const onChange = vi.fn<(record: ChurchieSpecialsV3) => void>();
     const props = { round, game: f.game, saved: undefined, draft: undefined, disabled: false, onChange };
     const view = render(<ChurchieEntryControls {...props} holeNumber={1} />);
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /KP|Blue Plate/ })).not.toBeInTheDocument();
     view.rerender(<ChurchieEntryControls {...props} holeNumber={2} />);
-    expect(screen.getAllByRole('combobox', { name: 'Blue Plate result' })).toHaveLength(1);
-    expect(screen.queryByRole('combobox', { name: 'KP result' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('region', { name: 'Blue Plate' })).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'KP' })).not.toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Blue Plate result' }), { target: { value: f.ids[0] } });
+    const firstName = round.cards.find((card) => card.playerId === f.ids[0])?.displayName ?? '';
+    fireEvent.click(contestChoice('Blue Plate', '1st', firstName));
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ version: 3, number: 2,
       contests: [{ kind: 'blue-plate', status: 'awarded', winnerId: f.ids[0] }] }));
     view.rerender(<ChurchieEntryControls {...props} holeNumber={3} />);
-    expect(screen.getAllByRole('combobox', { name: 'KP result' })).toHaveLength(1);
-    expect(screen.queryByRole('combobox', { name: 'Blue Plate result' })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: 'KP result' }), { target: { value: 'none' } });
+    expect(screen.getAllByRole('region', { name: 'KP' })).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Blue Plate' })).not.toBeInTheDocument();
+    fireEvent.click(noQualifierChoice('KP'));
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ version: 3, number: 3,
       contests: [{ kind: 'kp', status: 'no-qualifier' }] }));
   });
@@ -184,9 +186,9 @@ describe('Churchie default named category controls', () => {
     const onChange = vi.fn();
     const props = { round, game, saved: undefined, draft: undefined, disabled: false, onChange };
     const view = render(<ChurchieEntryControls {...props} holeNumber={1} />);
-    expect(screen.queryByRole('combobox', { name: 'KP result' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'KP' })).not.toBeInTheDocument();
     view.rerender(<ChurchieEntryControls {...props} round={{ ...round, layout: round.layout.map((hole) => ({ ...hole, par: 5 })) }} holeNumber={1} />);
-    expect(screen.queryByRole('combobox', { name: 'Blue Plate result' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Blue Plate' })).not.toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
   });
 });

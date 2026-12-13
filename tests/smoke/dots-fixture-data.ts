@@ -48,14 +48,17 @@ function workspace(round: RoundScores, snapshot = dotsFixture.snapshot): EventWo
 export async function openDotsFixture(page: Page, testInfo: TestInfo,
   scenario: 'setup' | 'setup-high-low' | 'setup-v3' | 'rotating-v3-tee' | 'rotating-v3-approach' | 'rotating-v3-six'
     | 'rotating-high-low' | 'wolf-first-tee' | 'linked' | 'old-api' | 'rotating-3' | 'rotating-6' | 'individual-1' | 'individual-2' | 'individual-3'
-    | 'string-rules' | 'called-targets' | 'pully-targets' | 'category-sweeps' | 'manual-sweep' | 'setup-sweep' | 'coexistence' = 'setup') {
+    | 'string-rules' | 'called-targets' | 'pully-targets' | 'category-sweeps' | 'manual-sweep' | 'setup-sweep' | 'coexistence'
+    | 'assassin' = 'setup') {
   const server = await createServer({ configFile: false, cacheDir: testInfo.outputPath('vite-cache'),
     server: { host: '127.0.0.1', port: 0, hmr: false }, esbuild: { jsx: 'automatic' },
     optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] },
     logLevel: 'error' });
   const playerCount = scenario.startsWith('individual-') ? Number(scenario.slice(-1)) : 4;
   const categorySweeps = scenario === 'category-sweeps';
-  const coexistence = scenario === 'coexistence';
+  // Assassin: fixed partners (golfers 1 + 2 against 3 + 4) on the coexistence layout, hole 1 a par 5, hole 2 a par 3.
+  const assassin = scenario === 'assassin';
+  const coexistence = scenario === 'coexistence' || assassin;
   const pullyTargets = scenario === 'pully-targets';
   const v3 = scenario === 'setup-v3' || scenario.startsWith('rotating-v3');
   const highLow = scenario === 'setup-high-low' || scenario === 'rotating-high-low' || v3;
@@ -109,10 +112,11 @@ export async function openDotsFixture(page: Page, testInfo: TestInfo,
     specials: scenario === 'rotating-high-low' ? [] : [...(['sandy', 'hogan', 'seve', 'pully', 'dime', 'super-dime', 'murphy', 'chippy', 'walk'] as const)
       .map((kind) => ({ kind, units: 1 })), { kind: 'birdie', units: 2 }] };
   const modern: DotsGameDefinition = { id: strokeGameId(963), name: 'Fictional current Dots', kind: 'dots', version: 1,
-    ...(categorySweeps ? { mode: 'fixed', partnerIds: dotsPlayers } : { mode: 'individual' }),
+    ...(categorySweeps || assassin ? { mode: 'fixed', partnerIds: dotsPlayers } : { mode: 'individual' }),
     groupNumber: 1, playerIds: dotsPlayers, stakeMinor: null,
     ...(scenario === 'manual-sweep' ? { sweepRule: 'manual-v1' as const } : {}),
     specials: pullyTargets ? [{ kind: 'pully-murphy', units: 1 }]
+      : assassin ? (['kp', 'blue-plate', 'long-drive', 'assassin', 'sandy'] as const).map((kind) => ({ kind, units: 1 }))
       : coexistence ? (['hogan', 'seve', 'chippy', 'pully', 'sandy', 'gorilla', 'kp', 'blue-plate', 'long-drive'] as const)
       .map((kind) => ({ kind, units: 1 }))
       : scenario === 'manual-sweep' ? [{ kind: 'sweep', units: 2 }]

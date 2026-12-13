@@ -62,3 +62,18 @@ export async function backToScores(form: Page | Locator) {
   await pageOf(form).getByRole('button', { name: 'Back to scores', exact: true }).click();
   await expect(form.getByRole('button', { name: /^Next: / })).toBeVisible();
 }
+
+/**
+ * A golfer's chip in a category contest's winner row ("KP · Closest") or second row ("KP · 2nd closest …").
+ * A blocked chip's name also carries its reason ("Fictional golfer 1 · Sandy").
+ */
+export function contestChoice(scope: Page | Locator, label: string, place: '1st' | '2nd', golfer: string): Locator {
+  const rank = place === '1st' ? '(Closest|Longest)$' : '2nd ';
+  const row = scope.getByRole('group', { name: new RegExp(`^${escaped(label)} · ${rank}`, 'u') });
+  return row.getByRole('button', { name: new RegExp(`^${escaped(golfer)}( · .+)?$`, 'u') });
+}
+
+/** A contest's "No one on the green · KP carries" choice. */
+export function noQualifierChoice(scope: Page | Locator, label: string): Locator {
+  return scope.getByRole('button', { name: new RegExp(`^No one .+ · ${escaped(label)} carries$`, 'u') });
+}

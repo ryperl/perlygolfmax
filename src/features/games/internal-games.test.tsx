@@ -193,8 +193,8 @@ describe('separate internal game setup and capability boundaries', () => {
     fireEvent.click(screen.getByRole('button', { name: `Dots for Fictional golfer 1 · ${game.name}` }));
     expect(screen.getByLabelText('Gorilla count · Fictional golfer 1')).toBeInTheDocument();
     expect(screen.queryByLabelText('Gorilla count · Fictional golfer 2')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Blue Plate result')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Long Drive result')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Blue Plate' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Long Drive' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     const changed = { ...round,
       layout: round.layout.map((hole) => ({ ...hole, par: 5 })),
@@ -206,8 +206,8 @@ describe('separate internal game setup and capability boundaries', () => {
     fireEvent.click(screen.getByRole('button', { name: `Dots for Fictional golfer 2 · ${game.name}` }));
     expect(screen.queryByLabelText('Gorilla count · Fictional golfer 1')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Gorilla count · Fictional golfer 2')).toBeInTheDocument();
-    expect(screen.getByLabelText('Blue Plate result')).toBeInTheDocument();
-    expect(screen.getByLabelText('Long Drive result')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Blue Plate' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Long Drive' })).toBeInTheDocument();
   });
 
   it('names independent settlements by owning game instead of showing ambiguous group-only duplicate charges', () => {

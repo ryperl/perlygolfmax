@@ -144,3 +144,42 @@ dialog.dots-entry-dialog fieldset > legend {
 .dots-entry-error {
   color: var(--cp-danger);
 }
+
+/* Category contest picker (KP, Long Drive, Blue Plate): 1st and, for Assassin, 2nd as golfer chips. */
+.contest-picker { display: grid; gap: .4rem; min-width: 0; margin-block: .5rem; }
+.contest-picker-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; }
+.contest-picker-header h4 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.contest-picker-header span,
+.contest-picker-row-heading { font-size: .75rem; font-weight: 700; color: var(--cp-text-muted); }
+.contest-picker-row-heading { margin: .15rem 0 .25rem; }
+/* Every chip in a grid is the same width and height; a long name makes the whole grid's rows grow together. */
+.contest-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: .35rem; }
+.contest-picker .contest-choice {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .35rem; min-width: 0; min-height: 48px; margin: 0;
+  padding: .35rem .5rem; text-align: start; line-height: 1.15; font-weight: 800;
+  border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-tile);
+  background: var(--cp-surface); color: var(--cp-text);
+}
+.contest-choice-name { min-width: 0; overflow-wrap: anywhere; }
+/* The chosen golfer reads as selected without color alone: aria-pressed, a filled tile and a rank badge. */
+.contest-picker .contest-choice[aria-pressed="true"] {
+  background: var(--cp-band-solid); color: var(--cp-band-fg); border-color: var(--cp-accent); border-width: 2px;
+}
+.contest-choice-rank {
+  margin-inline-start: auto; padding: .05rem .45rem; border: 1px solid currentColor; border-radius: var(--cp-radius-pill);
+  font-size: .7rem; font-weight: 800;
+}
+.contest-picker .contest-choice:disabled { border-style: dashed; background: transparent; color: var(--cp-text-muted); font-weight: 700; }
+.contest-choice-reason { font-size: .75rem; font-weight: 600; }
+.contest-outcome {
+  display: grid; gap: .1rem; padding: .55rem .65rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-tile);
+  border-inline-start: 4px solid var(--cp-round-line, var(--cp-accent)); background: var(--cp-surface); line-height: 1.3;
+}
+.contest-outcome[data-state="pending"] { border-inline-start-color: var(--cp-border-strong); }
+.contest-outcome span { font-size: .8rem; color: var(--cp-text-muted); }
+.contest-picker .contest-none {
+  min-height: 44px; margin: 0; padding: .35rem .75rem; border: 1px solid var(--cp-border-strong);
+  border-radius: var(--cp-radius-pill); background: var(--cp-surface); color: var(--cp-text); font-weight: 700;
+}
+.contest-picker .contest-none[aria-pressed="true"] { background: var(--cp-band-solid); color: var(--cp-band-fg); border-color: var(--cp-accent); }
+.contest-hint { margin: .25rem 0 .5rem; font-size: .8rem; color: var(--cp-text-muted); }

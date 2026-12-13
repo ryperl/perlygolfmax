@@ -15,7 +15,7 @@ import { scoreAccessKey, writablePlayerIds } from './score-access';
 import { scorecardHoles, scorecardTee } from '../../domain/tees';
 import { useOwnerScores } from './useOwnerScores';
 import { GroupHoleEntry } from './GroupHoleEntry';
-import { afterHoleStep, heldDotsSpecials } from './after-hole-step';
+import { afterHoleStep, golfersHoldingClaims, heldDotsSpecials } from './after-hole-step';
 import { ScoreActionIcon } from './ScoreActionIcon';
 import type { ScoreFeedbackState } from './ScoreSaveIndicator';
 import { SavedScorecards } from './SavedScorecards';
@@ -585,7 +585,9 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
           onChurchieChange={(record) => { if (group.playerIds[0]) editDots(group.playerIds[0], record); }}
           onWolfChange={(records) => { editMatch({ wolf: records }); }} />}
         kpEligible={kpEligibleHole(round, hole.par)}
-        afterHole={afterHoleStep(round, group, { par: hole.par, kpEligible: kpEligibleHole(round, hole.par) })}
+        afterHole={afterHoleStep(round, group, { number: hole.number, par: hole.par,
+          kpEligible: kpEligibleHole(round, hole.par), claimedBy: claimedOnHole(round, group.playerIds[0], hole.number,
+            group.playerIds[0] ? drafts.get(entryKey(group.playerIds[0], hole.number)) : undefined) })}
         kpClosed={round.kp?.status === 'closed'}
         kpReopenable={canToggleKpEntries(round)}
         onKpEdit={editKp}
@@ -688,6 +690,19 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
 }
 
 /** KP is entered on par 3s while the round plays it and its calculation is available. */
+/**
+ * Golfers holding a Dots or Churchie v3 special or call on this hole, saved or staged. Group records live on the
+ * group's first card, so that card and its draft are the only places read.
+ */
+function claimedOnHole(round: RoundScores, firstPlayerId: string | undefined, holeNumber: number,
+  draft: HoleDraft | undefined): ReadonlySet<string> {
+  if (!firstPlayerId) return new Set();
+  const saved = savedHole(cardFor(round, firstPlayerId), holeNumber);
+  const savedChurchie = saved.churchy?.version === 3 ? saved.churchy : undefined;
+  const stagedChurchie = draft?.churchie?.version === 3 ? draft.churchie : undefined;
+  return golfersHoldingClaims([...saved.dots ?? [], ...draft?.dots ?? [], savedChurchie, stagedChurchie]);
+}
+
 function kpEligibleHole(round: RoundScores, par: number): boolean {
   return round.kpEnabled === true && calculateKp(round).status !== 'unavailable' && par === 3;
 }

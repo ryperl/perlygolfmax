@@ -1,10 +1,16 @@
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { DotsGameDefinition, DotsHoleRecord } from '../../domain/dots';
 import { dotsSpecialCatalog } from '../../domain/dots';
 import { DotsHoleControls } from './DotsHoleControls';
 import { dotsFixture } from './dots.test-support';
+import { contestChoice, contestOutcomeText, contestRow, hasSecondRow, noQualifierChoice } from './contest-picker.test-support';
+
+/** A fixture golfer's display name. */
+function golferName(f: ReturnType<typeof dotsFixture>, playerId: string): string {
+  return f.round.cards.find((card) => card.playerId === playerId)?.displayName ?? '';
+}
 
 describe('separate Dots hole declarations', () => {
   it.each([['kp', 3, 'KP'], ['long-drive', 5, 'Long Drive']] as const)(
@@ -19,10 +25,12 @@ describe('separate Dots hole declarations', () => {
       const props = { game, players: f.round.cards, holeNumber: 1, par, etag: 'fictional',
         saved: record, draft: undefined, groupOnly: true, disabled: false, coexistenceRules: true, onChange: vi.fn() };
       const view = render(<DotsHoleControls {...props} />);
-      expect(screen.getByLabelText(`${label} result`).querySelector(`option[value="${a}"]`)).toBeDisabled();
-      expect(screen.getByLabelText(new RegExp(`${label} second-`)).querySelector(`option[value="${a}"]`)).toBeDisabled();
+      expect(contestChoice(label, '1st', golferName(f, a))).toBeDisabled();
+      expect(contestChoice(label, '1st', golferName(f, a))).toHaveAccessibleName(`${golferName(f, a)} · Seve`);
+      expect(contestChoice(label, '2nd', golferName(f, a))).toBeDisabled();
       view.rerender(<DotsHoleControls {...props} saved={{ ...record, contests: [{ kind, status: 'awarded', winnerId: a }] }} />);
-      expect(screen.getByLabelText(`${label} result`).querySelector(`option[value="${a}"]`)).toBeEnabled();
+      expect(contestChoice(label, '1st', golferName(f, a))).toBeEnabled();
+      expect(contestChoice(label, '1st', golferName(f, a))).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByRole('alert')).toHaveTextContent('Correct the conflicting claim or change this category selection');
       expect(props.onChange).not.toHaveBeenCalled();
     },
@@ -36,8 +44,9 @@ describe('separate Dots hole declarations', () => {
       players: [{ playerId: a, counts: { sandy: 1 }, calls: [] }] };
     render(<DotsHoleControls game={game} players={f.round.cards} holeNumber={1} par={3} etag="fictional" saved={saved}
       draft={undefined} groupOnly disabled={false} coexistenceRules onChange={vi.fn()} />);
-    expect(screen.getByLabelText('KP result').querySelector(`option[value="${a}"]`)).toBeDisabled();
-    expect(screen.getByLabelText('KP result').querySelector(`option[value="${b}"]`)).toBeEnabled();
+    expect(contestChoice('KP', '1st', golferName(f, a))).toBeDisabled();
+    expect(contestChoice('KP', '1st', golferName(f, a))).toHaveAccessibleName(`${golferName(f, a)} · Sandy`);
+    expect(contestChoice('KP', '1st', golferName(f, b))).toBeEnabled();
   });
 
   it('retains Blue Plate/Gorilla availability for a Seve source and does not compare teammates', () => {
@@ -48,7 +57,7 @@ describe('separate Dots hole declarations', () => {
       players: [{ playerId: a, counts: { seve: 1, gorilla: 1 }, calls: [] }] };
     render(<DotsHoleControls game={game} players={f.round.cards} holeNumber={1} par={5} etag="fictional" saved={saved}
       draft={undefined} groupOnly disabled={false} coexistenceRules onChange={vi.fn()} />);
-    expect(screen.getByLabelText('Blue Plate result').querySelector(`option[value="${a}"]`)).toBeEnabled();
+    expect(contestChoice('Blue Plate', '1st', golferName(f, a))).toBeEnabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
   it('identifies fixed versus saved linked partners and solo context in each golfer entry', () => {
@@ -79,21 +88,23 @@ describe('separate Dots hole declarations', () => {
       const props = { players: f.round.cards, holeNumber: 1, par, etag: 'fictional', saved,
         draft: undefined, groupOnly: true, disabled: false, onChange };
       const view = render(<DotsHoleControls {...props} game={game} />);
-      const second = screen.getByLabelText(new RegExp(`${label} second-`));
-      expect(second).toHaveValue('');
-      expect(screen.getByRole('option', { name: 'Not relevant' })).toBeInTheDocument();
-      fireEvent.change(second, { target: { value: f.ids[1] } });
-      expect(onChange.mock.lastCall?.[0].contests).toEqual([{ kind, status: 'awarded', winnerId: f.ids[0], secondId: f.ids[1] }]);
+      const [first, partner] = f.ids;
+      if (!first || !partner) throw new Error('Missing fictional golfers');
+      expect(within(contestRow(label, '2nd')).getByRole('button', { name: 'Skip' })).toHaveAttribute('aria-pressed', 'true');
+      // The winner is never offered as their own second.
+      expect(within(contestRow(label, '2nd')).queryByRole('button', { name: golferName(f, first) })).not.toBeInTheDocument();
+      fireEvent.click(contestChoice(label, '2nd', golferName(f, partner)));
+      expect(onChange.mock.lastCall?.[0].contests).toEqual([{ kind, status: 'awarded', winnerId: first, secondId: partner }]);
       view.rerender(<DotsHoleControls {...props} game={game} draft={onChange.mock.lastCall?.[0]} />);
-      fireEvent.change(screen.getByLabelText(new RegExp(`${label} second-`)), { target: { value: '' } });
+      fireEvent.click(within(contestRow(label, '2nd')).getByRole('button', { name: 'Skip' }));
       expect(onChange.mock.lastCall?.[0].contests).toEqual(saved.contests);
       view.rerender(<DotsHoleControls {...props} game={f.game} />);
-      expect(screen.queryByLabelText(new RegExp(`${label} second-`))).not.toBeInTheDocument();
+      expect(hasSecondRow(label)).toBe(false);
       const linked: DotsGameDefinition = { id: game.id, name: game.name, kind: 'dots', version: 1,
         mode: 'linked', linkedGameId: 'fictional-wolf', groupNumber: 1, playerIds: f.ids, specials: game.specials };
       view.rerender(<DotsHoleControls {...props} game={linked} context={{ number: 1, status: 'ready',
         sides: [f.ids.slice(0, 1), f.ids.slice(1)], multiplier: 2 }} />);
-      expect(screen.queryByLabelText(new RegExp(`${label} second-`))).not.toBeInTheDocument();
+      expect(hasSecondRow(label)).toBe(false);
     },
   );
 
@@ -107,8 +118,7 @@ describe('separate Dots hole declarations', () => {
         players: [], contests: [{ kind, status: 'awarded', winnerId: f.ids[0] ?? '' }] };
       render(<DotsHoleControls game={game} players={f.round.cards} holeNumber={1} par={par} etag="fictional"
         saved={saved} draft={undefined} groupOnly disabled={false} onChange={vi.fn()} />);
-      expect(screen.getByLabelText(new RegExp(`${label} second-.* qualifier · ${assassinName}`))).toBeInTheDocument();
-      expect(screen.getByText(`Optional. ${assassinName} requires teammates`, { exact: false })).toBeInTheDocument();
+      expect(contestRow(label, '2nd')).toHaveAccessibleName(new RegExp(`only for ${assassinName}$`));
     },
   );
 
@@ -131,7 +141,7 @@ describe('separate Dots hole declarations', () => {
     const f = dotsFixture(), onChange = vi.fn();
     render(<DotsHoleControls game={f.game} players={f.round.cards} holeNumber={1} par={3} etag="fictional"
       saved={undefined} draft={undefined} groupOnly disabled={false} onChange={onChange} />);
-    expect(screen.getByLabelText('KP result')).toBeVisible();
+    expect(contestRow('KP', '1st')).toBeVisible();
     const clear = screen.getByRole('button', { name: `Clear ${f.game.name} hole specials` });
     expect(clear).toBeDisabled();
     fireEvent.click(clear);
@@ -261,9 +271,11 @@ describe('separate Dots hole declarations', () => {
     fireEvent.change(screen.getByLabelText(`Super Dime count · ${f.cards[0]?.displayName ?? ''}`), { target: { value: '1' } });
     expect(onChange.mock.lastCall?.[0].players.find((player) => player.playerId === ids[0])?.counts).toEqual({ 'super-dime': 1 });
     expect(onChange.mock.lastCall?.[0].players.find((player) => player.playerId === ids[1])?.counts.sandy).toBe(1);
-    expect(screen.getByLabelText('KP result')).toHaveValue('');
-    fireEvent.change(screen.getByLabelText('KP result'), { target: { value: 'none' } });
+    expect(contestOutcomeText('KP')).toContain('KP · pending');
+    fireEvent.click(noQualifierChoice('KP'));
     expect(onChange.mock.lastCall?.[0].contests).toEqual([{ kind: 'kp', status: 'no-qualifier' }]);
+    expect(noQualifierChoice('KP')).toHaveAttribute('aria-pressed', 'true');
+    expect(contestOutcomeText('KP')).toContain('No KP · carries');
   });
 
   it('captures both approaches for standalone Assassin, clears full hole records, and disables controls during save', () => {
@@ -271,14 +283,17 @@ describe('separate Dots hole declarations', () => {
     const game: DotsGameDefinition = { ...f.game, mode: 'fixed', partnerIds: f.ids, specials: [{ kind: 'assassin', units: 1 }] };
     const { Editor, onChange } = editor(game);
     const view = render(<Editor />);
-    fireEvent.change(screen.getByLabelText('KP result'), { target: { value: f.ids[0] } });
-    fireEvent.change(screen.getByLabelText(/KP second-closest/), { target: { value: f.ids[1] } });
-    expect(onChange.mock.lastCall?.[0].contests).toEqual([{ kind: 'kp', status: 'awarded', winnerId: f.ids[0], secondId: f.ids[1] }]);
+    const [first, second] = f.ids;
+    if (!first || !second) throw new Error('Missing fictional golfers');
+    fireEvent.click(contestChoice('KP', '1st', golferName(f, first)));
+    fireEvent.click(contestChoice('KP', '2nd', golferName(f, second)));
+    expect(onChange.mock.lastCall?.[0].contests).toEqual([{ kind: 'kp', status: 'awarded', winnerId: first, secondId: second }]);
     fireEvent.click(screen.getByRole('button', { name: `Clear ${game.name} hole specials` }));
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ players: [], contests: [] });
     view.rerender(<DotsHoleControls game={game} players={f.f.cards} holeNumber={1} par={3} etag="fictional"
       saved={undefined} draft={undefined} disabled onChange={onChange} />);
-    expect(screen.getByLabelText('KP result')).toBeDisabled();
+    expect(contestChoice('KP', '1st', golferName(f, first))).toBeDisabled();
+    expect(hasSecondRow('KP')).toBe(false);
   });
 
   describe('cleared specials leave no zero counts', () => {

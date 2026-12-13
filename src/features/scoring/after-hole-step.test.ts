@@ -6,7 +6,8 @@ import type { RoundGroup } from '../../domain/setup';
 import { churchieFixture } from '../../domain/churchie.test-support';
 import { matchGamesFixture } from '../../domain/match-games.test-support';
 import { dotsFixture } from '../dots/dots.test-support';
-import { afterHoleStep, dotsSpecialsHeld, heldDotsSpecials, specialsHeldLabel } from './after-hole-step';
+import { afterHoleStep, dotsSpecialsHeld, golfersHoldingClaims, heldDotsSpecials, specialsHeldLabel } from './after-hole-step';
+import { mixedTeeRound } from './tees.test-support';
 
 /** The fixture round with only the given games saved. */
 function withGames(round: RoundScores, games: readonly RoundGameDefinition[]): RoundScores {
@@ -25,8 +26,8 @@ function record(players: DotsHoleRecord['players'], contests: DotsHoleRecord['co
   return { number: 1, gameId: dotsFixture().game.id, gameEtag: 'fictional-game-revision', players, contests };
 }
 
-const anyHole = { par: 4, kpEligible: false };
-const kpHole = { par: 3, kpEligible: true };
+const anyHole = { number: 1, par: 4, kpEligible: false };
+const kpHole = { number: 1, par: 3, kpEligible: true };
 
 describe('after-hole step', () => {
   it('keeps entry to one step when the group plays nothing called after the hole', () => {
@@ -104,17 +105,58 @@ describe('after-hole step', () => {
   });
 
   it('offers a category contest only on the par it is played on', () => {
-    const { round, game, ids } = dotsFixture();
+    const { round, game } = dotsFixture();
     const kpOnly = withGames(round, [{ ...game, specials: [{ kind: 'kp' as const, units: 1 }] }]);
     expect(afterHoleStep(kpOnly, firstGroup(round), anyHole)).toBeNull();
-    expect(afterHoleStep(kpOnly, firstGroup(round), { par: 3, kpEligible: false })?.golferIds).toEqual(ids);
+    // KP is a group choice below the tabs, so no golfer gets an empty tab for it.
+    expect(afterHoleStep(kpOnly, firstGroup(round), { number: 1, par: 3, kpEligible: false }))
+      .toEqual({ title: 'Specials', golferIds: [] });
+  });
+
+  it('gives no golfer a tab when the only specials are contests, unless a golfer holds a claim', () => {
+    const { round, game, ids } = dotsFixture();
+    const contests = withGames(round, [{ ...game, specials: [
+      { kind: 'kp' as const, units: 1 }, { kind: 'long-drive' as const, units: 1 }, { kind: 'assassin' as const, units: 1 },
+    ] }]);
+    const par5 = { number: 1, par: 5, kpEligible: false };
+    expect(afterHoleStep(contests, firstGroup(round), par5)).toEqual({ title: 'Specials', golferIds: [] });
+    const [, second] = ids;
+    if (!second) throw new Error('Missing fictional golfer.');
+    const claimed = { ...par5, claimedBy: new Set([second]) };
+    expect(afterHoleStep(contests, firstGroup(round), claimed)?.golferIds).toEqual([second]);
+  });
+
+  it('opens Gorilla only on a golfer\'s own par 5, from their personal tee', () => {
+    const { round, game, ids } = dotsFixture();
+    const gorillaOnly = withGames(round, [{ ...game, specials: [{ kind: 'gorilla' as const, units: 1 }] }]);
+    expect(afterHoleStep(gorillaOnly, firstGroup(round), anyHole)).toBeNull();
+    expect(afterHoleStep(gorillaOnly, firstGroup(round), { number: 1, par: 5, kpEligible: false })?.golferIds)
+      .toEqual(ids);
+    const [first] = ids;
+    const personal = mixedTeeRound().playerTees?.[0];
+    if (!first || !personal) throw new Error('Missing fictional golfer or tee.');
+    // The first golfer plays a personal tee where every hole is a par 5; the hole itself is a par 4.
+    const longTee = { ...gorillaOnly, playerTees: [{ ...personal, playerId: first }] };
+    expect(afterHoleStep(longTee, firstGroup(round), anyHole)?.golferIds).toEqual([first]);
+  });
+
+  it('collects golfers holding a special or call, and nobody for empty claims', () => {
+    const { ids } = dotsFixture();
+    const [first, second, third] = ids;
+    if (!first || !second || !third) throw new Error('Missing fictional golfers.');
+    const holders = golfersHoldingClaims([
+      record([{ playerId: first, counts: { sandy: 1 }, calls: [] }, { playerId: third, counts: { sandy: 0 }, calls: [] }]),
+      undefined,
+      record([{ playerId: second, counts: {}, calls: [{ id: 'fictional-call', kind: 'paree', result: 'pending' }] }]),
+    ]);
+    expect([...holders].sort()).toEqual([first, second].sort());
   });
 
   it('opens the specials step for Assassin qualifiers on par 3s and 5s only', () => {
     const { round, game } = dotsFixture();
     const assassinOnly = withGames(round, [{ ...game, specials: [{ kind: 'assassin' as const, units: 1 }] }]);
     expect(afterHoleStep(assassinOnly, firstGroup(round), anyHole)).toBeNull();
-    expect(afterHoleStep(assassinOnly, firstGroup(round), { par: 5, kpEligible: false })?.title).toBe('Specials');
+    expect(afterHoleStep(assassinOnly, firstGroup(round), { number: 1, par: 5, kpEligible: false })?.title).toBe('Specials');
   });
 
   it('leaves a switched-off special out of the tab count', () => {
