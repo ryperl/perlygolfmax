@@ -12,6 +12,8 @@ import { OwnerScoresView } from './OwnerScoresView';
 import { deferred, memoryScores } from './scoring.test-support';
 import { mixedTeeRound } from './tees.test-support';
 import { fictionalKpRound } from '../kp/kp.test-support';
+
+import { refreshButton } from '../../test/refresh-button';
 import type { ScoresClient } from '../../client/scoring';
 
 function row(number = 1) {
@@ -115,7 +117,7 @@ describe('hole-first owner scoring', () => {
     store.replace({ ...store.read(), cards: store.read().cards.map((card, index) => index === 0 ? {
       ...card, holes: card.holes.map((hole) => hole.number === 7 ? { ...hole, score: { kind: 'strokes', strokes: 7 } } : hole),
     } : card) });
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    await userEvent.click(refreshButton());
     await waitFor(() => { expect(row().getByRole('heading', { level: 3 })).toHaveTextContent('Thru 2 +1'); });
     expect(screen.getByRole('heading', { name: 'Hole 2' })).toBeVisible();
     expect(store.client.save).toHaveBeenCalledOnce();
@@ -140,7 +142,7 @@ describe('hole-first owner scoring', () => {
     expect(store.client.load).toHaveBeenCalledOnce();
     expect(store.client.save).not.toHaveBeenCalled();
   });
-  it('keeps navigation visible and entry Refresh below Save & Next, blocking refresh until the save is acknowledged', async () => {
+  it('keeps navigation and Refresh in the top row, repeats Refresh below Save & Next, blocking refresh until the save is acknowledged', async () => {
     const store = memoryScores();
     const original = vi.mocked(store.client.save).getMockImplementation();
     if (!original) throw new Error('Missing fictional save implementation.');
@@ -148,8 +150,11 @@ describe('hole-first owner scoring', () => {
     await loaded();
     const user = setupUser();
     const save = screen.getByRole('button', { name: 'Save & Next Hole' });
-    const refresh = screen.getByRole('button', { name: 'Refresh saved round' });
+    const refresh = refreshButton();
     const toolbar = screen.getByRole('button', { name: 'Games' }).closest('.score-toolbar');
+    // Refresh sits in the top row on every screen, and score entry repeats it below Save & Next.
+    const [top] = screen.getAllByRole('button', { name: 'Refresh saved round' });
+    expect(toolbar).toContainElement(top ?? null);
     expect(toolbar).not.toContainElement(refresh);
     expect(save.closest('.group-save-actions')).toContainElement(refresh);
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
@@ -168,7 +173,7 @@ describe('hole-first owner scoring', () => {
     expect(refresh).toBeEnabled();
     expect(store.client.save).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: 'Scorecards' }));
-    expect(screen.getByRole('button', { name: 'Refresh saved round' }).closest('.score-toolbar')).not.toBeNull();
+    expect(refreshButton().closest('.score-toolbar')).not.toBeNull();
   });
   it('focuses the scoring region without opening the keyboard, keeps tools visible, and discards all local holes without writing', async () => {
     const { client } = mount(memoryScores({ ...fictionalRoundScores, setupLocked: true }));
@@ -254,7 +259,7 @@ describe('hole-first owner scoring', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
     expect(field).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Save & Next Hole' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Refresh saved round' })).toBeEnabled();
+    expect(refreshButton()).toBeEnabled();
     expect(status).toHaveAttribute('data-state', 'idle');
     await act(async () => { poll.resolve(structuredClone(store.read())); await poll.promise; });
     expect(input()).toBe(field);
@@ -299,7 +304,7 @@ describe('hole-first owner scoring', () => {
     expect(screen.getByText(/remaining not confirmed/)).toBeVisible();
     expect(vi.mocked(store.client.save).mock.calls[0]?.[5]).toBeNull();
     expect(field).toHaveValue('47');
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh saved round' })); await Promise.resolve(); });
+    await act(async () => { fireEvent.click(refreshButton()); await Promise.resolve(); });
     const review = row().getByRole('button', { name: 'Review my value for Fictional Player 1' });
     expect(review).toBeEnabled();
     expect(row().getByText(/Saved: 9 strokes · Intended: 47/)).toBeVisible();
@@ -514,8 +519,8 @@ describe('hole-first owner scoring', () => {
     await enter(user, 'X7');
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByText(/0 saved \/ 1 remaining not confirmed/);
-    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
-    await waitFor(() => { expect(store.client.load).toHaveBeenCalledTimes(2); expect(screen.getByRole('button', { name: 'Refresh saved round' })).toBeEnabled(); });
+    await user.click(refreshButton());
+    await waitFor(() => { expect(store.client.load).toHaveBeenCalledTimes(2); expect(refreshButton()).toBeEnabled(); });
     expect(input()).toHaveValue('X7');
     expect(row().queryByText(/Saved:/)).not.toBeInTheDocument();
     expect(row().getByText('Failed — retry')).toBeVisible();
@@ -566,7 +571,7 @@ describe('hole-first owner scoring', () => {
     expect(row(2).getByText(/Saved: 9 strokes/)).toBeVisible();
     const review = row(2).getByRole('button', { name: 'Review my value for Fictional Player 2' });
     expect(review).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    await user.click(refreshButton());
     await waitFor(() => { expect(review).toBeEnabled(); });
     await user.click(review);
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
@@ -617,7 +622,7 @@ describe('hole-first owner scoring', () => {
     await enter(user, '5');
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     expect(client.save).toHaveBeenCalledOnce();
-    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    await user.click(refreshButton());
     await waitFor(() => { expect(review).toBeEnabled(); });
     await user.click(review);
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
@@ -663,7 +668,7 @@ describe('hole-first owner scoring', () => {
     await fourScores(user);
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     expect(store.client.save).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Refresh saved round' })).toBeDisabled();
+    expect(refreshButton()).toBeDisabled();
     expect(screen.getByLabelText('View group')).toBeDisabled();
     expect(row().getByText('Saving…')).toBeVisible();
     const signal = vi.mocked(store.client.save).mock.calls[0]?.[7];
@@ -705,7 +710,7 @@ describe('hole-first owner scoring', () => {
     const id = vi.mocked(store.client.save).mock.calls[0]?.[6];
     if (!id) throw new Error('Missing fictional request ID');
     vi.mocked(store.client.load).mockRejectedValueOnce(new PrivateRequestError(403, 'Owner access revoked.'));
-    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    await user.click(refreshButton());
     expect(await screen.findByRole('alert')).toHaveTextContent('Owner access revoked');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByText(new RegExp(id))).not.toBeInTheDocument();
@@ -799,7 +804,7 @@ describe('public KP close and reopen through the scoring controller', () => {
     await user.click(await screen.findByRole('button', { name: 'Close KP entries' }));
     await user.click(screen.getByRole('button', { name: 'Close KP for every group' }));
     expect(await screen.findByText('Fictional lost KP response.')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    await user.click(refreshButton());
     expect(await screen.findByText('Entries closed')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Retry same KP request' }));
     await waitFor(() => { expect(screen.queryByText('Fictional lost KP response.')).toBeNull(); });

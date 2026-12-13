@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SessionExpiredError } from '../../client/events';
 import type { EventWorkspace } from '../../domain/setup';
 import { TesterEntry } from './TesterEntry';
+import { refreshButton } from '../../test/refresh-button';
 import { credential, deferred, testerClient, testerLink, workspace } from './test-support';
 
 describe('no-account tester entry', () => {
@@ -82,7 +83,7 @@ describe('no-account tester entry', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enter scores' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Fictional Player 1 score' }), { target: { value: '8' } });
     vi.mocked(scores.load).mockRejectedValueOnce(new SessionExpiredError('Link revoked'));
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    fireEvent.click(refreshButton());
     await screen.findByText(/Ask the organizer for a fresh private link/);
     expect(screen.queryByRole('heading', { name: workspace.event.name })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();

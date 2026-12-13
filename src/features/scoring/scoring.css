@@ -38,9 +38,13 @@
 .score-badge { border: 1px solid var(--cp-border); border-radius: 2rem; padding: .05rem .4rem; font-size: .75rem; line-height: 1.4; white-space: normal; }
 .score-badge-draft, .score-badge-saving { color: var(--cp-accent); border-color: var(--cp-accent); }
 .score-badge-conflict, .score-badge-failed, .entry-error { color: var(--cp-danger); }
-.entry-value { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px 44px; gap: .35rem; align-items: stretch; }
-.entry-value input { display: block; width: 100%; min-width: 0; min-height: 44px; height: 2.4em; text-align: center; font-size: 1.25rem; font-weight: 650; line-height: 1.1; padding: .1rem; }
-.entry-value button { margin: 0; padding: .1rem; min-width: 44px; min-height: 44px; font-size: 1.3rem; line-height: 1.1; }
+/* The -, + and X buttons are round, so each is a square as tall as the score box: a 44px column beside a
+   48px box stretched them into ovals. */
+.entry-value { --entry-control: 3rem; display: grid; grid-template-columns: var(--entry-control) minmax(0, 1fr) var(--entry-control) var(--entry-control);
+  gap: .35rem; align-items: center; }
+.entry-value input { display: block; width: 100%; min-width: 0; min-height: 44px; height: var(--entry-control); text-align: center; font-size: 1.25rem; font-weight: 650; line-height: 1.1; padding: .1rem; }
+.entry-value button { box-sizing: border-box; width: var(--entry-control); height: var(--entry-control); aspect-ratio: 1; margin: 0; padding: 0;
+  min-width: 44px; min-height: 44px; border-radius: 50%; font-size: 1.3rem; line-height: 1; }
 .pickup-button[aria-pressed="true"] { background: var(--cp-accent-soft); color: var(--cp-accent); border-color: var(--cp-accent); }
 .quick-scores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
 .quick-scores button {

@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { fakeSetup, fictionalId, fictionalWorkspace } from '../client/catalog.test-support';
 import { fakeScores, fictionalRoundScores, gameResult } from '../client/scoring.test-support';
 import { SessionExpiredError } from '../client/events';
+
+import { refreshButton } from '../test/refresh-button';
 import { OwnerRoundScoresPage } from './OwnerRoundScoresPage';
 
 function fixture() {
@@ -97,7 +99,7 @@ describe('owner round navigation', () => {
     vi.mocked(f.props.scores.load).mockImplementationOnce(() => new Promise((resolve) => {
       finish = () => { resolve(fictionalRoundScores); };
     }));
-    await user.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    await user.click(refreshButton());
     expect(screen.getByLabelText('Round')).toBeDisabled();
     await act(async () => { finish?.(); await Promise.resolve(); });
     await waitFor(() => { expect(screen.getByLabelText('Round')).toBeEnabled(); });

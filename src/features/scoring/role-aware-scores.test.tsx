@@ -8,6 +8,7 @@ import { OwnerScoresView } from './OwnerScoresView';
 import { deferred, memoryScores } from './scoring.test-support';
 import { mixedTeeRound } from './tees.test-support';
 import { scoreAccessKey, writablePlayerIds } from './score-access';
+import { refreshButton } from '../../test/refresh-button';
 import { teamLeaderboardRound } from '../../client/leaderboard.test-support';
 
 function playerRound(): RoundScores {
@@ -98,7 +99,7 @@ describe('role-aware round score access', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enter scores' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Fictional Player 1 score' }), { target: { value: '6' } });
     store.replace({ ...store.read(), groups: [...store.read().groups].reverse().map((group) => ({ ...group, number: 3 - group.number })) });
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    fireEvent.click(refreshButton());
     await screen.findByRole('alert');
     expect(screen.getByRole('button', { name: 'Save & Next Hole' })).toBeDisabled();
     fireEvent.submit(screen.getByRole('form'));
@@ -162,12 +163,12 @@ describe('role-aware round score access', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enter scores' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Fictional Player 1 score' }), { target: { value: '6' } });
     vi.mocked(store.client.load).mockRejectedValueOnce(new PrivateRequestError(403, 'Fictional access revoked.'));
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    fireEvent.click(refreshButton());
     await screen.findByRole('alert');
     await waitFor(() => { expect(screen.queryByRole('button', { name: 'Discard unsaved scores' })).not.toBeInTheDocument(); });
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     store.replace({ ...store.read(), permissions: viewer });
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh saved round' }));
+    fireEvent.click(refreshButton());
     await screen.findByRole('textbox', { name: 'Fictional Player 1 score' });
     expect(screen.getByRole('textbox', { name: 'Fictional Player 1 score' })).toHaveValue('');
     expect(screen.getByRole('textbox', { name: 'Fictional Player 1 score' })).toBeDisabled();

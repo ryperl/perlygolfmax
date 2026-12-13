@@ -151,10 +151,18 @@ test('the full public app resumes the next hole across eighteen home-screen-styl
         expect(bounds.width).toBeGreaterThanOrEqual(44);
         expect(bounds.height).toBeGreaterThanOrEqual(44);
       }
-      await expect(toolbar.getByRole('button', { name: 'Refresh saved round', exact: true })).toHaveCount(0);
+      // Refresh stays in the top row as on every scoring screen, and is repeated below Save & Next.
+      await expect(toolbar.getByRole('button', { name: 'Refresh saved round', exact: true })).toHaveCount(1);
       await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+      // The -, + and X buttons are round: each must be as wide as it is tall, not stretched into an oval.
+      for (const control of await page.locator('.entry-value button').all()) {
+        const box = await control.boundingBox();
+        if (!box) throw new Error('Missing score control.');
+        expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+      }
       const save = page.getByRole('button', { name: visit === 18 ? 'Save Hole' : 'Save & Next Hole', exact: true });
-      const refresh = page.getByRole('button', { name: 'Refresh saved round', exact: true });
+      const refresh = page.locator('.group-save-actions').getByRole('button', { name: 'Refresh saved round', exact: true });
       await expect(refresh.locator('svg')).toBeVisible();
       await expect(refresh.locator('.score-action-label')).toBeHidden();
       const saveBounds = await save.boundingBox();

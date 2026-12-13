@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { maximumExactHoleStrokes } from '../../domain/scoring';
 import { fictionalRoundScores } from '../../client/scoring.test-support';
 import { GroupHoleEntry } from './GroupHoleEntry';
+import { refreshButton } from '../../test/refresh-button';
 import type { GroupHoleEntryProps } from './GroupHoleEntry';
 
 function props(): GroupHoleEntryProps {
@@ -190,7 +191,7 @@ describe('pure mobile group hole entry', () => {
     const input = props();
     const view = render(<GroupHoleEntry {...input} />);
     const save = screen.getByRole('button', { name: 'Save & Next Hole' });
-    const refresh = screen.getByRole('button', { name: 'Refresh saved round' });
+    const refresh = refreshButton();
     expect(refresh.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(save.closest('.group-save-actions')).toContainElement(refresh);
     expect(save.compareDocumentPosition(refresh) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
@@ -330,7 +331,7 @@ describe('pure mobile group hole entry', () => {
     await user.click(screen.getByRole('button', { name: 'Next hole' }));
     expect(input.onHoleChange).toHaveBeenCalledWith(2);
     expect(input.onSave).toHaveBeenCalledOnce();
-    screen.getByRole('button', { name: 'Refresh saved round' }).focus();
+    refreshButton().focus();
     await user.keyboard(' ');
     expect(input.onRefresh).toHaveBeenCalledOnce();
     expect(input.onSave).toHaveBeenCalledOnce();
