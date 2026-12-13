@@ -98,3 +98,14 @@
 .game-edit-link:disabled { opacity: .6; cursor: not-allowed; }
 .game-edit-blocked { display: grid; gap: .25rem; justify-items: start; }
 .game-edit-link:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
+/* Less common templates sit behind a disclosure, like the Games step mockup's "More" row. */
+.game-templates-more { display: grid; gap: .5rem; min-width: 0; }
+.game-templates-more > summary { display: flex; align-items: center; min-height: 44px; padding: 0 .9rem;
+  border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-pill); background: var(--cp-surface);
+  color: var(--cp-text); font-weight: 600; overflow-wrap: anywhere; cursor: pointer; }
+.game-templates-more > summary:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 2px; }
+.game-templates-more[open] > summary { margin-bottom: .5rem; }
+.game-templates-more > summary { justify-content: space-between; gap: .5rem; list-style: none; }
+.game-templates-more > summary::-webkit-details-marker { display: none; }
+.game-templates-more > summary::after { content: '›'; font-size: 1.4rem; line-height: 1; transition: transform .15s; }
+.game-templates-more[open] > summary::after { transform: rotate(90deg); }

@@ -28,7 +28,7 @@ import { savedGameKindChangeAllowed } from '../../domain/internal-game-managemen
 import { dotsNetHint } from './dots-net-hint';
 import { AdvancedGameSettings } from './AdvancedGameSettings';
 import { GameTemplatePicker } from './GameTemplatePicker';
-import { advancedOptionsInUse, hasAdvancedSettings } from './game-advanced';
+import { advancedOptionsInUse, hasAdvancedSettings, usesAdvancedSection } from './game-advanced';
 import type { GameTemplate } from './game-templates';
 import { applyGameTemplate, gameTemplates, templateAvailable } from './game-templates';
 
@@ -282,7 +282,8 @@ export function GameSettings({
   const sixesSupported = supportedGameKinds?.includes('sixes') === true;
   // Built-in templates start new games only; a saved game keeps its exact rules.
   const templates = existing ? [] : gameTemplates.filter((template) =>
-    templateAvailable(template, { internalOnly, setupLocked, supportedGameKinds }));
+    templateAvailable(template, { internalOnly, setupLocked, supportedGameKinds, wolfV2Supported,
+      ballDropThreeNetSupported }));
   function pickTemplate(template: GameTemplate) {
     onChange(applyGameTemplate(draft, template, { rosterCount: roster.length, groups,
       preferredGroupNumber: draft.groupNumber ?? defaultGroupNumber, explicitHandicapRules: gameHandicapsSupported }));
@@ -422,7 +423,7 @@ export function GameSettings({
             <option value="net">Net</option>
           </select>
         </label>}
-        {!advanced && netRuleField}
+        {!usesAdvancedSection(draft) && netRuleField}
         {draft.kind === 'dots' && <small>{dotsNetHint(draft, games)} All specials and calls qualify on personal gross scores, never SO.</small>}
         {matchGame && <section aria-label={`${draft.kind === 'wolf' ? 'Wolf' : draft.kind === 'match-play' ? 'Match Play' : 'Nassau'} setup`}>
           <p>Configure before this round&apos;s first saved score. Setup locks once scoring starts.

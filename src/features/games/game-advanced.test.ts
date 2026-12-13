@@ -1,16 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import { addBand, newGameDraft, setFormat, setGameKind, setPreset } from './game-draft';
-import { advancedOptionsInUse, hasAdvancedSettings } from './game-advanced';
+import { advancedOptionsInUse, hasAdvancedSettings, usesAdvancedSection } from './game-advanced';
 
 describe('Advanced game settings', () => {
-  it('applies to Stableford, Nassau and Skins only', () => {
+  it('applies to every templated game type, but not Dots or Churchie', () => {
     expect(hasAdvancedSettings(newGameDraft())).toBe(true);
     expect(hasAdvancedSettings(setGameKind(newGameDraft(), 'nassau', 4))).toBe(true);
-    expect(hasAdvancedSettings(setGameKind(newGameDraft(), 'skins', 4))).toBe(true);
-    for (const kind of ['ball-drop', 'stroke-play', 'match-play', 'wolf', 'dots'] as const) {
-      expect(advancedOptionsInUse({ ...setGameKind(newGameDraft(), kind, 4), handicapRule: 'group-low-v1', basis: 'net' }))
-        .toEqual([]);
+    for (const kind of ['ball-drop', 'stroke-play', 'match-play', 'wolf', 'sixes', 'nines'] as const) {
+      const so = { ...setGameKind(newGameDraft(true), kind, 4), handicapRule: 'group-low-v1' as const, basis: 'net' as const };
+      expect(usesAdvancedSection(so)).toBe(true);
+      expect(advancedOptionsInUse(so)).toEqual(['SO handicap']);
     }
+    for (const kind of ['dots', 'churchy'] as const) {
+      const so = { ...setGameKind(newGameDraft(true), kind, 4), handicapRule: 'group-low-v1' as const, basis: 'net' as const };
+      expect(usesAdvancedSection(so)).toBe(false);
+      expect(advancedOptionsInUse(so)).toEqual([]);
+    }
+  });
+
+  it('draws no empty section for a gross game whose only Advanced option is the net rule', () => {
+    expect(hasAdvancedSettings(setGameKind(newGameDraft(true), 'stroke-play', 4))).toBe(false);
+    expect(hasAdvancedSettings(setGameKind(newGameDraft(true), 'sixes', 4))).toBe(false);
+    expect(hasAdvancedSettings(setGameKind(newGameDraft(true), 'skins', 4))).toBe(false);
+    expect(hasAdvancedSettings({ ...setGameKind(newGameDraft(true), 'skins', 4), carryovers: true })).toBe(true);
+    expect(hasAdvancedSettings({ ...setGameKind(newGameDraft(true), 'stroke-play', 4), basis: 'net' })).toBe(true);
+    // Ball Drop formats other than 2 Gross are net.
+    expect(hasAdvancedSettings(setGameKind(newGameDraft(true), 'ball-drop', 4))).toBe(true);
+    expect(hasAdvancedSettings(setFormat(setGameKind(newGameDraft(true), 'ball-drop', 4), 'ball-drop-two-gross', 4)))
+      .toBe(false);
+  });
+
+  it('names a saved legacy net rule on Wolf and Match Play, which are never converted', () => {
+    const { handicapRule, ...legacyWolf } = setGameKind(newGameDraft(), 'wolf', 4);
+    void handicapRule;
+    expect(advancedOptionsInUse({ ...legacyWolf, wolfVersion: 1 })).toEqual(['Saved legacy net rule']);
+    expect(advancedOptionsInUse(setGameKind(newGameDraft(), 'match-play', 4))).toEqual(['Saved legacy net rule']);
+    expect(advancedOptionsInUse(setGameKind(newGameDraft(true), 'match-play', 4))).toEqual([]);
   });
 
   it('lists nothing for a new game on default rules', () => {
