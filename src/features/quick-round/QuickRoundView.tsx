@@ -356,6 +356,9 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   const addGamesBlocked = Boolean(nextAction) || !canSave && !canStart || Boolean(attempt && attempt.next !== 'games');
   const startBlocked = Boolean(nextAction) || gamesOpen && !canStart || !canSave && !canStart
     || Boolean(attempt && attempt.next !== 'scores');
+  // Archiving leaves the page, so it waits for anything that could still change the draft, such as a copy read.
+  const archiveBlocked = working || gameDirty || changed || Boolean(attempt) || conflict || Boolean(setupRefreshError)
+    || Boolean(nextAction) || playerFormOpen || copyBusy;
   const currentStep: QuickStep = gamesOpen ? 'games' : step;
   const stepState = { savedGames, scoringStarted: locked };
   const stepItems = quickSteps.map((choice) => ({ ...choice, summary: quickStepSummary(choice.step, draft, stepState),
@@ -491,7 +494,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
         {!gamesOpen && step === 'players' && changed && <small>Both actions save the round before continuing.</small>}
       </section>
       {workspace && <QuickRoundArchive client={client} event={workspace.event}
-          disabled={working || gameDirty || changed || Boolean(attempt) || conflict || Boolean(setupRefreshError) || Boolean(nextAction) || playerFormOpen}
+          disabled={archiveBlocked}
           onBusyChange={setWorking}
           onArchived={() => { window.location.hash = '#events?choose=1'; }} onRefresh={() => { void refresh(); }} />}
     </>}

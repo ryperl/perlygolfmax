@@ -92,6 +92,29 @@ describe('Quick round: copy golfers from a recent round', () => {
     await waitFor(() => { expect(start).toBeEnabled(); });
   });
 
+  it('holds Archive on a saved round while the picked round is read', async () => {
+    const user = setupUser();
+    const source = quickSource();
+    const reads = recentRounds();
+    let finish: (() => void) | undefined;
+    vi.mocked(reads.load).mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => { resolve({ name: lastFriday.name, playerIds: [] }); };
+    }));
+    // Archive shows only for an event flagged as a Quick round.
+    vi.mocked(source.client.load).mockResolvedValue({ ...source.workspace,
+      event: { ...source.workspace.event, quickRound: true } });
+    render(<QuickRoundView {...source} client={{ ...source.client, archive: vi.fn() }}
+      eventId={source.workspace.event.id} recentRounds={reads} />);
+    const archive = await screen.findByRole('button', { name: /^Archive Quick round/ });
+    await waitFor(() => { expect(archive).toBeEnabled(); });
+    await user.click(screen.getByRole('button', { name: 'Copy from a recent round' }));
+    await user.click(await screen.findByRole('button', { name: /^Fictional Friday nine/ }));
+    expect(archive).toBeDisabled();
+    finish?.();
+    await screen.findByText('Fictional Friday nine has no golfers to copy.');
+    await waitFor(() => { expect(archive).toBeEnabled(); });
+  });
+
   it('cannot copy into a round whose golfers are locked by scoring', async () => {
     const source = quickSource();
     vi.mocked(source.client.load).mockResolvedValue({ ...source.workspace,
