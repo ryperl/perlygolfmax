@@ -31,6 +31,7 @@ import { dotsSpecialCatalog } from '../../domain/dots';
 import { hasCustomChurchieName } from '../../contracts/churchie-names';
 import { hasGameHandicapRules } from '../../contracts/game-handicaps';
 import { skinsCarryCircuit } from '../../domain/round-navigation';
+import { SaveTemplatePrompt } from './SaveTemplatePrompt';
 import './games.css';
 import { dotsPlayedHoles } from '../dots/dots-pending-notes';
 
@@ -148,6 +149,12 @@ export function RoundGamesPanel({ round, busy, onDirtyChange, onSave, onRefresh,
 function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, presetStore, templateLibrary, sharedTemplates, initialAdd = false, defaultGroupNumber,
   editHref, editBlocked = false }: RoundGamesPanelProps) {
   const readOnly = editHref !== undefined;
+  // A new game just saved, offered as a template until dismissed or another editor opens.
+  const [templateOffer, setTemplateOffer] = useState<RoundGameDefinition | null>(null);
+  // While its template write is pending, the offer stays: opening another editor would drop its outcome.
+  const [templateSaving, setTemplateSaving] = useState(false);
+  // Read by the dirty reports, so a settling editor or delete cannot clear the guard a template write needs.
+  const templatePending = useRef(false);
   const [editor, setEditor] = useState<Editor | null>(() =>
     initialAdd && !readOnly && !busy && round.eventStatus !== 'archived' && canManageRoundGames(round)
       && (round.games?.configuration.games.length ?? 0) < maximumGamesPerRound ? createEditor(round, undefined, defaultGroupNumber) : null);
@@ -169,7 +176,8 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
   const canManage = !readOnly && canManageRoundGames(round) && (!editor?.latest || canManageRoundGames(editor.latest));
   const disabled = busy || working || archived || !canManage;
   // A pending delete blocks every other game change until it is settled.
-  const changesBlocked = disabled || deletion !== null;
+  // A pending delete or template write blocks every other game change until it is settled.
+  const changesBlocked = disabled || deletion !== null || templateSaving;
   const editorShown = editor !== null && canManage && (editor.draft.kind !== 'churchy' || round.churchyEnabled === true);
   const draftGame = editor ? buildGame(editor.draft, editor.roster.map((card) => card.playerId)) : null;
   const sweepDefinitions = [...(editor?.base ?? []), ...(draftGame ? [draftGame] : [])];
@@ -187,7 +195,14 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
   /** Tells the parent whether unsaved game work is open, so it can guard leaving the step. */
   function reportDirty(dirty: boolean) {
     latestReport.current = dirty;
-    onDirtyChange(dirty);
+    onDirtyChange(dirty || templatePending.current);
+  }
+
+  /** A pending template write guards leaving the step too, combined with the editor and delete state. */
+  function reportTemplateSaving(pending: boolean) {
+    templatePending.current = pending;
+    setTemplateSaving(pending);
+    onDirtyChange(pending || (latestReport.current ?? initiallyEditing.current));
   }
 
   const pendingGameSaved = deletion === null || games.some((game) => game.id === deletion.gameId);
@@ -198,7 +213,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     setMessage('The game is no longer in the saved games.');
     // Effects read the callback from its ref, so this one need not rerun when the parent passes a new one.
     latestReport.current = false;
-    dirtyCallback.current(false);
+    dirtyCallback.current(templatePending.current);
   }, [pendingGameSaved, working]);
   useEffect(() => {
     // Report the starting state either way: a parent that opened this panel may have marked games dirty already.
@@ -209,6 +224,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
 
   function open(game?: RoundGameDefinition) {
     if (changesBlocked || editor || !game && games.length >= maximumGamesPerRound) return;
+    setTemplateOffer(null);
     if (game && !canManageGame(round, game)) return;
     if (game && !supportsRoundGame(round, game.kind ?? 'stableford')) return;
     if (game?.kind === 'churchy' && round.churchyEnabled !== true) return;
@@ -444,9 +460,12 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
         setMessage('Your save was acknowledged, but the latest settings differ. Refresh and review your game before saving again.');
         return;
       }
+      const created = editor.base.some((game) => game.id === editor.draft.id) ? undefined
+        : attempt.games.find((game) => game.id === editor.draft.id);
       setEditor(null);
       reportDirty(false);
       setMessage('Game settings saved.');
+      setTemplateOffer(created ?? null);
     } catch (error) {
       if (error instanceof EventChangedError) {
         setEditor({ ...pending, conflict: true, latest: null });
@@ -596,6 +615,8 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       }}>Discard delete</button>}
       {games.length >= maximumGamesPerRound && <p>This round has reached the 16-game limit.</p>}
       {message && !editorShown && <p role="status" className="game-notice">{message}</p>}
+      {templateOffer && !editorShown && templateLibrary && <SaveTemplatePrompt game={templateOffer} library={templateLibrary}
+        onClose={() => { setTemplateOffer(null); }} onBusyChange={reportTemplateSaving} />}
       {editorShown && <>
         {editor.conflict && <div className="game-review">
           {editedGameChanged && <p>This game changed in the latest settings. Reviewing keeps your draft for this game and preserves other games.</p>}

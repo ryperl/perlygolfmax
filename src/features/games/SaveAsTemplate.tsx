@@ -14,6 +14,12 @@ interface SaveAsTemplateProps {
   readonly suggestedName: string;
   readonly library: GameTemplateLibrary;
   readonly saved: SavedTemplates;
+  /** Starts expanded, as it does when offered right after a new game is saved. */
+  readonly open?: boolean;
+  /** Told about each acknowledged save, so a caller can confirm it after this form goes away. */
+  readonly onSaved?: (template: { readonly name: string }) => void;
+  /** Told when a template write starts and settles, so a caller can keep this form until it does. */
+  readonly onBusyChange?: (busy: boolean) => void;
 }
 
 type Templatable =
@@ -40,9 +46,10 @@ function messageOf(error: unknown): string {
  * Saves this game's settings to the organizer's account as a template: its rules, stakes and specials, never its
  * golfers, group, sides or order. Saving a template does not save the game.
  */
-export function SaveAsTemplate({ game, suggestedName, library, saved }: SaveAsTemplateProps) {
+export function SaveAsTemplate({ game, suggestedName, library, saved, open = false, onSaved, onBusyChange }: SaveAsTemplateProps) {
   const nameId = useId();
-  const [name, setName] = useState(suggestedName);
+  // A game name can be longer than a template name may be, so the suggestion starts within the limit.
+  const [name, setName] = useState(suggestedName.slice(0, maximumGameTemplateNameLength).trimEnd());
   const [offered, setOffered] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +67,7 @@ export function SaveAsTemplate({ game, suggestedName, library, saved }: SaveAsTe
     const next = nextRetryId(attempt, JSON.stringify(input));
     setAttempt(next);
     setBusy(true);
+    onBusyChange?.(true);
     setError(null);
     setStatus(null);
     try {
@@ -67,10 +75,12 @@ export function SaveAsTemplate({ game, suggestedName, library, saved }: SaveAsTe
       saved.saved(template);
       setAttempt(null);
       setStatus(`Saved ${template.name} to your templates.`);
+      onSaved?.(template);
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   }
 
@@ -81,7 +91,7 @@ export function SaveAsTemplate({ game, suggestedName, library, saved }: SaveAsTe
     void save();
   }
 
-  return <details className="save-as-template">
+  return <details className="save-as-template" open={open}>
     <summary>Save as template</summary>
     {!check.ok && <p>{check.reason}</p>}
     {check.ok && <>
