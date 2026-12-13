@@ -78,6 +78,34 @@ for (const view of ['overview', 'rounds', 'group'] as const) {
       await expect(page.locator('dt').filter({ hasText: /^Event End$/ }).locator('..').locator('time')).toHaveAttribute('datetime', '2024-03-04');
       await expect(page.locator('dt').filter({ hasText: /^Event End$/ }).locator('..').locator('time')).toHaveText('03/04/2024');
     }
+    if (view === 'overview') {
+      // Dates stay on one line inside their tiles; the tiles stack instead of breaking "02/29/2024".
+      for (const value of await page.locator('.event-trip-stats dd').all()) {
+        const fit = await value.evaluate((element) => ({
+          fits: element.scrollWidth <= element.clientWidth,
+          oneLine: element.getBoundingClientRect().height < parseFloat(getComputedStyle(element).fontSize) * 1.6,
+        }));
+        expect(fit).toEqual({ fits: true, oneLine: true });
+      }
+    }
+    // Event links are pill buttons with a 3:1 edge in both themes.
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+      for (const link of await page.locator('.event-trip-links a').all()) {
+        const box = await link.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box ? box.x + box.width : 0).toBeLessThanOrEqual(320);
+        const edge = await link.evaluate((element) => {
+          const panel = element.closest('.panel');
+          return {
+            border: getComputedStyle(element).borderTopColor,
+            background: panel ? getComputedStyle(panel).backgroundColor : '',
+          };
+        });
+        expect(contrastRatio(edge.border, edge.background), theme).toBeGreaterThanOrEqual(3);
+      }
+    }
+    await page.evaluate(() => { delete document.documentElement.dataset.theme; });
     if (view !== 'overview') {
       await expect(page.getByRole('heading', { name: 'Groups', exact: true })).toHaveCount(2);
       await expect(page.getByRole('heading', { name: 'Fictional team 1', exact: true })).toBeVisible();

@@ -22,6 +22,17 @@ test('production shell supports navigation, history, and keyboard access', async
   await expect(page.getByRole('listitem')).toHaveCount(12);
   await page.goBack();
   await expect(page.getByRole('link', { name: 'Demo rounds', exact: true })).toHaveAttribute('aria-current', 'page');
+  // The demo's tabs are a segmented control: one row of 44px targets at 320px with 125% text.
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+  const demoTabs = await page.getByRole('navigation', { name: 'Fictional preview' }).getByRole('link').evaluateAll(
+    (links) => links.map((link) => link.getBoundingClientRect()).map((box) => ({ top: box.top, height: box.height, right: box.right })));
+  expect(new Set(demoTabs.map((tab) => Math.round(tab.top))).size).toBe(1);
+  for (const tab of demoTabs) {
+    expect(tab.height).toBeGreaterThanOrEqual(44);
+    expect(tab.right).toBeLessThanOrEqual(320);
+  }
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
   await page.getByRole('link', { name: 'Events', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Organizer tools', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Sign (in|out)$/ })).toHaveCount(0);

@@ -136,11 +136,16 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
               : null}
         </Suspense>
         {page === 'preview' && <>
-          <nav className="event-actions" aria-label="Fictional preview">
-            <a href="#preview" aria-current={previewTab === 'overview' ? 'page' : undefined}>Demo overview</a>
-            <a href="#preview?view=rounds" aria-current={previewTab === 'rounds' ? 'page' : undefined}>Demo rounds</a>
-            <a href="#preview?view=group" aria-current={previewTab === 'group' ? 'page' : undefined}>Demo group</a>
-            <a href="#preview?view=tilt" aria-current={previewTab === 'tilt' ? 'page' : undefined}>Demo Tilt</a>
+          {/* Short visible labels fit the segmented control at 320px; the names keep "Demo" for context. */}
+          <nav className="segmented preview-tabs" aria-label="Fictional preview">
+            <a href="#preview" aria-label="Demo overview"
+              aria-current={previewTab === 'overview' ? 'page' : undefined}>Overview</a>
+            <a href="#preview?view=rounds" aria-label="Demo rounds"
+              aria-current={previewTab === 'rounds' ? 'page' : undefined}>Rounds</a>
+            <a href="#preview?view=group" aria-label="Demo group"
+              aria-current={previewTab === 'group' ? 'page' : undefined}>Group</a>
+            <a href="#preview?view=tilt" aria-label="Demo Tilt"
+              aria-current={previewTab === 'tilt' ? 'page' : undefined}>Tilt</a>
           </nav>
           {previewTab === 'overview' && <TripOverview trip={demoTrip} />}
           {previewTab === 'rounds' && <RoundsView rounds={demoTrip.rounds} />}

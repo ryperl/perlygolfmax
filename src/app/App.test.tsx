@@ -284,6 +284,16 @@ describe('public app and organizer boundary', () => {
     expect(screen.queryByText('The Coastal Classic')).not.toBeInTheDocument();
   });
 
+  it('shows the demo views as a segmented control with short labels and "Demo" names', () => {
+    navigate('#preview?view=group');
+    render(<App publicServices={fakePublicServices()} />);
+    const tabs = within(screen.getByRole('navigation', { name: 'Fictional preview' })).getAllByRole('link');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Overview', 'Rounds', 'Group', 'Tilt']);
+    expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual(['Demo overview', 'Demo rounds', 'Demo group', 'Demo Tilt']);
+    expect(tabs.filter((tab) => tab.getAttribute('aria-current') === 'page').map((tab) => tab.textContent)).toEqual(['Group']);
+    expect(screen.getByRole('navigation', { name: 'Fictional preview' })).toHaveClass('segmented');
+  });
+
   it('rejects invalid score routes without requesting cards', async () => {
     const services = fakePublicServices();
     navigate('#events?event=bad&round=bad');
