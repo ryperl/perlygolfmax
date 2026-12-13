@@ -151,8 +151,9 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
   const dirtyCallback = useRef(onDirtyChange);
   const initiallyEditing = useRef(editor !== null);
   // Outside act React can draw this panel a task before running its effects, so a fast first tap can
-  // report before the mount effect does. Once anything has reported, the mount report must not undo it.
-  const reportedSinceMount = useRef(false);
+  // report before the mount effect does. The mount report then repeats that latest state instead of
+  // the starting one; StrictMode's extra cleanup reports false in between, so skipping is not enough.
+  const latestReport = useRef<boolean | null>(null);
   const games = round.games?.configuration.games ?? [];
   const archived = round.eventStatus === 'archived';
   const editingRound = editor?.latest ?? editor?.context ?? round;
@@ -176,7 +177,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
 
   /** Tells the parent whether unsaved game work is open, so it can guard leaving the step. */
   function reportDirty(dirty: boolean) {
-    reportedSinceMount.current = true;
+    latestReport.current = dirty;
     onDirtyChange(dirty);
   }
 
@@ -187,13 +188,13 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
     setDeletion(null);
     setMessage('The game is no longer in the saved games.');
     // Effects read the callback from its ref, so this one need not rerun when the parent passes a new one.
-    reportedSinceMount.current = true;
+    latestReport.current = false;
     dirtyCallback.current(false);
   }, [pendingGameSaved, working]);
   useEffect(() => {
     // Report the starting state either way: a parent that opened this panel may have marked games dirty already.
-    // A first tap that beat this effect has reported the newer state, so it is kept.
-    if (!reportedSinceMount.current) dirtyCallback.current(initiallyEditing.current);
+    // A first tap that beat this effect has reported a newer state, so that one is repeated.
+    dirtyCallback.current(latestReport.current ?? initiallyEditing.current);
     return () => { dirtyCallback.current(false); };
   }, []);
 

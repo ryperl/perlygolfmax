@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { StrictMode } from 'react';
 import type { ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
@@ -685,13 +686,23 @@ describe('starting dirty state', () => {
   });
 
   it('keeps an editor opened before the mount report runs marked dirty', async () => {
+    await expectTapBeforeMountReportStaysDirty(false);
+  });
+
+  it('keeps that editor marked dirty under StrictMode, whose extra effect cleanup reports clean', async () => {
+    // The app renders in StrictMode (src/main.tsx), which replays mount effects in development.
+    await expectTapBeforeMountReportStaysDirty(true);
+  });
+
+  async function expectTapBeforeMountReportStaysDirty(strict: boolean) {
     // Outside act, as when games load asynchronously, React draws the panel a task before running its
     // effects, so a fast tap on Add game can land before the mount-time report (seen on CI).
     const root = createRootOutsideAct();
     const onDirtyChange = vi.fn<RoundGamesPanelProps['onDirtyChange']>();
     const tapped = tapAsSoonAsDrawn(root.container, 'Add game');
-    root.render(<RoundGamesPanel round={fictionalRoundScores} busy={false} onSave={vi.fn()}
-      onDirtyChange={onDirtyChange} onRefresh={vi.fn<RoundGamesPanelProps['onRefresh']>()} />);
+    const panel = <RoundGamesPanel round={fictionalRoundScores} busy={false} onSave={vi.fn()}
+      onDirtyChange={onDirtyChange} onRefresh={vi.fn<RoundGamesPanelProps['onRefresh']>()} />;
+    root.render(strict ? <StrictMode>{panel}</StrictMode> : panel);
     const callsBeforeTap = await tapped;
     await nextTask();
 
@@ -714,7 +725,7 @@ describe('starting dirty state', () => {
         observer.observe(container, { childList: true, subtree: true });
       });
     }
-  });
+  }
 });
 
 /** A React root rendered without act, so effects run on React's own schedule; restores act on unmount. */
