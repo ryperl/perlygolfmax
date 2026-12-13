@@ -10,7 +10,7 @@ import { groupStartingHole } from '../domain/round-navigation';
 import { OwnerScoresView } from '../features/scoring';
 import { roundToneFor } from '../features/round-theme';
 import { QuickRoundView } from '../features/quick-round';
-import { isEventTab, readEventRoute } from './navigation';
+import { isEventTab, quickGamesHref, readEventRoute, readQuickGamesStep } from './navigation';
 import { SavedEventPage } from './SavedEventPage';
 import { PublicLeaderboardPage } from './PublicLeaderboardPage';
 import { PublicEventDirectory } from './PublicEventDirectory';
@@ -58,7 +58,8 @@ export function PublicEventsPage({ services: override, restoreWarningShown }: Pu
   if (unavailable?.route === current) return <section><p role="alert">{unavailable.message}</p><a href="#events?choose=1">Choose an active event</a></section>;
   const [kind, eventId, roundId] = current.split(':');
   if (kind === 'quick') return services.quickRounds
-    ? <QuickRoundView key={current} client={services.quickRounds} scores={services.scores} eventId={eventId} presetStore={browserDotPresets} />
+    ? <QuickRoundView key={current} client={services.quickRounds} scores={services.scores} eventId={eventId}
+      presetStore={browserDotPresets} openGames={eventId !== undefined && readQuickGamesStep(window.location.hash)} />
     : <section><h1>Quick rounds unavailable</h1><p>This service does not support public Quick round setup.</p><a href="#events?choose=1">Choose an event</a></section>;
   if (kind === 'score' && eventId && roundId) return <PublicRoundPage key={`${eventId}:${roundId}`}
     services={services} eventId={eventId} roundId={roundId} onUnavailable={ended} />;
@@ -130,6 +131,7 @@ function PublicRoundPage({ services, eventId, roundId, onUnavailable }: {
         onClick={(event) => { if (blocked) event.preventDefault(); }}>Edit Quick round setup & games</a>}
       <OwnerScoresView client={services.scores} eventId={eventId} roundId={roundId} presetStore={browserDotPresets}
         roundTone={roundToneFor(roundId, workspace.rounds)}
+        gamesEditHref={(round) => round.quickRound === true && services.quickRounds ? quickGamesHref(eventId) : undefined}
         onNavigationBlockedChange={setBlocked}
         roundPicker={
           <label>Round<select aria-label="Round" value={roundId} disabled={blocked} onChange={(event) => {

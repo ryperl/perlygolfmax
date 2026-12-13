@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { fictionalId, fictionalSetup, fictionalWorkspace } from '../../client/catalog.test-support';
-import { inputFrom, sameRoundInput, sameSetupInput, setupProblems } from './setup-draft';
+import type { EventWorkspace } from '../../domain/setup';
+import {
+  draftAfterGameSave, inputFrom, sameRoundInput, sameSetupInput, savedSetupChangedElsewhere, setupProblems,
+} from './setup-draft';
 
 describe('setup draft presentation', () => {
   it('retains the captured side on reopen and distinguishes returning to a full round', () => {
@@ -147,5 +150,54 @@ describe('setup draft presentation', () => {
     expect(setupProblems({
       ...fictionalSetup, rounds: [...fictionalSetup.rounds, ...fictionalSetup.rounds],
     })).toEqual(['Review player selections, round names, course versions, tees and group assignments.']);
+  });
+});
+
+describe('draft after a game save', () => {
+  const roundId = fictionalWorkspace.rounds[0]?.id ?? '';
+  const bound: EventWorkspace = { ...fictionalWorkspace, etag: 'before-game-save',
+    overallCompetition: { kind: 'stableford', credit: 'individual', roundGames: [{ roundId, gameId: fictionalId(801) }] } };
+  // Deleting the bound Stableford game drops the round's binding and changes the event revision.
+  const unbound: EventWorkspace = { ...bound, etag: 'after-game-save',
+    overallCompetition: { kind: 'stableford', credit: 'individual', roundGames: [] } };
+
+  it('takes the new saved setup when the draft was untouched', () => {
+    expect(draftAfterGameSave(inputFrom(bound), bound, unbound)).toEqual(inputFrom(unbound));
+  });
+
+  it('keeps other edits and takes the new overall binding', () => {
+    const edited = { ...inputFrom(bound), name: 'Fictional renamed event' };
+    const result = draftAfterGameSave(edited, bound, unbound);
+    expect(result.name).toBe('Fictional renamed event');
+    expect(result.overallCompetition).toEqual(unbound.overallCompetition);
+  });
+
+  it('explains a dropped binding for the saved round by the game save alone', () => {
+    expect(savedSetupChangedElsewhere(bound, unbound, roundId)).toBe(false);
+  });
+
+  it('spots setup changes the game save cannot explain', () => {
+    expect(savedSetupChangedElsewhere(bound, { ...unbound, location: 'Fictional elsewhere' }, roundId)).toBe(true);
+    // Another round's binding is not this game save's to drop.
+    expect(savedSetupChangedElsewhere(bound, unbound, fictionalId(999))).toBe(true);
+  });
+
+  it('treats a round that started scoring meanwhile as a change made elsewhere', () => {
+    const started: EventWorkspace = { ...bound, etag: 'after-game-save',
+      rounds: bound.rounds.map((round) => ({ ...round, scoringStarted: true })) };
+    expect(savedSetupChangedElsewhere(bound, started, roundId)).toBe(true);
+  });
+
+  it('treats a binding replaced or added for the saved round as a change made elsewhere', () => {
+    const rebound: EventWorkspace = { ...bound, etag: 'after-game-save',
+      overallCompetition: { kind: 'stableford', credit: 'individual', roundGames: [{ roundId, gameId: fictionalId(802) }] } };
+    expect(savedSetupChangedElsewhere(bound, rebound, roundId)).toBe(true);
+    expect(savedSetupChangedElsewhere(unbound, bound, roundId)).toBe(true);
+    expect(savedSetupChangedElsewhere(bound, { ...bound, etag: 'after-game-save' }, roundId)).toBe(false);
+  });
+
+  it('keeps an overall competition the organizer changed meanwhile', () => {
+    const changed = { ...inputFrom(bound), overallCompetition: { kind: 'stroke-play' as const, basis: 'gross' as const } };
+    expect(draftAfterGameSave(changed, bound, unbound).overallCompetition).toEqual(changed.overallCompetition);
   });
 });

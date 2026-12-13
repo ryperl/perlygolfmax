@@ -9,9 +9,10 @@ import type { DotPresetStore } from '../../client/dot-presets';
 import { EventChangedError } from '../../client/events';
 import { ArchivedPlayersError } from '../../client/private-request';
 import { RoundGamesPanel, canManageRoundGames } from '../games';
-import { inputFrom, sameSetupInput, setupProblems } from '../setup';
+import { inputFrom, sameSetupInput, setupProblems, SetupSteps } from '../setup';
 import { RoundAccent } from '../round-theme';
-import { QuickSetupFields } from './QuickSetupFields';
+import { QuickSetupFields, type QuickSetupPart } from './QuickSetupFields';
+import { quickStepSummary, quickSteps, type QuickStep } from './quick-steps';
 import { useQuickDirectory } from './use-quick-directory';
 import './quick-round.css';
 import { QuickRoundArchive } from './QuickRoundArchive';
@@ -50,11 +51,13 @@ function rosterOnlyPlayers(roster: readonly EventRosterPlayer[], listed: readonl
   }));
 }
 
-export function QuickRoundView({ client, scores, eventId: existingId, presetStore }: {
+export function QuickRoundView({ client, scores, eventId: existingId, presetStore, openGames }: {
   readonly client: QuickRoundClient;
   readonly scores: ScoresClient;
   readonly eventId?: string | undefined;
   readonly presetStore?: DotPresetStore | undefined;
+  /** Open on the Games step once the saved round loads, as the scoring page's Edit games link asks. */
+  readonly openGames?: boolean | undefined;
 }) {
   const [eventId, setEventId] = useState(() => existingId ?? crypto.randomUUID());
   const [draft, setDraft] = useState<EventSetupInput>(() => ({
@@ -77,7 +80,11 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   const [setupRefreshError, setSetupRefreshError] = useState('');
   const [full, setFull] = useState(false);
   const [gamesOpen, setGamesOpen] = useState(false);
-  const [nextAction, setNextAction] = useState<'games' | 'scores'>();
+  // A reopened round already has its course, so it opens on its golfers.
+  const [step, setStep] = useState<QuickSetupPart>(existingId ? 'players' : 'course');
+  // Next and the step row hide the section the focus was in, so focus moves to the newly shown step.
+  const focusStep = useRef(false);
+  const [nextAction, setNextAction] = useState<'games' | 'scores' | undefined>(openGames === true ? 'games' : undefined);
   const [gameDirty, setGameDirty] = useState(false);
   const [scoreAttempt, setScoreAttempt] = useState(0);
   const [roundResult, setRoundResult] = useState<{ readonly workspace: EventWorkspace; readonly attempt: number; readonly round?: RoundScores; readonly error?: string }>();
@@ -113,6 +120,11 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   const canStart = Boolean(workspace && !changed && !attempt && !conflict && !captureGap && !setupRefreshError && !gameDirty && !working && !loading && !playerFormOpen && scoreRound);
   const canSave = !loading && !working && !gameDirty && !conflict && !captureGap && !setupRefreshError && !nextAction && !playerFormOpen
     && Boolean(attempt || changed && version && directoriesReady && problems.length === 0);
+  useEffect(() => {
+    if (!focusStep.current) return;
+    focusStep.current = false;
+    setupRegion.current?.focus();
+  }, [step]);
   useEffect(() => {
     if (previousMode.current === gamesOpen) return;
     previousMode.current = gamesOpen;
@@ -302,13 +314,47 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
     setMessage(selectedMessage);
     setReview(false);
   }
+  function showSetupPart(part: QuickSetupPart) {
+    if (gamesOpen) {
+      if (working || gameDirty) return;
+      setGamesOpen(false);
+    } else focusStep.current = true;
+    setStep(part);
+  }
+  function selectStep(target: QuickStep) {
+    if (target === 'games') {
+      if (!gamesOpen) proceed('games');
+      return;
+    }
+    if (target === 'score') {
+      proceed('scores');
+      return;
+    }
+    showSetupPart(target);
+  }
+  const leaveGamesBlocked = working || gameDirty;
+  const addGamesBlocked = Boolean(nextAction) || !canSave && !canStart || Boolean(attempt && attempt.next !== 'games');
+  const startBlocked = Boolean(nextAction) || gamesOpen && !canStart || !canSave && !canStart
+    || Boolean(attempt && attempt.next !== 'scores');
+  const currentStep: QuickStep = gamesOpen ? 'games' : step;
+  const stepState = { savedGames, scoringStarted: locked };
+  const stepItems = quickSteps.map((choice) => ({ ...choice, summary: quickStepSummary(choice.step, draft, stepState),
+    disabled: stepDisabled(choice.step) }));
+  function stepDisabled(target: QuickStep): boolean {
+    if (target === currentStep) return false;
+    if (target === 'games') return addGamesBlocked;
+    if (target === 'score') return startBlocked;
+    return gamesOpen && leaveGamesBlocked;
+  }
   return <RoundAccent tone="sage" className="quick-round">
     <header><p className="eyebrow">Quick round</p><h1>{workspace?.event.name ?? 'Play a Quick round'}</h1>
       <p>Public round · anyone can edit setup and games.</p></header>
+    {!loading && !loadError && <SetupSteps steps={stepItems} current={currentStep} onSelect={selectStep} />}
     {loading && <p role="status">Loading Quick round…</p>}
     {loadError && <><p role="alert">{loadError}</p><button onClick={() => { setLoadAttempt((value) => value + 1); }}>Retry opening round</button></>}
     <PublicPlayerForm create={client.createPlayer}
-      available={players.publicPlayerCreation && Boolean(client.createPlayer) && directoriesReady && !loading && !loadError && !locked && !gamesOpen}
+      available={players.publicPlayerCreation && Boolean(client.createPlayer) && directoriesReady && !loading && !loadError && !locked
+        && !gamesOpen && step === 'players'}
       disabled={setupBlocked || !directoriesReady || captureGap || Boolean(loadError)}
       savedPlayers={directoryPlayers}
       onBlockingChange={setPlayerFormOpen}
@@ -338,7 +384,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
         })}
         profiles={version?.data.teeProfiles ?? (savedRound && savedRound.courseId === round?.courseId && savedRound.courseVersionId === round.courseVersionId
           ? [savedRound.teeProfile, ...(savedRound.playerTees ?? []).map((entry) => entry.profile)].filter((profile, index, list) => list.findIndex((entry) => entry.id === profile.id) === index) : [])}
-        locked={locked} disabled={setupBlocked || playerFormOpen} full={full} onChange={(value) => { setDraft(value); setMessage(''); setReview(false); }} />}
+        locked={locked} disabled={setupBlocked || playerFormOpen} full={full} part={step} onChange={(value) => { setDraft(value); setMessage(''); setReview(false); }} />}
       {round?.courseVersionId && !version && !versionError && <p role="status">Loading selected course tees…</p>}
       {versionError && <><p role="alert">{versionError}</p><button disabled={working} onClick={() => { setVersionAttempt((value) => value + 1); }}>Retry course tees</button></>}
       </div>
@@ -363,7 +409,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
           <button type="button" disabled={working || gameDirty} onClick={() => { setScoreAttempt((value) => value + 1); }}>Retry loading games</button></>}
         {!scoreRound && !scoreError && <p role="status">Setup saved. Loading games…</p>}
         {scoreRound && gamesOpen && <div ref={gamesRegion} tabIndex={-1} className="quick-games-content" aria-label="Quick round games">
-          <RoundGamesPanel round={scoreRound} initialAdd defaultGroupNumber={savedRound?.groups[0]?.number}
+          <RoundGamesPanel round={scoreRound} initialAdd={savedGames === 0} defaultGroupNumber={savedRound?.groups[0]?.number}
             busy={working || changed || Boolean(attempt) || conflict} onDirtyChange={setGameDirty}
             presetStore={presetStore}
             onSave={async (games, etag, requestId) => {
@@ -410,14 +456,16 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
       <section className="quick-next" aria-label="Next steps">
         {savedGames > 0 && <p>{savedGames} saved {savedGames === 1 ? 'game' : 'games'}</p>}
         <div className="quick-next-actions">
-          <button type="button" disabled={gamesOpen ? working || gameDirty : Boolean(nextAction) || !canSave && !canStart || Boolean(attempt && attempt.next !== 'games')}
-            onClick={() => { if (gamesOpen) setGamesOpen(false); else proceed('games'); }}>
-            {gamesOpen ? 'Back to round setup' : nextLabel('games', 'Add games')}
-          </button>
-          <button type="button" disabled={Boolean(nextAction) || gamesOpen && !canStart || !canSave && !canStart || Boolean(attempt && attempt.next !== 'scores')}
+          {gamesOpen && <button type="button" disabled={leaveGamesBlocked} onClick={() => { showSetupPart('players'); }}>
+            Back to players</button>}
+          {!gamesOpen && step === 'course' && <button type="button" disabled={playerFormOpen}
+            onClick={() => { showSetupPart('players'); }}>Next: Players</button>}
+          {!gamesOpen && step === 'players' && <button type="button" disabled={addGamesBlocked}
+            onClick={() => { proceed('games'); }}>{nextLabel('games', 'Add games')}</button>}
+          <button type="button" disabled={startBlocked}
             onClick={() => { proceed('scores'); }}>{nextLabel('scores', 'Start scoring')}</button>
         </div>
-        {!gamesOpen && changed && <small>Both actions save the round before continuing.</small>}
+        {!gamesOpen && step === 'players' && changed && <small>Both actions save the round before continuing.</small>}
       </section>
       {workspace && <QuickRoundArchive client={client} event={workspace.event}
           disabled={working || gameDirty || changed || Boolean(attempt) || conflict || Boolean(setupRefreshError) || Boolean(nextAction) || playerFormOpen}

@@ -8,7 +8,7 @@ import { EventChangedError } from '../../client/events';
 import type { GameWriteResult, RoundScores } from '../../domain/scoring';
 import type { RoundGameDefinition } from '../../domain/games';
 import type { ScoreLocation, ScoreView } from '../../domain/score-location';
-import { RoundGamesPanel, RoundGameHoleControls, canManageRoundGames } from '../games';
+import { RoundGamesPanel, RoundGameHoleControls, canManageAllRoundGames, canManageRoundGames } from '../games';
 import { RoundLeaderboard } from '../leaderboard';
 import { sameHoleScore, scorePermissions, supportsDotsSpecials, supportsIndividualDotsPlayerCount, supportsRoundGame, supportsDotsGameRules } from '../../domain/scoring';
 import { scoreAccessKey, writablePlayerIds } from './score-access';
@@ -59,6 +59,20 @@ export interface OwnerScoresViewProps {
    * score opens on Score rather than the tab they last viewed.
    */
   readonly openScoreOnResume?: boolean | undefined;
+  /**
+   * Where this viewer changes the round's games, such as the setup Games step. Given a link, the Games tab lists the
+   * games read-only with an Edit games link; without one it keeps the full game settings.
+   */
+  readonly gamesEditHref?: ((round: RoundScores) => string | undefined) | undefined;
+}
+
+/**
+ * The Edit games link for viewers who may change every game in the round. Public scorers in organizer-run events,
+ * who may only add their own Dots, Wolf or Churchie games before scoring, keep the full settings on this page.
+ */
+function gamesEditLink(round: RoundScores, href: OwnerScoresViewProps['gamesEditHref']): string | undefined {
+  if (!href || !canManageAllRoundGames(round)) return undefined;
+  return href(round);
 }
 
 /** The game kind a hole declaration edit belongs to, so unsupported kinds are refused. */
@@ -102,7 +116,7 @@ export function OwnerScoresView(props: OwnerScoresViewProps) {
 }
 
 function OwnerScoresController({ client, eventId, roundId, onSessionExpired, overviewHref, initialLocation, onLocationChange, roundTools, roundPicker, roundTone, onNavigationBlockedChange, presetStore,
-  openScoreOnResume }: OwnerScoresViewProps) {
+  openScoreOnResume, gamesEditHref }: OwnerScoresViewProps) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, HoleDraft>>(new Map());
   const currentDrafts = useRef(drafts);
   const draftAccess = useRef<string | null>(null);
@@ -646,7 +660,8 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
         onPendingChange={setKpDirty} /></div>}
       <div hidden={screen !== 'games'}>
         <RoundGamesPanel round={round} defaultGroupNumber={group?.number} busy={busy} onDirtyChange={gameDirtyChanged} presetStore={presetStore}
-          onSave={saveGameSettings} onRefresh={refreshSavedRound} />
+          onSave={saveGameSettings} onRefresh={refreshSavedRound} editHref={gamesEditLink(round, gamesEditHref)}
+          editBlocked={busy || drafts.size > 0 || kpDirty} />
       </div>
       <div hidden={screen !== 'leaderboard'}>
         <RoundLeaderboard round={round} busy={busy} onManageGames={() => { setScreen('games'); }} />

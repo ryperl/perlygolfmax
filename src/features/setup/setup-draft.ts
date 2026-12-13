@@ -1,7 +1,7 @@
 import { boundedText, isCourseId, isVersionId } from '../../contracts/catalog';
 import { isEventStartDate } from '../../contracts/events';
 import { isEventSetupInput, isOverallCompetition, isRoundTeeTime } from '../../contracts/setup';
-import type { EventSetupInput, EventWorkspace, RoundSetupInput, RoundSnapshot } from '../../domain/setup';
+import type { EventSetupInput, EventWorkspace, OverallCompetition, RoundSetupInput, RoundSnapshot } from '../../domain/setup';
 import { sameOverallCompetition } from '../../domain/setup';
 import { sameTeeSelections } from '../../domain/tees';
 
@@ -90,4 +90,49 @@ export function setupProblems(draft: EventSetupInput): readonly string[] {
   }
   return isEventSetupInput(draft) ? [] : problems.length > 0 ? problems
     : ['Review player selections, round names, course versions, tees and group assignments.'];
+}
+
+/**
+ * The setup draft after a game save, once the workspace is read again. A game save changes only the event's revision
+ * and, when it deletes a round's overall Stableford game, that round's overall binding. An untouched draft takes the
+ * new saved setup; an edited one keeps its edits and takes the new binding unless the organizer changed it too.
+ */
+/**
+ * Whether the saved setup changed in a way a game save of this round cannot explain. A game save may only drop this
+ * round's overall Stableford binding (when its game is deleted); anything else was saved somewhere else.
+ */
+export function savedSetupChangedElsewhere(before: EventWorkspace, after: EventWorkspace, roundId: string): boolean {
+  const savedBefore = inputFrom(before);
+  const savedAfter = inputFrom(after);
+  if (!competitionExplainedByGameSave(savedBefore.overallCompetition, savedAfter.overallCompetition, roundId)) return true;
+  // A round that started scoring locks inputs the draft may have edited; Refresh workspace review handles those locks.
+  if (scoringStartedRoundIds(before) !== scoringStartedRoundIds(after)) return true;
+  return !sameSetupInput({ ...savedBefore, overallCompetition: null }, { ...savedAfter, overallCompetition: null });
+}
+
+function scoringStartedRoundIds(workspace: EventWorkspace): string {
+  return workspace.rounds.filter((round) => round.scoringStarted === true).map((round) => round.id).join(',');
+}
+
+/** Unchanged, or exactly this round's binding dropped. A binding added or replaced was saved somewhere else. */
+function competitionExplainedByGameSave(before: OverallCompetition | null | undefined,
+  after: OverallCompetition | null | undefined, roundId: string): boolean {
+  if (sameOverallCompetition(before, after)) return true;
+  return sameOverallCompetition(withoutRoundBinding(before, roundId), after);
+}
+
+function withoutRoundBinding(competition: OverallCompetition | null | undefined,
+  roundId: string): OverallCompetition | null {
+  if (!competition) return null;
+  if (competition.kind !== 'stableford') return competition;
+  return { ...competition, roundGames: competition.roundGames.filter((binding) => binding.roundId !== roundId) };
+}
+
+export function draftAfterGameSave(latest: EventSetupInput, before: EventWorkspace,
+  after: EventWorkspace): EventSetupInput {
+  const savedBefore = inputFrom(before);
+  const savedAfter = inputFrom(after);
+  if (sameSetupInput(latest, savedBefore)) return savedAfter;
+  if (!sameOverallCompetition(latest.overallCompetition, savedBefore.overallCompetition)) return latest;
+  return { ...latest, overallCompetition: after.overallCompetition ?? null };
 }

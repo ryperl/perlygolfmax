@@ -130,7 +130,9 @@ describe('shared match game setup and presentation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
     await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(2); });
     expect(onSave.mock.calls[1]).toEqual(onSave.mock.calls[0]);
-    expect(onDirtyChange).not.toHaveBeenCalledWith(false);
+    // Mounting reports a clean list; once the editor opened, the unconfirmed draft never reads as clean.
+    const dirtyStates = onDirtyChange.mock.calls.map((call: readonly unknown[]) => call[0]);
+    expect(dirtyStates.slice(dirtyStates.indexOf(true))).not.toContain(false);
     expect(screen.getByText(/Saved Wolf order:/)).toBeVisible();
   });
 

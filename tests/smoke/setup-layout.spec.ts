@@ -192,3 +192,45 @@ test('real setup controls preserve drafts and fit narrow, enlarged and dark layo
     await server.close();
   }
 });
+
+test('the Games step opens the round\'s games and fits 320px at enlarged text in light and dark', async ({ page }, testInfo) => {
+  const server = await createServer({
+    configFile: false, cacheDir: testInfo.outputPath('vite-cache'),
+    server: { host: '127.0.0.1', port: 0, hmr: false },
+    esbuild: { jsx: 'automatic' },
+    optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] },
+    logLevel: 'error',
+  });
+  try {
+    await server.listen();
+    const address = server.httpServer?.address();
+    if (!address || typeof address === 'string') throw new Error('Fictional setup server did not start.');
+    const origin = `http://127.0.0.1:${String(address.port)}`;
+    await page.route(`${origin}/__setup-fixture`, (route) => route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+        <body><div id="setup-fixture"></div><script type="module" src="/tests/smoke/setup-fixture.tsx"></script></body></html>`,
+    }));
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto(`${origin}/__setup-fixture`);
+    await expect(page.getByRole('textbox', { name: 'Round 1 name', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Next: Players' }).click();
+    await page.getByRole('button', { name: 'Next: Groups' }).click();
+    await page.getByRole('button', { name: 'Next: Games' }).click();
+    await expect(page.getByRole('heading', { name: 'Games', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Add game', exact: true })).toBeVisible();
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => {
+        document.documentElement.setAttribute('data-theme', value);
+        document.documentElement.style.fontSize = '125%';
+      }, theme);
+      // Compared with the fixed 320px: a mobile layout viewport widens to fit overflowing content.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= 320)).toBe(true);
+      for (const step of await page.locator('.setup-steps button').all()) {
+        expect((await step.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+    }
+  } finally {
+    await server.close();
+  }
+});

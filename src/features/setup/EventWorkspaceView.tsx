@@ -3,6 +3,7 @@ import type { CatalogClient } from '../../client/catalog';
 import { EventChangedError, SessionExpiredError } from '../../client/events';
 import { ArchivedPlayersError, PrivateRequestError } from '../../client/private-request';
 import type { ScoresClient } from '../../client/scoring';
+import type { DotPresetStore } from '../../client/dot-presets';
 import type { SetupClient } from '../../client/setup';
 import { isEventSetupInput } from '../../contracts/setup';
 import type { CourseCatalogEntry, IndexObservation, PlayerProfile } from '../../domain/catalog';
@@ -12,12 +13,14 @@ import { eventStartDateLabel, sortRoundsByStartDate } from '../../domain/event-s
 import { HowThisWorks } from '../how-this-works';
 import { RoundEditor } from './RoundEditor';
 import { SetupSteps } from './SetupSteps';
-import { nextSetupStep, type SetupStep } from './setup-steps';
+import { nextSetupStep, setupStepSummary, setupSteps, type SetupStep } from './setup-steps';
+import { SetupGamesStep, type SetupGamesBlock } from './SetupGamesStep';
 import { SetupRoster } from './SetupRoster';
 import { NewGolferForm } from './NewGolferForm';
 import { SameAsLastEvent, type LoadPreviousEventRoster, type PreviousEventRoster } from './SameAsLastEvent';
 import { OverallCompetitionEditor } from './OverallCompetitionEditor';
-import { inputFrom, roundInput, sameIds, sameRoundInput, sameSetupInput, setupProblems } from './setup-draft';
+import { draftAfterGameSave, inputFrom, savedSetupChangedElsewhere, roundInput, sameIds, sameRoundInput, sameSetupInput, setupProblems }
+  from './setup-draft';
 import './setup.css';
 
 interface SupersededSetupEdits {
@@ -80,7 +83,7 @@ function selectablePlayers(players: readonly PlayerProfile[], savedIds: readonly
 }
 
 export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, scores, onSessionExpired,
-  previousEventRoster }: {
+  previousEventRoster, presetStore, initialStep, initialRoundId }: {
   readonly eventId: string;
   readonly canManageCatalog: boolean;
   readonly setup: SetupClient;
@@ -89,6 +92,11 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   readonly onSessionExpired?: (message: string) => void;
   /** Reads the organizer's previous event's golfers on demand, for "Same as last event" on the Players step. */
   readonly previousEventRoster?: LoadPreviousEventRoster | undefined;
+  /** Device-local Dots presets offered on the Games step. */
+  readonly presetStore?: DotPresetStore | undefined;
+  /** The step and round to open first, such as the Games step from the scoring page's Edit games link. */
+  readonly initialStep?: SetupStep | undefined;
+  readonly initialRoundId?: string | undefined;
 }) {
   const [workspace, setWorkspace] = useState<EventWorkspace | null>(null);
   const [draft, setDraft] = useState<EventSetupInput | null>(null);
@@ -104,6 +112,11 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
+  // Rounds with an open game editor. A setup save or refresh reads the rounds again, which would drop that editor.
+  const [gameDrafts, setGameDrafts] = useState<ReadonlySet<string>>(new Set());
+  const gameDraftOpen = gameDrafts.size > 0;
+  // Refresh workspace reads every round's games again, even when only a game changed elsewhere.
+  const [gamesGeneration, setGamesGeneration] = useState(0);
   const [catalogError, setCatalogError] = useState('');
   const workspaceRequest = useMemo(() => ({ setup, eventId }), [setup, eventId]);
   const [settledWorkspace, setSettledWorkspace] = useState<object | null>(null);
@@ -115,8 +128,8 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   const [refreshConfirmed, setRefreshConfirmed] = useState<ReadonlySet<string>>(new Set());
   const refreshRequests = useRef(new Map<string, { readonly id: string; readonly etag: string }>());
   const [versionPending, setVersionPending] = useState<ReadonlySet<string>>(new Set());
-  const [selectedRoundId, setSelectedRoundId] = useState('');
-  const [step, setStep] = useState<SetupStep>('event');
+  const [selectedRoundId, setSelectedRoundId] = useState(initialRoundId ?? '');
+  const [step, setStep] = useState<SetupStep>(initialStep ?? 'event');
   // Next hides the section the focus was in, so it moves focus to the new step's heading once that step is shown.
   const focusStepHeading = useRef(false);
   const active = useRef<AbortController | null>(null);
@@ -133,6 +146,9 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   const roundChoices = editing && draft ? draft.rounds : workspace?.rounds ?? [];
   const selectedRound = roundChoices.find((round) => round.id === selectedRoundId) ?? roundChoices[0];
   const changed = workspace !== null && draft !== null && !sameSetupInput(draft, inputFrom(workspace));
+  const latestDraft = useRef(draft);
+  useEffect(() => { latestDraft.current = draft; }, [draft]);
+  const stepItems = draft ? setupSteps.map((choice) => ({ ...choice, summary: setupStepSummary(choice.step, draft) })) : [];
   const problems = draft ? setupProblems(draft) : [];
   // The steps only split the editable form; read-only views keep every saved section in view.
   const showsStep = (shown: SetupStep) => !editing || step === shown;
@@ -285,6 +301,41 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
     focusStepHeading.current = true;
     setStep(target);
   }
+  /**
+   * A game save also changes the event's revision, so the workspace is read again before the next setup save could
+   * be refused as out of date. Edits made meanwhile are kept.
+   */
+  function reloadAfterGameSave(before: EventWorkspace, roundId: string) {
+    void run(async (signal) => {
+      const value = await setup.load(eventId, signal);
+      signal.throwIfAborted();
+      const latest = latestDraft.current;
+      const edited = latest !== null && !sameSetupInput(latest, inputFrom(before));
+      // Taking the newer revision under local edits would let the next save overwrite the other change unseen.
+      if (edited && savedSetupChangedElsewhere(before, value, roundId)) {
+        setConflict(true);
+        setNotice('Setup was also changed somewhere else. Refresh workspace to review it before saving.');
+        return;
+      }
+      setWorkspace(value);
+      setDraft((current) => current ? draftAfterGameSave(current, before, value) : current);
+    });
+  }
+  const gameDraftChanged = useCallback((roundId: string, dirty: boolean) => {
+    setGameDrafts((previous) => {
+      if (previous.has(roundId) === dirty) return previous;
+      const next = new Set(previous);
+      if (dirty) next.add(roundId); else next.delete(roundId);
+      return next;
+    });
+  }, []);
+  function saveBarStatus(): string {
+    if (busy) return 'Working...';
+    if (notice) return notice;
+    if (gameDraftOpen) return 'Save or cancel the open game before saving setup.';
+    if (changed) return 'Unsaved changes across this event';
+    return 'Selections match saved setup';
+  }
   const onVersionPending = useCallback((id: string, pending: boolean) => {
     setVersionPending((previous) => {
       const next = new Set(previous);
@@ -296,10 +347,12 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
   return <section className="setup-view">
     <a href="#events">Back to events</a>
     <h1>Event setup</h1>
-    <button disabled={busy || shortcutPending || initialPending || editing && catalogPending || versionPending.size > 0} onClick={() => { void run(async (signal) => {
+    <button disabled={busy || shortcutPending || initialPending || editing && catalogPending || versionPending.size > 0
+      || gameDraftOpen} onClick={() => { void run(async (signal) => {
       const value = await setup.load(eventId, signal);
       signal.throwIfAborted();
       setWorkspace(value); setError(''); setConflict(false); setRefreshConfirmed(new Set());
+      setGamesGeneration((generation) => generation + 1);
       const superseded = preserveDraft(value);
       const draftNotice = superseded
         ? 'Scoring locked saved setup inputs. Locked form values now match the server; superseded local roster/round edits are retained below for read-only review. Your event name/location and unstarted-round drafts remain editable.'
@@ -335,7 +388,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
       <a href={`#overview?event=${encodeURIComponent(eventId)}`}>Open public scoreboard</a>
       {workspace.eventSkinsSupported === true && <p><a href={`#organizer?event=${encodeURIComponent(workspace.event.id)}&view=event-skins`}>
         Configure or view event-wide skins</a></p>}
-      {editing && draft && <SetupSteps current={step} draft={draft} onSelect={setStep} />}
+      {editing && draft && <SetupSteps steps={stepItems} current={step} onSelect={setStep} />}
       {editing && draft && <div hidden={!showsStep('event')}><OverallCompetitionEditor workspace={workspace} draft={draft} scores={scores}
         disabled={busy || conflict} onDenied={denyAccess}
         onChange={(overallCompetition) => { editDraft({ ...draft, overallCompetition }); }} /></div>}
@@ -345,7 +398,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
         {rosterLocked && <span>Roster locked after scoring</span>}
       </div>
       {workspace.rounds.length === 0 && <p>No saved rounds.</p>}
-      {roundChoices.length > 0 && <label className="setup-round-picker" hidden={!showsStep('event') && !showsStep('groups')}>Selected round<select value={selectedRound?.id ?? ''}
+      {roundChoices.length > 0 && <label className="setup-round-picker" hidden={editing && step === 'players'}>Selected round<select value={selectedRound?.id ?? ''}
         disabled={busy || initialPending} onChange={(event) => { setSelectedRoundId(event.target.value); }}>
         {sortRoundsByStartDate<(typeof roundChoices)[number]>(roundChoices).map((round) => {
           const index = roundChoices.findIndex((item) => item.id === round.id);
@@ -355,6 +408,21 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
           return <option key={round.id} value={round.id}>Round {index + 1}: {round.name || 'Unnamed round'} — {state}</option>;
         })}
       </select></label>}
+      {editing && draft && <section className="setup-section setup-games" hidden={step !== 'games'}
+        aria-labelledby={stepHeadingIds.games}>
+        <h3 id={stepHeadingIds.games} tabIndex={-1}>Games</h3>
+        {/* Saved templates (row 9) will join the built-in ones inside the game settings, not here. */}
+        {draft.rounds.map((round) => <div key={round.id} hidden={round.id !== selectedRound?.id}>
+          <SetupGamesStep eventId={eventId} roundId={round.id} savedKey={`${savedGamesKey(workspace, round.id)}#${String(gamesGeneration)}`}
+            block={gamesBlock(workspace, round.id, scores)} setupChanged={changed}
+            active={step === 'games' && round.id === selectedRound?.id} busy={busy || conflict}
+            scores={scores} presetStore={presetStore}
+            onGamesSaved={() => { reloadAfterGameSave(workspace, round.id); }} onDenied={denyAccess}
+            onDirtyChange={(dirty) => { gameDraftChanged(round.id, dirty); }} />
+        </div>)}
+        <p className="setup-games-optional">Games are optional and saved one at a time. Setup can be saved
+          without them.</p>
+      </section>}
       {workspace.rounds.length > 0 && <details className="panel setup-saved-review" open={!editing}>
         <summary>Saved round inputs and handicap review</summary>
         <p>Saved inputs only. Unsaved selections below are not reflected here.</p>
@@ -443,7 +511,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
       event.preventDefault();
       // Enter in a field submits too, so the shortcut guard is repeated here, not only on the Save button.
       if (shortcutPending || catalogPending || catalogError !== '' || conflict || !isEventSetupInput(draft)
-        || versionPending.size > 0) return;
+        || versionPending.size > 0 || gameDraftOpen) return;
       void run(async (signal) => {
         const saved = await setup.save(eventId, workspace.etag, draft, signal);
         if (!signal.aborted) {
@@ -453,8 +521,9 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
     }}>
       <h2>Configure event setup</h2>
       <HowThisWorks>
-        <p>Set event details and rounds, choose players, then put them in playing groups. Every step edits one draft,
-          and Save event workspace saves all of it together. Existing rounds cannot be deleted.</p>
+        <p>Set event details and rounds, choose players, put them in playing groups, then choose games. The first
+          three steps edit one draft, and Save event workspace saves all of it together. Games are saved one at a time
+          for each saved round. Existing rounds cannot be deleted.</p>
       </HowThisWorks>
       <p className="setup-save-state" data-state={changed ? 'draft' : 'saved'}>{changed ? 'Unsaved changes' : 'Matches saved setup'}. {changed ? 'Save the event setup to apply your selections.' : 'Catalog edits do not replace captured round inputs.'}</p>
       {catalogError && <div><p role="alert">{catalogError} Your setup draft is preserved.</p>
@@ -499,9 +568,9 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
           <SetupRoster players={selectablePlayers(players ?? [], workspace.roster.map((entry) => entry.playerId), draft.playerIds)}
             selectedIds={draft.playerIds} savedRoster={workspace.roster} locked={rosterLocked} onChange={changeRoster} />
         </section>
-        <h3 id={stepHeadingIds.groups} tabIndex={-1} hidden={step === 'players'}>
+        <h3 id={stepHeadingIds.groups} tabIndex={-1} hidden={step === 'players' || step === 'games'}>
           {step === 'groups' ? 'Playing groups' : 'Rounds'}</h3>
-        {draft.rounds.map((round, index) => <div key={round.id} hidden={step === 'players' || round.id !== selectedRound?.id}>
+        {draft.rounds.map((round, index) => <div key={round.id} hidden={step === 'players' || step === 'games' || round.id !== selectedRound?.id}>
           <RoundEditor round={round} number={index + 1} show={step === 'groups' ? 'golfers' : 'course'}
           saved={workspace.rounds.find((item) => item.id === round.id)} courses={courses ?? []}
           players={(players ?? []).filter((player) => draft.playerIds.includes(player.id))}
@@ -518,12 +587,13 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
         <ul>{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>
       </aside>}
       <div className="setup-save-bar">
-        <p role={conflict ? 'alert' : 'status'}>{busy ? 'Working...' : notice || (changed ? 'Unsaved changes across this event' : 'Selections match saved setup')}</p>
+        <p role={conflict ? 'alert' : 'status'}>{saveBarStatus()}</p>
         <div className="setup-save-actions">
           {next && <button type="button" className="button-tonal" onClick={() => { goToNextStep(next.step); }}>
             Next: {next.label}</button>}
           <button className="button-primary" disabled={busy || shortcutPending || conflict || catalogPending || catalogError !== ''
-            || versionPending.size > 0 || courses === null || players === null || !isEventSetupInput(draft)}>
+            || versionPending.size > 0 || courses === null || players === null || !isEventSetupInput(draft)
+            || gameDraftOpen}>
             Save event workspace</button>
         </div>
       </div>
@@ -542,7 +612,22 @@ const stepHeadingIds: Readonly<Record<SetupStep, string>> = {
   event: 'setup-event-heading',
   players: 'setup-players-heading',
   groups: 'setup-groups-heading',
+  games: 'setup-games-heading',
 };
+
+/** Why the Games step can't show this round's saved games yet, or null when it can. */
+function gamesBlock(workspace: EventWorkspace, roundId: string, scores: ScoresClient | undefined): SetupGamesBlock {
+  if (!scores) return 'unavailable';
+  if (!workspace.rounds.some((round) => round.id === roundId)) return 'not-saved';
+  return null;
+}
+
+/** Changes when the round's saved inputs or lock change, so the Games step reads its games again. */
+function savedGamesKey(workspace: EventWorkspace, roundId: string): string {
+  const saved = workspace.rounds.find((round) => round.id === roundId);
+  if (!saved) return '';
+  return JSON.stringify([roundInput(saved), saved.scoringStarted === true]);
+}
 
 /** The draft with exactly these golfers; anyone removed also leaves every round's groups and personal tees. */
 function withRoster(draft: EventSetupInput, ids: readonly string[]): EventSetupInput {

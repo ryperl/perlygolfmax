@@ -10,16 +10,19 @@ import { OwnerScoresView } from '../features/scoring';
 import type { RoundCorrectionsClient } from '../client/round-corrections';
 import { roundToneFor } from '../features/round-theme';
 import { browserDotPresets } from './dot-presets';
+import { setupGamesHref } from './navigation';
 
 const RoundCorrectionsDialog = lazy(async () => ({ default: (await import('../features/corrections')).RoundCorrectionsDialog }));
 
-export function OwnerRoundScoresPage({ setup, scores, corrections, eventId, roundId, onSessionExpired }: {
+export function OwnerRoundScoresPage({ setup, scores, corrections, eventId, roundId, onSessionExpired, canEditSetup }: {
   readonly corrections?: RoundCorrectionsClient | undefined;
   readonly setup: SetupClient;
   readonly scores: ScoresClient;
   readonly eventId: string;
   readonly roundId: string;
   readonly onSessionExpired: (message: string) => void;
+  /** The organizer may open event setup, so games are changed on its Games step rather than here. */
+  readonly canEditSetup?: boolean | undefined;
 }) {
   const [result, setResult] = useState<{ readonly client: SetupClient; readonly eventId: string;
     readonly workspace?: EventWorkspace; readonly error?: string }>();
@@ -63,8 +66,10 @@ export function OwnerRoundScoresPage({ setup, scores, corrections, eventId, roun
   const startingHole = groupStartingHole(firstGroup, selected.teeProfile.holes);
   const initialLocation = firstGroup && startingHole !== undefined
     ? { groupNumber: firstGroup.number, holeNumber: startingHole, view } : undefined;
+  const setupEditable = canEditSetup === true && workspace.event.role === 'owner' && workspace.event.status === 'active';
   return <OwnerScoresView client={scores} eventId={eventId} roundId={roundId} presetStore={browserDotPresets}
     roundTone={roundToneFor(roundId, workspace.rounds)}
+    gamesEditHref={setupEditable ? () => setupGamesHref(eventId, roundId) : undefined}
     initialLocation={initialLocation} onLocationChange={rememberView} onSessionExpired={onSessionExpired}
     onNavigationBlockedChange={setBlocked} overviewHref={`#overview?event=${encodeURIComponent(eventId)}`}
     roundPicker={

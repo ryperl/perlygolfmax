@@ -18,7 +18,8 @@ import type { EventLeaderboardClient } from '../client/event-leaderboard';
 import { CoursesCatalog, PlayersCatalog } from '../features/catalog';
 import { EventWorkspaceView } from '../features/setup';
 import { OwnerRoundScoresPage } from './OwnerRoundScoresPage';
-import { eventTabHref, isEventTab, readEventRoute } from './navigation';
+import { eventTabHref, isEventTab, readEventRoute, readSetupFocus } from './navigation';
+import { browserDotPresets } from './dot-presets';
 import { SavedEventPage } from './SavedEventPage';
 import { EventLeaderboardPage } from './EventLeaderboardPage';
 import type { PurseClient } from '../client/purse';
@@ -284,6 +285,8 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
   }
   if (services && state.kind === 'ready' && route) {
     const [kind, eventId] = route.split(':');
+    // Setup reads its first step once, when it opens; an Edit games link asks for the Games step.
+    const setupFocus = readSetupFocus(window.location.hash);
     return <>{accountControl}<section>
       {(kind === 'courses' || kind === 'players') && <nav className="event-actions" aria-label="Saved event navigation"><a href="#organizer">Organizer events</a>
         {state.capabilities.canManageCatalog && <><a href="#events?catalog=courses">Course catalog</a><a href="#events?catalog=players">Player catalog</a></>}
@@ -316,10 +319,12 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
           client={services.setup} scores={services.scores} onSessionExpired={expire}
           catalog={state.capabilities.canManageCatalog && state.capabilities.playerHandicapUpdatesSupported === true ? services.catalog : undefined} />
         : route.startsWith('score:') ? <OwnerRoundScoresPage key={eventId} eventId={route.split(':')[1] ?? ''} roundId={route.split(':')[2] ?? ''}
-          setup={services.setup} scores={services.scores} corrections={services.corrections} onSessionExpired={expire} />
+          setup={services.setup} scores={services.scores} corrections={services.corrections} onSessionExpired={expire}
+          canEditSetup={state.capabilities.canManageCatalog} />
         : route.startsWith('event:') ? <EventWorkspaceView key={route} eventId={route.slice(6)}
         canManageCatalog={state.capabilities.canManageCatalog} setup={services.setup} catalog={services.catalog}
-        scores={services.scores} onSessionExpired={expire}
+        scores={services.scores} onSessionExpired={expire} presetStore={browserDotPresets}
+        initialStep={setupFocus.step} initialRoundId={setupFocus.roundId}
         previousEventRoster={previousEventRosterLoader(services.events, services.setup, state.page.events, view,
           previousDirectory.current)} />
         : state.capabilities.canManageCatalog

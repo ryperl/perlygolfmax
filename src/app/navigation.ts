@@ -89,3 +89,27 @@ export function readEventRoute(hash: string): string {
   const catalog = query.get('catalog');
   return catalog === 'courses' || catalog === 'players' ? catalog : '';
 }
+
+/** The scoring page's Edit games link for an organizer: the round's Games step in event setup. */
+export function setupGamesHref(eventId: string, roundId: string): string {
+  return `#organizer?${new URLSearchParams({ event: eventId, step: 'games', setupRound: roundId }).toString()}`;
+}
+
+/** The scoring page's Edit games link in a Quick round: its setup, opened on the Games step. */
+export function quickGamesHref(eventId: string): string {
+  return `#events?${new URLSearchParams({ event: eventId, quick: '1', step: 'games' }).toString()}`;
+}
+
+/** The setup step and round an event setup link asks for, such as Edit games from the scoring page. */
+export function readSetupFocus(hash: string): { readonly step?: 'games'; readonly roundId?: string } {
+  const query = new URLSearchParams(hash.split('?')[1] ?? '');
+  if (query.get('step') !== 'games') return {};
+  const roundId = query.get('setupRound');
+  if (roundId !== null && isUuid(roundId)) return { step: 'games', roundId };
+  return { step: 'games' };
+}
+
+/** Whether a Quick round link asks to open on its Games step. */
+export function readQuickGamesStep(hash: string): boolean {
+  return new URLSearchParams(hash.split('?')[1] ?? '').get('step') === 'games';
+}

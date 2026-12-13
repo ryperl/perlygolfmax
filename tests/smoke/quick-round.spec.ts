@@ -25,6 +25,7 @@ test('public shared-player creation retains lost acknowledgement and never repea
     await page.getByLabel('Round / event name').fill('Fictional shared-player outing');
     await page.getByRole('combobox', { name: 'Course', exact: true }).selectOption('ghin:301:302');
     await page.getByLabel('Default tee').selectOption('901');
+    await page.getByRole('button', { name: 'Next: Players', exact: true }).click();
     await page.getByRole('button', { name: 'New player', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'New shared player' })).toBeFocused();
     await expect(page.getByRole('dialog').getByRole('textbox')).toHaveCount(2);
@@ -55,6 +56,7 @@ test('a created Quick round can return from scoring to edit its unstarted roster
     await page.getByLabel('Default tee').selectOption('901');
     await page.getByRole('combobox', { name: 'Round holes', exact: true }).selectOption('back');
     await expect(page.getByLabel('Round holes')).toHaveValue('back');
+    await page.getByRole('button', { name: 'Next: Players', exact: true }).click();
     await page.getByRole('button', { name: 'Add golfers', exact: true }).click();
     await expect(page.getByRole('checkbox')).toHaveCount(15);
     await expect(page.getByRole('button', { name: 'Next golfers', exact: true })).toHaveCount(0);
@@ -84,6 +86,33 @@ test('a created Quick round can return from scoring to edit its unstarted roster
     await page.getByRole('button', { name: 'Start scoring', exact: true }).click();
     await expect(page.getByRole('form', { name: 'Group 1 hole 10 entry', exact: true })).toBeVisible();
     await expect(page.getByRole('article', { name: 'Fictional golfer 1 scorecard', exact: true })).toHaveCount(0);
+  } finally { await server.close(); }
+});
+
+test('Quick round scoring lists games read-only and Edit games opens the Games step', async ({ page }, testInfo) => {
+  const server = await openFixture(page, testInfo, '#events?quick=1');
+  try {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.getByLabel('Round / event name').fill('Fictional games step afternoon');
+    await page.getByRole('combobox', { name: 'Course', exact: true }).selectOption('ghin:301:302');
+    await page.getByLabel('Default tee').selectOption('901');
+    await page.getByRole('button', { name: 'Next: Players', exact: true }).click();
+    await page.getByRole('button', { name: 'Add golfers', exact: true }).click();
+    for (let index = 1; index <= 4; index++) await page.getByLabel(`Fictional golfer ${String(index)}`, { exact: true }).check();
+    await page.getByRole('button', { name: 'Done choosing golfers', exact: true }).click();
+    // The fixture loses the first save's acknowledgement, so the round is saved on the retry.
+    await page.getByRole('button', { name: 'Start scoring', exact: true }).click();
+    await page.getByRole('button', { name: 'Retry Start scoring', exact: true }).click();
+    await expect(page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Games', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Add game', exact: true })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Edit games', exact: true }).click();
+    await expect(page.getByRole('form', { name: 'Game settings', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^3\. Games/ })).toHaveAttribute('aria-current', 'step');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= 320)).toBe(true);
+    for (const step of await page.locator('.setup-steps button').all()) {
+      expect((await step.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
   } finally { await server.close(); }
 });
 
@@ -146,6 +175,7 @@ for (const width of [320, 1280]) {
       await page.getByLabel('Round / event name').fill('Fictional public afternoon');
       await page.getByRole('combobox', { name: 'Course', exact: true }).selectOption('ghin:301:302');
       await page.getByLabel('Default tee').selectOption('901');
+      await page.getByRole('button', { name: 'Next: Players', exact: true }).click();
       await page.getByRole('button', { name: 'Add golfers', exact: true }).click();
       for (let index = 1; index <= 5; index++) await page.getByLabel(`Fictional golfer ${String(index)}`, { exact: true }).check();
       await page.getByRole('button', { name: 'Done choosing golfers', exact: true }).click();
@@ -153,14 +183,16 @@ for (const width of [320, 1280]) {
       await page.getByRole('button', { name: 'Edit Group 2', exact: true }).click();
       await page.getByLabel('Group 2 starting hole').selectOption('10');
       await page.getByRole('button', { name: 'Open full setup' }).click();
+      await page.getByRole('button', { name: /^1\. Course/ }).click();
       await expect(page.getByLabel('Round / event name')).toHaveValue('Fictional public afternoon');
       await page.getByLabel('Tee time').fill('13:30');
       await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      for (const control of await page.locator('.quick-round select, .quick-round input:not([type="checkbox"]), .quick-golfer-options label').all()) {
+      for (const control of await page.locator('.quick-round select:visible, .quick-round input:not([type="checkbox"]):visible, .quick-golfer-options label:visible').all()) {
         expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       }
       await page.getByRole('button', { name: 'Compact setup' }).click();
+      await page.getByRole('button', { name: /^2\. Players/ }).click();
       await page.getByRole('button', { name: 'Add games', exact: true }).click();
       await expect(page.getByRole('alert')).toContainText('Save is not confirmed');
       await page.getByRole('button', { name: 'Open full setup' }).click();
@@ -185,7 +217,7 @@ for (const width of [320, 1280]) {
       await expect(page.getByRole('combobox', { name: 'Specials preset', exact: true })).toBeVisible();
       await expect(page.getByText('Custom presets unavailable here. Built-in presets still work.', { exact: true })).toHaveCount(0);
       await page.getByRole('button', { name: 'Cancel editing', exact: true }).click();
-      await page.getByRole('button', { name: 'Back to round setup', exact: true }).click();
+      await page.getByRole('button', { name: 'Back to players', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Add game', exact: true })).not.toBeVisible();
       await expect(page.getByRole('button', { name: 'Start scoring' })).toBeEnabled();
       await page.screenshot({ path: testInfo.outputPath('compact-quick-setup.png'), fullPage: true });

@@ -11,10 +11,11 @@ function draft(playerIds: readonly string[], rounds: readonly RoundSetupInput[])
 }
 
 describe('setup steps', () => {
-  it('names the next step and stops after Groups', () => {
+  it('names the next step and stops after Games', () => {
     expect(nextSetupStep('event')).toEqual({ step: 'players', label: 'Players' });
     expect(nextSetupStep('players')).toEqual({ step: 'groups', label: 'Groups' });
-    expect(nextSetupStep('groups')).toBeNull();
+    expect(nextSetupStep('groups')).toEqual({ step: 'games', label: 'Games' });
+    expect(nextSetupStep('games')).toBeNull();
   });
 
   it('counts each round separately when golfers still need a group', () => {
@@ -33,5 +34,6 @@ describe('setup steps', () => {
     expect(setupStepSummary('groups', grouped)).toBe('All grouped');
     expect(setupStepSummary('groups', draft(['a', 'b'], grouped.rounds))).toBe('1 need a group');
     expect(setupStepSummary('groups', draft([], []))).toBe('No players yet');
+    expect(setupStepSummary('games', draft([], []))).toBe('Optional');
   });
 });
