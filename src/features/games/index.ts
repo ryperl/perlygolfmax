@@ -5,3 +5,4 @@ export { gameUnavailableMessage, gameScoringLabel, gameDisplayName } from './gam
 export { RoundGameHoleControls } from './RoundGameHoleControls';
 export type { RoundGameHoleControlsProps } from './RoundGameHoleControls';
 export type { GameTemplateLibrary } from './template-library';
+export type { LoadTemplates } from './use-saved-templates';

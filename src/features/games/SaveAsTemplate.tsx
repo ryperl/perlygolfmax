@@ -43,6 +43,7 @@ function messageOf(error: unknown): string {
 export function SaveAsTemplate({ game, suggestedName, library, saved }: SaveAsTemplateProps) {
   const nameId = useId();
   const [name, setName] = useState(suggestedName);
+  const [offered, setOffered] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -54,7 +55,7 @@ export function SaveAsTemplate({ game, suggestedName, library, saved }: SaveAsTe
   async function save() {
     if (!check.ok || !ready || busy) return;
     const input: GameTemplateInput = {
-      name: trimmed, content: { kind: 'game', game: check.settings }, usableInQuickRounds: false,
+      name: trimmed, content: { kind: 'game', game: check.settings }, usableInQuickRounds: offered,
     };
     const next = nextRetryId(attempt, JSON.stringify(input));
     setAttempt(next);
@@ -88,6 +89,9 @@ export function SaveAsTemplate({ game, suggestedName, library, saved }: SaveAsTe
       <input id={nameId} value={name} maxLength={maximumGameTemplateNameLength} disabled={busy}
         onChange={(event) => { setName(event.target.value); }} onKeyDown={keyDown} />
       <small>Keeps the rules, stakes and specials. Golfers, groups, sides and order stay with this round.</small>
+      <label className="save-as-template-share"><input type="checkbox" checked={offered} disabled={busy}
+        onChange={(event) => { setOffered(event.target.checked); }} />Offer in Quick rounds</label>
+      <small>Anyone setting up a Quick round can start from it. Only its name and settings are shown.</small>
       <button type="button" disabled={!ready || busy} onClick={() => { void save(); }}>
         {busy ? 'Saving template…' : 'Save template'}
       </button>

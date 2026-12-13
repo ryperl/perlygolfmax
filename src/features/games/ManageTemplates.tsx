@@ -20,6 +20,11 @@ interface WriteState {
 
 const idle: WriteState = { busy: false, error: null, status: null, attempt: null };
 
+function sharingStatus(template: SavedGameTemplate): string {
+  if (template.usableInQuickRounds) return `${template.name} is offered in Quick rounds.`;
+  return `${template.name} is no longer offered in Quick rounds.`;
+}
+
 function messageOf(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
   return 'The change could not be confirmed. Try again.';
@@ -110,6 +115,20 @@ export function ManageTemplates({ saved, library }: {
     }
   }
 
+  /** Offers a template in Quick rounds, or stops offering it; the template itself is unchanged. */
+  async function setSharing(template: SavedGameTemplate, usableInQuickRounds: boolean) {
+    const input = { name: template.name, content: template.content, usableInQuickRounds };
+    const attempt = nextRetryId(write.attempt, `share:${template.id}:${template.etag}:${String(usableInQuickRounds)}`);
+    setWrite({ busy: true, error: null, status: null, attempt });
+    try {
+      const changed = await library.replace(template, input, attempt.id, new AbortController().signal);
+      saved.saved(changed);
+      setWrite({ ...idle, status: sharingStatus(changed) });
+    } catch (error) {
+      setWrite({ busy: false, error: messageOf(error), status: null, attempt });
+    }
+  }
+
   function cancel() {
     setEdit(null);
     setWrite(idle);
@@ -128,11 +147,16 @@ export function ManageTemplates({ saved, library }: {
     }
     return <div className="template-row">
       <span className="template-row-name">{template.name}</span>
+      {template.usableInQuickRounds && <small className="template-row-shared">Offered in Quick rounds</small>}
       <div className="template-row-actions">
         <button type="button" disabled={write.busy} aria-label={`Rename ${template.name}`}
           onClick={() => { start({ kind: 'rename', template, name: template.name }); }}>Rename</button>
         <button type="button" disabled={write.busy} aria-label={`Delete ${template.name}`}
           onClick={() => { start({ kind: 'delete', template }); }}>Delete</button>
+        {/* Quick rounds offer whole-game templates only, so a specials list has nothing to share. */}
+        {template.content.kind === 'game' && <button type="button" disabled={write.busy}
+          aria-pressed={template.usableInQuickRounds} aria-label={`Offer ${template.name} in Quick rounds`}
+          onClick={() => { void setSharing(template, !template.usableInQuickRounds); }}>Quick rounds</button>}
       </div>
     </div>;
   }

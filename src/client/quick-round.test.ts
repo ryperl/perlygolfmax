@@ -113,4 +113,20 @@ describe('anonymous Quick round transport', () => {
     await expect(client.create(eventId, { ...input, rounds: [] }, signal)).rejects.toThrow('Check the Quick round');
     expect(send).toHaveBeenCalledTimes(2);
   });
+  it('reads shared templates with the template marker, without an account token, and checks the answer', async () => {
+    const template = { id: fictionalId(9100), name: 'Fictional Shared',
+      content: { kind: 'specials', specials: [{ kind: 'birdie', units: 1 }] } };
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ templates: [template] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ templates: [{ ...template, ownerObjectId: 'x' }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    const read = createQuickRoundClient('https://fictional.example.test/api', send).sharedTemplates;
+    if (!read) throw new Error('Expected the shared template read');
+    expect(await read(new AbortController().signal)).toEqual([template]);
+    const [url, init] = send.mock.calls[0] ?? [];
+    expect(url).toBe('https://fictional.example.test/api/public/quick-rounds/game-templates?gameTemplates=1');
+    expect(new Headers(init?.headers).get('Authorization')).toBeNull();
+    await expect(read(new AbortController().signal)).rejects.toThrow('Shared templates could not be read.');
+  });
 });

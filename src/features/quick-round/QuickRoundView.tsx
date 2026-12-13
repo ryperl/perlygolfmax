@@ -9,6 +9,8 @@ import type { DotPresetStore } from '../../client/dot-presets';
 import { EventChangedError } from '../../client/events';
 import { ArchivedPlayersError } from '../../client/private-request';
 import { RoundGamesPanel, canManageRoundGames } from '../games';
+import type { LoadTemplates } from '../games';
+import type { QuickRoundGameTemplate } from '../../domain/game-templates';
 import { inputFrom, sameSetupInput, setupProblems, SetupSteps } from '../setup';
 import { RoundAccent } from '../round-theme';
 import { QuickSetupFields, type QuickSetupPart } from './QuickSetupFields';
@@ -54,11 +56,14 @@ function rosterOnlyPlayers(roster: readonly EventRosterPlayer[], listed: readonl
   }));
 }
 
-export function QuickRoundView({ client, scores, eventId: existingId, presetStore, openGames, recentRounds }: {
+export function QuickRoundView({ client, scores, eventId: existingId, presetStore, openGames, recentRounds,
+  sharedTemplates }: {
   readonly client: QuickRoundClient;
   readonly scores: ScoresClient;
   readonly eventId?: string | undefined;
   readonly presetStore?: DotPresetStore | undefined;
+  /** Reads the templates organizers share with Quick rounds; the Games step offers them when the round does. */
+  readonly sharedTemplates?: LoadTemplates<QuickRoundGameTemplate> | undefined;
   /** Open on the Games step once the saved round loads, as the scoring page's Edit games link asks. */
   readonly openGames?: boolean | undefined;
   /** Offers "Copy from a recent round" on the Players step; nothing is read until it is opened. */
@@ -437,7 +442,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
         {scoreRound && gamesOpen && <div ref={gamesRegion} tabIndex={-1} className="quick-games-content" aria-label="Quick round games">
           <RoundGamesPanel round={scoreRound} initialAdd={savedGames === 0} defaultGroupNumber={savedRound?.groups[0]?.number}
             busy={working || changed || Boolean(attempt) || conflict} onDirtyChange={setGameDirty}
-            presetStore={presetStore}
+            presetStore={presetStore} sharedTemplates={sharedTemplates}
             onSave={async (games, etag, requestId) => {
               if (!savedRound || inFlight.current || changed || attempt || conflict) return null;
               inFlight.current = true; setWorking(true);
