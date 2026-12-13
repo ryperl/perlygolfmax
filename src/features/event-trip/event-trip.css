@@ -4,13 +4,28 @@
 .event-trip-header h1 { font-size: clamp(2rem, 5vw, 3.5rem); }
 .event-trip-location { margin-top: 16px; color: var(--cp-text-muted); }
 .event-trip-archive { margin-top: 16px; padding: 12px; border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-tile); }
-.event-trip-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 20px; }
+.event-trip-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .event-trip-links a, .event-trip-scorecard { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; }
+/* Event links are secondary actions: tonal pills with a 3:1 edge, never lime. */
+.event-trip-links a {
+  justify-content: center; padding: 0 16px; border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-pill);
+  background: var(--cp-surface); color: var(--cp-text); font-size: .9rem; font-weight: 700; text-decoration: none;
+}
+.event-trip-links a:hover { border-color: var(--cp-accent); color: var(--cp-text); }
 .event-trip a:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; border-radius: 4px; }
-.event-trip-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
-.event-trip-stats > div { padding: 20px; background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: var(--cp-radius-tile); }
+/*
+ * Two tiles side by side only while a whole date fits inside one: the 12rem minimum covers the tile's padding
+ * plus a 1.4rem date such as 02/29/2024. Narrower, they stack rather than spill or break the date.
+ */
+.event-trip-stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 16px; margin: 0;
+}
+.event-trip-stats > div {
+  padding: 16px 20px; background: var(--cp-surface); border: 1px solid var(--cp-card-border);
+  border-radius: var(--cp-radius-tile); box-shadow: var(--cp-card-shadow);
+}
 .event-trip-stats dt, .event-trip-tee dt { color: var(--cp-text-muted); }
-.event-trip-stats dd { font-size: 2rem; margin: 4px 0 0; line-height: 1.2; }
+.event-trip-stats dd { font-size: 1.4rem; font-weight: 750; margin: 4px 0 0; line-height: 1.2; white-space: nowrap; }
 .event-trip-rounds, .event-trip-group-list, .event-trip-roster { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; min-width: 0; }
 .event-trip-round-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .event-trip-round-heading > div { min-width: 0; }

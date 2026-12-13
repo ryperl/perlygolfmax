@@ -185,6 +185,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   background: var(--cp-surface-soft); font-size: 0.85rem; font-weight: 700; }
 .avatar-chip > .avatar { width: 30px; height: 30px; font-size: 0.7rem; }
 
+/* The demo's own tabs sit under the main navigation, so they take a smaller track and text. */
+/* Content-sized segments that wrap as whole targets when enlarged text no longer fits one row. */
+.preview-tabs { display: flex; flex-wrap: wrap; margin-bottom: 20px; }
+.preview-tabs > a { flex: 1 0 auto; padding-inline: 10px; font-size: 0.85rem; white-space: nowrap; }
 .event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 20px; }
 /* Buttons in an action row are spaced by the row gap alone, so two short actions share a phone-width row. */
 .event-actions > button { margin: 0; }
@@ -380,7 +384,7 @@ main:focus { outline: none; }
   .round-card { flex-wrap: wrap; gap: 12px 16px; }
   .tee-time { margin-left: 0; flex-basis: 100%; text-align: left; padding-top: 12px; border-top: 1px solid var(--cp-border); }
   .golfer-grid { grid-template-columns: 1fr; gap: 12px; }
-  .golfer-card { padding: 20px; }
+  .golfer-card { padding: 14px 16px; }
   .site-footer { justify-content: flex-start; gap: 8px 20px; }
   .site-footer p { order: 1; flex-basis: 100%; }
 }

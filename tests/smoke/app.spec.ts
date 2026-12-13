@@ -22,6 +22,21 @@ test('production shell supports navigation, history, and keyboard access', async
   await expect(page.getByRole('listitem')).toHaveCount(12);
   await page.goBack();
   await expect(page.getByRole('link', { name: 'Demo rounds', exact: true })).toHaveAttribute('aria-current', 'page');
+  // The demo's tabs are a segmented control of 44px targets at 320px with 125% text.
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+  // Each label fits inside its own segment (wrapping whole segments onto a second row is fine).
+  const demoTabs = await page.getByRole('navigation', { name: 'Fictional preview' }).getByRole('link').evaluateAll(
+    (links) => links.map((link) => {
+      const box = link.getBoundingClientRect();
+      return { height: box.height, right: box.right, labelFits: link.scrollWidth <= link.clientWidth };
+    }));
+  for (const tab of demoTabs) {
+    expect(tab.height).toBeGreaterThanOrEqual(44);
+    expect(tab.right).toBeLessThanOrEqual(320);
+    expect(tab.labelFits).toBe(true);
+  }
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
   await page.getByRole('link', { name: 'Events', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Organizer tools', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Sign (in|out)$/ })).toHaveCount(0);
