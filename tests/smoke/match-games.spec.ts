@@ -5,20 +5,22 @@ import { isHoleScore, isRoundScores } from '../../src/contracts/scoring';
 import { isRecord } from '../../src/contracts/events';
 import { isRoundGameDefinitions } from '../../src/contracts/games';
 import { isEventWorkspace } from '../../src/contracts/setup';
+import type { RoundGameDefinition } from '../../src/domain/games';
 import type { GameWriteResult, HoleScore, ScoreWriteResult } from '../../src/domain/scoring';
 import { mergeNassauRecords, mergeWolfRecords } from '../../src/domain/game-declarations';
 import { contrastRatio } from './contrast';
 import { backToScores, openSpecialsStep } from './specials-support';
-import { matchRound, matchWorkspace, withMatchResults, wolf } from './match-games-fixture-data';
+import { matchRound, matchWorkspace, setupNassau, setupWolf, withMatchResults, wolf } from './match-games-fixture-data';
 
-async function openFixture(page: Page, testInfo: TestInfo, late = false, count: 9 | 18 = 18) {
+/** With setupGames, the round starts with the Wolf and Nassau the setup test saves, and no scores. */
+async function openFixture(page: Page, testInfo: TestInfo, late = false, count: 9 | 18 = 18, setupGames = false) {
   const server = await createServer({
     configFile: false, cacheDir: testInfo.outputPath('vite-cache'),
     server: { host: '127.0.0.1', port: 0, hmr: false }, esbuild: { jsx: 'automatic' },
     optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] },
     logLevel: 'error',
   });
-  let stored = matchRound(late, count);
+  let stored = setupGames ? withMatchResults(matchRound(false, count), [setupWolf, setupNassau]) : matchRound(late, count);
   let writes = 0, reads = 0, configWrites = 0;
   const targets: string[] = [];
   expect(isRoundScores(stored)).toBe(true);
@@ -88,6 +90,8 @@ async function openFixture(page: Page, testInfo: TestInfo, late = false, count: 
     return {
       close: () => server.close(),
       counters: () => ({ writes, reads, configWrites, targets }),
+      /** The game definitions the fictional server holds now. */
+      games: () => stored.games?.configuration.games ?? [],
       peerRevision() {
         if (!stored.games) throw new Error('Missing fictional games');
         stored = withMatchResults({ ...stored, games: { ...stored.games,
@@ -255,7 +259,7 @@ async function narrowControls(page: Page, scope: Locator) {
 }
 
 for (const theme of ['light', 'dark']) {
-  test(`Nassau and Wolf setup, declaration placement and saved-only results at narrow ${theme}`, async ({ page }, testInfo) => {
+  test(`Nassau and Wolf setup, declaration placement and staged choices at narrow ${theme}`, async ({ page }, testInfo) => {
     test.setTimeout(30000);
     const fixture = await openFixture(page, testInfo);
     try {
@@ -286,6 +290,10 @@ for (const theme of ['light', 'dark']) {
       await editor.getByRole('button', { name: 'Save game', exact: true }).click();
       await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
       expect(fixture.counters().configWrites).toBe(2);
+      // The saved-results test below starts from these games, so setup must save exactly them, ids aside.
+      const withoutIds = (games: readonly RoundGameDefinition[]) => JSON.parse(JSON.stringify(games,
+        (key, value: unknown) => key === 'id' ? undefined : value)) as unknown;
+      expect(withoutIds(fixture.games())).toEqual(withoutIds([setupWolf, setupNassau]));
       await backToScoring(page);
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
       const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
@@ -325,6 +333,26 @@ for (const theme of ['light', 'dark']) {
       await expect(nassauControls.locator('summary')).toContainText('Not saved');
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(fixture.counters().writes).toBe(0);
+    } finally { await fixture.close(); }
+  });
+
+  test(`Nassau and Wolf saved-only results, hole save and Wolf order review at narrow ${theme}`, async ({ page }, testInfo) => {
+    // Starts from the games the setup test above saves, with hole 1's PIG and Nassau concession staged again.
+    const fixture = await openFixture(page, testInfo, false, 18, true);
+    try {
+      await page.setViewportSize({ width: 320, height: 900 });
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.style.fontSize = '125%'; }, theme);
+      const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
+      for (const [index, label] of ['First Wolf', 'Second Wolf', 'Third Wolf', 'Fourth Wolf'].entries()) {
+        await form.getByRole('combobox', { name: label, exact: true }).selectOption(wolf.playerIds[index] ?? '');
+      }
+      const wolfControls = form.getByRole('group', { name: 'Wolf · Hole 1', exact: true });
+      const nassauControls = form.getByRole('group', { name: 'Nassau · Match actions', exact: true });
+      await form.getByRole('combobox', { name: 'Wolf declaration', exact: true }).selectOption('pig');
+      await openSpecialsStep(form, 'game choices');
+      await nassauControls.locator('summary').click();
+      await nassauControls.getByRole('button', { name: 'Concede to Fictional golfer 4 + Fictional golfer 3', exact: true }).click();
+      await expect(nassauControls.locator('summary')).toContainText('Not saved');
       await page.getByRole('button', { name: 'Games', exact: true }).click();
       const openWolf = async () => {
         const summary = page.getByText('Wolf · Game standings', { exact: true });
