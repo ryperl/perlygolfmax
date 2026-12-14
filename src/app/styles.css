@@ -76,8 +76,11 @@
   --cp-card-shadow: 0 1px 2px rgba(15, 23, 18, 0.06), 0 4px 12px rgba(15, 23, 18, 0.07);
   --cp-raised-shadow: 0 2px 4px rgba(15, 23, 18, 0.08), 0 10px 24px rgba(15, 23, 18, 0.1);
   --cp-pill-shadow: 0 1px 0 rgba(15, 23, 18, 0.1);
-  /* Secondary buttons: a tonal fill, a light top edge and a 1px bottom edge, so they look pressable. */
-  --cp-button-bg: #f2f5f1;
+  /*
+   * Secondary buttons: a tonal fill, a light top edge and a 1px bottom edge, so they look pressable. The fill stays
+   * light enough for danger text (#dc2626, 4.52:1) and keeps the 3:1 button edge (3.41:1).
+   */
+  --cp-button-bg: #f6f8f5;
   --cp-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 0 rgba(15, 23, 18, 0.14);
   --cp-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 0 rgba(15, 23, 18, 0.3);
   /* The chosen pill in a segmented control sits lighter than its track in both themes. */

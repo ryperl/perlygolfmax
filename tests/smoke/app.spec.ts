@@ -143,6 +143,18 @@ for (const palette of [
         hero: style('.hero').backgroundColor,
       };
     });
+    // Danger text on a plain button (such as "Permanently delete player") stays readable on the button fill.
+    const dangerButton = await page.evaluate(() => {
+      const probe = document.createElement('button');
+      probe.textContent = 'Fictional danger';
+      probe.style.color = 'var(--cp-danger)';
+      document.querySelector('main')?.append(probe);
+      const computed = getComputedStyle(probe);
+      const result = { text: computed.color, background: computed.backgroundColor };
+      probe.remove();
+      return result;
+    });
+    expect(contrastRatio(dangerButton.text, dangerButton.background)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(colors.text, colors.background)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(colors.primaryText, colors.primaryBackground)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(colors.gold, colors.hero)).toBeGreaterThanOrEqual(4.5);
