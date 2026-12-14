@@ -113,8 +113,10 @@ describe('offering a template after a new game is saved', () => {
     setup(library);
     saveNewGame('Fictional retried template');
     const offer = await screen.findByRole('region', { name: 'Save this setup as a template?' });
+    // End the outage only once the failure shows: switching sooner lets a later read succeed first on a slow runner.
+    const retry = await within(offer).findByRole('button', { name: 'Retry loading templates' });
     library.load.mockResolvedValue([]);
-    fireEvent.click(await within(offer).findByRole('button', { name: 'Retry loading templates' }));
+    fireEvent.click(retry);
     await waitFor(() => { expect(within(offer).getByRole('button', { name: 'Save template' })).toBeEnabled(); });
   });
 

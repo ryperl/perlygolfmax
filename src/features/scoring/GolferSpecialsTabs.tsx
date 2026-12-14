@@ -75,7 +75,7 @@ export function GolferSpecialsTabs({ golfers, selectedId, onSelect, children }: 
           tabIndex={selected ? 0 : -1} ref={(element) => { tabs.current[index] = element; }}
           onClick={() => { onSelect(golfer.playerId); }} onKeyDown={(event) => { onKeyDown(event, index); }}>
           <span className="golfer-avatar" aria-hidden="true">{golferInitials(golfer.name)}</span>
-          <span className="specials-tab-name">{golfer.name}</span>
+          <span className="specials-tab-name"><span>{golfer.name}</span></span>
           <span className="specials-tab-score">{scoreLine(golfer.scoreText)}</span>
           {golfer.specialsHeld !== undefined && <SpecialsCount count={golfer.specialsHeld} />}
         </button>;
