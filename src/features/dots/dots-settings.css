@@ -66,7 +66,7 @@
 .dots-specials .dots-chip-units {
   display: flex; flex: none; align-items: center; justify-content: center;
   min-width: 44px; max-width: 100%; min-height: 44px; margin: 0; padding: 0 4px; border: 0; border-radius: 0 0 var(--cp-radius-tile) var(--cp-radius-tile);
-  background: transparent; color: inherit;
+  background: transparent; box-shadow: none; color: inherit;
 }
 .dots-specials .dots-chip-units:disabled { opacity: 1; cursor: not-allowed; }
 .dots-specials .dots-chip-units:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
@@ -142,7 +142,7 @@
   background: var(--cp-accent); color: var(--cp-accent-fg); font-size: 1rem; font-weight: 800;
 }
 .special-sheet .special-sheet-reset {
-  min-height: 44px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px;
+  min-height: 44px; border: 0; background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 3px;
 }
 .dot-preset-account summary { display: list-item; align-content: center; min-height: 44px; cursor: pointer; }
 .dot-preset-account > small { display: block; margin-bottom: .5rem; color: var(--cp-text-muted); }

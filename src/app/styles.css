@@ -8,9 +8,15 @@
 :root {
   color-scheme: light;
   --cp-font: "Plus Jakarta Sans Variable", "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
-  --cp-bg: #eef1ec;
+  /*
+   * Three surface levels: the page sits lowest, ordinary cards on --cp-surface, and the one card that matters most
+   * (the resume card) on --cp-surface-raised with the strongest shadow. #e9ede7 keeps muted text at 4.75:1 and
+   * --cp-border-strong at 3.07:1.
+   */
+  --cp-bg: #e9ede7;
   --cp-bg-elevated: #f6f8f5;
   --cp-surface: #ffffff;
+  --cp-surface-raised: #ffffff;
   --cp-surface-soft: #e4e9e3;
   --cp-border: #d6ddd5;
   --cp-border-strong: #7a8a80;
@@ -43,18 +49,19 @@
   /* Text on the band fill; white in both themes, like the header. */
   --cp-band-fg: #ffffff;
   --cp-lime: #c8f26b;
+  --cp-lime-hover: #d9f88f;
   --cp-lime-fg: #0f1712;
   --cp-card-border: #e3e8e2;
   /*
-   * "Pick up where you left off" card. Lime marks only the stripe, label and main action: a lime-filled card glared
-   * in dark mode. Pill edges keep at least 3:1 against both ends of the card's gradient (WCAG 1.4.11).
+   * "Pick up where you left off" card. The accent marks only the stripe, label and main action: a filled card
+   * glared in dark mode. Pill edges keep at least 3:1 against both ends of the card's gradient (WCAG 1.4.11).
    */
-  --cp-resume-bg: linear-gradient(160deg, #ffffff, #eef8d9);
+  --cp-resume-bg: linear-gradient(160deg, var(--cp-surface-raised), #e8f3ea);
   --cp-resume-border: #cfdcc8;
-  --cp-resume-stripe: #7fae2e;
-  --cp-resume-shadow: var(--cp-card-shadow);
+  --cp-resume-stripe: #3e8a55;
+  --cp-resume-shadow: var(--cp-raised-shadow);
   --cp-resume-text: #0f1712;
-  --cp-resume-label: #2f5a17;
+  --cp-resume-label: #1f5a34;
   --cp-resume-subtle: #4d5c53;
   --cp-resume-action-bg: #123826;
   --cp-resume-action-fg: #ffffff;
@@ -62,10 +69,20 @@
   --cp-resume-link-border: #6f8a7b;
   --cp-resume-link-fg: #0f1712;
   /*
-   * A crisp edge, not a blurred shadow: WebKit paints blur in software on Linux, and soft shadows on every card and
-   * pill more than doubled render time there (phone smoke tests neared their 30s limit in CI).
+   * Depth. WebKit paints blur in software on Linux, and soft shadows on every card and pill once more than doubled
+   * render time there (phone smoke tests neared their 30s limit in CI). So blur goes on cards only: buttons, pills
+   * and the chosen segment use crisp no-blur insets and edges.
    */
-  --cp-card-shadow: 0 1px 0 rgba(15, 23, 18, 0.1);
+  --cp-card-shadow: 0 1px 2px rgba(15, 23, 18, 0.06), 0 4px 12px rgba(15, 23, 18, 0.07);
+  --cp-raised-shadow: 0 2px 4px rgba(15, 23, 18, 0.08), 0 10px 24px rgba(15, 23, 18, 0.1);
+  --cp-pill-shadow: 0 1px 0 rgba(15, 23, 18, 0.1);
+  /*
+   * Secondary buttons: a tonal fill, a light top edge and a 1px bottom edge, so they look pressable. The fill stays
+   * light enough for danger text (#dc2626, 4.52:1) and keeps the 3:1 button edge (3.41:1).
+   */
+  --cp-button-bg: #f6f8f5;
+  --cp-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 0 rgba(15, 23, 18, 0.14);
+  --cp-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 0 rgba(15, 23, 18, 0.3);
   /* The chosen pill in a segmented control sits lighter than its track in both themes. */
   --cp-segment-active: #ffffff;
   --cp-radius-pill: 22px;
@@ -76,18 +93,20 @@
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --cp-bg: #0d1611;
+  /* Sage #9fcfa8 replaces the neon lime: 10.7:1 on the page, 7.1:1 on the raised card, 6.7:1 or more on the band. */
+  --cp-bg: #0b130f;
   --cp-bg-elevated: #121d17;
   --cp-surface: #17241c;
+  --cp-surface-raised: #22392c;
   --cp-surface-soft: #203028;
   --cp-border: #33463a;
   --cp-border-strong: #6f8a79;
   --cp-text: #e8efe9;
   --cp-text-muted: #a8baaf;
   --cp-text-soft: #b9c9bf;
-  --cp-accent: #c8f26b;
-  --cp-accent-hover: #d9f88f;
-  --cp-accent-soft: rgba(200, 242, 107, 0.12);
+  --cp-accent: #9fcfa8;
+  --cp-accent-hover: #b5dcbb;
+  --cp-accent-soft: rgba(159, 207, 168, 0.12);
   --cp-accent-fg: #0f1712;
   --cp-gold: #e1c174;
   --cp-success: #4ade80;
@@ -101,24 +120,32 @@ html[data-theme="dark"] {
   --cp-panel: rgba(23, 36, 28, 0.72);
   --cp-panel-strong: rgba(23, 36, 28, 0.96);
   --cp-sheen: rgba(255, 255, 255, 0.04);
-  --cp-highlight: rgba(200, 242, 107, 0.16);
+  --cp-highlight: rgba(159, 207, 168, 0.16);
   --cp-band: linear-gradient(160deg, #173f2c, #10301f);
   --cp-band-solid: #173f2c;
+  --cp-lime: #9fcfa8;
+  --cp-lime-hover: #b5dcbb;
   --cp-card-border: #2a3b31;
-  --cp-resume-bg: linear-gradient(160deg, #1d4a34, #143424);
+  --cp-resume-bg: linear-gradient(160deg, var(--cp-surface-raised), #1d3226);
   --cp-resume-border: #2f5a43;
-  --cp-resume-stripe: #c8f26b;
-  --cp-resume-shadow: none;
+  --cp-resume-stripe: #9fcfa8;
+  --cp-resume-shadow: var(--cp-raised-shadow);
   --cp-resume-text: #e8efe9;
-  --cp-resume-label: #c8f26b;
+  --cp-resume-label: #9fcfa8;
   --cp-resume-subtle: #b9cbbf;
-  --cp-resume-action-bg: #c8f26b;
+  --cp-resume-action-bg: #9fcfa8;
   --cp-resume-action-fg: #0f1712;
   --cp-resume-link-bg: rgba(255, 255, 255, 0.06);
   --cp-resume-link-border: #6f9a80;
   --cp-resume-link-fg: #e8efe9;
   --cp-segment-active: #38503f;
-  --cp-card-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  /* Dark cards get a faint top highlight edge as well as a shadow, so they read as lit from above. */
+  --cp-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 4px rgba(0, 0, 0, 0.35), 0 6px 16px rgba(0, 0, 0, 0.3);
+  --cp-raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 8px rgba(0, 0, 0, 0.4), 0 12px 28px rgba(0, 0, 0, 0.4);
+  --cp-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 0 rgba(0, 0, 0, 0.4);
+  --cp-button-bg: #213129;
+  --cp-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 0 rgba(0, 0, 0, 0.45);
+  --cp-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 0 rgba(0, 0, 0, 0.5);
 }
 
 * { box-sizing: border-box; }
@@ -145,18 +172,21 @@ button {
   margin: 8px 8px 8px 0;
   /* Buttons keep the shared 3:1 edge (--cp-border-strong) from the base controls rule above. */
   border-radius: var(--cp-radius-pill);
-  /* Flat pills; elevation belongs to cards. Shadows on every button were the costliest paint in WebKit. */
-  box-shadow: none;
+  /* Filled and slightly raised. No blur: blurred shadows on every button were the costliest paint in WebKit. */
+  background: var(--cp-button-bg);
+  box-shadow: var(--cp-button-shadow);
   font-weight: 600;
 }
 button:hover { border-color: var(--cp-accent); }
+/* Pressed: the button sinks 1px and loses its raised edge. */
+button:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
 button:disabled { opacity: 0.6; cursor: wait; box-shadow: none; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
 
 /* Opt-in button variants for screens built in the Modern B style. */
-.button-primary { border-color: var(--cp-accent); background: var(--cp-accent); color: var(--cp-accent-fg); font-weight: 700; }
+.button-primary { border-color: var(--cp-accent); background: var(--cp-accent); box-shadow: var(--cp-primary-shadow); color: var(--cp-accent-fg); font-weight: 700; }
 .button-primary:hover { border-color: var(--cp-accent-hover); background: var(--cp-accent-hover); }
-.button-tonal { border-color: transparent; background: var(--cp-surface-soft); box-shadow: none; }
+.button-tonal { border-color: transparent; background: var(--cp-surface-soft); box-shadow: var(--cp-button-shadow); }
 .button-tonal:hover { border-color: var(--cp-border-strong); }
 .button-ghost { border-color: transparent; background: transparent; color: var(--cp-accent); box-shadow: none; }
 .button-ghost:hover { border-color: var(--cp-border); background: var(--cp-accent-soft); }
@@ -181,7 +211,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   margin: 0; padding: 6px 10px; border: 1px solid transparent; border-radius: 18px; background: transparent; box-shadow: none;
   color: var(--cp-text-muted); font-weight: 600; text-decoration: none; }
 .segmented > [aria-pressed="true"], .segmented > [aria-current="page"], .segmented > [aria-selected="true"] {
-  border-color: var(--cp-card-border); background: var(--cp-segment-active); box-shadow: var(--cp-card-shadow); color: var(--cp-text); font-weight: 750; }
+  border-color: var(--cp-card-border); background: var(--cp-segment-active); box-shadow: var(--cp-pill-shadow); color: var(--cp-text); font-weight: 750; }
 
 /* White card with a light edge shadow, the base surface for grouped content. */
 .card { padding: 16px; border: 1px solid var(--cp-card-border); border-radius: var(--cp-radius-card); background: var(--cp-surface);
@@ -245,7 +275,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .event-directory-actions > * { width: 100%; margin: 0; }
 /* Secondary here: a returning golfer's next step is the lists above, not a new round. */
 .event-directory-actions > .button-link { border-color: var(--cp-card-border); background: var(--cp-surface); color: var(--cp-text);
-  box-shadow: var(--cp-card-shadow); }
+  box-shadow: var(--cp-pill-shadow); }
 .event-directory-actions > .button-link:hover { border-color: var(--cp-border-strong); background: var(--cp-surface); color: var(--cp-text); }
 /* "Pick up where you left off" card: a tinted card with a stripe on its start edge and one strong action. */
 .resume-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--cp-resume-border);
@@ -261,7 +291,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .resume-card a:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 2px; }
 .resume-card .resume-card-primary { display: flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 54px; border-radius: 18px; background: var(--cp-resume-action-bg); color: var(--cp-resume-action-fg);
-  font-size: 1rem; font-weight: 800; }
+  box-shadow: var(--cp-primary-shadow); font-size: 1rem; font-weight: 800; }
+.resume-card .resume-card-primary:active { transform: translateY(1px); box-shadow: none; }
 .resume-card-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .resume-card-links a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 4px;
   border: 1.5px solid var(--cp-resume-link-border); border-radius: var(--cp-radius-pill);
@@ -294,12 +325,17 @@ h2 { font-size: 1.5rem; line-height: 1.25; letter-spacing: -0.02em; font-weight:
   --cp-text: #ffffff;
   --cp-text-muted: #c4cec8;
   --cp-accent: var(--cp-lime);
-  --cp-accent-hover: #d9f88f;
+  --cp-accent-hover: var(--cp-lime-hover);
   --cp-accent-fg: var(--cp-lime-fg);
   --cp-surface: #1f4633;
   --cp-border: #2f5a45;
   --cp-border-strong: #5f8a74;
   --cp-card-shadow: none;
+  --cp-pill-shadow: none;
+  /* Buttons on the band keep the band's own fill, with the dark-theme raised edge. */
+  --cp-button-bg: #1f4633;
+  --cp-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 0 rgba(0, 0, 0, 0.35);
+  --cp-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 0 rgba(0, 0, 0, 0.4);
   color: var(--cp-text);
 }
 .header-account { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px 20px; margin-left: auto; max-width: 100%; }
@@ -323,7 +359,7 @@ h2 { font-size: 1.5rem; line-height: 1.25; letter-spacing: -0.02em; font-weight:
 .navigation { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 12px 0 32px; border-radius: var(--cp-radius-pill); background: var(--cp-surface-soft); }
 .navigation a { display: flex; flex: 1 0 auto; align-items: center; justify-content: center; min-height: 44px; white-space: nowrap; padding: 6px 10px; border: 1px solid transparent; border-radius: 18px; text-align: center; text-decoration: none; font-size: 0.9rem; font-weight: 600; line-height: 1.2; color: var(--cp-text-muted); }
 .navigation a:hover { color: var(--cp-text); }
-.navigation a[aria-current="page"] { border-color: var(--cp-card-border); background: var(--cp-segment-active); box-shadow: var(--cp-card-shadow); color: var(--cp-text); font-weight: 750; }
+.navigation a[aria-current="page"] { border-color: var(--cp-card-border); background: var(--cp-segment-active); box-shadow: var(--cp-pill-shadow); color: var(--cp-text); font-weight: 750; }
 main { min-height: 580px; padding-bottom: 56px; }
 main:focus { outline: none; }
 .hero { display: grid; grid-template-columns: 1.3fr 1fr; min-height: 360px; border: 1px solid var(--cp-card-border); background: var(--cp-surface); box-shadow: var(--cp-card-shadow); border-radius: 24px; overflow: hidden; }

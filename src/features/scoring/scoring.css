@@ -246,5 +246,5 @@
   background: var(--cp-accent); color: var(--cp-accent-fg); font-size: 1rem; font-weight: 800;
 }
 .other-score-clear {
-  min-height: 44px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px;
+  min-height: 44px; border: 0; background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 3px;
 }
