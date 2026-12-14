@@ -109,23 +109,26 @@
 .special-sheet .special-sheet-head h3:focus { outline: none; }
 .special-sheet button { margin: 0; }
 .special-sheet .special-sheet-cancel { flex: none; border-color: var(--cp-border-strong); background: var(--cp-surface-soft); }
-.special-sheet .special-sheet-stepper { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; gap: 10px; }
+.special-sheet .special-sheet-stepper { display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px; gap: 8px; }
 .special-sheet .special-sheet-stepper > button {
   color: var(--cp-text);
   min-height: 64px; padding: 0; border-color: var(--cp-border-strong); border-radius: 20px;
   background: var(--cp-surface-soft); font-size: 1.8rem; font-weight: 700;
 }
 .special-sheet .special-sheet-number {
-  display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 64px;
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 64px; padding-inline: 8px;
   border: 3px solid var(--cp-accent); border-radius: 20px; font-size: 2rem; font-weight: 800;
 }
 .special-sheet .special-sheet-number:has(input:focus-visible) { outline: 3px solid var(--cp-text); outline-offset: 2px; }
 .special-sheet .special-sheet-number input {
-  width: 3.5ch; min-width: 0; min-height: 0; padding: 0; border: 0; background: transparent;
+  /* Two digits wide: values past 99 are rare, and the box keeps room for the unit beside them. */
+  width: 2.5ch; min-width: 0; min-height: 0; padding: 0; border: 0; background: transparent;
   font-size: inherit; font-weight: inherit; text-align: right;
 }
 .special-sheet .special-sheet-number input:focus-visible { outline: none; }
-.special-sheet .special-sheet-number span { color: var(--cp-text-muted); font-size: 1rem; font-weight: 600; }
+/* The unit never shrinks or breaks: squeezed, "dots" wrapped onto two lines as "dot" and "s". */
+.special-sheet .special-sheet-number span { flex: none; white-space: nowrap; overflow-wrap: normal;
+  color: var(--cp-text-muted); font-size: 1rem; font-weight: 600; }
 .special-sheet .special-sheet-quick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .special-sheet .special-sheet-quick button {
   min-height: 44px; padding: 0; border-color: var(--cp-border-strong); border-radius: 14px;
