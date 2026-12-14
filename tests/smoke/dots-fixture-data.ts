@@ -49,7 +49,7 @@ export async function openDotsFixture(page: Page, testInfo: TestInfo,
   scenario: 'setup' | 'setup-high-low' | 'setup-v3' | 'rotating-v3-tee' | 'rotating-v3-approach' | 'rotating-v3-six'
     | 'rotating-high-low' | 'wolf-first-tee' | 'linked' | 'old-api' | 'rotating-3' | 'rotating-6' | 'individual-1' | 'individual-2' | 'individual-3'
     | 'string-rules' | 'called-targets' | 'pully-targets' | 'category-sweeps' | 'manual-sweep' | 'setup-sweep' | 'coexistence'
-    | 'assassin' = 'setup') {
+    | 'assassin' | 'separate-individual' | 'separate-fixed' = 'setup') {
   const server = await createServer({ configFile: false, cacheDir: testInfo.outputPath('vite-cache'),
     server: { host: '127.0.0.1', port: 0, hmr: false }, esbuild: { jsx: 'automatic' },
     optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] },
@@ -129,7 +129,14 @@ export async function openDotsFixture(page: Page, testInfo: TestInfo,
     orderMode: scenario === 'rotating-v3-approach' ? 'approach' : 'tee-flip',
     groupNumber: 1, playerIds: dotsPlayers, stakeMinor: 50, specials: [],
     highLow: { version: 2, handicapRule: 'group-low-v1' } };
-  let stored = project(initial, firstTee ? [dotsFixture.skins, { ...wolf, orderMode: 'first-tee-v1' as const }]
+  // The game the "separate Dots" setup smoke saves (Sandy and Paree, $0.50 a dot), stored up front so the staged
+  // retry and settlement checks can start on the scores step.
+  const separateMode = scenario === 'separate-fixed' ? 'fixed' : scenario === 'separate-individual' ? 'individual' : null;
+  const separate: DotsGameDefinition | null = separateMode === null ? null : {
+    id: strokeGameId(964), name: separateMode === 'fixed' ? 'Dots · Fixed partners' : 'Dots · Individual', kind: 'dots',
+    version: 1, groupNumber: 1, playerIds: dotsPlayers, specials: [{ kind: 'sandy', units: 1 }, { kind: 'paree', units: 1 }],
+    ...(separateMode === 'fixed' ? { mode: 'fixed', partnerIds: dotsPlayers } : { mode: 'individual' }), stakeMinor: 50 };
+  let stored = project(initial, separate ? [dotsFixture.skins, separate] : firstTee ? [dotsFixture.skins, { ...wolf, orderMode: 'first-tee-v1' as const }]
     : modernRules ? [modern] : scenario.startsWith('rotating') ? [dotsFixture.skins, v3 ? updated : rotating]
     : scenario === 'setup' || scenario === 'setup-high-low' || scenario === 'setup-v3' || scenario === 'setup-sweep' || scenario.startsWith('individual-') ? [dotsFixture.skins] : [dotsFixture.skins, wolf, dots], snapshot);
   const wireRound = (round: RoundScores) => leanRoundScores(round, sweepRules, sweepRules, modernRules || sweepRules,

@@ -1147,8 +1147,9 @@ test('per-golfer special choices prevent hard conflicts but allow Walk with a wa
 });
 
 for (const [theme, mode] of [['light', 'individual'], ['dark', 'fixed']] as const) {
-  test(`separate Dots ${mode} setup, staged retry and saved settlement at narrow ${theme}`, async ({ page }, testInfo) => {
-    test.setTimeout(30000);
+  // Split in two so neither half runs near the WebKit limit on a slow CI runner: this one saves the game, the next
+  // starts from the same saved game for the staged retry and settlement.
+  test(`separate Dots ${mode} setup saves at narrow ${theme}`, async ({ page }, testInfo) => {
     const fixture = await openDotsFixture(page, testInfo);
     try {
       await page.setViewportSize({ width: 320, height: 900 });
@@ -1181,7 +1182,17 @@ for (const [theme, mode] of [['light', 'individual'], ['dark', 'fixed']] as cons
       const results = page.getByRole('region', { name: `${modeName} results`, exact: true });
       await openGameStandings(page, modeName);
       await expect(results.getByRole('row', { name: /Fictional golfer 1/ }).getByRole('cell').first()).toHaveText('—');
-      await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
+      expect(fixture.counters().pageErrors).toEqual([]);
+    } finally { await fixture.close(); }
+  });
+
+  test(`separate Dots ${mode} staged retry and saved settlement at narrow ${theme}`, async ({ page }, testInfo) => {
+    const fixture = await openDotsFixture(page, testInfo, mode === 'fixed' ? 'separate-fixed' : 'separate-individual');
+    try {
+      await page.setViewportSize({ width: 320, height: 900 });
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.style.fontSize = '125%'; }, theme);
+      const modeName = mode === 'fixed' ? 'Dots · Fixed partners' : 'Dots · Individual';
+      const results = page.getByRole('region', { name: `${modeName} results`, exact: true });
       const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
       const controls = form.locator(':scope > div > .round-game-hole-controls');
       expect(await form.evaluate((element) => element.querySelector('form'))).toBeNull();
@@ -1197,6 +1208,7 @@ for (const [theme, mode] of [['light', 'individual'], ['dark', 'fixed']] as cons
       await page.getByRole('button', { name: 'Next hole', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Hole 1', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Games', exact: true }).click();
+      await openGameStandings(page, modeName);
       await expect(results.getByRole('row', { name: /Fictional golfer 1/ }).getByRole('cell').first()).toHaveText('—');
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
       const rawScores = form.locator('.entry-value input');
