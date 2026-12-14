@@ -49,7 +49,9 @@ export async function openDotsFixture(page: Page, testInfo: TestInfo,
   scenario: 'setup' | 'setup-high-low' | 'setup-v3' | 'rotating-v3-tee' | 'rotating-v3-approach' | 'rotating-v3-six'
     | 'rotating-high-low' | 'wolf-first-tee' | 'linked' | 'old-api' | 'rotating-3' | 'rotating-6' | 'individual-1' | 'individual-2' | 'individual-3'
     | 'string-rules' | 'called-targets' | 'pully-targets' | 'category-sweeps' | 'manual-sweep' | 'setup-sweep' | 'coexistence'
-    | 'assassin' = 'setup') {
+    | 'assassin' = 'setup',
+  /** Fictional golfer names to use in place of "Fictional golfer N", in group order. */
+  names: readonly string[] = []) {
   const server = await createServer({ configFile: false, cacheDir: testInfo.outputPath('vite-cache'),
     server: { host: '127.0.0.1', port: 0, hmr: false }, esbuild: { jsx: 'automatic' },
     optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] },
@@ -88,7 +90,7 @@ export async function openDotsFixture(page: Page, testInfo: TestInfo,
     ...(scenario === 'called-targets' || pullyTargets ? { dotsCallTargets: true as const } : {}),
     ...(pullyTargets ? { pullyMurphyTargets: true as const, gameCalculationsVersion: 2 as const } : {}),
     groups: [{ ...base.groups[0], number: 1, playerIds: ids, ...(firstTee ? { startingHole: 5 } : v3 ? { startingHole: 4 } : {}) }],
-    cards: base.cards.slice(0, playerCount).map((card, index) => ({ ...card,
+    cards: base.cards.slice(0, playerCount).map((card, index) => ({ ...card, displayName: names[index] ?? card.displayName,
       etag: seeded ? `fictional-string-card-${String(index)}` : null, updatedAt: seeded ? '2026-01-01T00:00:00Z' : null,
       holes: card.holes.map((hole) => ({ ...hole, score: categorySweeps && hole.number === 1
         ? { kind: 'strokes', strokes: 5, ...(index === 0 ? { dots: [{

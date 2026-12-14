@@ -389,6 +389,58 @@ test('the contest picker takes 1st and 2nd at 320px, names an Assassin and block
 });
 
 /** Every chip in one grid has the same width and height (the user's rule for chip grids). */
+test('the specials step at 320px lines up mixed-length golfer names in the tiles and the sides box', async ({ page }, testInfo) => {
+  // Fictional names of very different lengths: one short, one that runs past two lines in a tile, and one surname
+  // wider than its column in the sides box.
+  const longName = 'Bartholomew Quincy Featherstonehaughington';
+  const fixture = await openDotsFixture(page, testInfo, 'assassin', ['Al Fox', longName, 'Cy Ng', 'Dee Morales']);
+  try {
+    await page.setViewportSize({ width: 320, height: 740 });
+    const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
+    await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
+    await openGolferSpecials(form, 'Al Fox');
+    const sides = page.locator('.specials-sides');
+    await expect(sides).toHaveText(new RegExp(`^Sides: .*Al Fox.* \\+ .*${longName}.*vs .*Cy Ng`, 'u'));
+    // The long name stops at two lines in its tile, and the tab still says all of it.
+    const longTab = form.getByRole('tab', { name: new RegExp(`^${longName} · `, 'u') });
+    await expect(longTab).toBeVisible();
+    const nameLines = await longTab.locator('.specials-tab-name > span').evaluate((name) =>
+      Math.round(name.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(name).lineHeight)));
+    expect(nameLines).toBeLessThanOrEqual(2);
+    const tileRows = await form.getByRole('tab').evaluateAll((tabs) => tabs.map((tab) => ['.golfer-avatar',
+      '.specials-tab-score', '.specials-tab-count'].map((part) => tab.querySelector(part)?.getBoundingClientRect().top ?? -1)));
+    for (const row of tileRows) {
+      for (const [index, top] of row.entries()) expect(Math.abs(top - (tileRows[0]?.[index] ?? -100))).toBeLessThanOrEqual(1);
+    }
+    // Each side's golfers share columns, and every name stays inside the box and clear of the next golfer.
+    const layout = await sides.evaluate((box) => {
+      const outer = box.getBoundingClientRect();
+      return [...box.querySelectorAll('.specials-side')].map((side) => [...side.querySelectorAll('.specials-side-golfer')]
+        .map((golfer) => {
+          const avatar = golfer.querySelector('.golfer-avatar')?.getBoundingClientRect();
+          const name = golfer.querySelector('.specials-side-name')?.getBoundingClientRect();
+          return { left: avatar?.left ?? -1, nameRight: name?.right ?? Infinity, boxRight: outer.right,
+            boxLeft: outer.left, nameLeft: name?.left ?? -1 };
+        }));
+    });
+    for (const side of layout) {
+      for (const [index, golfer] of side.entries()) {
+        expect(Math.abs(golfer.left - (layout[0]?.[index]?.left ?? -100))).toBeLessThanOrEqual(1);
+        expect(golfer.nameLeft).toBeGreaterThanOrEqual(golfer.boxLeft);
+        expect(golfer.nameRight).toBeLessThanOrEqual(golfer.boxRight);
+        const next = side[index + 1];
+        if (next) expect(golfer.nameRight).toBeLessThanOrEqual(next.left);
+      }
+    }
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    if (process.env.ROW10_SHOTS) await page.screenshot({ path: testInfo.outputPath('mixed-names.png') });
+    expect(fixture.counters().writes).toBe(0);
+    expect(fixture.counters().pageErrors).toEqual([]);
+  } finally {
+    await fixture.close();
+  }
+});
+
 test('the specials step at 320px shows the sides, chip headings and Undo; Other stages an X8 pickup', async ({ page }, testInfo) => {
   const fixture = await openDotsFixture(page, testInfo, 'assassin');
   try {
@@ -419,6 +471,18 @@ test('the specials step at 320px shows the sides, chip headings and Undo; Other 
     // Screen readers hear the names; the hidden words join them, and the initials avatars are left out.
     await expect(sides).toHaveText(/^Sides: .*Fictional golfer 1.* \+ .*Fictional golfer 2.*vs .*Fictional golfer 3/);
     await expect(sides.locator('.golfer-avatar').first()).toHaveAttribute('aria-hidden', 'true');
+    // Every golfer tile puts its avatar, score and count at the same height, however its name wraps, and each
+    // side's golfers line up in shared columns under each other.
+    const tileRows = await form.getByRole('tab').evaluateAll((tabs) => tabs.map((tab) => ['.golfer-avatar',
+      '.specials-tab-score', '.specials-tab-count'].map((part) => tab.querySelector(part)?.getBoundingClientRect().top ?? -1)));
+    for (const row of tileRows) {
+      for (const [index, top] of row.entries()) expect(Math.abs(top - (tileRows[0]?.[index] ?? -100))).toBeLessThanOrEqual(1);
+    }
+    const sideColumns = await sides.locator('.specials-side').evaluateAll((rows) => rows.map((row) =>
+      [...row.querySelectorAll('.golfer-avatar')].map((avatar) => avatar.getBoundingClientRect().left)));
+    for (const row of sideColumns) {
+      for (const [index, left] of row.entries()) expect(Math.abs(left - (sideColumns[0]?.[index] ?? -100))).toBeLessThanOrEqual(1);
+    }
     const undo = form.getByRole('button', { name: 'Undo', exact: true });
     await expect(undo).toBeDisabled();
     await expect(specials.getByRole('group', { name: 'More than once', exact: true })).toBeVisible();

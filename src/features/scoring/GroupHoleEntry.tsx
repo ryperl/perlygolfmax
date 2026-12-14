@@ -19,7 +19,7 @@ import type { HoleStrokeSummary } from './hole-strokes';
 import { KpClosedNotice, KpGroupEntry } from '../kp';
 import type { KpSheetGolfer } from '../kp';
 import type { KpEntry } from '../../domain/kp';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { InlineDotsEntry } from '../dots';
 import type { AfterHoleStep } from './after-hole-step';
 import { GolferSpecialsTabs } from './GolferSpecialsTabs';
@@ -434,13 +434,16 @@ function SidesPill({ sides, rows }: { readonly sides: HoleSides; readonly rows: 
   const name = (playerId: string) => rows.find((row) => row.playerId === playerId)?.displayName ?? 'Golfer unavailable';
   // The names stay readable to screen readers; only the initials avatars are decoration. The hidden words
   // make it read as "Sides: A + B vs C + D", since each golfer sits on a line of their own.
-  return <p className="specials-sides">
+  // Every side gets as many golfer columns as the largest side, so rows line up column by column.
+  const sideSize = Math.max(1, ...sides.map((side) => side.length));
+  return <p className="specials-sides" style={{ '--side-size': sideSize } as CSSProperties}>
     <span className="specials-sides-hidden">Sides: </span>
     {sides.map((side, index) => <span className="specials-side" key={side.join(':')}>
       {index > 0 && <span className="specials-sides-vs">vs </span>}
       {side.map((playerId, place) => <span className="specials-side-golfer" key={playerId}>
         {place > 0 && <span className="specials-sides-hidden"> + </span>}
-        <span className="golfer-avatar" aria-hidden="true">{golferInitials(name(playerId))}</span>{name(playerId)}{' '}
+        <span className="golfer-avatar" aria-hidden="true">{golferInitials(name(playerId))}</span>
+        <span className="specials-side-name">{name(playerId)}</span>{' '}
       </span>)}
     </span>)}
   </p>;
