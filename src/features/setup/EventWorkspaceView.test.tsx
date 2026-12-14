@@ -589,6 +589,11 @@ describe('saved event workspace', () => {
       const toggle = await golferToggle(player.displayName);
       await waitFor(() => { expect(toggle).toBeEnabled(); });
       await user.click(toggle);
+      // Wait for the removal to land before the next click: on a slow runner a click on a control that is
+      // re-rendering can be lost, and the save then carries a golfer the test meant to remove.
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: `Remove ${player.displayName}`, hidden: true })).toBeNull();
+      });
     }
     const save = screen.getByRole('button', { name: 'Save event workspace' });
     await waitFor(() => { expect(save).toBeEnabled(); });
