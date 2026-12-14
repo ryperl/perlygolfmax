@@ -442,7 +442,8 @@ function SidesPill({ sides, rows }: { readonly sides: HoleSides; readonly rows: 
       {index > 0 && <span className="specials-sides-vs">vs </span>}
       {side.map((playerId, place) => <span className="specials-side-golfer" key={playerId}>
         {place > 0 && <span className="specials-sides-hidden"> + </span>}
-        <span className="golfer-avatar" aria-hidden="true">{golferInitials(name(playerId))}</span>{name(playerId)}{' '}
+        <span className="golfer-avatar" aria-hidden="true">{golferInitials(name(playerId))}</span>
+        <span className="specials-side-name">{name(playerId)}</span>{' '}
       </span>)}
     </span>)}
   </p>;

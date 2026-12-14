@@ -180,7 +180,7 @@
  * avatars and names of every side line up under each other instead of each line centering on its own.
  */
 .specials-sides {
-  display: grid; grid-template-columns: auto repeat(var(--side-size, 2), auto); align-items: center; gap: .25rem .4rem;
+  display: grid; grid-template-columns: auto repeat(var(--side-size, 2), minmax(0, auto)); align-items: center; gap: .25rem .4rem;
   position: relative; margin: .35rem auto 0; padding: .2rem .6rem; width: fit-content; max-width: 100%;
   border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-pill);
   background: var(--cp-surface); font-size: .75rem; font-weight: 700;
@@ -189,7 +189,9 @@
 .specials-side > .specials-sides-vs { grid-column: 1; }
 /* The first side has no "vs", so its first golfer starts in the first golfer column. */
 .specials-side > .specials-side-golfer:first-child { grid-column: 2; }
-.specials-side-golfer { display: inline-flex; align-items: center; gap: .2rem; min-width: 0; overflow-wrap: break-word; }
+.specials-side-golfer { display: inline-flex; align-items: center; gap: .2rem; min-width: 0; }
+/* Whole words where they fit; a surname wider than its column breaks inside it rather than spilling out of the box. */
+.specials-side-name { min-width: 0; overflow-wrap: break-word; }
 .specials-sides .golfer-avatar { width: 1.3rem; height: 1.3rem; font-size: .55rem; }
 .specials-sides-vs { color: var(--cp-text-muted); font-weight: 600; }
 .specials-sides-hidden {
