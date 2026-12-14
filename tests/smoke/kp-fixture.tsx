@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { OwnerScoresView } from '../../src/features/scoring';
 import { PursePanel } from '../../src/features/purse';
 import type { ScoresClient } from '../../src/client/scoring';
@@ -10,7 +10,8 @@ import type { PurseSelection, PurseWriteResult } from '../../src/domain/purse-se
 import type { RoundScores, ScoreChange } from '../../src/domain/scoring';
 import { preserveScoreExtras } from '../../src/domain/scoring';
 import { calculateGameResults } from '../../src/domain/stableford';
-import { sameKpEntry } from '../../src/domain/kp';
+import type { KpEntry } from '../../src/domain/kp';
+import { kpContext, sameKpEntry } from '../../src/domain/kp';
 import '../../src/app/styles.css';
 
 const f = purseTestContext();
@@ -28,8 +29,28 @@ const groups = [
   { number: 1, playerIds: playerIds.filter((_, index) => index % 2 === 0) },
   { number: 2, playerIds: playerIds.filter((_, index) => index % 2 === 1) },
 ];
-const initial: RoundScores = { ...original, layout, groups, kpEnabled: true,
+const open: RoundScores = { ...original, layout, groups, kpEnabled: true,
   permissions: { role: 'owner', writePlayerIds: original.cards.map((card) => card.playerId), canManageGames: true } };
+/** The KPs the entry test saves, keyed "golfer index:hole": a hole-in-one on hole 1, a tie on 2 and one on 3. */
+const measuredKps = new Map<string, number>([['0:1', 0], ['0:2', 12], ['1:2', 12], ['1:3', 12]]);
+function measured(index: number, holeNumber: number): KpEntry | undefined {
+  const inches = measuredKps.get(`${String(index)}:${String(holeNumber)}`);
+  return inches === undefined ? undefined
+    : { kind: 'measured', inches, onGreen: true, measurementId: purseTestId(9200 + index * 10 + holeNumber) };
+}
+/** The entry test also changes golfer 1's hole 1 score to 3, so the closure test's later 4 is a real write. */
+const enteredStrokes = new Map<string, number>([['0:1', 3]]);
+// "?seed=measured" starts where the entry test leaves off: KP open with those four measurements and that score
+// saved, so the closure and tie test need not enter them again.
+const seeded: RoundScores = { ...open, setupLocked: true,
+  kp: { version: 1, context: kpContext(layout, playerIds, open.kpCaptureIdentity), status: 'open', decisions: [], etag: 'fictional-kp-seeded' },
+  cards: open.cards.map((card, index) => ({ ...card, holes: card.holes.map((hole) => {
+    const kp = measured(index, hole.number);
+    const strokes = enteredStrokes.get(`${String(index)}:${String(hole.number)}`);
+    if (hole.score.kind !== 'strokes') return hole;
+    return { ...hole, score: { ...hole.score, ...(strokes === undefined ? {} : { strokes }), ...(kp ? { kp } : {}) } };
+  }) })) };
+const initial = new URLSearchParams(location.search).get('seed') === 'measured' ? seeded : open;
 
 export function Fixture() {
   const [tab, setTab] = useState('round');
@@ -38,6 +59,17 @@ export function Fixture() {
   const [revision, setRevision] = useState('purse-initial');
   const [round, setRound] = useState(initial);
   const saved = useRef(initial);
+  // The entry test checks it saved exactly the measurements "?seed=measured" starts from, measurement ids aside.
+  useEffect(() => {
+    (window as unknown as { kpMatchesSeed: () => boolean }).kpMatchesSeed = () => saved.current.cards.every((card, index) =>
+      card.holes.every((hole) => {
+        const actual = hole.score.kind === 'strokes' ? hole.score.kp : undefined;
+        const expected = measured(index, hole.number);
+        const strokes = enteredStrokes.get(`${String(index)}:${String(hole.number)}`);
+        if (strokes !== undefined && (hole.score.kind !== 'strokes' || hole.score.strokes !== strokes)) return false;
+        return actual?.kind === expected?.kind && (actual?.kind !== 'measured' || expected?.kind !== 'measured' || actual.inches === expected.inches);
+      }));
+  }, []);
   const receipts = useRef(new Map<string, ScoreChange>());
   const client = useMemo<ScoresClient>(() => ({
     load: () => Promise.resolve(saved.current),

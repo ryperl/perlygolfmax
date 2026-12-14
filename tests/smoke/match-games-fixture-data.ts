@@ -21,6 +21,22 @@ export const nassau: NassauGameDefinition = {
   stakes: { currency: 'USD', frontMinor: 101, backMinor: 0, overallMinor: 0 },
 };
 
+/**
+ * The Wolf and Nassau that the "Nassau and Wolf setup" test saves through the game form, with fixed fictional ids:
+ * its saved-results half starts from them, and the setup half checks it saves exactly these.
+ */
+export const setupWolf: WolfGameDefinition = {
+  id: strokeGameId(960), name: 'Wolf', kind: 'wolf', version: 2, basis: 'gross', orderMode: 'first-tee-v1', stakeMinor: null,
+  groupNumber: 1, playerIds: matchFixture.cards.map((card) => card.playerId), allowPig: true,
+};
+export const setupNassau: NassauGameDefinition = {
+  id: strokeGameId(961), name: 'Nassau', kind: 'nassau', version: 1, basis: 'gross', groupNumber: 1,
+  variant: 'two-v-two-best-ball', automaticPresses: false,
+  sides: [{ id: strokeGameId(962), name: 'Side A', playerIds: wolf.playerIds.slice(0, 2) },
+    { id: strokeGameId(963), name: 'Side B', playerIds: wolf.playerIds.slice(2) }],
+  stakes: { currency: 'USD', frontMinor: 101, backMinor: 0, overallMinor: 0 },
+};
+
 export function withMatchResults(round: RoundScores, games: readonly RoundGameDefinition[] = round.games?.configuration.games ?? []): RoundScores {
   const tee = roundTee(matchFixture.snapshot.teeProfile, round.layout.length === 9 ? 'back' : 'full');
   if (!tee) throw new Error('Missing fictional match tee.');
