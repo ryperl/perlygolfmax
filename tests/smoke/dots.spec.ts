@@ -419,6 +419,18 @@ test('the specials step at 320px shows the sides, chip headings and Undo; Other 
     // Screen readers hear the names; the hidden words join them, and the initials avatars are left out.
     await expect(sides).toHaveText(/^Sides: .*Fictional golfer 1.* \+ .*Fictional golfer 2.*vs .*Fictional golfer 3/);
     await expect(sides.locator('.golfer-avatar').first()).toHaveAttribute('aria-hidden', 'true');
+    // Every golfer tile puts its avatar, score and count at the same height, however its name wraps, and each
+    // side's golfers line up in shared columns under each other.
+    const tileRows = await form.getByRole('tab').evaluateAll((tabs) => tabs.map((tab) => ['.golfer-avatar',
+      '.specials-tab-score', '.specials-tab-count'].map((part) => tab.querySelector(part)?.getBoundingClientRect().top ?? -1)));
+    for (const row of tileRows) {
+      for (const [index, top] of row.entries()) expect(Math.abs(top - (tileRows[0]?.[index] ?? -100))).toBeLessThanOrEqual(1);
+    }
+    const sideColumns = await sides.locator('.specials-side').evaluateAll((rows) => rows.map((row) =>
+      [...row.querySelectorAll('.golfer-avatar')].map((avatar) => avatar.getBoundingClientRect().left)));
+    for (const row of sideColumns) {
+      for (const [index, left] of row.entries()) expect(Math.abs(left - (sideColumns[0]?.[index] ?? -100))).toBeLessThanOrEqual(1);
+    }
     const undo = form.getByRole('button', { name: 'Undo', exact: true });
     await expect(undo).toBeDisabled();
     await expect(specials.getByRole('group', { name: 'More than once', exact: true })).toBeVisible();

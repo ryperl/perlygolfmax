@@ -104,15 +104,23 @@
 .specials-tabs { display: grid; gap: .5rem; padding: .5rem .75rem; }
 .specials-tab-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .35rem; }
 .specials-tab-list [role="tab"] {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-width: 0;
+  /* Fixed rows, top-aligned, so avatar, name, score and count sit at the same height in every tile whether the
+     name takes one line or two. Grid rows stretch every tile to the tallest. */
+  display: grid; grid-template-rows: auto calc(2 * 1.1 * .85rem) auto auto; justify-items: center; align-content: start;
+  gap: .1rem; min-width: 0;
   min-height: 44px; margin: 0; padding: .35rem .2rem; line-height: 1.1; text-align: center;
   border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-tile);
   background: var(--cp-surface); color: var(--cp-text);
 }
 .specials-tab-list [role="tab"][aria-selected="true"] {
-  background: var(--cp-band-solid); color: var(--cp-band-fg); border-color: var(--cp-accent); border-width: 2px;
+  /* The thicker edge is drawn inside, not as a wider border, so the chosen tile's contents don't drop by a pixel. */
+  background: var(--cp-band-solid); color: var(--cp-band-fg); border-color: var(--cp-accent);
+  box-shadow: inset 0 0 0 1px var(--cp-accent);
 }
-.specials-tab-name { max-width: 100%; font-size: .85rem; font-weight: 800; overflow-wrap: anywhere; }
+.specials-tab-name { display: flex; align-items: center; justify-content: center; max-width: 100%; overflow: hidden;
+  font-size: .85rem; font-weight: 800; overflow-wrap: anywhere; }
+/* Longer names stop at two lines; the tab's accessible name always says the whole name. */
+.specials-tab-name > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .specials-tab-score { font-size: .7rem; opacity: .85; }
 /*
  * Specials held, as a number in a circle of one fixed size, so counts never shift the tab. Zero is a hollow ring in
@@ -167,14 +175,21 @@
   font-size: .65rem; font-weight: 800; line-height: 1;
 }
 .specials-tab-list [role="tab"][aria-selected="true"] .golfer-avatar { border-color: var(--cp-accent); }
+/*
+ * One row per side on a shared grid: "vs" has its own first column and each golfer a column of its own, so the
+ * avatars and names of every side line up under each other instead of each line centering on its own.
+ */
 .specials-sides {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem .4rem;
+  display: grid; grid-template-columns: auto repeat(var(--side-size, 2), auto); align-items: center; gap: .25rem .4rem;
   position: relative; margin: .35rem auto 0; padding: .2rem .6rem; width: fit-content; max-width: 100%;
   border: 1px solid var(--cp-border-strong); border-radius: var(--cp-radius-pill);
   background: var(--cp-surface); font-size: .75rem; font-weight: 700;
 }
-.specials-side { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem .4rem; min-width: 0; }
-.specials-side-golfer { display: inline-flex; align-items: center; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
+.specials-side { display: contents; }
+.specials-side > .specials-sides-vs { grid-column: 1; }
+/* The first side has no "vs", so its first golfer starts in the first golfer column. */
+.specials-side > .specials-side-golfer:first-child { grid-column: 2; }
+.specials-side-golfer { display: inline-flex; align-items: center; gap: .2rem; min-width: 0; overflow-wrap: break-word; }
 .specials-sides .golfer-avatar { width: 1.3rem; height: 1.3rem; font-size: .55rem; }
 .specials-sides-vs { color: var(--cp-text-muted); font-weight: 600; }
 .specials-sides-hidden {
