@@ -3,8 +3,12 @@ import { expect, test } from './test';
 import { contrastRatio } from './contrast';
 import type { Locator } from '@playwright/test';
 
+// Each theme runs in two halves of four rounds: all eight rounds through every view in one test ran near the 30s
+// limit on CI, where WebKit paints in software. Distinctness across all eight still holds: each round's accent
+// matches its own header, and the eight header colors are checked distinct in every half.
 for (const theme of ['light', 'dark']) {
-test(`round accents remain distinct and readable without tinting fields or changing round identity (${theme})`, async ({ page }, testInfo) => {
+for (const half of [0, 1]) {
+test(`round accents remain distinct and readable without tinting fields or changing round identity (${theme}, rounds ${String(half * 4 + 1)}-${String(half * 4 + 4)})`, async ({ page }, testInfo) => {
   const server = await createServer({ configFile: false, cacheDir: testInfo.outputPath('vite-cache'),
     server: { host: '127.0.0.1', port: 0, hmr: false }, esbuild: { jsx: 'automatic' },
     optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] }, logLevel: 'error' });
@@ -57,7 +61,10 @@ test(`round accents remain distinct and readable without tinting fields or chang
         expect(contrastRatio(colors.text, colors.background)).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(colors.line, colors.background)).toBeGreaterThanOrEqual(3);
       }
-      for (const option of await picker.getByRole('option').all()) {
+      const options = await picker.getByRole('option').all();
+      expect(options).toHaveLength(8);
+      for (const [index, option] of options.entries()) {
+        if (Math.floor(index / 4) !== half) continue;
         const id = await option.getAttribute('value');
         if (!id) throw new Error('Missing palette round ID');
         await picker.selectOption(id);
@@ -68,6 +75,7 @@ test(`round accents remain distinct and readable without tinting fields or chang
           const style = getComputedStyle(element);
           return { surface: style.backgroundColor, line: style.borderInlineStartColor };
         });
+        expect(palette.surface).toBe(colors[index]?.background);
         await scores.getByRole('button', { name: 'Scorecards', exact: true }).click();
         const activeTab = scores.locator('.score-toolbar [aria-pressed="true"]');
         await checkAccent(activeTab, palette.surface, palette.line);
@@ -99,8 +107,9 @@ test(`round accents remain distinct and readable without tinting fields or chang
         expect(await scores.locator('.round-game').first().evaluate((element) => getComputedStyle(element).borderInlineStartColor)).toBe(palette.line);
         await checkAccent(scores.locator('.game-card-nines [aria-pressed="true"]').first(), palette.surface, palette.line);
       }
-      expect(selectedColors.size).toBe(8);
+      expect(selectedColors.size).toBe(4);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (half === 1) return;
     const initialTone = await picker.locator('..').locator('..').getAttribute('data-round-tone');
     const third = await picker.getByRole('option', { name: 'Fictional Round 3', exact: true }).getAttribute('value');
     if (!third) throw new Error('Missing fictional round choice');
@@ -114,4 +123,5 @@ test(`round accents remain distinct and readable without tinting fields or chang
     if (!process.env.CI) await scores.locator('.kp-group-entries').screenshot({ path: testInfo.outputPath('round-context-kp.png') });
   } finally { await server.close(); }
 });
+}
 }

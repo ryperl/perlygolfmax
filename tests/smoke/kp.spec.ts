@@ -1,51 +1,70 @@
 import { test, expect } from './test';
 import { createServer } from 'vite';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { controlStyle } from './control-style';
 import { contrastRatio } from './contrast';
 import { backToScores, openSpecialsStep } from './specials-support';
 
-test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% text', async ({ page }, testInfo) => {
+// KP runs as two tests: entering measurements, then closure, purse and the tie split from a seeded fixture that
+// already holds those measurements. As one flow it neared the 30s limit on CI, where WebKit paints in software.
+
+/** Opens the fictional KP fixture at 320px and 125% text; "measured" starts with the entry test's KPs saved. */
+async function openKpFixture(page: Page, testInfo: TestInfo, seed?: 'measured') {
   const server = await createServer({
     configFile: false, cacheDir: testInfo.outputPath('vite-cache'),
     server: { host: '127.0.0.1', port: 0, hmr: false }, esbuild: { jsx: 'automatic' },
     optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] },
     logLevel: 'error',
   });
+  await server.listen();
+  const address = server.httpServer?.address();
+  if (!address || typeof address === 'string') { await server.close(); throw new Error('Fictional KP server unavailable'); }
+  const origin = `http://127.0.0.1:${String(address.port)}`;
+  await page.route(`${origin}/__kp*`, (route) => route.fulfill({
+    contentType: 'text/html', body: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="kp-fixture"></div><script type="module" src="/tests/smoke/kp-fixture.tsx"></script></body></html>',
+  }));
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(`${origin}/__kp${seed ? `?seed=${seed}` : ''}`);
+  await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+  await page.getByRole('button', { name: 'KP Competition', exact: true }).click();
+  return server;
+}
+
+type PickerStyles = readonly { readonly theme: string; readonly styles: readonly ReturnType<typeof controlStyle>[] }[];
+
+async function checkPicker(picker: Locator) {
+  expect(await picker.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  expect(await picker.evaluate((element) => element.getBoundingClientRect().width
+    <= (element.parentElement?.getBoundingClientRect().width ?? 0) + 1)).toBe(true);
+  expect(await picker.evaluate((element) => getComputedStyle(element).contain)).toContain('layout');
+  await picker.focus();
+  await expect(picker).toBeFocused();
+  expect(await picker.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe('3px');
+}
+
+/** The KP panel's hole and group pickers' styles in each theme; with check, each also gets the size and focus checks. */
+async function kpPickerStyles(page: Page, check: boolean): Promise<PickerStyles> {
+  const pickerStyles: { readonly theme: string; readonly styles: readonly ReturnType<typeof controlStyle>[] }[] = [];
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    const styles: ReturnType<typeof controlStyle>[] = [];
+    for (const picker of await page.locator('.kp-panel select').all()) {
+      if (check) await checkPicker(picker);
+      styles.push(await picker.evaluate(controlStyle));
+    }
+    expect(styles).toHaveLength(2);
+    pickerStyles.push({ theme, styles });
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  return pickerStyles;
+}
+
+test('KP during/afterward entry, group switching and tied contenders at 320px / 125% text', async ({ page }, testInfo) => {
+  const server = await openKpFixture(page, testInfo);
   try {
-    await server.listen();
-    const address = server.httpServer?.address();
-    if (!address || typeof address === 'string') throw new Error('Fictional KP server unavailable');
-    const origin = `http://127.0.0.1:${String(address.port)}`;
-    await page.route(`${origin}/__kp`, (route) => route.fulfill({
-      contentType: 'text/html', body: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="kp-fixture"></div><script type="module" src="/tests/smoke/kp-fixture.tsx"></script></body></html>',
-    }));
-    await page.setViewportSize({ width: 320, height: 844 });
-    await page.goto(`${origin}/__kp`);
-    await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
-    await page.getByRole('button', { name: 'KP Competition', exact: true }).click();
     await page.getByRole('button', { name: 'Configure KP Competition' }).click();
     await expect(page.getByText(/Entries open/)).toBeVisible();
-    const pickerStyles: { readonly theme: string; readonly styles: readonly ReturnType<typeof controlStyle>[] }[] = [];
-    async function checkPicker(picker: Locator) {
-      expect(await picker.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-      expect(await picker.evaluate((element) => element.getBoundingClientRect().width
-        <= (element.parentElement?.getBoundingClientRect().width ?? 0) + 1)).toBe(true);
-      expect(await picker.evaluate((element) => getComputedStyle(element).contain)).toContain('layout');
-      await picker.focus();
-      await expect(picker).toBeFocused();
-      expect(await picker.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe('3px');
-    }
-    for (const theme of ['light', 'dark']) {
-      await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
-      const styles: ReturnType<typeof controlStyle>[] = [];
-      for (const picker of await page.locator('.kp-panel select').all()) {
-        await checkPicker(picker); styles.push(await picker.evaluate(controlStyle));
-      }
-      expect(styles).toHaveLength(2);
-      pickerStyles.push({ theme, styles });
-    }
-    await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+    await kpPickerStyles(page, true);
     const entryGroup = page.getByRole('article', { name: 'KP entry group', exact: true });
     const groupKp = entryGroup.getByRole('button', { name: /^KP · / });
     await expect(groupKp).toHaveText('KP · Not entered');
@@ -114,6 +133,20 @@ test('KP during/afterward, exact tied purse, closure and reopen at 320px / 125% 
     await measure('Fictional golfer 2');
     await page.getByRole('button', { name: 'Save KP entries' }).click();
     await expect(page.getByRole('article', { name: 'KP hole 3 results' })).toContainText('1 ft 0 in');
+    // The closure test starts from a seeded copy of these measurements; it must match what was entered here.
+    expect(await page.evaluate(() => (window as unknown as { kpMatchesSeed: () => boolean }).kpMatchesSeed())).toBe(true);
+  } finally {
+    await server.close();
+  }
+});
+
+test('KP exact tied purse, closure and reopen at 320px / 125% text', async ({ page }, testInfo) => {
+  const server = await openKpFixture(page, testInfo, 'measured');
+  try {
+    await expect(page.getByText(/Entries open/)).toBeVisible();
+    await expect(page.getByRole('article', { name: 'KP hole 3 results' })).toContainText('1 ft 0 in');
+    const pickerStyles = await kpPickerStyles(page, false);
+    const entryGroup = page.getByRole('article', { name: 'KP entry group', exact: true });
     await page.getByRole('button', { name: 'Fictional purse' }).click();
     await page.getByRole('button', { name: 'Edit purse', exact: true }).click();
     await page.getByRole('button', { name: 'Add award pool' }).click();
