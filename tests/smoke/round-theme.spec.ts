@@ -63,6 +63,18 @@ test(`round accents remain distinct and readable without tinting fields or chang
       }
       const options = await picker.getByRole('option').all();
       expect(options).toHaveLength(8);
+      // The score mark and Save colors never follow the round. Both halves read them from round 1 first, so rounds
+      // 5-8 are held to the same colors as rounds 1-4.
+      const firstRound = await options[0]?.getAttribute('value');
+      if (!firstRound) throw new Error('Missing palette round ID');
+      await picker.selectOption(firstRound);
+      await expect(picker).toBeEnabled();
+      await scores.getByRole('button', { name: 'Scorecards', exact: true }).click();
+      const firstMark = scores.locator('.score-birdie').first();
+      await expect(firstMark).toBeVisible();
+      birdieColor = await firstMark.evaluate((element) => getComputedStyle(element).color);
+      await scores.getByRole('button', { name: 'Enter scores', exact: true }).click();
+      saveColor = await scores.locator('.primary-score-action').evaluate((element) => getComputedStyle(element).backgroundColor);
       for (const [index, option] of options.entries()) {
         if (Math.floor(index / 4) !== half) continue;
         const id = await option.getAttribute('value');

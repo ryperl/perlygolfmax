@@ -38,13 +38,17 @@ function measured(index: number, holeNumber: number): KpEntry | undefined {
   return inches === undefined ? undefined
     : { kind: 'measured', inches, onGreen: true, measurementId: purseTestId(9200 + index * 10 + holeNumber) };
 }
-// "?seed=measured" starts where the entry test leaves off: KP open with those four measurements saved, so the
-// closure and tie test need not enter them again.
+/** The entry test also changes golfer 1's hole 1 score to 3, so the closure test's later 4 is a real write. */
+const enteredStrokes = new Map<string, number>([['0:1', 3]]);
+// "?seed=measured" starts where the entry test leaves off: KP open with those four measurements and that score
+// saved, so the closure and tie test need not enter them again.
 const seeded: RoundScores = { ...open, setupLocked: true,
   kp: { version: 1, context: kpContext(layout, playerIds, open.kpCaptureIdentity), status: 'open', decisions: [], etag: 'fictional-kp-seeded' },
   cards: open.cards.map((card, index) => ({ ...card, holes: card.holes.map((hole) => {
     const kp = measured(index, hole.number);
-    return kp && hole.score.kind === 'strokes' ? { ...hole, score: { ...hole.score, kp } } : hole;
+    const strokes = enteredStrokes.get(`${String(index)}:${String(hole.number)}`);
+    if (hole.score.kind !== 'strokes') return hole;
+    return { ...hole, score: { ...hole.score, ...(strokes === undefined ? {} : { strokes }), ...(kp ? { kp } : {}) } };
   }) })) };
 const initial = new URLSearchParams(location.search).get('seed') === 'measured' ? seeded : open;
 
@@ -61,6 +65,8 @@ export function Fixture() {
       card.holes.every((hole) => {
         const actual = hole.score.kind === 'strokes' ? hole.score.kp : undefined;
         const expected = measured(index, hole.number);
+        const strokes = enteredStrokes.get(`${String(index)}:${String(hole.number)}`);
+        if (strokes !== undefined && (hole.score.kind !== 'strokes' || hole.score.strokes !== strokes)) return false;
         return actual?.kind === expected?.kind && (actual?.kind !== 'measured' || expected?.kind !== 'measured' || actual.inches === expected.inches);
       }));
   }, []);
