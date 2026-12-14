@@ -45,6 +45,14 @@ function workspace(round: RoundScores, snapshot = dotsFixture.snapshot): EventWo
     players: round.cards.map(({ playerId, displayName }) => ({ playerId, displayName, handicapIndexValue: '0' })) }] };
 }
 
+/** The separate Dots game the setup smoke saves: Sandy and Paree at 1 unit, $0.50 a dot, group 1. */
+export function separateDotsGame(mode: 'individual' | 'fixed', id: string): DotsGameDefinition {
+  const base = { id, kind: 'dots' as const, version: 1 as const, groupNumber: 1, playerIds: dotsPlayers,
+    specials: [{ kind: 'sandy' as const, units: 1 }, { kind: 'paree' as const, units: 1 }], stakeMinor: 50 };
+  if (mode === 'fixed') return { ...base, name: 'Dots · Fixed partners', mode: 'fixed', partnerIds: dotsPlayers };
+  return { ...base, name: 'Dots · Individual', mode: 'individual' };
+}
+
 export async function openDotsFixture(page: Page, testInfo: TestInfo,
   scenario: 'setup' | 'setup-high-low' | 'setup-v3' | 'rotating-v3-tee' | 'rotating-v3-approach' | 'rotating-v3-six'
     | 'rotating-high-low' | 'wolf-first-tee' | 'linked' | 'old-api' | 'rotating-3' | 'rotating-6' | 'individual-1' | 'individual-2' | 'individual-3'
@@ -131,16 +139,11 @@ export async function openDotsFixture(page: Page, testInfo: TestInfo,
     orderMode: scenario === 'rotating-v3-approach' ? 'approach' : 'tee-flip',
     groupNumber: 1, playerIds: dotsPlayers, stakeMinor: 50, specials: [],
     highLow: { version: 2, handicapRule: 'group-low-v1' } };
-  // The game the "separate Dots" setup smoke saves (Sandy and Paree, $0.50 a dot), stored up front so the staged
-  // retry and settlement checks can start on the scores step.
-  const separateGame = { id: strokeGameId(964), kind: 'dots' as const, version: 1 as const, groupNumber: 1,
-    playerIds: dotsPlayers, specials: [{ kind: 'sandy' as const, units: 1 }, { kind: 'paree' as const, units: 1 }], stakeMinor: 50 };
+  // The game the "separate Dots" setup smoke saves, stored up front so the staged retry and settlement checks can
+  // start on the scores step. The setup smoke checks it saves exactly this game.
   let separate: DotsGameDefinition | null = null;
-  if (scenario === 'separate-individual') {
-    separate = { ...separateGame, name: 'Dots · Individual', mode: 'individual' };
-  } else if (scenario === 'separate-fixed') {
-    separate = { ...separateGame, name: 'Dots · Fixed partners', mode: 'fixed', partnerIds: dotsPlayers };
-  }
+  if (scenario === 'separate-individual') separate = separateDotsGame('individual', strokeGameId(964));
+  else if (scenario === 'separate-fixed') separate = separateDotsGame('fixed', strokeGameId(964));
   let stored = project(initial, separate ? [dotsFixture.skins, separate] : firstTee ? [dotsFixture.skins, { ...wolf, orderMode: 'first-tee-v1' as const }]
     : modernRules ? [modern] : scenario.startsWith('rotating') ? [dotsFixture.skins, v3 ? updated : rotating]
     : scenario === 'setup' || scenario === 'setup-high-low' || scenario === 'setup-v3' || scenario === 'setup-sweep' || scenario.startsWith('individual-') ? [dotsFixture.skins] : [dotsFixture.skins, wolf, dots], snapshot);

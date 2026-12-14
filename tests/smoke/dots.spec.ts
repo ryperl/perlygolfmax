@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
 import { contrastRatio } from './contrast';
-import { dotsPlayers, openDotsFixture } from './dots-fixture-data';
+import { dotsPlayers, openDotsFixture, separateDotsGame } from './dots-fixture-data';
 import {
   expectSpecialUnits, setSpecialUnits, specialUnitsButton, backToScores, contestChoice, noQualifierChoice, openGolferSpecials,
   openSpecialsStep,
@@ -1243,6 +1243,9 @@ for (const [theme, mode] of [['light', 'individual'], ['dark', 'fixed']] as cons
       expect(fixture.counters().configWrites).toBe(1);
       const configured = fixture.counters().configurations[0]?.find((game) => game.kind === 'dots');
       expect(configured).toMatchObject({ kind: 'dots', mode, stakeMinor: 50 });
+      // The settlement test starts from this exact game, so setup must save every field of it: specials, units,
+      // players and partner order.
+      expect(configured).toEqual(separateDotsGame(mode, configured?.id ?? ''));
       const results = page.getByRole('region', { name: `${modeName} results`, exact: true });
       await openGameStandings(page, modeName);
       await expect(results.getByRole('row', { name: /Fictional golfer 1/ }).getByRole('cell').first()).toHaveText('—');
