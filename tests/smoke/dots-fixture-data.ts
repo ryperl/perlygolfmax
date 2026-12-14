@@ -133,11 +133,14 @@ export async function openDotsFixture(page: Page, testInfo: TestInfo,
     highLow: { version: 2, handicapRule: 'group-low-v1' } };
   // The game the "separate Dots" setup smoke saves (Sandy and Paree, $0.50 a dot), stored up front so the staged
   // retry and settlement checks can start on the scores step.
-  const separateMode = scenario === 'separate-fixed' ? 'fixed' : scenario === 'separate-individual' ? 'individual' : null;
-  const separate: DotsGameDefinition | null = separateMode === null ? null : {
-    id: strokeGameId(964), name: separateMode === 'fixed' ? 'Dots · Fixed partners' : 'Dots · Individual', kind: 'dots',
-    version: 1, groupNumber: 1, playerIds: dotsPlayers, specials: [{ kind: 'sandy', units: 1 }, { kind: 'paree', units: 1 }],
-    ...(separateMode === 'fixed' ? { mode: 'fixed', partnerIds: dotsPlayers } : { mode: 'individual' }), stakeMinor: 50 };
+  const separateGame = { id: strokeGameId(964), kind: 'dots' as const, version: 1 as const, groupNumber: 1,
+    playerIds: dotsPlayers, specials: [{ kind: 'sandy' as const, units: 1 }, { kind: 'paree' as const, units: 1 }], stakeMinor: 50 };
+  let separate: DotsGameDefinition | null = null;
+  if (scenario === 'separate-individual') {
+    separate = { ...separateGame, name: 'Dots · Individual', mode: 'individual' };
+  } else if (scenario === 'separate-fixed') {
+    separate = { ...separateGame, name: 'Dots · Fixed partners', mode: 'fixed', partnerIds: dotsPlayers };
+  }
   let stored = project(initial, separate ? [dotsFixture.skins, separate] : firstTee ? [dotsFixture.skins, { ...wolf, orderMode: 'first-tee-v1' as const }]
     : modernRules ? [modern] : scenario.startsWith('rotating') ? [dotsFixture.skins, v3 ? updated : rotating]
     : scenario === 'setup' || scenario === 'setup-high-low' || scenario === 'setup-v3' || scenario === 'setup-sweep' || scenario.startsWith('individual-') ? [dotsFixture.skins] : [dotsFixture.skins, wolf, dots], snapshot);
