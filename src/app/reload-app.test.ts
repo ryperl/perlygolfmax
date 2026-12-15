@@ -25,6 +25,23 @@ describe('reloading after a failed screen', () => {
     expect(steps).toEqual(['/assets/rounds.js', '/assets/shared.js', 'reload']);
   });
 
+  it('waits for a slow file to finish downloading before it reloads', async () => {
+    let finishDownload: () => void = () => undefined;
+    const body = new ReadableStream({
+      start(controller) { finishDownload = () => { controller.close(); }; },
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)));
+    addScreenFile('/assets/rounds.js');
+    const reload = vi.fn();
+    const reloading = reloadApp(reload);
+    // A full task turn settles the headers, so only the unfinished body can be holding the reload back.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(reload).not.toHaveBeenCalled();
+    finishDownload();
+    await reloading;
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
   it('still reloads when a file cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Offline')));
     addScreenFile('/assets/rounds.js');

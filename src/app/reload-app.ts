@@ -7,6 +7,12 @@ function requestedScreenFiles(): readonly string[] {
   return Array.from(links, (link) => link.href);
 }
 
+/** Waits for the whole file, not just its headers: reloading mid-download would cancel it. */
+async function refetch(file: string, signal: AbortSignal): Promise<void> {
+  const response = await fetch(file, { signal });
+  await response.arrayBuffer();
+}
+
 /**
  * Reloads the page so that a screen which failed to load gets a real second chance.
  *
@@ -16,6 +22,6 @@ function requestedScreenFiles(): readonly string[] {
  */
 export async function reloadApp(reload: () => void = () => { window.location.reload(); }): Promise<void> {
   const signal = AbortSignal.timeout(refetchTimeoutMs);
-  await Promise.allSettled(requestedScreenFiles().map((file) => fetch(file, { signal })));
+  await Promise.allSettled(requestedScreenFiles().map((file) => refetch(file, signal)));
   reload();
 }
