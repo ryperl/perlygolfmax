@@ -8,6 +8,7 @@ import { useOperation } from './useOperation';
 import { PlayerEditor } from './PlayerEditor';
 import { catalogDirectoryProgress, readCatalogDirectory } from './catalog-directory';
 import './catalog.css';
+import { LoadingGolfer } from '../loading';
 
 export function PlayersCatalog({ client }: { readonly client: CatalogClient }) {
   const [identity, setIdentity] = useState({ client, generation: 0 });
@@ -110,7 +111,7 @@ function PlayersCatalogSession({ client }: { readonly client: CatalogClient }) {
       </div>
     </header>
     <label className="catalog-search">Search players<input ref={search} type="search" value={query} onChange={(event) => { setQuery(event.target.value); }} placeholder="Player name" /></label>
-    {players === null && !loadError && <p role="status">Loading players...</p>}
+    {players === null && !loadError && <LoadingGolfer label="Loading players…" />}
     {loadError && <p role="alert">{loadError}</p>}
     {!query.trim() && duplicates.length > 0 && <PossibleDuplicates groups={duplicates} blocked={editBlocked} onEdit={edit} />}
     {!catalogComplete && players && <p role="status">{players.length} players loaded · catalog incomplete. {loadError ? 'Refresh to continue loading before searching or editing.' : 'Loading remaining pages...'}</p>}

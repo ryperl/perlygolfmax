@@ -8,6 +8,7 @@ import { sortRoundsByStartDate } from '../../domain/event-schedule';
 import { OwnerScoresView } from '../scoring';
 import { RoundAccent, roundToneFor } from '../round-theme';
 import './test-access.css';
+import { LoadingGolfer } from '../loading';
 
 export interface TesterEntryProps {
   readonly client: TesterAccessClient;
@@ -57,7 +58,7 @@ function TesterEntrySession({ client, credential, onExit }: TesterEntryProps) {
         <p>No account or sign-in needed. This private link permits score entry for any saved playing group in this event only.
           Changes are attributed to the shared tester link, not an individually verified person.</p>
         {error && <><p role="alert">{error}</p><button onClick={() => { setError(''); setRefresh((value) => value + 1); }}>Retry loading event</button></>}
-        {!workspace && !error && <p role="status">Loading this event…</p>}
+        {!workspace && !error && <LoadingGolfer label="Loading this event…" />}
         {workspace && <>
           <h2>{workspace.event.name}</h2>
           {workspace.rounds.length === 0 ? <p>The organizer needs to save a round and playing groups before you can enter scores.</p>

@@ -26,6 +26,7 @@ import { OverallCompetitionEditor } from './OverallCompetitionEditor';
 import { draftAfterGameSave, inputFrom, savedSetupChangedElsewhere, roundInput, sameIds, sameRoundInput, sameSetupInput, setupProblems }
   from './setup-draft';
 import './setup.css';
+import { LoadingGolfer } from '../loading';
 
 interface SupersededSetupEdits {
   readonly roster: EventWorkspace['roster'] | null;
@@ -386,7 +387,7 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
       setNotice(`Workspace refreshed. ${draftNotice}`);
     }); }}>Refresh workspace</button>
     {error && <p role="alert">{error}</p>}
-    {(initialPending || !workspace && !error) && <p role="status">Loading workspace...</p>}
+    {(initialPending || !workspace && !error) && <LoadingGolfer label="Loading workspace…" />}
     {!initialPending && workspace && <>
       <h2>{workspace.event.name}</h2><p>{workspace.location || 'General location not supplied'}</p>
       {workspace.event.startDate && <p>Start date: <time dateTime={workspace.event.startDate}>{eventStartDateLabel(workspace.event.startDate)}</time></p>}

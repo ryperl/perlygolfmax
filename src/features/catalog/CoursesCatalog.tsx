@@ -6,6 +6,7 @@ import { useOperation } from './useOperation';
 import { TeeProfileSelector } from './TeeProfilePreview';
 import { catalogDirectoryProgress, readCatalogDirectory } from './catalog-directory';
 import './catalog.css';
+import { LoadingGolfer } from '../loading';
 
 interface ImportDraft {
   readonly data: CourseData;
@@ -105,7 +106,7 @@ function CoursesCatalogSession({ client }: { readonly client: CatalogClient }) {
       }
     }); }}>Refresh</button></div></header>
     <label className="catalog-search">Search courses<input type="search" value={query} onChange={(event) => { setQuery(event.target.value); }} placeholder="Course or location" /></label>
-    {courses === null && !loadError && <p role="status">Loading courses...</p>}
+    {courses === null && !loadError && <LoadingGolfer label="Loading courses…" />}
     {loadError && <p role="alert">{loadError}</p>}
     {!catalogComplete && courses && <p role="status">{courses.length} courses loaded · catalog incomplete. {loadError ? 'Refresh to continue loading before searching or publishing.' : 'Loading remaining pages...'}</p>}
     <div className="catalog-workspace" data-editor-open={panel !== undefined || undefined}>

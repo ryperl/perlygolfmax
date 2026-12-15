@@ -1,6 +1,9 @@
+import './loading.css';
+
 /**
- * The wait for saved events: a ball rolling across a green and dropping into the cup. The text is the
- * announced status; the drawing is decoration, and it holds still when the device asks for reduced motion.
+ * The shared wait for any screen that fills in from the server: a ball rolling across a green and dropping
+ * into the cup. The text is the announced status; the drawing is decoration, and it holds still when the
+ * device asks for reduced motion. Keep it for whole-screen or whole-step waits, not small inline ones.
  */
 export function LoadingGolfer({ label }: { readonly label: string }) {
   return <div className="loading-golfer" role="status">

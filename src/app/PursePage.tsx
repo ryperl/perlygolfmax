@@ -6,6 +6,7 @@ import type { EventPurseView } from '../domain/purse-settings';
 import { PursePanel } from '../features/purse';
 import { EventReviewBanner } from '../features/event-review';
 import { purseReviewNotices } from '../domain/event-review';
+import { LoadingGolfer } from '../features/loading';
 
 export function PursePage({ client, eventId, onSessionExpired }: {
   readonly client: PurseClient;
@@ -69,7 +70,7 @@ export function PursePage({ client, eventId, onSessionExpired }: {
       <a href={`#overview?event=${encodeURIComponent(eventId)}`}>Back to event overview</a>
       <button disabled={busy || dirty} onClick={() => { void load(); }}>Refresh prize results</button>
     </div>
-    {!current && <p role="status">Loading prize plan and winnings…</p>}
+    {!current && <LoadingGolfer label="Loading prize plan and winnings…" />}
     {current?.error && <div><p role="alert">{current.error}</p><a href="#events">Choose another event</a></div>}
     {current?.value && <PursePanel value={current.value} busy={busy} onDirtyChange={setDirty}
       onRefresh={() => load(true)} onSave={async (plan, resolutions, etag, requestId) => {

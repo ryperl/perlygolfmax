@@ -19,7 +19,7 @@ import { CoursesCatalog, PlayersCatalog } from '../features/catalog';
 import { EventWorkspaceView } from '../features/setup';
 import { OwnerRoundScoresPage } from './OwnerRoundScoresPage';
 import { eventTabHref, isEventTab, readEventRoute, readSetupFocus } from './navigation';
-import { LoadingGolfer } from './LoadingGolfer';
+import { LoadingGolfer } from '../features/loading';
 import { browserDotPresets } from './dot-presets';
 import { SavedEventPage } from './SavedEventPage';
 import { EventLeaderboardPage } from './EventLeaderboardPage';
@@ -259,7 +259,7 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
   if (testerMode) {
     if (!testerCredential) return <p role="alert">This tester link is invalid. Ask the organizer for a new private link.</p>;
     if (!services?.testerAccess) return <p role="alert">Tester score entry is not configured in this connection.</p>;
-    return <Suspense fallback={<p role="status">Loading tester score entry…</p>}>
+    return <Suspense fallback={<LoadingGolfer label="Loading tester score entry…" />}>
       <TesterEntry key={`${testerCredential.eventId}:${testerCredential.linkId}:${testerCredential.token}`}
         client={services.testerAccess} credential={testerCredential} onExit={() => {
           window.history.replaceState(null, '', `${window.location.pathname}#events`);
@@ -274,7 +274,7 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
     return <>{accountControl}
       {route === 'invalid-invitation' || !eventId || !inviteId
         ? <p role="alert">This invitation link is invalid. Ask the organizer for a new private link.</p>
-        : services.admissions ? <Suspense fallback={<p role="status">Loading invitation…</p>}>
+        : services.admissions ? <Suspense fallback={<LoadingGolfer label="Loading invitation…" />}>
           <JoinEventPage key={`${eventId}:${inviteId}`} client={services.admissions} eventId={eventId}
             inviteId={inviteId} token={token} signedIn={Boolean(signedIn)} onSessionExpired={expire}
             onClaimed={(claimed) => {
@@ -317,12 +317,12 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
           <a href="#events">Browse your events</a>
         </section>
         : kind === 'access' && eventId ? services.admissions
-          ? <Suspense fallback={<p role="status">Loading player access…</p>}>
+          ? <Suspense fallback={<LoadingGolfer label="Loading player access…" />}>
             <PlayerAccessPage key={eventId} eventId={eventId} client={services.admissions}
               testerAccess={services.testerAccess} onSessionExpired={expire} />
           </Suspense> : <p role="alert">Player invitations are unavailable in this connection.</p>
         : kind === 'purse' && eventId ? services.purse
-          ? <Suspense fallback={<p role="status">Loading prize view…</p>}>
+          ? <Suspense fallback={<LoadingGolfer label="Loading prize view…" />}>
             <PursePage key={eventId} eventId={eventId} client={services.purse} onSessionExpired={expire} />
           </Suspense>
           : <p role="alert">Prize plans are unavailable in this connection. No prize data was loaded.</p>

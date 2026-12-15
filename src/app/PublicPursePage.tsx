@@ -3,6 +3,7 @@ import type { PublicPurseClient } from '../client/public-purse';
 import { SessionExpiredError } from '../client/events';
 import type { PublicPurseSummary } from '../domain/public-purse';
 import { PublicPurseResults } from '../features/purse';
+import { LoadingGolfer } from '../features/loading';
 
 export function PublicPursePage({ client, eventId, onSessionExpired }: {
   readonly client: PublicPurseClient;
@@ -42,7 +43,7 @@ export function PublicPursePage({ client, eventId, onSessionExpired }: {
       <a href={`#overview?event=${encodeURIComponent(eventId)}`}>Back to event overview</a>
       <button disabled={busy} aria-busy={busy} onClick={() => { setAttempt((value) => value + 1); }}>Refresh prize results</button>
     </div>
-    {!current && <p role="status">Loading winnings…</p>}
+    {!current && <LoadingGolfer label="Loading winnings…" />}
     {current?.error && <p role="alert">{current.error}</p>}
     {current?.value && <PublicPurseResults key={eventId} value={current.value}
       loadPlayer={loadPlayer} onSessionExpired={onSessionExpired} />}
