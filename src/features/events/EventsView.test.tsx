@@ -9,6 +9,18 @@ const actions = {
   view: 'active', onViewChange: vi.fn(), onStatusChange: vi.fn(),
 } as const;
 describe('EventsView', () => {
+  it('shows the loader the app supplies while the directory loads', () => {
+    render(<EventsView {...actions} busy={false} notice="" state={{ kind: 'loading' }}
+      loadingIndicator={<p role="status">Fictional putt loader</p>} />);
+    expect(screen.getByText('Fictional putt loader')).toHaveAttribute('role', 'status');
+    expect(screen.queryByText(/All pages must load/)).not.toBeInTheDocument();
+  });
+
+  it('falls back to plain loading text when no loader is supplied', () => {
+    render(<EventsView {...actions} busy={false} notice="" state={{ kind: 'loading' }} />);
+    expect(screen.getByText(/All pages must load before date order is available\./)).toHaveAttribute('role', 'status');
+  });
+
   it('gates optional permanent deletion on organizer authority, explicit API support, ownership and archive status', () => {
     const saved = { id: 'fictional', name: 'Fictional Archived', createdAt: '2026-01-01', role: 'owner', status: 'archived', etag: 'v1' } as const;
     const renderDeletion = vi.fn(() => <button>Fictional permanent deletion</button>);

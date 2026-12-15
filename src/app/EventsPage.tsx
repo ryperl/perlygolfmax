@@ -387,6 +387,7 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
     && state.capabilities.eventAdministrationSupported === true ? services?.administration : undefined;
   return <>{accountControl}<EventsView
     eventHref={(event) => `#organizer?event=${event.id}`}
+    loadingIndicator={<LoadingGolfer label="Loading your events… All pages must load before date order is available." />}
     state={services ? state : { kind: 'unconfigured', message: configurationError
       ? 'The organizer workspace is temporarily unavailable. Please try again later.'
       : 'Organizer sign-in is not available in this build.' }}
