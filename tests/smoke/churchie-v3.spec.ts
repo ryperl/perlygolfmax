@@ -376,10 +376,10 @@ test('Churchie tee creation copies device presets, preserves custom units after 
     for (const name of ['Assassin · Automatic', 'Sweep · Automatic', 'Other']) {
       await expect(editor.getByRole('checkbox', { name, exact: true })).toBeChecked();
     }
-    await editor.getByText('Save a device preset', { exact: true }).click();
+    await editor.getByRole('button', { name: 'Save as preset', exact: true }).click();
     await editor.getByLabel('Preset name', { exact: true }).fill('Fictional weekend specials');
-    await editor.getByRole('button', { name: 'Save new preset', exact: true }).click();
-    await expect(editor.getByText('Preset saved on this device.', { exact: true })).toBeVisible();
+    await editor.getByRole('button', { name: 'Save preset', exact: true }).click();
+    await expect(editor.getByText('Saved Fictional weekend specials on this device.', { exact: true })).toBeVisible();
     await setSpecialUnits(page, editor, 'Eagle', '9');
     await editor.getByRole('button', { name: 'Save game', exact: true }).click();
     await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();

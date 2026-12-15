@@ -83,12 +83,10 @@ describe('shared specials setup and presets', () => {
     expect(screen.getByLabelText('Other')).toBeChecked();
   });
 
-  it('calls Dime Sticky in Churchie descriptions without renaming Super Dime', () => {
+  it('shows no special glossary in setup, so rules stay in the game rules', () => {
     render(<Editor mode="linked" context="churchie" supportedKinds={allKinds} onChange={vi.fn()} />);
-    fireEvent.click(screen.getByText('What each special means'));
-    expect(screen.getByText('Approach inside the flagstick; replaced by Super Dime.')).toBeVisible();
-    expect(screen.getByText('Approach inside the putter, replacing Sticky.')).toBeVisible();
-    expect(screen.getAllByText('Sticky', { selector: 'dt' })).toHaveLength(1);
+    expect(screen.queryByText('What each special means')).not.toBeInTheDocument();
+    expect(screen.queryByText('Approach inside the flagstick; replaced by Super Dime.')).not.toBeInTheDocument();
   });
 
   it('copies the explicitly applied preset without implicit changes or live bindings', () => {
@@ -165,10 +163,12 @@ describe('shared specials setup and presets', () => {
     const store = createLocalDotPresetStore({ getItem: () => value, setItem: (_key, next) => { value = next; } });
     const onChange = vi.fn();
     const view = render(<Editor mode="individual" presetStore={store} onChange={onChange} />);
-    fireEvent.click(screen.getByText('Save a device preset'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
     fireEvent.change(screen.getByLabelText('Preset name'), { target: { value: 'Practice set' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save new preset' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Preset saved on this device');
+    fireEvent.click(screen.getByRole('button', { name: 'Save preset' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Saved Practice set on this device.');
+    expect(screen.queryByLabelText('Preset name')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save as preset' })).toHaveFocus();
     expect(onChange).not.toHaveBeenCalled();
     setSpecialUnits('Sandy', '9');
     view.unmount();
@@ -180,23 +180,62 @@ describe('shared specials setup and presets', () => {
     expect(onChange).toHaveBeenCalledWith([{ kind: 'sandy', units: 7 }]);
   });
 
+  it('saves on Enter in the name field without submitting the surrounding game form', () => {
+    let value: string | null = null;
+    const store = createLocalDotPresetStore({ getItem: () => value, setItem: (_key, next) => { value = next; } });
+    const submit = vi.fn((event: { preventDefault: () => void }) => { event.preventDefault(); });
+    render(<form onSubmit={submit}><Editor mode="individual" presetStore={store} onChange={vi.fn()} /></form>);
+    fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
+    fireEvent.change(screen.getByLabelText('Preset name'), { target: { value: 'Enter set' } });
+    fireEvent.keyDown(screen.getByLabelText('Preset name'), { key: 'Enter' });
+    expect(screen.getByRole('status')).toHaveTextContent('Saved Enter set on this device.');
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('lets Enter confirm an IME candidate without saving the unfinished name', () => {
+    const save = vi.fn<DotPresetStore['save']>();
+    const store: DotPresetStore = { load: vi.fn(() => []), save };
+    render(<Editor mode="individual" presetStore={store} onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
+    fireEvent.change(screen.getByLabelText('Preset name'), { target: { value: 'にほん' } });
+    fireEvent.keyDown(screen.getByLabelText('Preset name'), { key: 'Enter', isComposing: true });
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Preset name')).toHaveValue('にほん');
+  });
+
   it('retains the editor and name after storage failure, blocks saving until retry, and keeps built-ins usable', () => {
     const store: DotPresetStore = { load: vi.fn(() => []), save: vi.fn(() => { throw new Error('Device storage is full.'); }) };
     const onChange = vi.fn();
     render(<Editor mode="linked" supportedKinds={allKinds} presetStore={store} onChange={onChange} />);
-    fireEvent.click(screen.getByText('Save a device preset'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
     fireEvent.change(screen.getByLabelText('Preset name'), { target: { value: 'My set' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save new preset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save preset' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Device storage is full.');
-    expect(screen.getByRole('button', { name: 'Save new preset' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save preset' })).toBeDisabled();
     expect(screen.getByLabelText('Preset name')).toHaveValue('My set');
     expect(specialUnits('Sandy')).toBe(7);
     fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:dots-common' } });
     expect(screen.getByRole('button', { name: 'Apply preset' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry reading presets' }));
-    expect(screen.getByRole('button', { name: 'Save new preset' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save preset' })).toBeEnabled();
     expect(screen.getByLabelText('Preset name')).toHaveValue('My set');
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps the storage error and its retry after Cancel, so a blocked save can still recover', () => {
+    const save = vi.fn<DotPresetStore['save']>(() => { throw new Error('Device storage is full.'); });
+    const store: DotPresetStore = { load: vi.fn(() => []), save };
+    render(<Editor mode="linked" supportedKinds={allKinds} presetStore={store} onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
+    fireEvent.change(screen.getByLabelText('Preset name'), { target: { value: 'My set' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save preset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Device storage is full.');
+    expect(screen.getByRole('button', { name: 'Save as preset' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Retry reading presets' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry reading presets' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save as preset' })).toBeEnabled();
   });
 
   it('surfaces corrupt/blocked initial reads, retries without changing drafts, and explains an absent store', () => {
@@ -204,17 +243,16 @@ describe('shared specials setup and presets', () => {
     const store: DotPresetStore = { load, save: vi.fn() }, onChange = vi.fn();
     const view = render(<Editor mode="linked" supportedKinds={allKinds} presetStore={store} onChange={onChange} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Device presets are unreadable.');
-    fireEvent.click(screen.getByText('Save a device preset'));
-    fireEvent.change(screen.getByLabelText('Preset name'), { target: { value: 'Retained' } });
-    expect(screen.getByRole('button', { name: 'Save new preset' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save as preset' })).toBeDisabled();
     load.mockReturnValue([]);
     fireEvent.click(screen.getByRole('button', { name: 'Retry reading presets' }));
-    expect(screen.getByLabelText('Preset name')).toHaveValue('Retained');
     expect(specialUnits('Sandy')).toBe(7);
-    expect(screen.getByRole('button', { name: 'Save new preset' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
+    fireEvent.change(screen.getByLabelText('Preset name'), { target: { value: 'Retained' } });
+    expect(screen.getByRole('button', { name: 'Save preset' })).toBeEnabled();
     view.rerender(<Editor mode="linked" onChange={onChange} />);
     expect(screen.getByText('Custom presets unavailable here. Built-in presets still work.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Save new preset' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Save (as )?preset/ })).not.toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
   });
 });

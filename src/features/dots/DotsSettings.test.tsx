@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DotsSettings } from './DotsSettings';
 import type { DotsSetupDraft } from './DotsSettings';
@@ -11,17 +11,14 @@ import { chooseDotsMode, dotsModeRadio } from '../../test/dots-mode';
 stubModalDialogs();
 
 describe('Dots special mode compatibility', () => {
-  it('explains the selected draft without saving or changing its special values', () => {
+  it('keeps the rules description and special glossary out of setup', () => {
     const f = dotsFixture();
     const onChange = vi.fn();
     render(<DotsSettings draft={{ dotsMode: 'fixed', dotsSweepRule: 'manual-v1',
       dotsSpecials: [{ kind: 'sweep', units: 3 }, { kind: 'birdie', units: 2 }] }}
       groups={f.round.groups} players={f.round.cards} wolves={[]} manualSweepSupported onChange={onChange} />);
-    fireEvent.click(screen.getByText('How Dots works'));
-    const help = screen.getByRole('region', { name: 'Dots game description' });
-    const lists = within(help).getAllByRole('list');
-    expect(lists[0]).toHaveTextContent('Manual Sweep:');
-    expect(lists[1]).toHaveTextContent('Birdie:');
+    expect(screen.queryByText('How Dots works')).not.toBeInTheDocument();
+    expect(screen.queryByText('What each special means')).not.toBeInTheDocument();
     expect(specialUnits('Manual Sweep')).toBe(3);
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -140,20 +137,6 @@ describe('Dots special mode compatibility', () => {
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(onChange).toHaveBeenCalledOnce();
-  });
-
-  it('lists every rule description on demand without changing selections or values', () => {
-    const f = dotsFixture(), onChange = vi.fn();
-    render(<DotsSettings draft={{ dotsSpecials: [{ kind: 'sandy', units: 2 }] }}
-      groups={f.round.groups} players={f.round.cards} wolves={[]} onChange={onChange} />);
-    const hogan = dotsSpecialCatalog.find((special) => special.kind === 'hogan');
-    const seve = dotsSpecialCatalog.find((special) => special.kind === 'seve');
-    if (!hogan || !seve) throw new Error('Missing fictional test specials.');
-    fireEvent.click(screen.getByText('What each special means'));
-    expect(screen.getByText(hogan.description)).toBeVisible();
-    expect(screen.getByText(seve.description)).toBeVisible();
-    expect(specialUnits('Sandy')).toBe(2);
-    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('disables incompatible specials and removes them only on an explicit change to an incompatible mode', () => {

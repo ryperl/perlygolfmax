@@ -13,11 +13,11 @@ import type { PlayerCourseHandicap } from '../../domain/scoring';
 import { dotsSpecialCatalog } from '../../domain/dots';
 import { formatMoney, parseMoney } from '../../domain/money';
 import { DotSpecialsSettings } from './DotSpecialsSettings';
-import { DotsGameDescription } from './DotsGameDescription';
 import { dotSpecialModeCompatible } from './dot-preset-options';
 import { dotsModeChange } from './dots-mode-change';
 import { HighLowRuleSelect, LegacySweepControls, RotatingUpgradeButton } from './DotsAdvancedSettings';
 import { hasLegacySweep } from './dots-advanced';
+import { FirstTeamsChoice } from './FirstTeamsChoice';
 import './dots-settings.css';
 import type { AccountSpecialsPresets } from './account-presets';
 
@@ -308,14 +308,8 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
     </DotsStep>
     {mode === 'rotating' && <DotsStep {...stepProps} number={base + 1} title="First teams">
       {updated ? <>
-        <label>Choose first teams by<select value={draft.dotsOrderMode ?? 'tee-flip'} disabled={locked || !v3Supported}
-          onChange={(event) => {
-            const method = event.target.value;
-            if (method === 'tee-flip' || method === 'approach') onChange({ dotsOrderMode: method });
-          }}>
-          <option value="tee-flip">Tee flip · Choose first through fourth</option>
-          <option value="approach">Approach ranking · Closest through farthest</option>
-        </select></label>
+        <FirstTeamsChoice value={draft.dotsOrderMode ?? 'tee-flip'} disabled={locked || !v3Supported}
+          onChange={(method) => { onChange({ dotsOrderMode: method }); }} />
         <p>{draft.dotsOrderMode === 'approach'
           ? 'On your first played hole, rank the approaches. Closest + farthest play the middle two.'
           : 'On the first tee, choose the flip order. First + second play third + fourth.'}</p>
@@ -357,9 +351,6 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
     <DotsStep {...stepProps} number={specialsNumber} title={`Which specials count? (${String(specials.length)})`}>
     {!manualSweepSupported && <small>Manual Sweep is temporarily unavailable in this app version.</small>}
     <small>Qualifying scores are gross. Automatic dots are calculated from saved scores and selections.</small>
-    <DotsGameDescription specials={specials} mode={mode} manualSweep={manualSweep}
-      highLowVersion={describedHighLowVersion(draft)} linkedToNines={linkedToNines}
-      {...(mode === 'linked' && linkedSixes ? { linkedSixesName: sixesGameName(linkedSixes.rotationHoles) } : {})} />
     <DotSpecialsSettings specials={specials} mode={specialsMode} manualSweep={manualSweep}
       highLowSweep={describedHighLowVersion(draft) === 2}
       {...(supportedKinds === undefined ? {} : { supportedKinds })}
