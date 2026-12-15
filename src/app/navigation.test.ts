@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventTabHref, isOrganizerRoute, quickGamesHref, readEventRoute, readPage, readPreviewTab, readQuickGamesStep,
+import { eventTabHref, isOrganizerRoute, opensPublicDirectory, quickGamesHref, readEventRoute, readPage, readPreviewTab, readQuickGamesStep,
   readSelectedEvent, readSetupFocus, setupGamesHref } from './navigation';
 
 describe('readPage', () => {
@@ -157,5 +157,25 @@ describe('Edit games links', () => {
     expect(readEventRoute(href)).toBe(`quick:${event}`);
     expect(readQuickGamesStep(href)).toBe(true);
     expect(readQuickGamesStep(`#events?event=${event}&quick=1`)).toBe(false);
+  });
+});
+
+describe('opensPublicDirectory', () => {
+  const event = '00000000-0000-4000-8000-000000000050';
+
+  it('is true for the public start page and its choose-an-event views', () => {
+    expect(opensPublicDirectory('')).toBe(true);
+    expect(opensPublicDirectory('#events')).toBe(true);
+    expect(opensPublicDirectory('#events?choose=1')).toBe(true);
+    expect(opensPublicDirectory('#rounds')).toBe(true);
+  });
+
+  it('is false for organizer, Preview, Quick round and event or round addresses', () => {
+    expect(opensPublicDirectory('#organizer')).toBe(false);
+    expect(opensPublicDirectory('', '?event-auth=1')).toBe(false);
+    expect(opensPublicDirectory('#preview')).toBe(false);
+    expect(opensPublicDirectory('#events?quick=1')).toBe(false);
+    expect(opensPublicDirectory(`#events?event=${event}`)).toBe(false);
+    expect(opensPublicDirectory(`#events?event=${event}&round=${event}`)).toBe(false);
   });
 });

@@ -1,12 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { demoTrip } from '../demo/trip';
 import { GroupView, RoundsView, TripOverview } from '../features/trip';
-import { eventTabHref, isOrganizerRoute, navigation, readEventRoute, readPage, readPreviewTab, readSelectedEvent } from './navigation';
+import {
+  eventTabHref, isOrganizerRoute, navigation, opensPublicDirectory, readEventRoute, readPage, readPreviewTab, readSelectedEvent,
+} from './navigation';
 import type { PublicServices } from '../client/public-events';
 import { isUuid } from '../contracts/events';
 import { loadScoreLocation, readScoreLocation, sameScoreLocation, scoreLocationHref } from './score-resume';
 import type { SavedScoreLocation } from '../domain/score-location';
 import { BuildVersion } from './BuildVersion';
+import { readPublicApiUrl } from '../client/config';
+import { prefetchFirstEventsPage } from '../client/first-events-page';
 // Shared scoring styles must load before either lazy public or organizer route.
 import '../features/scoring/scoring.css';
 const EventsPage = lazy(async () => {
@@ -64,8 +68,26 @@ function initialNavigation() {
   return { eventId: readSelectedEvent(getHash()), error: saved.error };
 }
 
+/**
+ * Starts the directory's first events request while the page code downloads. Only the configured public
+ * service is prefetched; injected test services and other launch routes make no extra request.
+ */
+function prefetchDirectoryAtLaunch(publicServices: PublicServices | undefined) {
+  if (publicServices || !opensPublicDirectory(getHash(), window.location.search)) return;
+  try {
+    const apiUrl = readPublicApiUrl(import.meta.env);
+    if (apiUrl) prefetchFirstEventsPage(apiUrl);
+  } catch {
+    // An invalid configuration is reported by the public page itself; launch stays quiet.
+  }
+}
+
 export function App({ publicServices }: { readonly publicServices?: PublicServices | undefined } = {}) {
-  const [initial] = useState(initialNavigation);
+  const [initial] = useState(() => {
+    const launch = initialNavigation();
+    prefetchDirectoryAtLaunch(publicServices);
+    return launch;
+  });
   const [selectedEvent, setSelectedEvent] = useState(initial.eventId);
   const subscribe = useCallback((onChange: () => void) => subscribeToNavigation(() => {
     const eventId = readSelectedEvent(getHash());

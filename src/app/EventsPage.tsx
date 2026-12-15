@@ -19,6 +19,7 @@ import { CoursesCatalog, PlayersCatalog } from '../features/catalog';
 import { EventWorkspaceView } from '../features/setup';
 import { OwnerRoundScoresPage } from './OwnerRoundScoresPage';
 import { eventTabHref, isEventTab, readEventRoute, readSetupFocus } from './navigation';
+import { LoadingGolfer } from './LoadingGolfer';
 import { browserDotPresets } from './dot-presets';
 import { SavedEventPage } from './SavedEventPage';
 import { EventLeaderboardPage } from './EventLeaderboardPage';
@@ -287,10 +288,10 @@ export function EventsPage({ services, configurationError, onSignedOut, accountH
   }
 
   if (services && identity?.services !== services && !retryAccount) {
-    return <>{accountControl}<p role="status">Loading your events...</p></>;
+    return <>{accountControl}<LoadingGolfer label="Loading your events…" /></>;
   }
   if (services && state.kind === 'ready' && loadedScope !== privateScope) {
-    return <>{accountControl}<p role="status">Loading your events...</p></>;
+    return <>{accountControl}<LoadingGolfer label="Loading your events…" /></>;
   }
   if (services && state.kind === 'ready' && route) {
     const [kind, eventId] = route.split(':');

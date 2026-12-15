@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { PublicServices } from '../client/public-events';
 import { createPublicServices } from '../client/public-events';
+import { prefetchingSend } from '../client/first-events-page';
 import { SessionExpiredError } from '../client/events';
 import { readPublicApiUrl } from '../client/config';
 import { sortRoundsByStartDate } from '../domain/event-schedule';
@@ -26,7 +27,8 @@ const PublicGroupPage = lazy(async () => ({ default: (await import('./PublicGrou
 function configuration(): { readonly services?: PublicServices; readonly error?: string } {
   try {
     const url = readPublicApiUrl(import.meta.env);
-    return url ? { services: createPublicServices(url) } : {};
+    // The directory's first read may already be in flight from app launch; see first-events-page.
+    return url ? { services: createPublicServices(url, prefetchingSend()) } : {};
   } catch {
     return { error: 'Public event service configuration is invalid. No saved data was loaded.' };
   }
