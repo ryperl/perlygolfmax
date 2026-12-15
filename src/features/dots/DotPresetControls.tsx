@@ -129,11 +129,14 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
     setAppliedNote(leftOutNote(fit.leftOut, context));
     setAppliedFrom(selectedPreset.name);
   }
-  /** Hides the name field and puts focus back on the button that opened it. */
+  /**
+   * Hides the name field and puts focus back on the button that opened it. A blocked-storage error stays shown,
+   * with its retry, because saving cannot work again until storage is read afresh.
+   */
   function closeNaming() {
     setNaming(false);
     setName('');
-    setSaveError(null);
+    if (!writeBlocked) setSaveError(null);
     returnFocus.current = true;
   }
   useEffect(() => {
@@ -203,7 +206,7 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
     {!store && <small>Custom presets unavailable here. Built-in presets still work.</small>}
     {loaded.error !== null && <small role="alert">{loaded.error}</small>}
     {saveError !== null && <small role="alert">{saveError}</small>}
-    {store && (loaded.error !== null || saveError !== null) && <button type="button" onClick={() => {
+    {store && (loaded.error !== null || saveError !== null || writeBlocked) && <button type="button" onClick={() => {
       setLoaded(readPresets(store)); setSaveError(null); setSaved(null); setWriteBlocked(false);
     }}>Retry reading presets</button>}
   </div>;

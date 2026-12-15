@@ -211,6 +211,21 @@ describe('shared specials setup and presets', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('keeps the storage error and its retry after Cancel, so a blocked save can still recover', () => {
+    const save = vi.fn<DotPresetStore['save']>(() => { throw new Error('Device storage is full.'); });
+    const store: DotPresetStore = { load: vi.fn(() => []), save };
+    render(<Editor mode="linked" supportedKinds={allKinds} presetStore={store} onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
+    fireEvent.change(screen.getByLabelText('Preset name'), { target: { value: 'My set' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save preset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Device storage is full.');
+    expect(screen.getByRole('button', { name: 'Save as preset' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry reading presets' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save as preset' })).toBeEnabled();
+  });
+
   it('surfaces corrupt/blocked initial reads, retries without changing drafts, and explains an absent store', () => {
     const load = vi.fn<DotPresetStore['load']>(() => { throw new Error('Device presets are unreadable.'); });
     const store: DotPresetStore = { load, save: vi.fn() }, onChange = vi.fn();
