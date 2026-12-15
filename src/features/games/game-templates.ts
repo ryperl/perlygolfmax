@@ -121,6 +121,9 @@ export interface TemplateContext {
   readonly dotsManualSweepSupported: boolean;
 }
 
+/** What the API takes for Dots specials. */
+export type DotsSpecialsSupport = Pick<TemplateContext, 'dotsSpecialKinds' | 'dotsManualSweepSupported'>;
+
 /** Switches the draft to the template's game type, as the Game type list would. */
 export function draftOfKind(draft: GameDraft, kind: TemplateGameKind, context: TemplateContext): GameDraft {
   const withRule: GameDraft = context.explicitHandicapRules ? { ...draft, handicapRule: 'full-course-v1' } : draft;
@@ -177,7 +180,7 @@ function sixesTemplate(draft: GameDraft, rotationHoles: 3 | 6): GameDraft {
  * Dots with the "Dots common" specials the game can use. A Sweep stays manual, as choosing it in the form
  * would make it; in 3s it is left out, because High/Low already adds the Sweep.
  */
-function withCommonSpecials(draft: GameDraft, context: TemplateContext): GameDraft {
+function withCommonSpecials(draft: GameDraft, context: DotsSpecialsSupport): GameDraft {
   const fit = fitPresetSpecials(dotsCommonSpecials(), { mode: draft.dotsMode ?? 'individual',
     supportedKinds: context.dotsSpecialKinds, manualSweep: context.dotsManualSweepSupported,
     highLowSweep: draft.dotsMode === 'rotating' && draft.dotsHighLow === true });
@@ -185,8 +188,8 @@ function withCommonSpecials(draft: GameDraft, context: TemplateContext): GameDra
   return { ...draft, dotsSpecials: fit.specials, ...(sweep ? { dotsSweepRule: 'manual-v1' as const } : {}) };
 }
 
-/** Individual Dots on version 1 rules. Picked over a 3s draft, it turns High/Low off as the mode list would. */
-function dotsTemplate(draft: GameDraft, context: TemplateContext): GameDraft {
+/** Individual Dots with the common specials: how every new Dots game starts. Picked over a 3s draft, it turns High/Low off as the mode list would. */
+export function startingDots(draft: GameDraft, context: DotsSpecialsSupport): GameDraft {
   return withCommonSpecials({ ...draft, dotsMode: 'individual', dotsVersion: 1, dotsHighLow: false }, context);
 }
 
@@ -235,7 +238,7 @@ export function applyGameTemplate(draft: GameDraft, template: GameTemplate, cont
     case 'sixes': return sixesTemplate(kinded, 6);
     case 'threes': return sixesTemplate(kinded, 3);
     case 'nines': return withBasis(kinded, 'gross');
-    case 'dots': return dotsTemplate(kinded, context);
+    case 'dots': return startingDots(kinded, context);
     case 'dots-threes': return rotatingDotsTemplate(kinded, context, 3);
     case 'dots-sixes': return rotatingDotsTemplate(kinded, context, 6);
     case 'churchie': return churchieTemplate(kinded);

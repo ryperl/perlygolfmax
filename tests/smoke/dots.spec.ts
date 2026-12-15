@@ -5,7 +5,7 @@ import { dotsFixture, dotsPlayers, openDotsFixture, separateDotsGame } from './d
 import { golferButton, namesOf, orderPicker, tapGolfers } from './tap-order-support';
 import {
   expectSpecialUnits, setSpecialUnits, specialUnitsButton, backToScores, contestChoice, noQualifierChoice, openGolferSpecials,
-  openSpecialsStep,
+  openSpecialsStep, clearSpecials, openSpecialsGrid,
 } from './specials-support';
 import { dotsSpecialCatalog } from '../../src/domain/dots';
 
@@ -89,6 +89,7 @@ test('saved Dots results explain entered and calculated awards; setup no longer 
     await page.getByRole('button', { name: 'Add game', exact: true }).click();
     const editor = page.getByRole('form', { name: 'Game settings', exact: true });
     await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
+    await clearSpecials(editor);
     await chooseDotsMode(editor, 'rotating-3');
     for (const name of ['Long Drive', 'Blue Plate', 'Birdie · Automatic', 'Manual Sweep']) {
       await editor.getByRole('checkbox', { name, exact: true }).check();
@@ -132,6 +133,7 @@ for (const size of [3, 6] as const) {
       await page.getByRole('button', { name: 'Add game', exact: true }).click();
       const editor = page.getByRole('form', { name: 'Game settings', exact: true });
       await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
+      await clearSpecials(editor);
       await chooseDotsMode(editor, `rotating-${String(size)}`);
       await editor.getByRole('radio', { name: 'Approach rank', exact: true }).check();
       await editor.getByRole('checkbox', { name: 'Net High/Low', exact: true }).check();
@@ -561,7 +563,7 @@ test('a changed score cannot leave its saved Hogan invalid and partial-save repa
   } finally { await fixture.close(); }
 });
 
-test('Dots common selects all available specials and a standalone manual Sweep without resetting custom units', async ({ page }, testInfo) => {
+test('a new Dots game starts on Dots common with manual Sweep, and picking it again resets custom units with Undo', async ({ page }, testInfo) => {
   const fixture = await openDotsFixture(page, testInfo, 'setup-sweep');
   try {
     await page.setViewportSize({ width: 320, height: 900 });
@@ -569,10 +571,10 @@ test('Dots common selects all available specials and a standalone manual Sweep w
     await page.getByRole('button', { name: 'Add game', exact: true }).click();
     const form = page.getByRole('form', { name: 'Game settings', exact: true });
     await expect(form.getByRole('combobox', { name: 'Dots playing group', exact: true })).toHaveValue('1');
+    await openSpecialsGrid(form);
     await form.getByLabel('Sandy', { exact: true }).check();
     await setSpecialUnits(page, form, 'Sandy', '3');
     await form.getByRole('combobox', { name: 'Specials preset', exact: true }).selectOption('built-in:dots-common');
-    await form.getByRole('button', { name: 'Apply preset', exact: true }).click();
     const specials = form.getByRole('group', { name: 'Enabled specials and whole-dot units', exact: true });
     for (const checkbox of await specials.getByRole('checkbox').all()) {
       if (await checkbox.isEnabled()) await expect(checkbox).toBeChecked();
@@ -580,6 +582,8 @@ test('Dots common selects all available specials and a standalone manual Sweep w
     await expect(form.getByLabel('Manual Sweep', { exact: true })).toBeChecked();
     await expect(form.getByLabel('Sweep · Automatic', { exact: true })).toHaveCount(0);
     await expect(form.getByLabel('Assassin · Automatic', { exact: true })).not.toBeChecked();
+    await expectSpecialUnits(form, 'Sandy', 1);
+    await form.getByRole('button', { name: 'Undo', exact: true }).click();
     await expectSpecialUnits(form, 'Sandy', 3);
     await form.getByRole('button', { name: 'Save game', exact: true }).click();
     await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
@@ -826,6 +830,7 @@ for (const count of [1, 2, 3] as const) {
       await page.getByRole('button', { name: 'Add game', exact: true }).click();
       const editor = page.getByRole('form', { name: 'Game settings', exact: true });
       await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
+      await clearSpecials(editor);
       await expect(dotsModeChoice(editor, 'individual')).toBeChecked();
       await expect(dotsModeChoice(editor, 'fixed')).toBeDisabled();
       await expect(dotsModeChoice(editor, 'linked')).toBeDisabled();
@@ -879,6 +884,7 @@ test('Dots setup stays compact and selects all compatible specials without losin
     await page.getByRole('button', { name: 'Add game', exact: true }).click();
     const editor = page.getByRole('form', { name: 'Game settings', exact: true });
     await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
+    await clearSpecials(editor);
     await editor.getByLabel('Sandy', { exact: true }).check();
     await setSpecialUnits(page, editor, 'Sandy', '3');
     await editor.getByRole('button', { name: 'Select all', exact: true }).click();
@@ -934,6 +940,7 @@ test('the specials value sheet works from the keyboard at 320px and 125% text', 
     await page.getByRole('button', { name: 'Add game', exact: true }).click();
     const editor = page.getByRole('form', { name: 'Game settings', exact: true });
     await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
+    await clearSpecials(editor);
     await editor.getByLabel('Birdie · Automatic', { exact: true }).check();
     const number = specialUnitsButton(editor, 'Birdie');
     await number.focus();
@@ -996,6 +1003,7 @@ test('the specials value sheet keeps the value and "dots" on one line inside the
     await page.getByRole('button', { name: 'Add game', exact: true }).click();
     const editor = page.getByRole('form', { name: 'Game settings', exact: true });
     await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
+    await clearSpecials(editor);
     await editor.getByLabel('Birdie · Automatic', { exact: true }).check();
     await specialUnitsButton(editor, 'Birdie').click();
     const sheet = page.getByRole('dialog', { name: 'Birdie pays', exact: true });
@@ -1027,6 +1035,7 @@ test('3s explicitly selects SO for net High/Low while keeping touch setup and gr
     await page.getByRole('button', { name: 'Add game', exact: true }).click();
     const editor = page.getByRole('form', { name: 'Game settings', exact: true });
     await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
+    await clearSpecials(editor);
     await chooseDotsMode(editor, 'rotating-3');
     const enabled = editor.getByRole('checkbox', { name: 'Net High/Low', exact: true });
     await enabled.focus();
@@ -1109,6 +1118,7 @@ for (const rotationHoles of [3, 6] as const) {
       await page.getByRole('button', { name: 'Add game', exact: true }).click();
       const editor = page.getByRole('form', { name: 'Game settings', exact: true });
       await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
+      await clearSpecials(editor);
       await chooseDotsMode(editor, `rotating-${String(rotationHoles)}`);
       await editor.getByLabel('Sandy', { exact: true }).check();
       await editor.getByLabel('$ per dot difference', { exact: true }).fill('.50');
@@ -1221,6 +1231,7 @@ for (const [theme, mode] of [['light', 'individual'], ['dark', 'fixed']] as cons
       await expect(editor.getByRole('combobox', { name: 'Game type', exact: true })).toHaveValue('dots');
       await expect(editor.locator('option[value="skins"]')).toHaveCount(0);
       await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
+      await clearSpecials(editor);
       await chooseDotsMode(editor, mode);
       // A new Dots game's default name follows its mode.
       const modeName = mode === 'fixed' ? 'Dots · Fixed partners' : 'Dots · Individual';

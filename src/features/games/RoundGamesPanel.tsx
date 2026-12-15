@@ -19,6 +19,7 @@ import { buildGame, defaultGameGroup, dotsDraftProblem, draftFromGame, newGameDr
   sixesDraftProblem, sixesGameName } from './game-draft';
 import { GameResults } from './GameResults';
 import { GameSettings } from './GameSettings';
+import { startingDots } from './game-templates';
 import { canDeleteGame, canManageAllRoundGames, canManageGame, canManageRoundGames } from './game-permissions';
 import { hasEditableHandicapAfterScoring } from '../../domain/game-money';
 import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported,
@@ -123,10 +124,21 @@ function savedGameDraft(round: RoundScores, game: RoundGameDefinition): GameDraf
   return draft;
 }
 
+/** A new game's draft: Stableford for anyone who manages every game, Dots for a group that may only add its own. */
+function newRoundGameDraft(round: RoundScores, defaultGroupNumber: number | undefined): GameDraft {
+  if (canManageAllRoundGames(round)) return newGameDraft(round.gameHandicapRules === 1);
+  const playerCounts = [1, 2, 3, 4].filter((count) => supportsIndividualDotsPlayerCount(round, count));
+  const dots = defaultGameGroup(setGameKind(newGameDraft(), 'dots', round.cards.length), round.groups, playerCounts,
+    defaultGroupNumber);
+  return startingDots(dots, {
+    dotsSpecialKinds: dotsSpecialCatalog.map((special) => special.kind)
+      .filter((kind) => supportsDotsSpecials(round, [{ kind, units: 1 }])),
+    dotsManualSweepSupported: round.dotsManualSweep === true,
+  });
+}
+
 function createEditor(round: RoundScores, game?: RoundGameDefinition, defaultGroupNumber?: number): Editor {
-  const draft = game ? savedGameDraft(round, game) : canManageAllRoundGames(round) ? newGameDraft(round.gameHandicapRules === 1)
-    : defaultGameGroup(setGameKind(newGameDraft(), 'dots', round.cards.length), round.groups,
-      [1, 2, 3, 4].filter((count) => supportsIndividualDotsPlayerCount(round, count)), defaultGroupNumber);
+  const draft = game ? savedGameDraft(round, game) : newRoundGameDraft(round, defaultGroupNumber);
   return {
     draft, base: round.games?.configuration.games ?? [], etag: round.games?.configuration.etag ?? null,
     attempt: null, conflict: false, latest: null, roster: round.cards, context: round,

@@ -79,6 +79,18 @@ describe('Dots special mode compatibility', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('says why a smaller group cannot be chosen while partners are in play', () => {
+    const f = dotsFixture();
+    const groups = [{ number: 1, playerIds: f.ids.slice(0, 4) }, { number: 2, playerIds: f.ids.slice(0, 3) }];
+    const props = { groups, players: f.round.cards, wolves: [], individualPlayerCounts: [1, 2, 3, 4], onChange: vi.fn() };
+    const hint = /needs a foursome. For a smaller group, choose Individual first/;
+    const view = render(<DotsSettings {...props} draft={{ dotsMode: 'fixed', groupNumber: 1 }} />);
+    expect(screen.getByRole('option', { name: 'Group 1' })).toBeEnabled();
+    expect(screen.getByText(hint)).toBeVisible();
+    view.rerender(<DotsSettings {...props} draft={{ dotsMode: 'individual', groupNumber: 1 }} />);
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
   it('offers explicit three/six-hole rotations only with API support, enabling Assassin but never standalone Sweep', () => {
     const f = dotsFixture(), onChange = vi.fn<(draft: DotsSetupDraft) => void>();
     function Editor({ supported = true }: { readonly supported?: boolean }) {

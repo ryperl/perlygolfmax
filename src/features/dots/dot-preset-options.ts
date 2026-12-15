@@ -6,8 +6,10 @@ import type { DotPreset } from '../../client/dot-presets';
 export const legacyDotsSpecialKinds: readonly DotsSpecialKind[] = dotsSpecialCatalog
   .filter((special) => special.kind !== 'other').map((special) => special.kind);
 
+const dotsCommonId = 'dots-common';
+
 export const builtInDotPresets: readonly DotPreset[] = [
-  { id: 'dots-common', name: 'Dots common', specials: dotsSpecialCatalog
+  { id: dotsCommonId, name: 'Dots common', specials: dotsSpecialCatalog
     .map((special) => ({ kind: special.kind, units: special.defaultUnits })) },
   { id: 'churcie-default', name: 'Churchie familiar', specials: defaultChurchieSpecialSelections
     .map((special) => ({ ...special })) },
@@ -83,7 +85,7 @@ export function fitPresetSpecials(specials: readonly DotsSpecialSelection[], rul
 }
 
 /**
- * Dots common, and Select all: adds every special the game can use at its starting units, keeps the specials
+ * Select all, and Dots common from an empty list: adds every special the game can use at its starting units, keeps the specials
  * already chosen with their custom units, and names each special it left out and why.
  */
 export function fitDotsCommon(
@@ -99,6 +101,15 @@ export function fitDotsCommon(
     else leftOut.push({ kind: special.kind, reason });
   }
   return { specials: [...specials.map((special) => ({ ...special })), ...added], leftOut };
+}
+
+/**
+ * The specials a preset puts in a game, replacing any list there. Dots common follows the game's own starting
+ * units, so in Churchie it uses Churchie's.
+ */
+export function fitPreset(preset: DotPreset, rules: PresetFitRules, context: 'dots' | 'churchie'): PresetFit {
+  if (preset.id === dotsCommonId) return fitDotsCommon([], rules, context);
+  return fitPresetSpecials(preset.specials, rules);
 }
 
 /** The "Dots common" preset: every catalog special at its own default units. */

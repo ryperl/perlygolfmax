@@ -1446,9 +1446,12 @@ call** retains separately called repetitions. Manual saved Parees require
 explicit **Use score outcome**; no old result is silently converted.
 Unchecked called controls have one outline; expanded controls retain grouping.
 
-**Specials and presets** is collapsed during setup. Built-in Dots and Churchie
-presets provide different default units; applying one copies settings into the
-game and never changes other saved games. Named custom presets are saved in
+Churchie's **Specials and presets** is collapsed during setup. A new Dots game
+asks how it is played and which specials count on its first card, starts on
+**Dots common**, and keeps the full list behind **Change specials**. Built-in
+Dots and Churchie presets provide different default units; picking one replaces
+the game's specials at once, with **Undo** for specials set by hand, and never
+changes other saved games. Named custom presets are saved in
 this browser/device only. They store enabled specials and units, not scores,
 player/game IDs or money. Blocked, corrupt or full storage produces an explicit
 error without dropping the draft or overwriting unread presets.

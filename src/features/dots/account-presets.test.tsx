@@ -5,7 +5,7 @@ import type { DotsSpecialSelection } from '../../domain/dots';
 import { setupUser } from '../../test/user-event';
 import type { AccountSpecialsPresets } from './account-presets';
 import { devicePresetsToCopy } from './account-presets';
-import { DotPresetControls } from './DotPresetControls';
+import { DotSpecialsSettings } from './DotSpecialsSettings';
 
 const devicePresets: readonly DotPreset[] = [
   { id: 'custom-fictional birdies', name: 'Fictional Birdies', specials: [{ kind: 'birdie', units: 3 }] },
@@ -22,8 +22,8 @@ function Controls({ account, store, onChange = vi.fn() }: {
   readonly store: DotPresetStore;
   readonly onChange?: (specials: readonly DotsSpecialSelection[]) => void;
 }) {
-  return <DotPresetControls specials={[]} mode="individual" supportedKinds={['birdie', 'sandy']} context="dots"
-    onChange={onChange} store={store} account={account} />;
+  return <DotSpecialsSettings specials={[]} mode="individual" supportedKinds={['birdie', 'sandy']}
+    onChange={onChange} presetStore={store} accountPresets={account} />;
 }
 
 describe('account specials presets', () => {
@@ -48,8 +48,7 @@ describe('account specials presets', () => {
     render(<Controls account={account} store={readOnlyStore()} onChange={onChange} />);
     expect(screen.getByRole('group', { name: 'Your templates' })).toBeVisible();
     await user.selectOptions(screen.getByLabelText('Specials preset'), 'account:fictional-account');
-    await user.click(screen.getByRole('button', { name: 'Apply preset' }));
-    expect(onChange).toHaveBeenCalledWith([{ kind: 'sandy', units: 4 }]);
+    expect(onChange).toHaveBeenCalledWith([{ kind: 'sandy', units: 4 }], account.presets[0]);
   });
 
   it('copies a device preset to the account once, keeping it on the device', async () => {

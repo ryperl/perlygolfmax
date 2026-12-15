@@ -58,7 +58,6 @@ describe('independent Sweep setup and manual entry', () => {
     render(<DotsSettings draft={{ ...draftFromGame(f.manual), dotsSpecials: [] }} groups={f.snapshot.groups}
       players={f.cards} wolves={[]} manualSweepSupported onChange={changed} />);
     fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:dots-common' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply preset' }));
     expect(changed.mock.lastCall?.[0]).toMatchObject({ dotsSweepRule: 'manual-v1' });
     expect(changed.mock.lastCall?.[0].dotsSpecials).toContainEqual({ kind: 'sweep', units: 1 });
     expect(changed.mock.lastCall?.[0].dotsSpecials?.some((special) => special.kind === 'assassin')).toBe(false);

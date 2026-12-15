@@ -1,5 +1,6 @@
 import { expect, test } from './test';
 import { createServer } from 'vite';
+import { clearSpecials } from './specials-support';
 
 test('Dots can be linked to Nines through the form and settle once with it on a narrow phone screen', async ({ page }, testInfo) => {
   const server = await createServer({
@@ -28,11 +29,12 @@ test('Dots can be linked to Nines through the form and settle once with it on a 
     const editor = page.getByRole('form', { name: 'Game settings' });
     await editor.getByLabel('Game type').selectOption('dots');
     await editor.getByLabel('Dots playing group').selectOption('2');
+    await clearSpecials(editor);
     await editor.getByRole('radiogroup', { name: 'Dots mode', exact: true }).locator('input[value="linked"]').check();
     await editor.getByLabel('Linked game').selectOption({ label: 'Nines' });
     await expect(editor.getByText('Nines: each golfer plays alone · $0.25 per point difference')).toBeVisible();
     await expect(editor.getByLabel('$ per dot difference')).toHaveCount(0);
-    // Each golfer plays alone, so Assassin cannot be chosen. The specials list starts open for this Dots version.
+    // Each golfer plays alone, so Assassin cannot be chosen.
     await expect(editor.getByRole('checkbox', { name: /^Assassin/u })).toBeDisabled();
     await editor.getByRole('checkbox', { name: 'Sandy', exact: true }).check();
     for (const control of await editor.getByRole('combobox').all()) {
