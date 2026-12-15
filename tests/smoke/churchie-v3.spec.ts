@@ -1,13 +1,18 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
 import { churchiePlayers, openChurchieV3Fixture } from './churchie-v3-fixture';
+import { golferButton, orderPicker, tapGolfers } from './tap-order-support';
 import { dotsSpecialCatalog } from '../../src/domain/dots';
 import { expectSpecialUnits, setSpecialUnits, backToScores, openGolferSpecials } from './specials-support';
 
+/** Fixture golfer N (from 1) is "Fictional golfer N". */
+function churchieName(playerId: string | undefined): string {
+  return `Fictional golfer ${String(churchiePlayers.indexOf(playerId ?? '') + 1)}`;
+}
+
+/** Closest, farthest, then next farthest; the golfer left over fills P2. */
 async function order(page: Page) {
-  await page.getByRole('combobox', { name: 'Closest approach', exact: true }).selectOption(churchiePlayers[1] ?? '');
-  await page.getByRole('combobox', { name: 'Farthest approach', exact: true }).selectOption(churchiePlayers[0] ?? '');
-  await page.getByRole('combobox', { name: 'Next farthest approach', exact: true }).selectOption(churchiePlayers[3] ?? '');
+  await tapGolfers(page, [churchiePlayers[1], churchiePlayers[0], churchiePlayers[3]].map(churchieName));
 }
 
 async function singleCollapsedOutline(checkbox: Locator) {
@@ -298,7 +303,7 @@ test('Churchie approach order and Sticky/Sandy calls survive a failed lean ackno
     expect(fixture.counters().writes).toBe(0);
     await backToScores(form);
     await expect(form.getByLabel('Fictional golfer 2 score', { exact: true })).toHaveValue('3');
-    await expect(page.getByRole('combobox', { name: 'Closest approach', exact: true })).toHaveValue(churchiePlayers[1] ?? '');
+    await expect(golferButton(page, churchieName(churchiePlayers[1]))).toHaveAccessibleName(`${churchieName(churchiePlayers[1])}, Closest approach`);
     await openGolferSpecials(page, 'Fictional golfer 2');
     dialog = page.getByRole('group', { name: 'Dots · Fictional golfer 2', exact: true });
     await expect(dialog.getByLabel('Sticky for Fictional golfer 2', { exact: true })).toBeChecked();
@@ -347,7 +352,8 @@ test('Churchie tee creation copies device presets, preserves custom units after 
     await editor.getByRole('combobox', { name: 'Game type', exact: true }).selectOption('churchy');
     await editor.getByRole('combobox', { name: 'Churchie playing group', exact: true }).selectOption('1');
     await editor.getByRole('combobox', { name: 'Choose Churchie partners', exact: true }).selectOption('tee');
-    await editor.getByRole('combobox', { name: 'Churchie P1', exact: true }).selectOption(churchiePlayers[1] ?? '');
+    // The tee order starts as the group's order: tapping P1 clears it, then golfer 2 goes first.
+    await tapGolfers(editor, [churchiePlayers[0], churchiePlayers[1], churchiePlayers[0], churchiePlayers[2]].map(churchieName));
     await editor.getByText(/^Specials and presets ·/).click();
     await expectSpecialUnits(editor, 'Eagle', 4);
     await expect(editor.getByRole('checkbox', { name: 'Sticky', exact: true })).toBeChecked();
@@ -418,9 +424,9 @@ test('Churchie tee creation copies device presets, preserves custom units after 
 test('Churchie deferred order remains available after another group locks setup and late saved receipts stay immutable', async ({ page }, testInfo) => {
   const fixture = await openChurchieV3Fixture(page, testInfo, 'other-group-started');
   try {
-    await expect(page.getByRole('combobox', { name: 'Closest approach', exact: true })).toBeEnabled();
+    await expect(page.getByText('Tap: Closest approach', { exact: true })).toBeVisible();
     await savePar(page, 10);
-    await expect(page.getByRole('combobox', { name: 'Closest approach', exact: true })).toHaveCount(0);
+    await expect(orderPicker(page)).toHaveCount(0);
     await page.getByRole('combobox', { name: 'Jump to hole', exact: true }).selectOption('10');
     await order(page);
     await page.getByRole('form', { name: 'Group 1 hole 10 entry', exact: true })
@@ -432,7 +438,7 @@ test('Churchie deferred order remains available after another group locks setup 
     } });
     await expect(page.getByRole('group', { name: 'Current teams', exact: true })).toContainText('Order recorded late');
     await expect(page.getByRole('list', { name: 'Churchie partner rotation', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('combobox', { name: 'Closest approach', exact: true })).toHaveCount(0);
+    await expect(orderPicker(page)).toHaveCount(0);
     const currentTeams = page.getByRole('group', { name: 'Current teams', exact: true });
     await expect(currentTeams).toBeVisible();
     expect(await currentTeams.evaluate((element) => element.closest('details') === null
@@ -458,7 +464,7 @@ test('Churchie deferred order remains available after another group locks setup 
 test('old Churchie capability does not expose creation or new approach-order controls', async ({ page }, testInfo) => {
   const fixture = await openChurchieV3Fixture(page, testInfo, 'old-api');
   try {
-    await expect(page.getByRole('combobox', { name: 'Closest approach', exact: true })).toHaveCount(0);
+    await expect(orderPicker(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('button', { name: 'Add game', exact: true }).click();
     const editor = page.getByRole('form', { name: 'Game settings', exact: true });

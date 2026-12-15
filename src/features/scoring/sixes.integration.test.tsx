@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { setupUser } from '../../test/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { orderPicker, queryOrderPicker, tapGolfers } from '../../test/tap-order';
 import { strokeGameFixture, strokeGameId, strokeGamesRound } from '../../domain/stroke-games.test-support';
 import type { RoundScores } from '../../domain/scoring';
 import type { SixesGameDefinition } from '../../domain/sixes';
@@ -37,15 +38,12 @@ describe('Sixes in the scoring workflow', () => {
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '4');
     const firstScorer = round.cards[0];
     if (!firstScorer) throw new Error('Missing fictional golfer.');
-    const firstPosition = screen.getByLabelText('First in tee flip');
-    expect(firstPosition.compareDocumentPosition(screen.getByRole('textbox', { name: `${firstScorer.displayName} score` }))
+    expect(orderPicker().compareDocumentPosition(screen.getByRole('textbox', { name: `${firstScorer.displayName} score` }))
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Tee flip order: golfer 3, golfer 1, golfer 4, golfer 2.
     const order = [ids[2], ids[0], ids[3], ids[1]].map((id) => id ?? '');
-    for (const [index, label] of ['First', 'Second', 'Third', 'Fourth'].entries()) {
-      await user.selectOptions(screen.getByLabelText(`${label} in tee flip`), order[index] ?? '');
-    }
     const names = order.map((id) => round.cards.find((card) => card.playerId === id)?.displayName ?? '');
+    await tapGolfers(user, names.slice(0, 3));
     expect(screen.getByText(/Partner preview/)).toHaveTextContent(`${names[0] ?? ''} + ${names[1] ?? ''} vs ${names[2] ?? ''} + ${names[3] ?? ''}`);
     expect(store.client.save).not.toHaveBeenCalled();
     // Nothing is saved yet, so choosing golfers must not claim scores already exist.
@@ -60,7 +58,7 @@ describe('Sixes in the scoring workflow', () => {
     expect(store.client.save).toHaveBeenCalledTimes(4);
     // Only the group-first golfer's save carries the order.
     expect(vi.mocked(store.client.save).mock.calls.slice(1).every((call) => call[4].sixes === undefined)).toBe(true);
-    expect(screen.queryByLabelText('First in tee flip')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     const teams = within(screen.getByRole('region', { name: `${game.name} current teams` }));
     expect(teams.getByText(new RegExp(`${names[0] ?? ''} \\+ ${names[1] ?? ''}`, 'u'))).toBeVisible();
   });
@@ -77,7 +75,7 @@ describe('Sixes in the scoring workflow', () => {
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '6');
     expect(screen.getByText(/Return to first played hole 4 to recover it; no partners are inferred/)).toBeVisible();
-    expect(screen.queryByLabelText('First in tee flip')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '4');
     expect(screen.getByText(/Saving the recovered order is marked late by the server/)).toBeVisible();
   });
@@ -142,7 +140,7 @@ describe('Sixes in the scoring workflow', () => {
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '4');
-    await user.selectOptions(screen.getByLabelText('First in tee flip'), ids[2] ?? '');
+    await tapGolfers(user, [round.cards.find((card) => card.playerId === ids[2])?.displayName ?? '']);
     await user.click(screen.getByRole('button', { name: 'Par for blanks' }));
     // A partial order cannot be saved...
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));

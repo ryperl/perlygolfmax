@@ -1,3 +1,5 @@
+import { TapOrderPicker } from '../games/TapOrderPicker';
+import { slotsInPositionOrder } from '../games/partner-order';
 import type { DotsGameDefinition, DotsHoleRecord, DotsRotationContext } from '../../domain/dots';
 
 export function DotsRotationControls({ game, holeNumber, record, rotation, locked, players, onChange }: {
@@ -29,15 +31,9 @@ export function DotsRotationControls({ game, holeNumber, record, rotation, locke
           : game.version === 3 ? 'Choose your first-tee flip order: first + second play third + fourth.'
             : 'Choose the first played hole’s order.'} Save &amp; Next saves it with this hole; the order then locks.</p>
         {rotation.firstHole !== null && <p role="note">Scores already exist. Saving the recovered order is marked late by the server.</p>}
-        <div className="dots-rotation-order">{[0, 1, 2, 3].map((index) => <label key={index}>
-          {labels[index]}<select value={order[index] ?? ''} onChange={(event) => {
-            const next = [...order];
-            const other = next.indexOf(event.target.value);
-            if (event.target.value && other >= 0) next[other] = next[index] ?? '';
-            next[index] = event.target.value;
-            onChange({ ...record, rotation: { playerIds: next } });
-          }}><option value="">Choose golfer</option>{game.playerIds.map((id) =>
-            <option key={id} value={id}>{name(id)}</option>)}</select></label>)}</div>
+        <TapOrderPicker label={`Golfers in ${game.name} order`} slots={slotsInPositionOrder(labels)}
+          players={game.playerIds.map((id) => ({ playerId: id, displayName: name(id) }))} value={order}
+          onChange={(playerIds) => { onChange({ ...record, rotation: { playerIds } }); }} />
         {!complete && <p>Sharing is pending until all four positions are chosen and saved.</p>}
       </> : <p>Partner order is missing. Return to first played hole {rotation.firstHole} to recover it; no partners are inferred.</p>}
   </section>;

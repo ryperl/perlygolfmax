@@ -10,7 +10,8 @@ import type { GameWriteResult, HoleScore, ScoreWriteResult } from '../../src/dom
 import { mergeNassauRecords, mergeWolfRecords } from '../../src/domain/game-declarations';
 import { contrastRatio } from './contrast';
 import { backToScores, openSpecialsStep } from './specials-support';
-import { matchRound, matchWorkspace, setupNassau, setupWolf, withMatchResults, wolf } from './match-games-fixture-data';
+import { matchFixture, matchRound, matchWorkspace, setupNassau, setupWolf, withMatchResults, wolf } from './match-games-fixture-data';
+import { namesOf, tapGolfers } from './tap-order-support';
 
 /** With setupGames, the round starts with the Wolf and Nassau the setup test saves, and no scores. */
 async function openFixture(page: Page, testInfo: TestInfo, late = false, count: 9 | 18 = 18, setupGames = false) {
@@ -297,9 +298,7 @@ for (const theme of ['light', 'dark']) {
       await backToScoring(page);
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
       const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
-      for (const [index, label] of ['First Wolf', 'Second Wolf', 'Third Wolf', 'Fourth Wolf'].entries()) {
-        await form.getByRole('combobox', { name: label, exact: true }).selectOption(wolf.playerIds[index] ?? '');
-      }
+      await tapGolfers(form, namesOf(matchFixture.cards, wolf.playerIds.slice(0, 3)));
       const controls = form.locator('.round-game-hole-controls');
       expect(await form.evaluate((element) => element.querySelector('form'))).toBeNull();
       const wolfControls = form.getByRole('group', { name: 'Wolf · Hole 1', exact: true });
@@ -343,9 +342,7 @@ for (const theme of ['light', 'dark']) {
       await page.setViewportSize({ width: 320, height: 900 });
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.style.fontSize = '125%'; }, theme);
       const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
-      for (const [index, label] of ['First Wolf', 'Second Wolf', 'Third Wolf', 'Fourth Wolf'].entries()) {
-        await form.getByRole('combobox', { name: label, exact: true }).selectOption(wolf.playerIds[index] ?? '');
-      }
+      await tapGolfers(form, namesOf(matchFixture.cards, wolf.playerIds.slice(0, 3)));
       const wolfControls = form.getByRole('group', { name: 'Wolf · Hole 1', exact: true });
       const nassauControls = form.getByRole('group', { name: 'Nassau · Match actions', exact: true });
       await form.getByRole('combobox', { name: 'Wolf declaration', exact: true }).selectOption('pig');

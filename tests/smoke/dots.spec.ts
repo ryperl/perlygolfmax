@@ -1,7 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
 import { contrastRatio } from './contrast';
-import { dotsPlayers, openDotsFixture, separateDotsGame } from './dots-fixture-data';
+import { dotsFixture, dotsPlayers, openDotsFixture, separateDotsGame } from './dots-fixture-data';
+import { golferButton, namesOf, orderPicker, tapGolfers } from './tap-order-support';
 import {
   expectSpecialUnits, setSpecialUnits, specialUnitsButton, backToScores, contestChoice, noQualifierChoice, openGolferSpecials,
   openSpecialsStep,
@@ -139,7 +140,7 @@ for (const size of [3, 6] as const) {
       await expect(editor.getByText(/High 1 \+ Low 1 \+ Sweep 1 = 3 each/)).toBeVisible();
       await expect(editor.getByText(/Manual Sweep is a separate agreed bonus/)).toBeVisible();
       await expect(editor.getByRole('region', { name: 'Review before saving', exact: true })).toContainText(`every ${String(size)} played holes`);
-      await expect(editor.getByRole('combobox', { name: 'Closest approach', exact: true })).toHaveCount(0);
+      await expect(orderPicker(editor)).toHaveCount(0);
       await narrowControls(page, editor);
       await editor.getByRole('button', { name: 'Save game', exact: true }).click();
       await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
@@ -148,7 +149,7 @@ for (const size of [3, 6] as const) {
         highLow: { version: 2, handicapRule: 'group-low-v1' }, sweepRule: 'manual-v1',
       });
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
-      await expect(page.getByRole('combobox', { name: 'Closest approach', exact: true })).toBeVisible();
+      await expect(page.getByText('Tap: Closest approach', { exact: true })).toBeVisible();
       expect(fixture.counters().writes).toBe(0);
       expect(fixture.counters().pageErrors).toEqual([]);
     } finally { await fixture.close(); }
@@ -162,12 +163,11 @@ for (const scenario of ['rotating-v3-tee', 'rotating-v3-approach', 'rotating-v3-
       await page.setViewportSize({ width: 390, height: 900 });
       const form = page.getByRole('form', { name: 'Group 1 hole 4 entry', exact: true });
       const approach = scenario === 'rotating-v3-approach';
-      const labels = approach ? ['Closest approach', 'Next closest approach', 'Next farthest approach', 'Farthest approach'] as const
-        : ['First in tee flip', 'Second in tee flip', 'Third in tee flip', 'Fourth in tee flip'] as const;
-      for (const [index, label] of labels.entries()) {
-        const choice = form.getByRole('combobox', { name: label, exact: true });
-        await choice.selectOption(dotsPlayers[index] ?? '');
+      // Three taps in P1-P3 order; the last golfer fills P4.
+      for (const name of namesOf(dotsFixture.cards, dotsPlayers.slice(0, 3))) {
+        const choice = golferButton(form, name);
         expect((await choice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        await choice.click();
       }
       const winners = approach ? [dotsPlayers[0], dotsPlayers[3]] : dotsPlayers.slice(0, 2);
       for (const [index, id] of dotsPlayers.entries()) {
@@ -186,7 +186,7 @@ for (const scenario of ['rotating-v3-tee', 'rotating-v3-approach', 'rotating-v3-
       expect(result?.dotsHighLow?.awards.filter((award) => award.kind === 'high-low-sweep')).toHaveLength(1);
       await page.getByRole('combobox', { name: 'Jump to hole', exact: true }).selectOption(scenario === 'rotating-v3-six' ? '1' : '7');
       await expect(page.getByText('Saved teams · Fictional golfer 1 + Fictional golfer 3 vs Fictional golfer 2 + Fictional golfer 4', { exact: true })).toBeVisible();
-      await expect(page.getByRole('combobox', { name: labels[0], exact: true })).toHaveCount(0);
+      await expect(orderPicker(page)).toHaveCount(0);
       expect(fixture.counters().writes).toBe(4);
       expect(fixture.counters().pageErrors).toEqual([]);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -647,9 +647,7 @@ test('Wolf High/Low Sweep is opt-in and gives one extra dot to each winning team
     const winning = new Set([wolfId, partnerId]);
     await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
     const entry = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
-    for (const [index, label] of ['First Wolf', 'Second Wolf', 'Third Wolf', 'Fourth Wolf'].entries()) {
-      await entry.getByRole('combobox', { name: label, exact: true }).selectOption(dotsPlayers[index] ?? '');
-    }
+    await tapGolfers(entry, namesOf(dotsFixture.cards, dotsPlayers.slice(0, 3)));
     await entry.getByRole('combobox', { name: 'Wolf declaration', exact: true }).selectOption(`partner:${partnerId}`);
     for (const [index, playerId] of dotsPlayers.entries()) await entry.getByLabel(`Fictional golfer ${String(index + 1)} score`, { exact: true }).fill(winning.has(playerId) ? '3' : '4');
     await entry.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
@@ -1046,7 +1044,7 @@ test('3s explicitly selects SO for net High/Low while keeping touch setup and gr
       version: 2, mode: 'rotating', rotationHoles: 3, highLow: { version: 1, handicapRule: 'group-low-v1' },
     });
     await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
-    await expect(page.getByRole('combobox', { name: 'Dots P1', exact: true })).toBeVisible();
+    await expect(page.getByText('Tap: Dots P1', { exact: true })).toBeVisible();
     expect(fixture.counters().writes).toBe(0);
     expect(fixture.counters().pageErrors).toEqual([]);
   } finally { await fixture.close(); }
@@ -1057,8 +1055,8 @@ test('3s saves first-tee order and net High/Low once with acknowledged combined 
   try {
     await page.setViewportSize({ width: 390, height: 900 });
     const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
-    for (const [index, id] of dotsPlayers.entries()) {
-      await form.getByRole('combobox', { name: `Dots P${String(index + 1)}`, exact: true }).selectOption(id);
+    await tapGolfers(form, namesOf(dotsFixture.cards, dotsPlayers.slice(0, 3)));
+    for (const index of dotsPlayers.keys()) {
       await form.getByLabel(`Fictional golfer ${String(index + 1)} score`, { exact: true }).fill(index < 2 ? '3' : '5');
     }
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
@@ -1082,13 +1080,10 @@ test('Wolf chooses named rotation on the first played tee before declaring, then
   try {
     await page.setViewportSize({ width: 320, height: 900 });
     const form = page.getByRole('form', { name: 'Group 1 hole 5 entry', exact: true });
-    const first = form.getByRole('combobox', { name: 'First Wolf', exact: true });
-    await expect(first).toBeVisible();
+    await expect(form.getByText('Tap: First Wolf', { exact: true })).toBeVisible();
     await expect(form.getByRole('combobox', { name: 'Wolf declaration', exact: true })).toBeDisabled();
     const order = [...dotsPlayers].reverse();
-    for (const [index, label] of ['First Wolf', 'Second Wolf', 'Third Wolf', 'Fourth Wolf'].entries()) {
-      await form.getByRole('combobox', { name: label, exact: true }).selectOption(order[index] ?? '');
-    }
+    await tapGolfers(form, namesOf(dotsFixture.cards, order.slice(0, 3)));
     await expect(form.getByText('Wolf: Fictional golfer 4 · Tees last', { exact: true })).toBeVisible();
     await form.getByRole('combobox', { name: 'Wolf declaration', exact: true }).selectOption(`partner:${dotsPlayers[0] ?? ''}`);
     await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
@@ -1096,7 +1091,7 @@ test('Wolf chooses named rotation on the first played tee before declaring, then
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     const next = page.getByRole('form', { name: 'Group 1 hole 6 entry', exact: true });
     await expect(next).toBeVisible();
-    await expect(next.getByRole('combobox', { name: 'First Wolf', exact: true })).toHaveCount(0);
+    await expect(orderPicker(next)).toHaveCount(0);
     await expect(next.getByText(/Saved Wolf rotation: Fictional golfer 4 → Fictional golfer 3 → Fictional golfer 2 → Fictional golfer 1/)).toBeVisible();
     await expect(next.getByText('Wolf: Fictional golfer 3 · Tees last', { exact: true })).toBeVisible();
     expect(fixture.counters().requests[0]?.score.wolf?.[0]).toMatchObject({
@@ -1124,7 +1119,7 @@ for (const rotationHoles of [3, 6] as const) {
         version: 2, mode: 'rotating', rotationHoles, stakeMinor: 50,
       });
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
-      await expect(page.getByRole('combobox', { name: 'Dots P1', exact: true })).toBeVisible();
+      await expect(page.getByText('Tap: Dots P1', { exact: true })).toBeVisible();
       expect(fixture.counters().writes).toBe(0);
     } finally { await fixture.close(); }
   });
@@ -1144,10 +1139,7 @@ for (const rotationHoles of [3, 6] as const) {
       if (!initialOrder || !scoreFields) throw new Error('Missing fictional initial team controls');
       expect(initialOrder.y + initialOrder.height).toBeLessThanOrEqual(scoreFields.y);
       const order = [dotsPlayers[0], dotsPlayers[2], dotsPlayers[1], dotsPlayers[3]];
-      for (const [index, playerId] of order.entries()) {
-        if (!playerId) throw new Error('Missing fictional rotating golfer.');
-        await form.getByRole('combobox', { name: `Dots P${String(index + 1)}`, exact: true }).selectOption(playerId);
-      }
+      await tapGolfers(form, namesOf(dotsFixture.cards, order.slice(0, 3)));
       const stageSandy = async (target: Locator) => {
         await openGolferSpecials(target, 'Fictional golfer 1');
         const dialog = target.getByRole('group', { name: 'Dots · Fictional golfer 1', exact: true });
@@ -1176,7 +1168,7 @@ for (const rotationHoles of [3, 6] as const) {
       expect(result?.players.map((player) => player.totalPoints)).toEqual([1, 0, 1, 0]);
       await page.getByRole('combobox', { name: 'Jump to hole', exact: true }).selectOption(String(rotationHoles + 1));
       form = page.getByRole('form', { name: `Group 1 hole ${String(rotationHoles + 1)} entry`, exact: true });
-      await expect(form.getByRole('combobox', { name: 'Dots P1', exact: true })).toHaveCount(0);
+      await expect(orderPicker(form)).toHaveCount(0);
       await expect(form.getByText('Saved teams · Fictional golfer 1 + Fictional golfer 2 vs Fictional golfer 3 + Fictional golfer 4', { exact: true })).toBeVisible();
       await expect(form.getByText('Preview partner cycle', { exact: true })).toHaveCount(0);
       await expect(form.getByText(/Cycle starts on hole/)).toHaveCount(0);

@@ -2,7 +2,8 @@ import type { RoundScores, Scorecard } from '../../domain/scoring';
 import type { SixesGameDefinition, SixesHoleRecord, SixesRotation } from '../../domain/sixes';
 import { sixesAnchorPlayerId, sixesRecordsFor, sixesRotation } from '../../domain/sixes';
 import { sixesGameName } from './game-draft';
-import { sixesPositionLabels } from './partner-order';
+import { sixesPositionLabels, slotsInPositionOrder } from './partner-order';
+import { TapOrderPicker } from './TapOrderPicker';
 
 interface SixesHoleControlsProps {
   readonly round: RoundScores;
@@ -48,15 +49,6 @@ function teamsText(sides: readonly (readonly string[])[], name: (id: string) => 
   return sides.map((side) => side.map(name).join(' + ')).join(' vs ');
 }
 
-/** Puts a golfer into one order position, swapping with wherever that golfer was before. */
-function placeGolfer(order: readonly string[], index: number, playerId: string): readonly string[] {
-  const next = [...order];
-  const other = next.indexOf(playerId);
-  if (playerId && other >= 0) next[other] = next[index] ?? '';
-  next[index] = playerId;
-  return next;
-}
-
 /**
  * Score-entry controls for one Sixes or 3s game, shown above the score fields. Before the order is
  * saved, the scorer chooses P1-P4 on the group's first played hole; it saves with that hole and then
@@ -92,27 +84,20 @@ export function SixesHoleControls(props: SixesHoleControlsProps) {
   const order = staged?.order.playerIds ?? ['', '', '', ''];
   const labels = positionLabels[game.orderMode];
   const scoresExist = savedFirstHole !== null;
-  function choose(index: number, playerId: string) {
-    const playerIds = placeGolfer(order, index, playerId);
+  // "Clear order" sends every position empty. Such an order is not sent, so raw scores save and the order stays pending.
+  function changeOrder(playerIds: readonly string[]) {
     onChange({ number: holeNumber, gameId: game.id, gameEtag: etag, order: { playerIds } });
-  }
-  // An order with no golfer chosen is not sent, so raw scores save and the order stays pending.
-  function clearOrder() {
-    onChange({ number: holeNumber, gameId: game.id, gameEtag: etag, order: { playerIds: ['', '', '', ''] } });
   }
   return <fieldset disabled={disabled} aria-label={`${game.name} partner order`}>
     <legend>{title} · Set initial order</legend>
     <p>{orderHint(game.orderMode)} Save &amp; Next saves it with this hole; the order then locks.</p>
     {scoresExist && <p role="note">Scores already exist. Saving the recovered order is marked late by the server.</p>}
-    <div className="dots-rotation-order">{labels.map((label, index) => <label key={label}>
-      {label}<select value={order[index] ?? ''} onChange={(event) => { choose(index, event.target.value); }}>
-        <option value="">Choose golfer</option>
-        {game.playerIds.map((id) => <option key={id} value={id}>{name(id)}</option>)}
-      </select></label>)}</div>
+    <TapOrderPicker label={`Golfers in ${game.name} order`} slots={slotsInPositionOrder(labels)}
+      players={game.playerIds.map((id) => ({ playerId: id, displayName: name(id) }))} value={order}
+      onChange={changeOrder} />
     {teams && <p>Partner preview · {teams}</p>}
     {!isCompleteOrder(order, game) && <p>Results are pending until all four positions are chosen and saved.</p>}
-    {order.some((id) => id !== '') && !isCompleteOrder(order, game) && <>
-      <p>Not ready to choose all four? Clear the order to save scores now and set it on this hole later.</p>
-      <button type="button" onClick={clearOrder}>Clear order</button></>}
+    {order.some((id) => id !== '') && !isCompleteOrder(order, game)
+      && <p>Not ready to choose all four? Clear the order to save scores now and set it on this hole later.</p>}
   </fieldset>;
 }

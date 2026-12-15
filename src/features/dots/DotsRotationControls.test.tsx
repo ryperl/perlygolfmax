@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { dotsRotationContext } from '../../domain/dots';
 import type { DotsGameDefinition, DotsHoleRecord } from '../../domain/dots';
+import { golferButton, queryOrderPicker } from '../../test/tap-order';
 import { DotsRotationControls } from './DotsRotationControls';
 import { dotsFixture } from './dots.test-support';
 
@@ -19,10 +20,11 @@ describe('first-played Dots partner order', () => {
         locked={false} players={f.round.cards} onChange={(value) => { setRecord(value); onChange(value); }} />;
     }
     render(<Editor />);
-    expect(screen.getByLabelText('Dots P1')).toHaveValue('');
+    expect(screen.getByText('Tap: Dots P1')).toBeVisible();
     expect(screen.queryByText(/Partner preview/)).not.toBeInTheDocument();
-    for (const [index, id] of f.ids.entries()) fireEvent.change(screen.getByLabelText(`Dots P${String(index + 1)}`), { target: { value: id } });
-    expect(onChange).toHaveBeenCalledTimes(4);
+    // Three taps: the fourth golfer is the only one left and fills P4 by itself.
+    for (const card of f.round.cards.slice(0, 3)) fireEvent.click(golferButton(card.displayName));
+    expect(onChange).toHaveBeenCalledTimes(3);
     expect(onChange.mock.calls[0]?.[0].rotation?.playerIds).toEqual([f.ids[0], '', '', '']);
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ number: 8, rotation: { playerIds: f.ids } });
     expect(screen.getByText(/Partner preview/)).toHaveTextContent(`${f.round.cards[0]?.displayName ?? ''} + ${f.round.cards[1]?.displayName ?? ''}`);
@@ -38,7 +40,7 @@ describe('first-played Dots partner order', () => {
     const onChange = vi.fn();
     const props = { game, record, players: f.round.cards, onChange };
     const view = render(<DotsRotationControls {...props} holeNumber={2} rotation={dotsRotationContext(game, f.round, [record])} locked />);
-    expect(screen.queryByLabelText('Dots P1')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     expect(screen.getByText(/Order recovered late, marked by the server/)).toBeVisible();
     expect(screen.queryByText(/Cycle starts/)).not.toBeInTheDocument();
     const { rotation: omitted, ...missing } = record;
@@ -46,7 +48,7 @@ describe('first-played Dots partner order', () => {
     view.rerender(<DotsRotationControls {...props} record={missing} holeNumber={2}
       rotation={dotsRotationContext(game, f.round, [])} locked={false} />);
     expect(screen.getByText(/Return to first played hole 1/)).toBeVisible();
-    expect(screen.queryByLabelText('Dots P1')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
   });
 });

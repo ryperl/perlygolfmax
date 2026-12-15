@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { setupUser } from '../../test/user-event';
+import { tapGolfers } from '../../test/tap-order';
 import { describe, expect, it, vi } from 'vitest';
 import { churchieFixture } from '../../domain/churchie.test-support';
 import { RoundGamesPanel } from '../games';
@@ -43,7 +44,9 @@ describe('Churchie workflow integration', () => {
     await user.type(screen.getByLabelText('$ per dot'), '1.00');
     const second = f.game.playerIds[1];
     if (!second) throw new Error('Missing fictional group member');
-    await user.selectOptions(screen.getByLabelText('Churchie P1'), second);
+    const names = f.game.playerIds.map((id) => f.cards.find((card) => card.playerId === id)?.displayName ?? '');
+    // The order starts as the group's order; tapping P1 clears it, then golfer 2 goes first and the rest keep their order.
+    await tapGolfers(user, [names[0] ?? '', names[1] ?? '', names[0] ?? '', names[2] ?? '']);
     await user.click(screen.getByRole('button', { name: 'Save game' }));
     expect(await screen.findByText('Game settings saved.')).toBeVisible();
     expect(record).toHaveBeenCalledWith([f.skins, expect.objectContaining({ kind: 'churchy', name: 'Churchie', version: 3, orderMode: 'tee',
