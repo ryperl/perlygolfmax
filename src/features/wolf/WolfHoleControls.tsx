@@ -5,7 +5,7 @@ import { wolfOrderVersion } from '../../domain/wolf';
 import { WolfSoloProgress } from './WolfSoloProgress';
 
 export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft, players, disabled, comeback, onChange, holes, reviewMessages = [],
-  firstHole, savedOrder, orderSupported = false }: {
+  firstHole, savedOrder, orderSupported = false, onClearOrder }: {
   readonly game: WolfGameDefinition;
   readonly wolfId: string | null;
   readonly holeNumber: number;
@@ -21,6 +21,11 @@ export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft,
   readonly firstHole?: number | undefined;
   readonly savedOrder?: WolfOrderReceipt | undefined;
   readonly orderSupported?: boolean;
+  /**
+   * Drops this hole's unsaved Wolf record when the scorer clears the first-tee order. An empty order would block
+   * the save, raw scores included, and a declaration made under it has no Wolf any more.
+   */
+  readonly onClearOrder?: () => void;
 }) {
   const record = draft ?? saved;
   const name = (id: string) => players.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable';
@@ -46,7 +51,7 @@ export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft,
               onChange({ number: holeNumber,
                 choice: choice && choice.mode !== 'order' ? choice : { gameId: game.id, gameEtag: etag, mode: 'order' },
                 order: { playerIds } });
-            }} />
+            }} {...(onClearOrder ? { onClear: onClearOrder } : {})} />
           <small>Save &amp; Next locks this order with the hole. Raw scores can be saved without an order.</small>
         </> : <p>Wolf is pending. Choose the order at this group&apos;s first hole ({firstHole}). Raw scoring remains available.</p>}
       {!orderSupported && <p>First-tee Wolf order is temporarily unavailable.</p>}

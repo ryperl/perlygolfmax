@@ -50,6 +50,24 @@ describe('Wolf declarations and ledger', () => {
     view.rerender(<WolfHoleControls {...props} orderSupported={false} />);
     expect(golferButton(f.cards[0]?.displayName ?? '')).toBeDisabled();
   });
+  it('drops the unsaved Wolf record when the first-tee order is cleared, instead of keeping an empty order', () => {
+    const { f, game: legacy } = fixture();
+    const game: WolfGameDefinition = { ...legacy, version: 2, stakeMinor: null, orderMode: 'first-tee-v1' };
+    const onChange = vi.fn<(record: WolfHoleRecord) => void>();
+    const onClearOrder = vi.fn();
+    const first = game.playerIds[0] ?? '';
+    const draft: WolfHoleRecord = { number: 5, choice: { gameId: game.id, gameEtag: 'current', mode: 'order' },
+      order: { playerIds: [first, '', '', ''] } };
+    render(<WolfHoleControls game={game} wolfId={null} holeNumber={5} firstHole={5} etag="current" saved={undefined}
+      draft={draft} players={f.cards} disabled={false} orderSupported onChange={onChange} onClearOrder={onClearOrder} />);
+    const firstName = f.cards.find((card) => card.playerId === first)?.displayName ?? '';
+    // Undoing the only chosen golfer and pressing Clear order both drop the record.
+    fireEvent.click(golferButton(firstName));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear order' }));
+    expect(onClearOrder).toHaveBeenCalledTimes(2);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('uses names only for partners and tracks acknowledged solo turns without counting a draft or blocking choices', () => {
     const { f, game: legacy, wolfId } = fixture();
     const game: WolfGameDefinition = { ...legacy, version: 2, stakeMinor: null };

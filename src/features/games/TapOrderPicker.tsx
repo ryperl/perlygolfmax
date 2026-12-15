@@ -11,7 +11,10 @@ interface TapOrderPickerProps {
   readonly value: readonly string[];
   readonly disabled?: boolean;
   readonly onChange: (order: readonly string[]) => void;
-  /** Runs for "Clear order". Without it the picker sends an order with every position empty. */
+  /**
+   * Runs when the order becomes empty: "Clear order", or undoing the first golfer. Without it the picker sends an
+   * order with every position empty. Games whose saves refuse an empty order drop it here instead.
+   */
   readonly onClear?: () => void;
 }
 
@@ -74,14 +77,20 @@ export function TapOrderPicker({ label, slots, players, value, disabled = false,
   const open = nextOpenSlot(order, slots);
   const anyChosen = order.some((playerId) => playerId !== '');
 
-  function tap(playerId: string) {
-    if (order.includes(playerId)) onChange(clearFrom(order, slots, playerId));
-    else onChange(placeNext(order, slots, players, playerId));
-  }
-
   function clear() {
     if (onClear) onClear();
     else onChange(fullOrder([], slots.length));
+  }
+
+  function tap(playerId: string) {
+    if (!order.includes(playerId)) {
+      onChange(placeNext(order, slots, players, playerId));
+      return;
+    }
+    const next = clearFrom(order, slots, playerId);
+    // Undoing the first golfer empties the order: that is a clear, so games that drop an empty order get the chance.
+    if (next.every((id) => id === '')) clear();
+    else onChange(next);
   }
 
   return <div className="tap-order" role="group" aria-label={label}>

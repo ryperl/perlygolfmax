@@ -2,6 +2,13 @@ import { TapOrderPicker } from '../games/TapOrderPicker';
 import { slotsInPositionOrder } from '../games/partner-order';
 import type { DotsGameDefinition, DotsHoleRecord, DotsRotationContext } from '../../domain/dots';
 
+/** The record with its unsaved order removed: an empty order would block the save, raw scores included. */
+function withoutRotation(record: DotsHoleRecord): DotsHoleRecord {
+  const { rotation: removed, ...rest } = record;
+  void removed;
+  return rest;
+}
+
 export function DotsRotationControls({ game, holeNumber, record, rotation, locked, players, onChange }: {
   readonly game: Extract<DotsGameDefinition, { readonly mode: 'rotating' }>;
   readonly holeNumber: number;
@@ -33,7 +40,8 @@ export function DotsRotationControls({ game, holeNumber, record, rotation, locke
         {rotation.firstHole !== null && <p role="note">Scores already exist. Saving the recovered order is marked late by the server.</p>}
         <TapOrderPicker label={`Golfers in ${game.name} order`} slots={slotsInPositionOrder(labels)}
           players={game.playerIds.map((id) => ({ playerId: id, displayName: name(id) }))} value={order}
-          onChange={(playerIds) => { onChange({ ...record, rotation: { playerIds } }); }} />
+          onChange={(playerIds) => { onChange({ ...record, rotation: { playerIds } }); }}
+          onClear={() => { onChange(withoutRotation(record)); }} />
         {!complete && <p>Sharing is pending until all four positions are chosen and saved.</p>}
       </> : <p>Partner order is missing. Return to first played hole {rotation.firstHole} to recover it; no partners are inferred.</p>}
   </section>;

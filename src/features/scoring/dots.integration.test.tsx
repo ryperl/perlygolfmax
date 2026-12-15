@@ -70,6 +70,30 @@ describe('separate Dots in the scoring workflow', () => {
     expect(store.read().cards[0]?.holes.find((hole) => hole.number === 9)?.score.dots?.[0]?.rotation?.playerIds).toEqual(f.ids);
   });
 
+  it.each(['Clear order', 'undo the only golfer'] as const)(
+    'saves raw scores after the scorer clears a half-chosen order (%s), sending no order', async (howCleared) => {
+      const f = dotsFixture();
+      if (!f.round.games) throw new Error('Missing fictional games.');
+      const game = { ...f.game, version: 2 as const, mode: 'rotating' as const, rotationHoles: 3 as const };
+      const round = { ...f.round, dotsRulesVersions: [1, 2] as const,
+        cards: f.round.cards.map((card) => ({ ...card, holes: card.holes.map((hole) => ({ ...hole, score: { kind: 'unplayed' as const } })) })),
+        games: { ...f.round.games, configuration: { ...f.round.games.configuration, games: [game] } } };
+      const store = memoryScores(round), user = setupUser();
+      render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
+      await screen.findByRole('heading', { name: 'Round scorecard' });
+      await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+      const firstName = round.cards[0]?.displayName ?? '';
+      await tapGolfers(user, [firstName]);
+      if (howCleared === 'Clear order') await user.click(screen.getByRole('button', { name: 'Clear order' }));
+      else await tapGolfers(user, [firstName]);
+      await user.click(screen.getByRole('button', { name: 'Par for blanks' }));
+      await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
+      await screen.findByRole('form', { name: 'Group 1 hole 2 entry' });
+      expect(store.client.save).toHaveBeenCalledTimes(4);
+      expect(vi.mocked(store.client.save).mock.calls.every((call) =>
+        call[4].dots?.every((record) => record.rotation === undefined) ?? true)).toBe(true);
+    });
+
   it('fills personal pars in one tap while preserving explicit clears, pickups and another golfer’s canonical Dots draft', async () => {
     const f = dotsFixture();
     const [anchor, cleared, pickup, special] = f.f.cards;

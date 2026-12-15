@@ -45,6 +45,14 @@ describe('Churchie starting order', () => {
     expect(onChange).toHaveBeenCalledWith(['A', 'B', '', '']);
   });
 
+  it('undoing the only chosen golfer clears the order to empty, the same as Clear order', () => {
+    const onChange = vi.fn();
+    render(<ChurchieOrderControls mode="approach" value={['A', '', '', '']} players={players} circuit={circuit}
+      disabled={false} onChange={onChange} />);
+    fireEvent.click(golferButton('Fictional golfer A'));
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
+
   it('keeps a disabled setup editor readonly without changing the order', () => {
     const onChange = vi.fn();
     render(<ChurchieOrderControls mode="tee" value={['A', 'B', 'C', 'D']} players={players} circuit={circuit}

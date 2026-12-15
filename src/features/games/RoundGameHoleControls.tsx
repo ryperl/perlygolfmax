@@ -171,7 +171,8 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
           && (!round.wolfRulesVersions?.includes(2) || game.highLowSweep === true && round.wolfHighLowSweep !== true)}
         saved={saved.wolf?.find((record) => record.choice.gameId === game.id && record.number === holeNumber)}
         draft={draft?.wolf?.find((record) => record.choice.gameId === game.id && record.number === holeNumber)}
-        onChange={(record) => { onWolfChange([...(draft?.wolf ?? []).filter((entry) => entry.choice.gameId !== game.id), record]); }} />
+        onChange={(record) => { onWolfChange([...(draft?.wolf ?? []).filter((entry) => entry.choice.gameId !== game.id), record]); }}
+        onClearOrder={() => { onWolfChange((draft?.wolf ?? []).filter((entry) => entry.choice.gameId !== game.id)); }} />
     </div>;
     }
     if (game.kind === 'dots') {
