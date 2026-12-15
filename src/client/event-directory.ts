@@ -36,9 +36,19 @@ export async function loadEventDirectory(
  * Plain words for a directory read that stopped part way. Pages already read are kept, so Try again resumes;
  * no partial list is shown because events are only sorted once every page has arrived.
  */
+const unreachableMessage = "We couldn't load events right now. Check your connection and try again.";
+/** Used when a busy (429) answer gives no Retry-After. */
+const defaultBusyWaitSeconds = 60;
+
+/** Plain player wording for a failed events read: busy says how long to wait, anything else says check and retry. */
 export function eventDirectoryFailure(error: unknown): string {
-  const message = "Couldn't load every event. Try again.";
-  if (!(error instanceof PrivateRequestError) || error.status !== 429) return message;
-  const seconds = String(error.retryAfterSeconds ?? 60);
-  return `${message} Wait ${seconds} seconds first.`;
+  const busy = error instanceof PrivateRequestError && error.status === 429;
+  if (!busy) return unreachableMessage;
+  const seconds = error.retryAfterSeconds ?? defaultBusyWaitSeconds;
+  return `Events are busy right now. Wait ${secondsLabel(seconds)}, then try again.`;
+}
+
+function secondsLabel(seconds: number): string {
+  if (seconds === 1) return '1 second';
+  return `${String(seconds)} seconds`;
 }

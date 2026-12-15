@@ -206,15 +206,83 @@ describe('public app and organizer boundary', () => {
     expect(loadScoreLocation().location).toEqual(position);
   });
 
-  it('clears unavailable public round recovery without sending the golfer to sign-in', async () => {
+  it('opens Events with a one-line note when launch reopens a remembered round whose event is gone', async () => {
     saveScoreLocation(position);
     const services = fakePublicServices();
-    vi.mocked(services.setup.load).mockRejectedValueOnce(new SessionExpiredError('Event no longer available.'));
+    vi.mocked(services.setup.load).mockRejectedValueOnce(new SessionExpiredError('This event is no longer available.'));
     render(<App publicServices={services} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Event no longer available.');
+    expect(await screen.findByRole('link', { name: `Open ${fictionalEvent.name}` })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Your last round is no longer available.');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(window.location.hash).toBe('#events?choose=1');
     expect(loadScoreLocation().location).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
-    expect(screen.queryByText('The Coastal Classic')).not.toBeInTheDocument();
+  });
+
+  it('opens Events when launch reopens a remembered round that its event no longer has', async () => {
+    const goneRound = { ...position, roundId: fictionalId(999) };
+    saveScoreLocation(goneRound);
+    render(<App publicServices={fakePublicServices()} />);
+    expect(await screen.findByRole('link', { name: `Open ${fictionalEvent.name}` })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Your last round is no longer available.');
+    expect(loadScoreLocation().location).toBeNull();
+  });
+
+  it('drops the gone-round note once the golfer leaves Events', async () => {
+    saveScoreLocation(position);
+    const services = fakePublicServices();
+    vi.mocked(services.setup.load).mockRejectedValueOnce(new SessionExpiredError('This event is no longer available.'));
+    render(<App publicServices={services} />);
+    await screen.findByText('Your last round is no longer available.');
+    navigate(`#overview?event=${fictionalEvent.id}`);
+    navigate('#events?choose=1');
+    expect(await screen.findByRole('link', { name: `Open ${fictionalEvent.name}` })).toBeVisible();
+    expect(screen.queryByText('Your last round is no longer available.')).not.toBeInTheDocument();
+  });
+
+  it('keeps one message, a Go to Events button and only the Events tab for an opened link to a gone event', async () => {
+    saveScoreLocation(position);
+    const services = fakePublicServices();
+    vi.mocked(services.setup.load).mockRejectedValueOnce(new SessionExpiredError('This event is no longer available.'));
+    navigate(`#events?event=${position.eventId}&round=${position.roundId}`);
+    render(<App publicServices={services} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^This event is no longer available\.$/);
+    expect(screen.getByRole('link', { name: 'Go to Events' })).toHaveAttribute('href', '#events?choose=1');
+    expect(mainNavigation().getAllByRole('link').map((link) => link.textContent)).toEqual(['Events']);
+    expect(loadScoreLocation().location).toBeNull();
+  });
+
+  it('keeps the event tabs for an opened link to a gone round in an event that is still there', async () => {
+    navigate(`#events?event=${position.eventId}&round=${fictionalId(999)}`);
+    render(<App publicServices={fakePublicServices()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^This round is no longer available\.$/);
+    expect(screen.getByRole('link', { name: 'Go to Events' })).toBeVisible();
+    expect(mainNavigation().getByRole('link', { name: 'Rounds' })).toHaveAttribute('href', `#rounds?event=${position.eventId}`);
+  });
+
+  it('keeps the lost-ball screen when the golfer taps Score hole for a round its event no longer has', async () => {
+    saveScoreLocation({ ...position, roundId: fictionalId(999) });
+    // The golfer opened Events themselves, so launch restored nothing; the Score hole tap is their own choice.
+    navigate('#events?choose=1');
+    render(<App publicServices={fakePublicServices()} />);
+    await setupUser().click(await screen.findByRole('link', { name: /Score hole 2/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^This round is no longer available\.$/);
+    expect(screen.getByRole('link', { name: 'Go to Events' })).toBeVisible();
+    expect(window.location.hash).toContain(`round=${fictionalId(999)}`);
+  });
+
+  it('gives a restored event its tabs back after the golfer leaves the unavailable screen', async () => {
+    const services = fakePublicServices();
+    vi.mocked(services.setup.load).mockRejectedValueOnce(new SessionExpiredError('This event is no longer available.'));
+    navigate(`#events?event=${position.eventId}&round=${position.roundId}`);
+    render(<App publicServices={services} />);
+    await screen.findByRole('alert');
+    expect(mainNavigation().queryByRole('link', { name: 'Rounds' })).not.toBeInTheDocument();
+    // The organizer restores the event; its next read succeeds.
+    navigate('#events?choose=1');
+    navigate(`#overview?event=${position.eventId}`);
+    expect(await mainNavigation().findByRole('link', { name: 'Rounds' })).toHaveAttribute('href', `#rounds?event=${position.eventId}`);
+    expect(mainNavigation().getByRole('link', { name: 'The group' })).toBeVisible();
   });
 
   it('does not erase a newer different-event scoring place when an old tab loses access', async () => {

@@ -142,6 +142,6 @@ describe('unsigned public event transport', () => {
   it.each([401, 403, 404])('clears unavailable public context on %i without a sign-in instruction', async (status) => {
     const f = fixture({}, status);
     await expect(f.services.setup.load(fictionalPublicWorkspace.event.id, signal)).rejects.toBeInstanceOf(SessionExpiredError);
-    await expect(f.services.setup.load(fictionalPublicWorkspace.event.id, signal)).rejects.toThrow('Choose an active event');
+    await expect(f.services.setup.load(fictionalPublicWorkspace.event.id, signal)).rejects.toThrow('This event is no longer available.');
   });
 });

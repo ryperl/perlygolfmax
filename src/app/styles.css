@@ -252,7 +252,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .button-link svg { flex: none; }
 /* Public start page: the golfer's own event first, then the rest, then the less common actions. */
 .event-directory { display: grid; gap: 16px; }
-.event-directory-error { display: grid; gap: 12px; justify-items: start; }
 .event-directory-group { display: grid; gap: 8px; }
 .event-directory-heading { color: var(--cp-text-muted); font-size: 0.8rem; font-weight: 700; letter-spacing: 0; }
 .event-rows { display: grid; gap: 4px; margin: 0; padding: 6px 14px; list-style: none; border: 1px solid var(--cp-card-border);

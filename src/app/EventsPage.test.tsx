@@ -54,7 +54,7 @@ describe('EventsPage composition', () => {
       .mockRejectedValueOnce(new PrivateRequestError(429, 'Fictional quota', 1))
       .mockResolvedValueOnce({ events: [{ ...saved, id: '00000000-0000-4000-8000-000000000002', name: 'Fictional Earlier', startDate: '2024-02-29' }] });
     render(<EventsPage services={services} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load every event.");
+    expect(await screen.findByRole('alert')).toHaveTextContent('Events are busy right now. Wait 1 second, then try again.');
     expect(screen.queryByRole('heading', { name: saved.name })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     const list = await screen.findByRole('list', { name: 'Your events' });
@@ -349,7 +349,7 @@ describe('EventsPage composition', () => {
     const services = service();
     vi.mocked(services.events.list).mockRejectedValue(new Error('storage unavailable'));
     const { unmount } = render(<EventsPage services={services} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load every event.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load events right now.");
     expect(screen.getAllByRole('button', { name: 'Sign out' })).toHaveLength(1);
     expect(screen.queryByText(/No events are available/)).not.toBeInTheDocument();
     unmount();

@@ -153,7 +153,7 @@ describe('public directory date order', () => {
       .mockRejectedValueOnce(new PrivateRequestError(429, 'Fictional quota', 1))
       .mockResolvedValueOnce({ events: [] });
     render(<PublicEventsPage services={services} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Wait 1 seconds');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Events are busy right now. Wait 1 second, then try again.');
     expect(screen.queryByRole('list', { name: 'Active events' })).not.toBeInTheDocument();
     const user = setupUser();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
@@ -238,7 +238,7 @@ describe('your events first', () => {
     const services = fakePublicServices();
     vi.mocked(services.events.list).mockRejectedValue(new Error('Fictional outage'));
     render(<PublicEventsPage services={services} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load every event. Try again.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load events right now. Check your connection and try again.");
     expect(screen.queryByText(/date order/)).not.toBeInTheDocument();
   });
 });
