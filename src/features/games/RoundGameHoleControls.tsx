@@ -9,7 +9,7 @@ import { WolfHoleControls } from '../wolf';
 import type { DotsGameDefinition, DotsHoleRecord } from '../../domain/dots';
 import type { DotHoleContext } from '../../domain/dot-context';
 import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts } from '../../domain/linked-dots';
-import { dotsRotationContext } from '../../domain/dots';
+import { dotsFirstPlayedHole, dotsRotationContext } from '../../domain/dots';
 import { DotsEntryButton, DotsHoleControls, DotsRotationControls, DotsHighLowPreview } from '../dots';
 import { groupStartingHole } from '../../domain/round-navigation';
 import type { ChurchieSpecials, ChurchieSpecialsV3 } from '../../domain/churchie';
@@ -182,6 +182,8 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
       const staged = draft?.dots?.find((record) => record.gameId === game.id && record.number === holeNumber);
       const rotation = game.mode === 'rotating' ? dotsRotationContext(game, round, staged
         ? [...records.filter((record) => record.number !== holeNumber), staged] : records) : undefined;
+      // Saved cards only, as the server decides it: a staged order must not make the hole look already played.
+      const scoresExist = dotsFirstPlayedHole(round, game.groupNumber) !== null;
       const rotationLocked = records.some((record) => record.rotation !== undefined);
       const linkedToNines = game.mode === 'linked' && linkedBaseLabel(round, game) === 'Nines';
       const ninesLinkUnsupported = linkedToNines && round.ninesLinkedDots !== true;
@@ -199,7 +201,7 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
         return <fieldset key={game.id} disabled={dotsLocked}><legend>{game.name}</legend>
           {!supportsDotsGameRules(round, game) && <p>Rotating Dots edits are temporarily unavailable in this app version.</p>}
           <DotsRotationControls game={game} holeNumber={holeNumber} record={record} rotation={rotation}
-            locked={rotationLocked} players={round.cards}
+            scoresExist={scoresExist} locked={rotationLocked} players={round.cards}
             onChange={(record) => { onSpecialDotsChange?.([...(draft?.dots ?? []).filter((entry) => entry.gameId !== game.id),
               { ...record, gameEtag: etag ?? '' }]); }} />
         </fieldset>;
@@ -225,7 +227,8 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
       context={linkedSides ? linkedSides.context : rotation?.contexts.find((context) => context.number === holeNumber)}
       contextLabel={game.mode === 'linked' ? linkedBaseLabel(round, game) : 'Wolf'}
       contextPreview={linkedSides?.preview === true}
-      playerId={playerId} groupOnly={!playerId} rotation={rotation} rotationLocked={rotationLocked}
+      playerId={playerId} groupOnly={!playerId} rotation={rotation} scoresExist={scoresExist}
+      rotationLocked={rotationLocked}
       showRotation={placement !== 'other'}
       disabled={dotsLocked}
       onChange={(record) => { onSpecialDotsChange?.([...(draft?.dots ?? []).filter((entry) => entry.gameId !== game.id), record]); }} />;

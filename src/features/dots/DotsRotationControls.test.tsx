@@ -17,7 +17,7 @@ describe('first-played Dots partner order', () => {
     function Editor() {
       const [record, setRecord] = useState<DotsHoleRecord>({ number: 8, gameId: game.id, gameEtag: 'fictional', players: [], contests: [] });
       return <DotsRotationControls game={game} holeNumber={8} record={record} rotation={dotsRotationContext(game, round, [record])}
-        locked={false} players={f.round.cards} onChange={(value) => { setRecord(value); onChange(value); }} />;
+        scoresExist={false} locked={false} players={f.round.cards} onChange={(value) => { setRecord(value); onChange(value); }} />;
     }
     render(<Editor />);
     expect(screen.getByText('Tap: Dots P1')).toBeVisible();
@@ -38,7 +38,7 @@ describe('first-played Dots partner order', () => {
     const record: DotsHoleRecord = { number: 1, gameId: game.id, gameEtag: 'fictional', players: [], contests: [],
       rotation: { playerIds: [...f.ids].reverse(), recordedLate: true } };
     const onChange = vi.fn();
-    const props = { game, record, players: f.round.cards, onChange };
+    const props = { game, record, players: f.round.cards, scoresExist: true, onChange };
     const view = render(<DotsRotationControls {...props} holeNumber={2} rotation={dotsRotationContext(game, f.round, [record])} locked />);
     expect(queryOrderPicker()).not.toBeInTheDocument();
     expect(screen.getByText(/Order recovered late, marked by the server/)).toBeVisible();
