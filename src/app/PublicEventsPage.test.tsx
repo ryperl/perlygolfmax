@@ -84,6 +84,25 @@ describe('public directory date order', () => {
   });
 
   describe('public round navigation', () => {
+    it('shows the putt loader through both round waits, then removes it once the scorecards arrive', async () => {
+      const services = fakePublicServices();
+      const round = fictionalPublicWorkspace.rounds[0];
+      if (!round) throw new Error('Missing fictional round.');
+      let finishWorkspace: ((workspace: typeof fictionalPublicWorkspace) => void) | undefined;
+      let finishScores: ((scores: RoundScores) => void) | undefined;
+      vi.mocked(services.setup.load).mockImplementationOnce(() => new Promise((resolve) => { finishWorkspace = resolve; }));
+      vi.mocked(services.scores.load).mockImplementationOnce(() => new Promise((resolve) => { finishScores = resolve; }));
+      window.history.replaceState(null, '', `#events?event=${fictionalPublicWorkspace.event.id}&round=${round.id}`);
+      const { container } = render(<PublicEventsPage services={services} />);
+      const loader = () => container.querySelector('.loading-golfer');
+
+      expect(loader()).toHaveTextContent('Loading saved round…');
+      await act(async () => { finishWorkspace?.(fictionalPublicWorkspace); await Promise.resolve(); });
+      await waitFor(() => { expect(finishScores).toBeDefined(); });
+      expect(loader()).toHaveTextContent('Loading scorecards…');
+      await act(async () => { finishScores?.(fictionalPublicScores); await Promise.resolve(); });
+      await waitFor(() => { expect(loader()).toBeNull(); });
+    });
     it('keeps the styled Round picker and tools visible and blocks switching during loads and drafts', async () => {
       const services = fakePublicServices();
       const first = fictionalPublicWorkspace.rounds[0];

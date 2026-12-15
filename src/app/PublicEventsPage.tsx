@@ -19,6 +19,7 @@ import {
   clearScoreLocation, isResumeLink, loadScoreLocation, readScoreLocation, saveScoreLocation, scoreLocationHref,
 } from './score-resume';
 import { browserDotPresets } from './dot-presets';
+import { LoadingGolfer } from './LoadingGolfer';
 import { recentQuickRoundSource } from './recent-quick-round-source';
 import { createSharedTemplateCache } from './game-template-library';
 const PublicPursePage = lazy(async () => ({ default: (await import('./PublicPursePage')).PublicPursePage }));
@@ -141,7 +142,7 @@ function PublicRoundPage({ services, eventId, roundId, onUnavailable }: {
   return <section>
     {(storageNotice || initial.error) && <p role="status">{storageNotice || initial.error}</p>}
     {error && <p role="alert">{error}</p>}
-    {!workspace && !error && <p role="status">Loading saved round…</p>}
+    {!workspace && !error && <LoadingGolfer label="Loading saved round…" />}
     {workspace && <>
       {workspace.quickRound && services.quickRounds && <a aria-disabled={blocked} href={blocked ? undefined : `#events?event=${eventId}&quick=1`}
         onClick={(event) => { if (blocked) event.preventDefault(); }}>Edit Quick round setup & games</a>}
@@ -155,6 +156,7 @@ function PublicRoundPage({ services, eventId, roundId, onUnavailable }: {
             window.location.hash = `#events?event=${eventId}&round=${event.target.value}`;
           }}>{sortRoundsByStartDate(workspace.rounds).map((round) => <option key={round.id} value={round.id}>{round.name}</option>)}</select></label>}
         initialLocation={initial.location ?? defaultLocation} openScoreOnResume={initial.resumed}
+        loadingIndicator={<LoadingGolfer label="Loading scorecards…" />}
         onLocationChange={remember} onSessionExpired={onUnavailable} />
     </>}
   </section>;

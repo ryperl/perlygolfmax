@@ -10,6 +10,7 @@ import { OwnerScoresView } from '../features/scoring';
 import type { RoundCorrectionsClient } from '../client/round-corrections';
 import { roundToneFor } from '../features/round-theme';
 import { browserDotPresets } from './dot-presets';
+import { LoadingGolfer } from './LoadingGolfer';
 import { setupGamesHref } from './navigation';
 
 const RoundCorrectionsDialog = lazy(async () => ({ default: (await import('../features/corrections')).RoundCorrectionsDialog }));
@@ -46,7 +47,7 @@ export function OwnerRoundScoresPage({ setup, scores, corrections, eventId, roun
   }, [setup, eventId, attempt]);
   const rememberView = useCallback((location: ScoreLocation) => { setView(location.view); }, []);
   const current = result?.client === setup && result.eventId === eventId ? result : undefined;
-  if (!current) return <p role="status">Loading saved rounds…</p>;
+  if (!current) return <LoadingGolfer label="Loading saved rounds…" />;
   if (current.error) return <section><p role="alert">{current.error}</p><button onClick={() => {
     setResult(undefined);
     setAttempt((value) => value + 1);
@@ -68,6 +69,7 @@ export function OwnerRoundScoresPage({ setup, scores, corrections, eventId, roun
     ? { groupNumber: firstGroup.number, holeNumber: startingHole, view } : undefined;
   const setupEditable = canEditSetup === true && workspace.event.role === 'owner' && workspace.event.status === 'active';
   return <OwnerScoresView client={scores} eventId={eventId} roundId={roundId} presetStore={browserDotPresets}
+    loadingIndicator={<LoadingGolfer label="Loading scorecards…" />}
     roundTone={roundToneFor(roundId, workspace.rounds)}
     gamesEditHref={setupEditable ? () => setupGamesHref(eventId, roundId) : undefined}
     initialLocation={initialLocation} onLocationChange={rememberView} onSessionExpired={onSessionExpired}

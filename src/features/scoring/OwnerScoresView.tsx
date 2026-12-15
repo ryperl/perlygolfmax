@@ -62,6 +62,8 @@ export interface OwnerScoresViewProps {
    * score opens on Score rather than the tab they last viewed.
    */
   readonly openScoreOnResume?: boolean | undefined;
+  /** Shown until the first scorecards arrive. The app supplies its shared loader; plain text otherwise. */
+  readonly loadingIndicator?: ReactNode;
   /**
    * Where this viewer changes the round's games, such as the setup Games step. Given a link, the Games tab lists the
    * games read-only with an Edit games link; without one it keeps the full game settings.
@@ -119,7 +121,7 @@ export function OwnerScoresView(props: OwnerScoresViewProps) {
 }
 
 function OwnerScoresController({ client, eventId, roundId, onSessionExpired, overviewHref, initialLocation, onLocationChange, roundTools, roundPicker, roundTone, onNavigationBlockedChange, presetStore,
-  openScoreOnResume, gamesEditHref }: OwnerScoresViewProps) {
+  openScoreOnResume, gamesEditHref, loadingIndicator }: OwnerScoresViewProps) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, HoleDraft>>(new Map());
   const currentDrafts = useRef(drafts);
   const [undoHistory, setUndoHistory] = useState<readonly UndoEntry[]>([]);
@@ -599,7 +601,7 @@ function OwnerScoresController({ client, eventId, roundId, onSessionExpired, ove
     {screen === 'leaderboard' && drafts.size > 0 && <p className="score-notice" role="status">
       Unsaved score entries are not included in this leaderboard. Return to Enter scores to save or review them.
     </p>}
-    {!round && !error && <p>Loading scorecards…</p>}
+    {!round && !error && (loadingIndicator ?? <p>Loading scorecards…</p>)}
     {round && <>
       {(!group || !hole) && <section aria-label="Choose scoring place">
         <p role="alert">Your scoring place is no longer available in this saved round. Select a valid group and hole before entering scores. No scores have been moved to another place.</p>
