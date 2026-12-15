@@ -232,6 +232,7 @@ describe('shared specials setup and presets', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Device storage is full.');
     expect(screen.getByRole('button', { name: 'Save as preset' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Retry reading presets' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Retry reading presets' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save as preset' })).toBeEnabled();

@@ -106,6 +106,7 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
   const [saved, setSaved] = useState<string | null>(null);
   const [naming, setNaming] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
   const [appliedNote, setAppliedNote] = useState<string | null>(null);
   const id = useId();
@@ -142,8 +143,10 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
   useEffect(() => {
     if (naming || !returnFocus.current) return;
     returnFocus.current = false;
-    openButton.current?.focus();
-  }, [naming]);
+    // A disabled button cannot take focus, so after a blocked save focus goes to the retry that unblocks it.
+    if (writeBlocked) retryButton.current?.focus();
+    else openButton.current?.focus();
+  }, [naming, writeBlocked]);
   function savePreset() {
     if (!store || loaded.error !== null || writeBlocked) return;
     const trimmed = name.trim();
@@ -207,7 +210,7 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
     {!store && <small>Custom presets unavailable here. Built-in presets still work.</small>}
     {loaded.error !== null && <small role="alert">{loaded.error}</small>}
     {saveError !== null && <small role="alert">{saveError}</small>}
-    {store && (loaded.error !== null || saveError !== null || writeBlocked) && <button type="button" onClick={() => {
+    {store && (loaded.error !== null || saveError !== null || writeBlocked) && <button type="button" ref={retryButton} onClick={() => {
       setLoaded(readPresets(store)); setSaveError(null); setSaved(null); setWriteBlocked(false);
     }}>Retry reading presets</button>}
   </div>;
