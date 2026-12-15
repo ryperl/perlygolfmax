@@ -192,6 +192,17 @@ describe('shared specials setup and presets', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
+  it('lets Enter confirm an IME candidate without saving the unfinished name', () => {
+    const save = vi.fn<DotPresetStore['save']>();
+    const store: DotPresetStore = { load: vi.fn(() => []), save };
+    render(<Editor mode="individual" presetStore={store} onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
+    fireEvent.change(screen.getByLabelText('Preset name'), { target: { value: 'にほん' } });
+    fireEvent.keyDown(screen.getByLabelText('Preset name'), { key: 'Enter', isComposing: true });
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Preset name')).toHaveValue('にほん');
+  });
+
   it('retains the editor and name after storage failure, blocks saving until retry, and keeps built-ins usable', () => {
     const store: DotPresetStore = { load: vi.fn(() => []), save: vi.fn(() => { throw new Error('Device storage is full.'); }) };
     const onChange = vi.fn();

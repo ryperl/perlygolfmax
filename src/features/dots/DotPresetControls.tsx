@@ -191,8 +191,9 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
         <label htmlFor={`${id}-name`}>Preset name</label>
         <input id={`${id}-name`} maxLength={60} value={name} autoFocus onChange={(event) => { setName(event.target.value); }}
           onKeyDown={(event) => {
-            // Enter saves the preset here rather than submitting the whole game form.
-            if (event.key !== 'Enter') return;
+            // Enter saves the preset here rather than submitting the whole game form. While an IME composition
+            // is open, Enter confirms the candidate instead, so the name is not finished yet.
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
             event.preventDefault();
             savePreset();
           }} />
