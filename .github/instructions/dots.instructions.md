@@ -158,6 +158,15 @@ Same-source-golfer and whole-hole exclusions, for new or changed declarations:
   delete old awards. Never silently clear saved choices or let an old conflict
   hide a whole round. Keep each teammate's sources independent.
 
+## Setup form
+
+- Dots asks how it is played and which specials count first, then golfers,
+  stake and name. A new game starts on Dots common.
+- Picking a preset replaces the specials at once. Undo returns specials set by
+  hand until the next change. Select all only adds, keeping custom units.
+- In a new game an unchanged preset is refitted when the mode, link or High/Low
+  changes. Never refit a saved game or specials set by hand.
+
 ## Entry screen
 
 - Automatic-award choices belong in setup only. Score entry has manual tap

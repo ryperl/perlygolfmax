@@ -13,7 +13,9 @@ import type { PlayerCourseHandicap } from '../../domain/scoring';
 import { dotsSpecialCatalog } from '../../domain/dots';
 import { formatMoney, parseMoney } from '../../domain/money';
 import { DotSpecialsSettings } from './DotSpecialsSettings';
-import { dotSpecialModeCompatible } from './dot-preset-options';
+import type { PresetFitRules } from './dot-preset-options';
+import { builtInDotPresets, dotSpecialModeCompatible, legacyDotsSpecialKinds, refitPreset } from './dot-preset-options';
+import { devicePresetEntries } from './use-device-presets';
 import { dotsModeChange } from './dots-mode-change';
 import { HighLowRuleSelect, LegacySweepControls, RotatingUpgradeButton } from './DotsAdvancedSettings';
 import { hasLegacySweep } from './dots-advanced';
@@ -58,7 +60,9 @@ export function DotsPlayingGroupSelect({ draft, groups, onChange, individualPlay
   ninesLinkSupported = false }: DotsPlayingGroupProps) {
   const eligible = (size: number) => supportsGroup(draft.dotsMode ?? 'individual', size, individualPlayerCounts,
     ninesLinkSupported);
-  return <label>Dots playing group<select value={draft.groupNumber ?? ''} onChange={(event) => {
+  const partnerMode = (draft.dotsMode ?? 'individual') !== 'individual';
+  const smallerGroupClosed = partnerMode && groups.some((entry) => !eligible(entry.playerIds.length));
+  return <><label>Dots playing group<select value={draft.groupNumber ?? ''} onChange={(event) => {
     const selected = groups.find((entry) => entry.number === Number(event.target.value));
     if (selected && eligible(selected.playerIds.length)) onChange({ groupNumber: selected.number,
       dotsPlayers: selected.playerIds, dotsPlayerIds: selected.playerIds, linkedGameId: '',
@@ -66,7 +70,9 @@ export function DotsPlayingGroupSelect({ draft, groups, onChange, individualPlay
   }}><option value="">Choose saved playing group</option>{groups.filter((entry) =>
     eligible(entry.playerIds.length) || entry.number === draft.groupNumber).map((entry) =>
     <option key={entry.number} value={entry.number} disabled={!eligible(entry.playerIds.length)}>
-      Group {entry.number}{entry.playerIds.length === 4 ? '' : ` · ${String(entry.playerIds.length)} ${entry.playerIds.length === 1 ? 'player' : 'players'}`}</option>)}</select></label>;
+      Group {entry.number}{entry.playerIds.length === 4 ? '' : ` · ${String(entry.playerIds.length)} ${entry.playerIds.length === 1 ? 'player' : 'players'}`}</option>)}</select></label>
+    {smallerGroupClosed && <small>This way of playing Dots needs a foursome. For a smaller group, choose Individual first.</small>}
+  </>;
 }
 
 /** The shared money line shown under the linked game picker. */
@@ -162,6 +168,23 @@ function linkPlaceholder(hasNines: boolean, hasSixes: boolean): string {
   return 'Choose compatible Wolf game';
 }
 
+/** How the selected specials score, shown with the specials grid. */
+function DotsSpecialsNotes({ specials, manualSweep, manualSweepSupported }: {
+  readonly specials: readonly DotsSpecialSelection[];
+  readonly manualSweep: boolean;
+  readonly manualSweepSupported: boolean;
+}) {
+  const selected = (kind: DotsSpecialKind) => specials.some((special) => special.kind === kind);
+  return <>
+    {!manualSweepSupported && <small>Manual Sweep is temporarily unavailable in this app version.</small>}
+    <small>Qualifying scores are gross. Automatic dots are calculated from saved scores and selections.</small>
+    {manualSweep && selected('sweep')
+      && <small>Manual Sweep is a separate agreed bonus. Never enter it to repeat an automatic sweep.</small>}
+    {selected('king-of-the-hill')
+      && <small>King of the Hill is an individual round bonus, not a shared hole award.</small>}
+  </>;
+}
+
 /** The High/Low rules the draft would save: rotating version 3 games use High/Low version 2. */
 function describedHighLowVersion(draft: DotsSetupDraft): 1 | 2 | undefined {
   if (draft.dotsMode !== 'rotating' || !draft.dotsHighLow) return undefined;
@@ -174,7 +197,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   v2Supported = false, individualPlayerCounts = [4],
   supportedKinds, presetStore, accountPresets, hidePlayingGroup = false, manualSweepSupported = false, highLowSupported = false,
   v3Supported = false, locked = false, handicaps = [], defaultStartingHole, existing = true, advancedElsewhere = false,
-  stakeElsewhere = false, firstStep }: {
+  stakeElsewhere = false, firstStep, stepsBeforeReview }: {
   readonly draft: DotsSetupDraft;
   readonly groups: readonly RoundGroup[];
   readonly players: readonly { readonly playerId: string; readonly displayName: string }[];
@@ -215,6 +238,11 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   readonly stakeElsewhere?: boolean;
   /** The game form's next card number: each Dots step then shows as its own numbered card. */
   readonly firstStep?: number;
+  /** The game form's own cards (golfers, stake), shown after the Dots questions and before the review. */
+  readonly stepsBeforeReview?: {
+    readonly count: number;
+    readonly render: (firstNumber: number) => ReactNode;
+  };
 }) {
   const modeName = useId();
   const modeHintId = useId();
@@ -247,8 +275,35 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   const scoringShown = mode === 'rotating' && (updated || rotationHoles === 3);
   // Steps number on from the game form's own cards when it passes firstStep.
   const base = firstStep ?? 1;
-  const specialsNumber = mode !== 'rotating' ? base + 1 : base + (scoringShown ? 3 : 2);
-  const stepProps = { cards: firstStep !== undefined, numbered: !stakeElsewhere };
+  const rotatingSteps = scoringShown ? 2 : 1;
+  const afterDots = base + 1 + (mode === 'rotating' ? rotatingSteps : 0);
+  const reviewNumber = afterDots + (stepsBeforeReview?.count ?? 0);
+  const cards = firstStep !== undefined;
+  const stepProps = { cards, numbered: !stakeElsewhere };
+  /** What the specials must fit for a draft: presets are matched and fitted against the same rules as the grid. */
+  function specialRules(next: DotsSetupDraft): PresetFitRules {
+    const nextMode = next.dotsMode ?? 'individual';
+    const playsNines = nextMode === 'linked' && (nines.some((game) => game.id === next.linkedGameId) || ninesTrio);
+    return { mode: playsNines ? 'individual' : nextMode, supportedKinds: supportedKinds ?? legacyDotsSpecialKinds,
+      manualSweep: next.dotsSweepRule === 'manual-v1' || manualSweepSupported && !hasLegacySweep(next),
+      highLowSweep: describedHighLowVersion(next) === 2 };
+  }
+  /**
+   * Changes how Dots is played. In a new game a preset follows the change, so Individual to 3s brings Assassin
+   * back; specials the user set by hand, and every saved game, keep only what the change itself does.
+   */
+  function changePlay(patch: DotsSetupDraft) {
+    const next = { ...draft, ...patch };
+    const presets = [...builtInDotPresets, ...accountPresets?.presets ?? [], ...devicePresetEntries(presetStore)];
+    const rules = specialRules(next);
+    const refitted = existing ? null : refitPreset(specials, presets, specialRules(draft), rules);
+    if (refitted === null) {
+      onChange(patch);
+      return;
+    }
+    const manualSweepOn = rules.manualSweep && refitted.some((special) => special.kind === 'sweep');
+    onChange({ ...patch, dotsSpecials: refitted, ...(manualSweepOn ? { dotsSweepRule: 'manual-v1' } : {}) });
+  }
   const modeLocked = (value: string) => dotsModeChoiceDisabled(value, { locked, smallGroup, ninesTrio, v2Supported, existing,
     version: draft.dotsVersion });
   return <section className="dots-settings" aria-label="Dots setup">
@@ -263,7 +318,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
           disabled={modeLocked(choice.value)} onChange={() => {
             const patch = dotsModeChange(draft, choice.value,
               { existing, smallGroup, ninesLink: ninesTrio, v2Supported, v3Supported, compatible });
-            if (patch) onChange(patch);
+            if (patch) changePlay(patch);
           }} />
         <span>{choice.label}</span>
       </label>)}
@@ -278,16 +333,16 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       <label>Linked game<select value={draft.linkedGameId ?? ''} disabled={locked} onChange={(event) => {
         const linkedGameId = event.target.value;
         if (nines.some((game) => game.id === linkedGameId)) {
-          onChange({ linkedGameId, dotsSpecials: specials.filter((special) => compatible(special.kind, 'individual')) });
+          changePlay({ linkedGameId, dotsSpecials: specials.filter((special) => compatible(special.kind, 'individual')) });
           return;
         }
         // Sixes owns the automatic High/Low Sweep, so a Sweep special linked to it is entered by hand.
         const sweepEntered = specials.some((special) => special.kind === 'sweep');
         if (sixes.some((game) => game.id === linkedGameId) && sweepEntered) {
-          onChange({ linkedGameId, dotsSweepRule: 'manual-v1', dotsLegacySweep: false });
+          changePlay({ linkedGameId, dotsSweepRule: 'manual-v1', dotsLegacySweep: false });
           return;
         }
-        onChange({ linkedGameId });
+        changePlay({ linkedGameId });
       }}>
         <option value="">{linkPlaceholder(groupNines.length > 0, groupSixes.length > 0)}</option>
         {linkTargets.map((game) => <option key={game.id} value={game.id}>{game.name}</option>)}</select></label>
@@ -305,6 +360,17 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
           {players.find((player) => player.playerId === playerId)?.displayName ?? 'Golfer unavailable'}</option>)}</select></label>)}
       {!stakeElsewhere && <DotsStakeField draft={draft} onChange={onChange} />}
     </>}
+    <DotSpecialsSettings specials={specials} mode={specialsMode} manualSweep={manualSweep} folded={cards}
+      highLowSweep={describedHighLowVersion(draft) === 2}
+      {...(supportedKinds === undefined ? {} : { supportedKinds })}
+      {...(presetStore === undefined ? {} : { presetStore })}
+      accountPresets={accountPresets}
+      notes={<DotsSpecialsNotes specials={specials} manualSweep={manualSweep}
+        manualSweepSupported={manualSweepSupported} />}
+      onChange={(dotsSpecials) => {
+        const manualSweepOn = manualSweep && dotsSpecials.some((special) => special.kind === 'sweep');
+        onChange({ dotsSpecials, ...(manualSweepOn ? { dotsSweepRule: 'manual-v1' } : {}) });
+      }} />
     </DotsStep>
     {mode === 'rotating' && <DotsStep {...stepProps} number={base + 1} title="First teams">
       {updated ? <>
@@ -323,7 +389,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
     </DotsStep>}
     {scoringShown && <DotsStep {...stepProps} number={base + 2} title="High/Low scoring">
       <label><input type="checkbox" checked={draft.dotsHighLow === true} disabled={locked || !netAvailable}
-        onChange={(event) => { onChange({ dotsHighLow: event.target.checked }); }} />Net High/Low</label>
+        onChange={(event) => { changePlay({ dotsHighLow: event.target.checked }); }} />Net High/Low</label>
       {draft.dotsHighLow && <>
         <HighLowRuleSelect draft={draft} onChange={onChange} disabled={!netAvailable} />
         <small>High and Low each earn one dot per winning teammate. Ties push; no carry. Specials still use gross scores.</small>
@@ -348,24 +414,8 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
     {mode === 'rotating' && !scoringShown && <small>Specials only · No base match points.</small>}
     {legacySweep && !advancedElsewhere
       && <LegacySweepControls onChange={onChange} manualSweepSupported={manualSweepSupported} />}
-    <DotsStep {...stepProps} number={specialsNumber} title={`Which specials count? (${String(specials.length)})`}>
-    {!manualSweepSupported && <small>Manual Sweep is temporarily unavailable in this app version.</small>}
-    <small>Qualifying scores are gross. Automatic dots are calculated from saved scores and selections.</small>
-    <DotSpecialsSettings specials={specials} mode={specialsMode} manualSweep={manualSweep}
-      highLowSweep={describedHighLowVersion(draft) === 2}
-      {...(supportedKinds === undefined ? {} : { supportedKinds })}
-      {...(presetStore === undefined ? {} : { presetStore })}
-      accountPresets={accountPresets}
-      onChange={(dotsSpecials) => { onChange({ dotsSpecials,
-        ...(manualSweep && dotsSpecials.some((special) => special.kind === 'sweep') ? { dotsSweepRule: 'manual-v1' } : {}) }); }} />
-    {specials.some((special) => special.kind === 'long-drive') && specials.some((special) => special.kind === 'blue-plate')
-      && <small>Automatic Category Sweep: the same golfer wins Long Drive and Blue Plate on one hole, +1 for each teammate.</small>}
-    {manualSweep && specials.some((special) => special.kind === 'sweep') &&
-      <small>Manual Sweep is a separate agreed bonus. Never enter it to repeat an automatic sweep.</small>}
-    {specials.some((special) => special.kind === 'king-of-the-hill') &&
-      <small>King of the Hill is an individual round bonus, not a shared hole award.</small>}
-    </DotsStep>
-    {mode === 'rotating' && <DotsStep {...stepProps} number={specialsNumber + 1} title="Review before saving" label="Review Dots setup">
+    {stepsBeforeReview?.render(afterDots)}
+    {mode === 'rotating' && <DotsStep {...stepProps} number={reviewNumber} title="Review before saving" label="Review Dots setup">
       <p>{rotationHoles === 3 ? '3s' : 'Sixes'} · Group {draft.groupNumber ?? 'not chosen'}
         {' · '}Start: {group?.startingHole ?? defaultStartingHole ?? 'round default'} · Partners change every {rotationHoles} played holes.</p>
       {group && <p>{group.playerIds.map(name).join(' · ')}</p>}

@@ -6,9 +6,10 @@ import type { RoundGameKind } from '../../domain/games';
 import { churchieFixture } from '../../domain/churchie.test-support';
 import type { GameDraft } from './game-draft';
 import { draftFromGame, newGameDraft, setGameKind } from './game-draft';
+import { dotsCommonSpecials, fitPresetSpecials, legacyDotsSpecialKinds } from '../dots';
 import { GameSettings } from './GameSettings';
 import { basisLabels, chooseBasis, chosenBasis } from './handicap-basis.test-support';
-import { dotsModeRadio } from '../../test/dots-mode';
+import { chooseDotsMode, dotsModeRadio } from '../../test/dots-mode';
 
 const supported: readonly RoundGameKind[] = ['stableford', 'ball-drop', 'skins', 'stroke-play', 'nassau', 'match-play',
   'wolf', 'sixes', 'nines', 'dots'];
@@ -200,6 +201,11 @@ describe('GameSettings templates and Advanced for Wolf, Sixes and Nines', () => 
   });
 });
 
+function savedGroup() {
+  const { playerIds } = churchieFixture().game;
+  return { groupNumber: 1, playerIds };
+}
+
 /** A saved 3s Dots game on version 2 rules. */
 function savedDotsVersion2(): GameDraft {
   const f = churchieFixture();
@@ -241,13 +247,64 @@ describe('GameSettings templates and Advanced for Dots and Churchie', () => {
     // Nothing is left for Advanced: the strokes rule is a card of its own.
     expect(screen.queryByText('Advanced settings')).not.toBeInTheDocument();
     const titles = [...document.querySelectorAll('.game-question-title')].map((title) => title.textContent);
-    expect(titles).toEqual(['1Golfers', '2Stake', '3How are you playing Dots?', '4First teams', '5High/Low scoring',
-      expect.stringMatching(/^6Which specials count\? \(\d+\)$/), '7Review before saving']);
-    // The specials list is open on the card, not behind a disclosure.
-    expect(screen.getByLabelText('KP')).toBeVisible();
+    expect(titles).toEqual(['1How are you playing Dots?', '2First teams', '3High/Low scoring', '4Golfers', '5Stake',
+      '6Review before saving']);
+    // The preset shows on the first card; the grid waits behind "Change specials".
+    expect(screen.getByLabelText('Specials preset')).toHaveDisplayValue('Dots common');
+    expect(screen.getByLabelText('KP')).not.toBeVisible();
     expect(screen.getByRole('radio', { name: 'Strokes off low' })).toBeChecked();
     await user.click(screen.getByRole('radio', { name: 'Full handicap' }));
     expect(screen.getByRole('radio', { name: 'Full handicap' })).toBeChecked();
+  });
+
+  it('starts Dots from the Game type list on Dots common, with its questions before golfers and the name last', () => {
+    render(<Harness initial={newGameDraft(true)} />);
+    fireEvent.change(screen.getByLabelText('Game type'), { target: { value: 'dots' } });
+    expect(dotsModeRadio('individual')).toBeChecked();
+    expect(screen.getByLabelText('Specials preset')).toHaveDisplayValue('Dots common');
+    const titles = [...document.querySelectorAll('.game-question-title')].map((title) => title.textContent);
+    expect(titles).toEqual(['1How are you playing Dots?', '2Golfers', '3Stake']);
+    const stake = screen.getByLabelText('$ per dot difference');
+    const name = screen.getByLabelText('Game name');
+    expect(stake.compareDocumentPosition(name)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    chooseDotsMode('fixed');
+    expect(name).toHaveValue('Dots · Fixed partners');
+  });
+
+  it('keeps a new game on its preset when the way of playing changes', () => {
+    render(<Harness initial={newGameDraft(true)} />);
+    fireEvent.change(screen.getByLabelText('Game type'), { target: { value: 'dots' } });
+    expect(screen.getByLabelText('Assassin · Automatic')).not.toBeChecked();
+    chooseDotsMode('rotating-3');
+    expect(screen.getByLabelText('Assassin · Automatic')).toBeChecked();
+    expect(screen.getByLabelText('Manual Sweep')).toBeChecked();
+    // High/Low adds its own Sweep, so the preset drops the manual one.
+    fireEvent.click(screen.getByLabelText('Net High/Low'));
+    expect(screen.getByLabelText('Manual Sweep')).not.toBeChecked();
+    expect(screen.getByLabelText('Specials preset')).toHaveDisplayValue('Dots common');
+    chooseDotsMode('individual');
+    expect(screen.getByLabelText('Assassin · Automatic')).not.toBeChecked();
+    expect(screen.getByLabelText('Manual Sweep')).toBeChecked();
+  });
+
+  it('adds nothing to specials chosen by hand when the way of playing changes', () => {
+    render(<Harness initial={newGameDraft(true)} />);
+    fireEvent.change(screen.getByLabelText('Game type'), { target: { value: 'dots' } });
+    fireEvent.click(screen.getByLabelText('KP'));
+    chooseDotsMode('rotating-3');
+    expect(screen.getByLabelText('KP')).not.toBeChecked();
+    expect(screen.getByLabelText('Assassin · Automatic')).not.toBeChecked();
+  });
+
+  it('never refits a saved game to its preset', () => {
+    const { groupNumber, playerIds } = savedGroup();
+    const specials = fitPresetSpecials(dotsCommonSpecials(), { mode: 'individual', supportedKinds: legacyDotsSpecialKinds,
+      manualSweep: true, highLowSweep: false }).specials;
+    const saved = draftFromGame({ id: 'fictional-dots', name: 'Fictional Dots', kind: 'dots', version: 1, mode: 'individual',
+      groupNumber, playerIds, specials, stakeMinor: null });
+    render(<Harness initial={saved} existing />);
+    chooseDotsMode('fixed');
+    expect(screen.getByLabelText('Assassin · Automatic')).not.toBeChecked();
   });
 
   it('fills 6s from the common templates', async () => {

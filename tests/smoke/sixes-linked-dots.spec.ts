@@ -1,5 +1,6 @@
 import { expect, test } from './test';
 import { createServer } from 'vite';
+import { clearSpecials } from './specials-support';
 
 test('Dots can be linked to 3s through the form and settle once with it on a narrow phone screen', async ({ page }, testInfo) => {
   const server = await createServer({
@@ -28,6 +29,7 @@ test('Dots can be linked to 3s through the form and settle once with it on a nar
     const editor = page.getByRole('form', { name: 'Game settings' });
     await editor.getByLabel('Game type').selectOption('dots');
     await editor.getByLabel('Dots playing group').selectOption('1');
+    await clearSpecials(editor);
     await editor.getByRole('radio', { name: 'Link to a game', exact: true }).check();
     await editor.getByLabel('Linked game').selectOption({ label: '3s' });
     await expect(editor.getByText('3s: current partners from the saved order · $0.50 per point difference')).toBeVisible();

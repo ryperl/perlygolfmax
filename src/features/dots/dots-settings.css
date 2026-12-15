@@ -4,20 +4,24 @@
 .dots-settings .dots-stake-field input { width: 9rem; max-width: 100%; }
 .dots-linked-rate { margin: 0; font-size: .85rem; color: var(--cp-text-muted); }
 .dots-specials { display: block; margin: 0; padding: .5rem; min-width: 0; border-color: var(--cp-border); }
-.dots-specials-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .4rem; }
+.dots-specials-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .4rem; }
+.dots-specials-toolbar small { flex: 1 1 12rem; min-width: 0; }
 .dots-specials-toolbar button { min-height: 44px; margin: 0; padding: .35rem .65rem; white-space: nowrap; }
-.dot-presets { display: grid; gap: .5rem; margin-bottom: .65rem; min-width: 0; }
-.dot-preset-apply, .dot-preset-save { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; min-width: 0; }
-.dot-preset-apply label { flex: 1 1 10rem; min-width: 0; }
-.dot-presets select, .dot-preset-save input { width: 100%; min-width: 0; min-height: 44px; }
+.dot-presets { display: grid; gap: .5rem; margin-top: .65rem; min-width: 0; }
+.dot-preset-picker { display: grid; gap: .5rem; min-width: 0; }
+.dot-preset-picker label { min-width: 0; }
+.dot-preset-picker select { width: 100%; min-width: 0; min-height: 44px; }
+.dot-preset-applied { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; }
+.dot-preset-applied button { flex: none; min-height: 44px; margin: 0; }
+.dots-specials-summary { margin: .5rem 0 0; color: var(--cp-text-muted); font-size: .85rem; }
+.dots-specials-body { display: grid; gap: .5rem; min-width: 0; }
+.dot-preset-save { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; min-width: 0; }
+.dot-preset-save input { width: 100%; min-width: 0; min-height: 44px; }
 .dot-presets button { min-height: 44px; margin: 0; }
 .dot-preset-custom { display: grid; gap: .5rem; min-width: 0; }
 .dot-preset-custom > small { display: block; color: var(--cp-text-muted); }
 .dot-preset-save label { flex-basis: 100%; }
 .dot-preset-save input { flex: 1 1 9rem; width: auto; }
-.dot-preset-current-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; }
-.dot-preset-current { margin: 0; color: var(--cp-text-muted); font-size: .8rem; }
-.dot-preset-current strong { color: var(--cp-text); }
 /* Two columns once the form is about 44rem wide, at most two. Not a container query: inline-size containment on
    the Dots section left it at zero height when the Advanced section mounted beside it (Chromium and WebKit). */
 .dots-setup-fields {

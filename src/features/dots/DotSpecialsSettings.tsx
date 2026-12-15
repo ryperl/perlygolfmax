@@ -1,16 +1,19 @@
+import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { dotsSpecialCatalog } from '../../domain/dots';
 import type { DotsGameDefinition, DotsSpecialKind, DotsSpecialSelection } from '../../domain/dots';
 import type { DotPresetStore } from '../../client/dot-presets';
-import { DotPresetControls } from './DotPresetControls';
 import type { AccountSpecialsPresets } from './account-presets';
 import type { PresetFitRules } from './dot-preset-options';
 import {
   defaultSpecialUnits, dotSpecialLabel, dotSpecialModeCompatible, fitDotsCommon, legacyDotsSpecialKinds,
 } from './dot-preset-options';
+import { SavePresetControls } from './SavePresetControls';
 import { SpecialChip } from './SpecialChip';
+import { SpecialsPresetPicker } from './SpecialsPresetPicker';
 import { SpecialValueSheet } from './SpecialValueSheet';
 import { specialGroups } from './special-groups';
+import { useDevicePresets } from './use-device-presets';
 import './dots-settings.css';
 
 export interface DotSpecialsSettingsProps {
@@ -25,6 +28,10 @@ export interface DotSpecialsSettingsProps {
   readonly manualSweep?: boolean;
   /** The game's High/Low already adds an automatic Sweep, so presets and Select all leave Sweep out. */
   readonly highLowSweep?: boolean;
+  /** Keeps the specials grid behind "Change specials", under the preset and a short list of what is on. */
+  readonly folded?: boolean;
+  /** Rules notes shown with the specials grid. */
+  readonly notes?: ReactNode;
 }
 
 type CatalogSpecial = (typeof dotsSpecialCatalog)[number];
@@ -51,12 +58,43 @@ function unavailableReason(label: string, kind: DotsSpecialKind, unsupported: bo
   return `${reason} This saved selection is retained for review; change mode before saving.`;
 }
 
+/** How many specials the folded summary names before it counts the rest. */
+const namedInSummary = 6;
+
+/** "Birdie 2, KP, Sandy and 4 more": the specials that are on, with units only where they pay more than one dot. */
+function specialsSummary(specials: readonly DotsSpecialSelection[], labelOf: (kind: DotsSpecialKind) => string): string {
+  if (specials.length === 0) return 'No specials chosen yet.';
+  const names = specials.map(({ kind, units }) => units === 1 ? labelOf(kind) : `${labelOf(kind)} ${String(units)}`);
+  const hidden = names.length - namedInSummary;
+  if (hidden <= 0) return `${names.join(', ')}.`;
+  return `${names.slice(0, namedInSummary).join(', ')} and ${String(hidden)} more.`;
+}
+
+/**
+ * The grid behind its summary. A saved special the game cannot use, or device presets that cannot be read, opens it,
+ * so the repair is never hidden.
+ */
+function SpecialsFold({ count, needsReview, children }: {
+  readonly count: number;
+  readonly needsReview: boolean;
+  readonly children: ReactNode;
+}) {
+  const [open, setOpen] = useState(needsReview);
+  return <details className="game-specials-disclosure" open={open || needsReview}
+    onToggle={(event) => { setOpen(event.currentTarget.open); }}>
+    <summary>Change specials ({count})</summary>
+    <div className="dots-specials-body">{children}</div>
+  </details>;
+}
+
 /**
  * Enabled specials and their whole-dot units: a three-column grid of chips grouped by how each special is earned.
  * Tapping a name switches it on or off; tapping its number opens the value sheet.
  */
 export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds = legacyDotsSpecialKinds,
-  context = 'dots', presetStore, accountPresets, manualSweep = false, highLowSweep = false }: DotSpecialsSettingsProps) {
+  context = 'dots', presetStore, accountPresets, manualSweep = false, highLowSweep = false,
+  folded = false, notes }: DotSpecialsSettingsProps) {
+  const device = useDevicePresets(presetStore);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const id = useId();
   const rules: PresetFitRules = { mode, supportedKinds, manualSweep, highLowSweep };
@@ -92,20 +130,20 @@ export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds =
   const reasonId = (kind: DotsSpecialKind) => `${id}-reason-${kind}`;
   const unavailableKinds = dotsSpecialCatalog.map((special) => special.kind).filter(unavailable);
 
-  return <fieldset className="dots-specials" aria-label="Enabled specials and whole-dot units">
-    <legend>Specials</legend>
+  const unusableSelected = unavailableKinds.some((kind) => selectionOf(kind) !== undefined);
+  const needsReview = unusableSelected || device.error !== null;
+  const grid = <>
+    {notes}
     {context === 'dots' && selectionOf('long-drive') && selectionOf('blue-plate') && <p>
       Category sweep: the same golfer winning Long Drive and Blue Plate on a hole earns 1 extra dot,
       shared with current teammates. Carries do not increase this bonus. Separate from linked High/Low Sweep.
     </p>}
-    <DotPresetControls specials={specials} mode={mode} supportedKinds={supportedKinds} context={context}
-      manualSweep={manualSweep} highLowSweep={highLowSweep} onChange={onChange} store={presetStore}
-      account={accountPresets} />
     <div className="dots-specials-toolbar">
       <small>{specials.length} selected · Tap a name for on or off, its number to change dots.</small>
       <button type="button" disabled={nothingToAdd} onClick={() => {
         onChange(fitDotsCommon(specials, rules, context).specials);
       }}>Select all</button>
+      <button type="button" disabled={specials.length === 0} onClick={() => { onChange([]); }}>Clear all</button>
     </div>
     {specialGroups(manualSweep).map((group) => <div key={group.id} className="dots-special-group" role="group"
       aria-labelledby={`${id}-${group.id}`}>
@@ -125,6 +163,17 @@ export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds =
       <li key={kind} id={reasonId(kind)}>
         {unavailableReason(labelOf(kind), kind, unsupported(kind), selectionOf(kind) !== undefined)}
       </li>)}</ul>}
+    <SavePresetControls specials={specials} device={device} account={accountPresets} />
+  </>;
+
+  return <fieldset className="dots-specials" aria-label="Enabled specials and whole-dot units">
+    <legend>Specials</legend>
+    <SpecialsPresetPicker specials={specials} rules={rules} context={context} onChange={onChange}
+      accountPresets={accountPresets?.presets ?? []} devicePresets={device.entries} />
+    {folded ? <>
+      <p className="dots-specials-summary">{specialsSummary(specials, labelOf)}</p>
+      <SpecialsFold count={specials.length} needsReview={needsReview}>{grid}</SpecialsFold>
+    </> : grid}
     {sheet !== null && <SpecialValueSheet key={sheet.kind} label={labelOf(sheet.kind)} units={unitsOf(sheet.kind)}
       defaultUnits={defaultSpecialUnits(sheet.kind, context)} on={selectionOf(sheet.kind) !== undefined}
       returnFocusTo={sheet.opener}

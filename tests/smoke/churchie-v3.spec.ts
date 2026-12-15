@@ -374,8 +374,6 @@ test('Churchie tee creation copies device presets, preserves custom units after 
       })).toBe(1);
     await editor.getByRole('combobox', { name: 'Specials preset', exact: true }).selectOption('built-in:dots-common');
     await expectSpecialUnits(editor, 'Eagle', 4);
-    await editor.getByRole('button', { name: 'Apply preset', exact: true }).click();
-    await expectSpecialUnits(editor, 'Eagle', 4);
     await setSpecialUnits(page, editor, 'Eagle', '7');
     await expect(editor.getByRole('button', { name: 'Select all', exact: true })).toBeDisabled();
     await expectSpecialUnits(editor, 'Eagle', 7);
@@ -401,8 +399,6 @@ test('Churchie tee creation copies device presets, preserves custom units after 
     await editor.getByRole('combobox', { name: 'Churchie playing group', exact: true }).selectOption('2');
     await editor.getByText(/^Specials and presets ·/).click();
     await editor.getByRole('combobox', { name: 'Specials preset', exact: true }).selectOption({ label: 'Fictional weekend specials' });
-    await expectSpecialUnits(editor, 'Eagle', 4);
-    await editor.getByRole('button', { name: 'Apply preset', exact: true }).click();
     await expectSpecialUnits(editor, 'Eagle', 7);
     await editor.getByRole('button', { name: 'Save game', exact: true }).click();
     await expect.poll(() => fixture.counters().configWrites).toBe(2);

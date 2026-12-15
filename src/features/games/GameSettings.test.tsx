@@ -18,7 +18,7 @@ function SettingsHarness({ team = false }: { readonly team?: boolean }) {
 }
 
 describe('GameSettings', () => {
-  it.each(['wolf', 'nassau', 'match-play', 'dots', 'churchy'] as const)(
+  it.each(['wolf', 'nassau', 'match-play', 'churchy'] as const)(
     'places the %s playing group immediately after Type and Name', (kind) => {
       const f = churchieFixture();
       const { container } = render(<GameSettings draft={setGameKind(newGameDraft(), kind, f.cards.length)}
@@ -29,7 +29,7 @@ describe('GameSettings', () => {
       const fields = [...container.querySelectorAll('input,select')];
       expect(fields.slice(0, 3)).toEqual([
         screen.getByLabelText('Game type'), screen.getByLabelText('Game name'),
-        screen.getByLabelText(kind === 'churchy' ? 'Churchie playing group' : kind === 'dots' ? 'Dots playing group' : 'Playing group'),
+        screen.getByLabelText(kind === 'churchy' ? 'Churchie playing group' : 'Playing group'),
       ]);
     });
 

@@ -77,3 +77,16 @@ export function contestChoice(scope: Page | Locator, label: string, place: '1st'
 export function noQualifierChoice(scope: Page | Locator, label: string): Locator {
   return scope.getByRole('button', { name: new RegExp(`^No one .+ · ${escaped(label)} carries$`, 'u') });
 }
+
+/** Opens the specials grid in a Dots game form, where it waits behind "Change specials". */
+export async function openSpecialsGrid(editor: Locator): Promise<void> {
+  const fold = editor.locator('details', { has: editor.page().getByText(/^Change specials/u) });
+  if (await fold.evaluate((details) => details.hasAttribute('open'))) return;
+  await fold.getByText(/^Change specials/u).click();
+}
+
+/** Opens the grid and switches every special off, so a test counts only the specials it picks. */
+export async function clearSpecials(editor: Locator): Promise<void> {
+  await openSpecialsGrid(editor);
+  await editor.getByRole('button', { name: 'Clear all', exact: true }).click();
+}
