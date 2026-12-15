@@ -6,6 +6,7 @@ import { TablePublicEventStore } from './store.js';
 import { readEventAccess } from '../event-access.js';
 import { createPublicApi } from './runtime.js';
 import { TableEventAdministration } from '../event-administration/store.js';
+import { ApiError } from '../errors.js';
 
 describe('unsigned bounded active-event discovery', () => {
   it('keeps unrelated active events discoverable during and after a confirmed event deletion', async () => {
@@ -106,13 +107,27 @@ describe('unsigned bounded active-event discovery', () => {
     expect(second.continuationToken).toBeUndefined();
   });
 
-  it('fails the whole response when an extra page cannot be charged to the request budget', async () => {
+  it('ends early with the events and cursor already read when the budget runs out between pages', async () => {
     const f = memoryTable();
     for (let index = 0; index < 51; index++) f.seed({ partitionKey: identifier(7400 + index), rowKey: 'event',
       name: 'Fictional limited event', createdAt: event.createdAt, status: 'active' });
-    const limited = () => Promise.reject(new Error('Fictional request limit'));
-    await expect(new TablePublicEventStore(f.table).list({ kind: 'public-browse' }, undefined, limited))
-      .rejects.toThrow('Fictional request limit');
+    const store = new TablePublicEventStore(f.table);
+    const spent = () => Promise.reject(new ApiError(429, 'REQUEST_LIMIT_EXCEEDED'));
+    const first = await store.list({ kind: 'public-browse' }, undefined, spent);
+    expect(first.events).toHaveLength(50);
+    expect(first.continuationToken).toBeDefined();
+    const rest = await store.list({ kind: 'public-browse' }, first.continuationToken, spent);
+    expect(rest.events.map((item) => item.id)).toEqual([identifier(7450)]);
+    expect(rest.continuationToken).toBeUndefined();
+  });
+
+  it('fails the whole response when charging an extra page fails for another reason', async () => {
+    const f = memoryTable();
+    for (let index = 0; index < 51; index++) f.seed({ partitionKey: identifier(7400 + index), rowKey: 'event',
+      name: 'Fictional limited event', createdAt: event.createdAt, status: 'active' });
+    const outage = () => Promise.reject(new Error('Fictional limit store outage'));
+    await expect(new TablePublicEventStore(f.table).list({ kind: 'public-browse' }, undefined, outage))
+      .rejects.toThrow('Fictional limit store outage');
   });
 
   it('rechecks all event revisions after reading the page and rejects a late archive without publishing stale data', async () => {

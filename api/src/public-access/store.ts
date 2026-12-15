@@ -33,7 +33,7 @@ export class TablePublicEventStore {
     const active: EventAccess[] = [];
     let cursor = continuationToken;
     for (let pagesRead = 0; pagesRead < PROVIDER_PAGES_PER_REQUEST; pagesRead++) {
-      if (pagesRead > 0) await chargeExtraPage();
+      if (pagesRead > 0 && !await chargedWithinBudget(chargeExtraPage)) break;
       const result = await page(this.table, odata`RowKey eq ${'event'}`, cursor);
       active.push(...await this.activeEvents(result.rows));
       cursor = result.continuationToken;
@@ -65,6 +65,20 @@ export class TablePublicEventStore {
       if (error instanceof ApiError && error.code === 'PUBLIC_EVENT_NOT_AVAILABLE') return undefined;
       throw error;
     }
+  }
+}
+
+/**
+ * Charges one more provider page. When the shared budget is spent, the response ends early with what it has
+ * and its cursor, so pages already read and charged are not read and charged again on the retry.
+ */
+async function chargedWithinBudget(chargeExtraPage: ChargeExtraPage): Promise<boolean> {
+  try {
+    await chargeExtraPage();
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 429) return false;
+    throw error;
   }
 }
 
