@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { DotPreset, DotPresetStore } from '../../client/dot-presets';
 import { DotPresetStorageError } from '../../client/dot-presets';
 import type { DotsGameDefinition, DotsSpecialKind, DotsSpecialSelection } from '../../domain/dots';
@@ -103,7 +103,10 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
   const [name, setName] = useState('');
   const [saveError, setSaveError] = useState<string | null>(null);
   const [writeBlocked, setWriteBlocked] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [naming, setNaming] = useState(false);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
   const [appliedNote, setAppliedNote] = useState<string | null>(null);
   const id = useId();
   if (loaded.store !== store) setLoaded(readPresets(store));
@@ -126,6 +129,35 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
     setAppliedNote(leftOutNote(fit.leftOut, context));
     setAppliedFrom(selectedPreset.name);
   }
+  /** Hides the name field and puts focus back on the button that opened it. */
+  function closeNaming() {
+    setNaming(false);
+    setName('');
+    setSaveError(null);
+    returnFocus.current = true;
+  }
+  useEffect(() => {
+    if (naming || !returnFocus.current) return;
+    returnFocus.current = false;
+    openButton.current?.focus();
+  }, [naming]);
+  function savePreset() {
+    if (!store || loaded.error !== null || writeBlocked) return;
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const entry: DotPreset = { id: `custom-${trimmed.toLowerCase()}`, name: trimmed,
+      specials: specials.map((special) => ({ ...special })) };
+    try {
+      store.save(entry);
+      setLoaded({ store, entries: [...custom, entry], error: null });
+      setSaveError(null);
+      setSaved(trimmed);
+      closeNaming();
+    } catch (error) {
+      setSaveError(errorMessage(error));
+      setWriteBlocked(!(error instanceof DotPresetStorageError) || !['duplicate', 'invalid'].includes(error.code));
+    }
+  }
   const matching = [...builtInDotPresets, ...accountPresets, ...custom].find((preset) => sameSpecials(presetSpecials(preset), specials));
   return <div className="dot-presets">
     <div className="dot-preset-apply">
@@ -144,40 +176,35 @@ export function DotPresetControls({ specials, mode, supportedKinds, context, onC
       <button type="button" disabled={!selectedPreset} onClick={applyPreset}>Apply preset</button>
     </div>
     {appliedNote !== null && <small role="status">{appliedNote}</small>}
-    <p className="dot-preset-current">Preset: <strong>{currentPresetLabel(matching?.name, appliedFrom)}</strong></p>
-    <details className="dot-preset-custom">
-      <summary>Save a device preset</summary>
-      <small>Only enabled specials and units. Stored on this device, not shared or linked to games.</small>
+    <div className="dot-preset-current-row">
+      <p className="dot-preset-current">Preset: <strong>{currentPresetLabel(matching?.name, appliedFrom)}</strong></p>
+      {store && !naming && <button type="button" className="dot-preset-save-open" disabled={loaded.error !== null || writeBlocked}
+        ref={openButton} onClick={() => { setNaming(true); setSaved(null); }}>
+        Save as preset</button>}
+    </div>
+    {saved !== null && <small role="status">Saved {saved} on this device.</small>}
+    {store && naming && <div className="dot-preset-custom" role="group" aria-label="Save these specials as a preset">
       <div className="dot-preset-save">
         <label htmlFor={`${id}-name`}>Preset name</label>
-        <input id={`${id}-name`} maxLength={60} value={name} onChange={(event) => {
-          setName(event.target.value); setSaved(false);
-        }} />
-        <button type="button" disabled={!store || loaded.error !== null || writeBlocked || !name.trim()} onClick={() => {
-          if (!store || loaded.error !== null || writeBlocked) return;
-          setSaved(false);
-          const trimmed = name.trim();
-          const entry: DotPreset = { id: `custom-${trimmed.toLowerCase()}`, name: trimmed,
-            specials: specials.map((special) => ({ ...special })) };
-          try {
-            store.save(entry);
-            setLoaded({ store, entries: [...custom, entry], error: null });
-            setSaveError(null);
-            setSaved(true);
-          } catch (error) {
-            setSaveError(errorMessage(error));
-            setWriteBlocked(!(error instanceof DotPresetStorageError) || !['duplicate', 'invalid'].includes(error.code));
-          }
-        }}>Save new preset</button>
+        <input id={`${id}-name`} maxLength={60} value={name} autoFocus onChange={(event) => { setName(event.target.value); }}
+          onKeyDown={(event) => {
+            // Enter saves the preset here rather than submitting the whole game form.
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            savePreset();
+          }} />
+        <button type="button" disabled={!name.trim() || loaded.error !== null || writeBlocked} onClick={savePreset}>
+          Save preset</button>
+        <button type="button" onClick={closeNaming}>Cancel</button>
       </div>
-      {saved && <small role="status">Preset saved on this device.</small>}
-    </details>
+      <small>Saves the selected specials and their dots on this device. Not shared or linked to games.</small>
+    </div>}
     {account !== undefined && <CopyToAccount device={custom} account={account} />}
     {!store && <small>Custom presets unavailable here. Built-in presets still work.</small>}
     {loaded.error !== null && <small role="alert">{loaded.error}</small>}
     {saveError !== null && <small role="alert">{saveError}</small>}
     {store && (loaded.error !== null || saveError !== null) && <button type="button" onClick={() => {
-      setLoaded(readPresets(store)); setSaveError(null); setSaved(false); setWriteBlocked(false);
+      setLoaded(readPresets(store)); setSaveError(null); setSaved(null); setWriteBlocked(false);
     }}>Retry reading presets</button>}
   </div>;
 }

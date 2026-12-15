@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { FirstTeamsChoice } from './FirstTeamsChoice';
 import { sixesPlayerCount } from '../../domain/sixes';
 import type { RoundGroup } from '../../domain/setup';
 import type { GameDraft } from './game-draft';
@@ -49,15 +50,7 @@ export function SixesSettings({ draft, groups, playerIds, playerName, onChange}:
       </select>
     </label>
     {selectionCurrent && <p>{golfers.map(playerName).join(' · ')}</p>}
-    <label>Choose first teams by
-      <select value={orderMode} onChange={(event) => {
-        const method = event.target.value;
-        if (method === 'tee-flip' || method === 'approach') onChange({ ...draft, sixesOrderMode: method });
-      }}>
-        <option value="tee-flip">Tee flip · Choose first through fourth</option>
-        <option value="approach">Approach rank · Closest through farthest</option>
-      </select>
-    </label>
+    <FirstTeamsChoice value={orderMode} onChange={(method) => { onChange({ ...draft, sixesOrderMode: method }); }} />
     <small>{firstTeamsHint(orderMode)} Partners change every {rotationHoles} played holes.
       Golfers are chosen in score entry, not here.</small>
     <label><input type="checkbox" checked={draft.sixesHighLowSweep === true} aria-describedby={sweepHint}

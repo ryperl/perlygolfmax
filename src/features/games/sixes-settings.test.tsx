@@ -57,7 +57,7 @@ describe('Sixes and 3s game setup', () => {
     expect(within(setup).getAllByRole('option').map((option) => option.textContent).slice(0, 2))
       .toEqual(['Choose a saved foursome', 'Group 2']);
     expect(within(setup).getByLabelText('Saved foursome')).toHaveValue('2');
-    await user.selectOptions(within(setup).getByLabelText('Choose first teams by'), 'approach');
+    await user.click(within(setup).getByRole('radio', { name: 'Approach rank' }));
     await user.click(within(setup).getByLabelText('High/Low Sweep'));
     await chooseBasis(user, 'Strokes off low');
     await user.type(within(screen.getByRole('region', { name: 'Stake' })).getByLabelText('Stake per point ($)'), '.50');

@@ -124,7 +124,7 @@ for (const size of [3, 6] as const) {
       const editor = page.getByRole('form', { name: 'Game settings', exact: true });
       await editor.getByRole('combobox', { name: 'Dots playing group', exact: true }).selectOption('1');
       await chooseDotsMode(editor, `rotating-${String(size)}`);
-      await editor.getByRole('combobox', { name: 'Choose first teams by', exact: true }).selectOption('approach');
+      await editor.getByRole('radio', { name: 'Approach rank', exact: true }).check();
       await editor.getByRole('checkbox', { name: 'Net High/Low', exact: true }).check();
       await editor.getByRole('radio', { name: 'Strokes off low', exact: true }).check();
       await editor.getByRole('checkbox', { name: 'Manual Sweep', exact: true }).check();

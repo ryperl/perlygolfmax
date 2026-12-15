@@ -18,6 +18,7 @@ import { dotSpecialModeCompatible } from './dot-preset-options';
 import { dotsModeChange } from './dots-mode-change';
 import { HighLowRuleSelect, LegacySweepControls, RotatingUpgradeButton } from './DotsAdvancedSettings';
 import { hasLegacySweep } from './dots-advanced';
+import { FirstTeamsChoice } from '../games/FirstTeamsChoice';
 import './dots-settings.css';
 import type { AccountSpecialsPresets } from './account-presets';
 
@@ -308,14 +309,8 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
     </DotsStep>
     {mode === 'rotating' && <DotsStep {...stepProps} number={base + 1} title="First teams">
       {updated ? <>
-        <label>Choose first teams by<select value={draft.dotsOrderMode ?? 'tee-flip'} disabled={locked || !v3Supported}
-          onChange={(event) => {
-            const method = event.target.value;
-            if (method === 'tee-flip' || method === 'approach') onChange({ dotsOrderMode: method });
-          }}>
-          <option value="tee-flip">Tee flip · Choose first through fourth</option>
-          <option value="approach">Approach ranking · Closest through farthest</option>
-        </select></label>
+        <FirstTeamsChoice value={draft.dotsOrderMode ?? 'tee-flip'} disabled={locked || !v3Supported}
+          onChange={(method) => { onChange({ dotsOrderMode: method }); }} />
         <p>{draft.dotsOrderMode === 'approach'
           ? 'On your first played hole, rank the approaches. Closest + farthest play the middle two.'
           : 'On the first tee, choose the flip order. First + second play third + fourth.'}</p>

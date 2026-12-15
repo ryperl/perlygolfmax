@@ -44,8 +44,8 @@ describe('updated rotating Dots setup and first teams', () => {
     }
     render(<Editor />);
     chooseDotsMode(`rotating-${String(length)}`);
-    expect(screen.getByRole('combobox', { name: 'Choose first teams by' })).toHaveValue('tee-flip');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Choose first teams by' }), { target: { value: 'approach' } });
+    expect(screen.getByRole('radio', { name: 'Tee flip' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Approach rank' }));
     expect(screen.getByText(/Closest \+ farthest play the middle two/)).toBeVisible();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Net High/Low' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Strokes off low' }));
@@ -54,9 +54,9 @@ describe('updated rotating Dots setup and first teams', () => {
     expect(screen.getByRole('region', { name: 'Review Dots setup' })).toHaveTextContent(`every ${String(length)} played holes`);
     expect(screen.queryByRole('combobox', { name: 'Closest approach' })).not.toBeInTheDocument();
     chooseDotsMode('individual');
-    expect(screen.queryByRole('combobox', { name: 'Choose first teams by' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Choose first teams by' })).not.toBeInTheDocument();
     chooseDotsMode('rotating-3');
-    expect(screen.getByRole('combobox', { name: 'Choose first teams by' })).toHaveValue('approach');
+    expect(screen.getByRole('radio', { name: 'Approach rank' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Net High/Low' })).not.toBeChecked();
   });
 
@@ -69,7 +69,7 @@ describe('updated rotating Dots setup and first teams', () => {
     const props = { groups: f.snapshot.groups, players: f.cards, wolves: [], onChange: change, v2Supported: true, highLowSupported: true };
     const view = render(<DotsSettings {...props} draft={draftFromGame(legacy)} v3Supported />);
     expect(change).not.toHaveBeenCalled();
-    expect(screen.queryByRole('combobox', { name: 'Choose first teams by' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Choose first teams by' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Use updated team and scoring rules' }));
     expect(change).toHaveBeenLastCalledWith({ dotsVersion: 3, dotsOrderMode: 'tee-flip' });
     const draft = { ...draftFromGame(legacy), dotsVersion: 3 as const, dotsOrderMode: 'approach' as const };
@@ -78,8 +78,8 @@ describe('updated rotating Dots setup and first teams', () => {
     if (!game) throw new Error('Missing fictional updated game');
     expect(buildGame(draftFromGame(game), f.ids)).toEqual(game);
     view.rerender(<DotsSettings {...props} draft={draft} v3Supported={false} />);
-    expect(screen.getByRole('combobox', { name: 'Choose first teams by' })).toHaveValue('approach');
-    expect(screen.getByRole('combobox', { name: 'Choose first teams by' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Approach rank' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Tee flip' })).toBeDisabled();
     expect(screen.getByRole('checkbox', { name: 'Net High/Low' })).toBeDisabled();
     expect(setGameKind(setGameKind({ ...newGameDraft(), ...draft }, 'wolf', 4), 'dots', 4).dotsVersion).toBeUndefined();
   });
