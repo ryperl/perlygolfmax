@@ -108,7 +108,7 @@ describe('separate Dots hole declarations', () => {
     },
   );
 
-  it.each([['long-drive', 'Long Drive', 5, 'Big Dick'], ['kp', 'KP', 3, 'Assassin'],
+  it.each([['long-drive', 'Long Drive', 5, 'Long Drive Assassin'], ['kp', 'KP', 3, 'Assassin'],
     ['blue-plate', 'Blue Plate', 5, 'Assassin']] as const)(
     'names the optional second %s qualifier choice by its Assassin name', (kind, label, par, assassinName) => {
       const f = dotsFixture();

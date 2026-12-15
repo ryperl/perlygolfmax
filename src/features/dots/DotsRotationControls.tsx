@@ -9,11 +9,16 @@ function withoutRotation(record: DotsHoleRecord): DotsHoleRecord {
   return rest;
 }
 
-export function DotsRotationControls({ game, holeNumber, record, rotation, locked, players, onChange }: {
+export function DotsRotationControls({ game, holeNumber, record, rotation, scoresExist, locked, players, onChange }: {
   readonly game: Extract<DotsGameDefinition, { readonly mode: 'rotating' }>;
   readonly holeNumber: number;
   readonly record: DotsHoleRecord;
   readonly rotation: DotsRotationContext;
+  /**
+   * Whether the group has saved scores, so the server will mark a new order late. It can't come from
+   * `rotation.firstHole`, which an unsaved order also fills in.
+   */
+  readonly scoresExist: boolean;
   readonly locked: boolean;
   readonly players: readonly { readonly playerId: string; readonly displayName: string }[];
   readonly onChange: (record: DotsHoleRecord) => void;
@@ -37,7 +42,7 @@ export function DotsRotationControls({ game, holeNumber, record, rotation, locke
         <p>{approach ? 'Rank your first-hole approaches from closest to farthest: closest + farthest play the middle two.'
           : game.version === 3 ? 'Choose your first-tee flip order: first + second play third + fourth.'
             : 'Choose the first played hole’s order.'} Save &amp; Next saves it with this hole; the order then locks.</p>
-        {rotation.firstHole !== null && <p role="note">Scores already exist. Saving the recovered order is marked late by the server.</p>}
+        {scoresExist && <p role="note">Scores already exist. Saving the recovered order is marked late by the server.</p>}
         <TapOrderPicker label={`Golfers in ${game.name} order`} slots={slotsInPositionOrder(labels)}
           players={game.playerIds.map((id) => ({ playerId: id, displayName: name(id) }))} value={order}
           onChange={(playerIds) => { onChange({ ...record, rotation: { playerIds } }); }}

@@ -40,6 +40,8 @@ describe('separate Dots in the scoring workflow', () => {
     // Three taps in P1-P3 order; the last golfer fills P4.
     await tapGolfers(user, round.cards.slice(0, 3).map((card) => card.displayName));
     expect(store.client.save).not.toHaveBeenCalled();
+    // Nothing is saved yet, so choosing golfers must not claim scores already exist.
+    expect(screen.queryByText(/Scores already exist/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Par for blanks' }));
     const scorer = round.cards[2];
     if (!scorer) throw new Error('Missing fictional golfer.');
@@ -68,6 +70,28 @@ describe('separate Dots in the scoring workflow', () => {
     expect(store.client.save).toHaveBeenCalledTimes(4);
     await user.click(screen.getByRole('button', { name: 'Discard unsaved scores' }));
     expect(store.read().cards[0]?.holes.find((hole) => hole.number === 9)?.score.dots?.[0]?.rotation?.playerIds).toEqual(f.ids);
+  });
+
+  it('warns that a missing order chosen after scores are saved will be marked late', async () => {
+    const f = dotsFixture();
+    if (!f.round.games) throw new Error('Missing fictional games.');
+    const game = { ...f.game, version: 2 as const, mode: 'rotating' as const, rotationHoles: 3 as const };
+    const unplayed = { kind: 'unplayed' as const };
+    const savedScore = { kind: 'strokes' as const, strokes: 4 };
+    // Only the second golfer's first hole is saved, and nobody has chosen the order yet.
+    const cards = f.round.cards.map((card, index) => ({ ...card, holes: card.holes.map((hole) =>
+      ({ ...hole, score: index === 1 && hole.number === 1 ? savedScore : unplayed })) }));
+    const round = { ...f.round, dotsRulesVersions: [1, 2] as const, cards,
+      games: { ...f.round.games, configuration: { ...f.round.games.configuration, games: [game] } } };
+    const store = memoryScores(round);
+    const user = setupUser();
+    render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
+    await screen.findByRole('heading', { name: 'Round scorecard' });
+    await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+    await user.selectOptions(screen.getByLabelText('Jump to hole'), '1');
+    expect(screen.getByText(/Scores already exist/)).toBeVisible();
+    await tapGolfers(user, round.cards.slice(0, 3).map((card) => card.displayName));
+    expect(screen.getByText(/Scores already exist/)).toBeVisible();
   });
 
   it.each(['Clear order', 'undo the only golfer'] as const)(

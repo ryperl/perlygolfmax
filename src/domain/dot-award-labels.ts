@@ -3,10 +3,10 @@ import { dotsSpecialCatalog, dotsSpecialSavedName } from './dots.js';
 import type { DotsSpecialKind } from './dots.js';
 
 /**
- * What golfers call an Assassin won on Long Drive. Display text only: the award keeps the `assassin` kind,
- * dots, units and wire shape, so saved games show the new name without any rescoring.
+ * The on-screen name of an Assassin won on Long Drive. Display text only: the award keeps the `assassin` kind,
+ * dots, units and wire shape, so renaming it never rescores saved games.
  */
-export const longDriveAssassinLabel = 'Big Dick';
+export const longDriveAssassinLabel = 'Long Drive Assassin';
 
 // calculateDots ends a derived Assassin's id with the contest kind it came from (`…:assassin:<golfer>:long-drive`).
 // The id is the only structured place the category is recorded; the reason text is prose and is not matched.
@@ -23,13 +23,13 @@ export function dotsSpecialLabel(kind: string): string {
   return dotsSpecialCatalog.find((special) => special.kind === kind)?.label ?? kind;
 }
 
-/** The on-screen name of a Dots award: its catalog name, except that a Long Drive Assassin shows as Big Dick. */
+/** The on-screen name of a Dots award: its catalog name, except that an Assassin won on Long Drive says so. */
 export function dotsAwardLabel(award: Pick<DotAward, 'kind' | 'id'>): string {
   if (isLongDriveAssassin(award)) return longDriveAssassinLabel;
   return dotsSpecialLabel(award.kind);
 }
 
-/** The Assassin name for a category contest on the entry screen: Big Dick for Long Drive, Assassin otherwise. */
+/** The Assassin name for a category contest on the entry screen, which names Long Drive but not KP or Blue Plate. */
 export function assassinLabelForContest(contestKind: 'kp' | 'blue-plate' | 'long-drive'): string {
   if (contestKind === 'long-drive') return longDriveAssassinLabel;
   return dotsSpecialLabel('assassin');

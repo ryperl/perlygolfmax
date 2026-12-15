@@ -117,7 +117,7 @@ describe('saved per-hole dot breakdown', () => {
       .toEqual(['Sandy', 'Manual Sweep', 'High/Low Sweep']);
   });
 
-  it('shows a saved Long Drive Assassin as Big Dick and keeps Assassin for Blue Plate, with the same dots', () => {
+  it('names a saved Long Drive Assassin for its contest and keeps Assassin for Blue Plate, with the same dots', () => {
     const f = rotatingHighLowFixture();
     const { a } = requireIds(f.ids);
     const saved = f.result;
@@ -133,7 +133,7 @@ describe('saved per-hole dot breakdown', () => {
     const result = { ...saved, dots: { ...dots, holes } };
     const detail = dotHoleBreakdown({ definition: f.game, result }, a, 1, f.cards);
     const specials = detail.entries.filter((entry) => entry.lane === 'specials');
-    expect(specials.map((entry) => entry.label)).toEqual(['Sandy', 'Assassin', 'Big Dick']);
+    expect(specials.map((entry) => entry.label)).toEqual(['Sandy', 'Assassin', 'Long Drive Assassin']);
     expect(specials.map((entry) => entry.dots)).toEqual([sandy.dots, sandy.dots, sandy.dots]);
   });
 
@@ -194,7 +194,7 @@ describe('saved per-hole dot breakdown', () => {
     expect(entries.map((entry) => [entry.label, entry.dots])).toEqual([['Poley', 1], ['Poley Murphy · missed call', 1]]);
   });
 
-  it('names a Churchie v3 Long Drive Assassin Big Dick by pairing it with the saved Assassin award', () => {
+  it('names a Churchie v3 Long Drive Assassin by pairing it with the saved Assassin award', () => {
     const modern = churchieV3Fixture(18, 1, 'tee');
     const rotating = rotatingHighLowFixture();
     const result = calculateGameResults([modern.game], modern.snapshot, modern.cards)[0];
@@ -212,7 +212,7 @@ describe('saved per-hole dot breakdown', () => {
     const game = { definition: modern.game, result: { ...result, churchy: { ...result.churchy, holes, awards } } };
     const detail = dotHoleBreakdown(game, a, 1, modern.cards);
     expect(detail.entries.filter((entry) => entry.lane === 'specials').map((entry) => entry.label))
-      .toEqual(['Assassin', 'Big Dick', 'Assassin']);
+      .toEqual(['Assassin', 'Long Drive Assassin', 'Assassin']);
   });
 
   it('preserves legacy signed Wolf transfers, known zero and pending or missing results', () => {

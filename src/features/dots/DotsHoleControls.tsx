@@ -73,7 +73,7 @@ function replacePlayer(players: readonly DotsPlayerDeclaration[],
 }
 
 export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, saved, draft, players, context, disabled, onChange,
-  playerId: selectedPlayerId, groupOnly = false, rotation, rotationLocked = false, specialLabels, contextLabel = 'Wolf',
+  playerId: selectedPlayerId, groupOnly = false, rotation, scoresExist = false, rotationLocked = false, specialLabels, contextLabel = 'Wolf',
   contextPreview = false, allowMurphyPresses = false, scoreDerivedMurphy = false, scoreDerivedParee = false, scoreDerivedPullyMurphy = false, playerScores, showRotation = true, coexistenceRules = false }: {
   readonly game: DotsGameDefinition;
   readonly holeNumber: number;
@@ -89,6 +89,8 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
   readonly playerId?: string | undefined;
   readonly groupOnly?: boolean;
   readonly rotation?: DotsRotationContext | undefined;
+  /** Whether the group has saved scores, so a newly chosen partner order would be marked late. */
+  readonly scoresExist?: boolean;
   readonly rotationLocked?: boolean;
   readonly specialLabels?: Readonly<Partial<Record<DotsSpecialKind, string>>> | undefined;
   readonly contextLabel?: string;
@@ -146,7 +148,7 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
   }
   return <fieldset disabled={disabled}><legend>{game.name} specials · Hole {holeNumber}</legend>
     {!selectedPlayerId && showRotation && game.mode === 'rotating' && rotation && <DotsRotationControls game={game} holeNumber={holeNumber}
-      record={record} rotation={rotation} locked={rotationLocked} players={players}
+      record={record} rotation={rotation} scoresExist={scoresExist} locked={rotationLocked} players={players}
       onChange={(value) => { onChange({ ...value, gameEtag: etag }); }} />}
     {selectedPlayerId && game.mode === 'rotating' && <p className="dots-entry-partner">{context?.status === 'ready'
       ? `Partner: ${context.sides.find((side) => side.includes(selectedPlayerId))

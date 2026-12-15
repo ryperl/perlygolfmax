@@ -46,7 +46,7 @@ function GolferChoice({ label, pressed, reason, rank, onPick }: ChoiceProps) {
 
 /**
  * Picks a category contest's 1st and, where Assassin applies, its 2nd: KP on par 3s, Long Drive and Blue Plate
- * on par 5s. A result line says who wins, whether partners make an Assassin (Big Dick on Long Drive), or that the
+ * on par 5s. A result line says who wins, whether partners make an Assassin, or that the
  * category carries. Second place never wins the category itself.
  */
 export function ContestPicker({ kind, contest, playerIds, name, counted, assassinSides, conflicts, onChange }:

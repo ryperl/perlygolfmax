@@ -95,7 +95,7 @@ describe('updated rotating Dots setup and first teams', () => {
       const round = { layout: f.snapshot.teeProfile.holes, groups: [{ number: 1, playerIds: f.ids, startingHole: 10 }], cards: [] };
       const rotation = dotsRotationContext(game, round, [record]);
       return <DotsRotationControls game={game} record={record} holeNumber={10} rotation={rotation} players={f.cards}
-        locked={locked} onChange={setRecord} />;
+        scoresExist={false} locked={locked} onChange={setRecord} />;
     }
     const view = render(<Order />);
     const firstPrompt = orderMode === 'approach' ? 'Tap: Closest approach' : 'Tap: First in tee flip';

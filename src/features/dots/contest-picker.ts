@@ -11,11 +11,11 @@ export interface ContestWords {
   readonly qualifier: string;
   /** Heading over the winner choices: "Closest" or "Longest". */
   readonly first: string;
-  /** Heading over the second-place choices, which only decide an Assassin (Big Dick on Long Drive). */
+  /** Heading over the second-place choices, which only decide an Assassin. */
   readonly second: string;
   /** The no-qualifier choice: "No one on the green · KP carries". */
   readonly none: string;
-  /** Assassin, or Big Dick for Long Drive. */
+  /** Assassin, or Long Drive Assassin for Long Drive. */
   readonly assassin: string;
   /** The par of the holes the contest carries between. */
   readonly par: 3 | 5;
@@ -111,7 +111,7 @@ function onlyForAssassin(words: ContestWords): string {
 }
 
 /**
- * The result line for one contest: pending, carried, a winner, or an Assassin (Big Dick on Long Drive) when
+ * The result line for one contest: pending, carried, a winner, or an Assassin when
  * partners hold first and second. Second place never wins the contest itself.
  */
 export function contestOutcome(kind: ContestKind, contest: DotsContest | undefined,
@@ -137,13 +137,11 @@ export function contestOutcome(kind: ContestKind, contest: DotsContest | undefin
 }
 
 /**
- * A one-line reminder that the other contests follow the same 1st-and-2nd rule, and that the Long Drive Assassin
- * is called Big Dick. Undefined where it would say nothing new.
+ * A one-line reminder on par 3s that the par-5 contests follow the same 1st-and-2nd rule. Undefined where it would
+ * say nothing new.
  */
 export function assassinHint(par: number, longDriveCounted: boolean): string | undefined {
-  const bigDick = `On Long Drive, ${assassinLabelForContest('kp')} is called ${assassinLabelForContest('long-drive')}.`;
-  if (par === 3 && longDriveCounted) return `Long Drive and Blue Plate on par 5s work the same way. ${bigDick}`;
-  if (par === 3) return 'Blue Plate on par 5s works the same way.';
-  if (par === 5 && longDriveCounted) return bigDick;
-  return undefined;
+  if (par !== 3) return undefined;
+  if (longDriveCounted) return 'Long Drive and Blue Plate on par 5s work the same way.';
+  return 'Blue Plate on par 5s works the same way.';
 }

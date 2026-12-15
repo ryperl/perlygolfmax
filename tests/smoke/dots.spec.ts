@@ -371,7 +371,6 @@ test('the contest picker takes 1st and 2nd at 320px, names an Assassin and block
     await expect(bluePlate.getByRole('status')).toHaveText(
       'Assassin · Fictional golfer 1 + Fictional golfer 2Partners hold 1st and 2nd. Fictional golfer 1 also takes Blue Plate.');
     await noQualifierChoice(form, 'Long Drive').click();
-    await expect(form.getByText('On Long Drive, Assassin is called Big Dick.', { exact: true })).toBeVisible();
     await expectTouchTargets(bluePlate.locator('.contest-choice'));
     await expectUniformChips(bluePlate.locator('.contest-choices').first().locator('.contest-choice'));
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
