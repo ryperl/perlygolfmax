@@ -75,6 +75,9 @@ export function SpecialsPresetPicker({ specials, rules, context, accountPresets,
 SpecialsPresetPickerProps) {
   const select = useRef<HTMLSelectElement>(null);
   const [lastApplied, setLastApplied] = useState<AppliedPreset | null>(null);
+  // The list value picked last. Unlike Undo it outlives a rule change: Individual can make two presets read the
+  // same, and the list must still show the one the game follows.
+  const [lastPicked, setLastPicked] = useState<string | null>(null);
   const builtIn = presetOptions('built-in', builtInDotPresets);
   const account = presetOptions('account', accountPresets);
   const device = presetOptions('device', devicePresets);
@@ -89,7 +92,7 @@ SpecialsPresetPickerProps) {
     && sameSpecials(lastApplied.specials, specials);
   const applied = appliedStillHolds ? lastApplied : null;
   // Two presets can hold the same specials, so the one the user picked wins over the first in the list.
-  const picked = options.find((option) => option.value === applied?.value);
+  const picked = options.find((option) => option.value === lastPicked);
   const current = picked !== undefined && matches(picked) ? picked : options.find(matches);
 
   const [startedFrom, setStartedFrom] = useState<string | null>(current?.preset.name ?? null);
@@ -105,12 +108,14 @@ SpecialsPresetPickerProps) {
     const option = options.find((entry) => entry.value === value);
     if (option === undefined) return;
     const fit = fitPreset(option.preset, rules, context);
+    setLastPicked(value);
     setLastApplied({ value, specials: fit.specials, note: leftOutNote(fit.leftOut, context), rules: rulesKey(rules),
       replaced: replacedSpecials() });
     onChange(fit.specials, option.preset);
   }
   function undo(replaced: ReplacedSpecials) {
     setLastApplied(null);
+    setLastPicked(null);
     setStartedFrom(replaced.startedFrom);
     onChange(replaced.specials);
     // The Undo button goes away, so keyboard focus moves to the list it belongs to.

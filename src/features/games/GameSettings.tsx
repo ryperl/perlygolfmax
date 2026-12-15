@@ -316,13 +316,18 @@ export function GameSettings({
   const savedTemplates = useSavedTemplates(templateLibrary);
   const accountSpecials = useAccountSpecials(savedTemplates, templateLibrary);
   const [templateNote, setTemplateNote] = useState<string | null>(null);
+  // Counts template picks. It keys the specials setup, so a template starts it afresh: the preset it follows and
+  // its Undo belong to the game the template replaced, even when the specials come out the same.
+  const [templatePicks, setTemplatePicks] = useState(0);
   function pickTemplate(template: GameTemplate) {
     setTemplateNote(null);
+    setTemplatePicks((count) => count + 1);
     onChange(withDotsModeName(applyGameTemplate(draft, template, templateContext), existing));
   }
   function pickSavedTemplate(template: SavedGameSettingsTemplate) {
     const applied = applySavedGameTemplate(draft, template, templateContext);
     setTemplateNote(leftOutNote(applied.leftOut, applied.draft.kind === 'churchy' ? 'churchie' : 'dots'));
+    setTemplatePicks((count) => count + 1);
     onChange(applied.draft);
   }
   const sharedList = useTemplateList(sharedTemplates);
@@ -586,7 +591,7 @@ export function GameSettings({
             <p>Manual presses are available from saved results. Each bet may automatically press once; nested presses may do the same, starting next hole.</p>
           </>}
         </section>}
-        {dotsFirst && <DotsSettings draft={draft} groups={groups} players={roster} hidePlayingGroup
+        {dotsFirst && <DotsSettings key={templatePicks} draft={draft} groups={groups} players={roster} hidePlayingGroup
           v2Supported={dotsV2Supported}
           highLowSupported={dotsHighLowSupported}
           v3Supported={dotsV3Supported} locked={setupLocked} handicaps={courseHandicaps} defaultStartingHole={numbers[0]} existing={existing}
@@ -615,7 +620,7 @@ export function GameSettings({
             : <p>Choose closest, farthest and next farthest in score entry after approaches on the group&apos;s first played hole.</p>}
           <fieldset disabled={churchieSettingsLocked} className="churchie-specials-container"><details className="game-specials-disclosure">
             <summary>Specials and presets · {(draft.churchieSpecialSelections ?? []).length} selected</summary>
-            <DotSpecialsSettings mode="linked" context="churchie"
+            <DotSpecialsSettings key={templatePicks} mode="linked" context="churchie"
             specials={draft.churchieSpecialSelections ?? []}
             supportedKinds={dotsSpecialCatalog.map((special) => special.kind)}
             {...(presetStore ? { presetStore } : {})} accountPresets={accountSpecials}
@@ -710,7 +715,7 @@ export function GameSettings({
       </fieldset>
       {scoredDots && <fieldset disabled={disabled} className="scored-dots-settings">
         <legend>Dots settings</legend>
-        <DotsSettings draft={draft} groups={groups} players={roster} hidePlayingGroup
+        <DotsSettings key={templatePicks} draft={draft} groups={groups} players={roster} hidePlayingGroup
           v2Supported={dotsV2Supported} highLowSupported={dotsHighLowSupported} v3Supported={dotsV3Supported}
           locked handicaps={courseHandicaps} defaultStartingHole={numbers[0]} existing={existing}
           manualSweepSupported={dotsManualSweepSupported} individualPlayerCounts={dotsIndividualPlayerCounts}

@@ -47,6 +47,18 @@ function advancedSection(): HTMLElement {
   return summary;
 }
 
+// A device preset that is Dots common with Assassin at 3. In Individual, where Assassin is left out, it gives the
+// same specials as Dots common.
+const bigAssassin: DotPreset = { id: 'custom-fictional big assassin', name: 'Fictional big Assassin',
+  specials: dotsCommonSpecials().map((special) => special.kind === 'assassin' ? { ...special, units: 3 } : special) };
+
+/** A new Dots game, on Dots common in Individual, with the big-Assassin preset stored on this device. */
+function renderWithBigAssassin() {
+  const store: DotPresetStore = { load: () => [bigAssassin], save: vi.fn() };
+  render(<Harness initial={newGameDraft(true)} presetStore={store} />);
+  fireEvent.change(screen.getByLabelText('Game type'), { target: { value: 'dots' } });
+}
+
 describe('GameSettings templates and Advanced section', () => {
   it('fills a new game from the $5 Nassau template without saving', async () => {
     const user = setupUser();
@@ -311,17 +323,32 @@ describe('GameSettings templates and Advanced for Dots and Churchie', () => {
   });
 
   it('refits the preset that was picked, not another that looks the same in Individual', () => {
-    // A device preset that is Dots common with Assassin at 3: in Individual, where Assassin is left out, the two
-    // presets give the same specials.
-    const bigAssassin: DotPreset = { id: 'custom-fictional big assassin', name: 'Fictional big Assassin',
-      specials: dotsCommonSpecials().map((special) => special.kind === 'assassin' ? { ...special, units: 3 } : special) };
-    const store: DotPresetStore = { load: () => [bigAssassin], save: vi.fn() };
-    render(<Harness initial={newGameDraft(true)} presetStore={store} />);
-    fireEvent.change(screen.getByLabelText('Game type'), { target: { value: 'dots' } });
+    renderWithBigAssassin();
     fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: `device:${bigAssassin.id}` } });
     chooseDotsMode('fixed');
     expect(screen.getByLabelText('Assassin · Automatic')).toBeChecked();
     expect(specialUnits('Assassin')).toBe(3);
+  });
+
+  it('keeps showing the picked preset after Individual makes it read like Dots common, so Dots common can be picked',
+    () => {
+      renderWithBigAssassin();
+      chooseDotsMode('fixed');
+      fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: `device:${bigAssassin.id}` } });
+      chooseDotsMode('individual');
+      expect(screen.getByLabelText('Specials preset')).toHaveValue(`device:${bigAssassin.id}`);
+      fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: 'built-in:dots-common' } });
+      chooseDotsMode('fixed');
+      expect(specialUnits('Assassin')).toBe(1);
+    });
+
+  it('stops following a picked preset when a template replaces the game, even with the same specials', () => {
+    renderWithBigAssassin();
+    fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: `device:${bigAssassin.id}` } });
+    fireEvent.click(within(screen.getByRole('region', { name: 'Start from a template' }))
+      .getByRole('button', { name: /^Dots · Individual/ }));
+    chooseDotsMode('fixed');
+    expect(specialUnits('Assassin')).toBe(1);
   });
 
   it('never refits a saved game to its preset', () => {
