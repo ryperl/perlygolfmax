@@ -209,6 +209,7 @@ const quickRoutes: readonly { readonly action: QuickRoundAction; readonly route:
   { action: 'create', route: 'public/quick-rounds/{id}', methods: ['PUT'] },
   { action: 'workspace', route: 'public/quick-rounds/{id}/workspace', methods: ['GET', 'PUT'] },
   { action: 'archive', route: 'public/quick-rounds/{id}/archive', methods: ['PUT'] },
+  { action: 'fix-index', route: 'public/quick-rounds/{id}/players/{playerId}/handicap-index', methods: ['POST'] },
 ];
 for (const item of quickRoutes) app.http(`quickRound-${item.action}`, {
   route: item.route, methods: item.methods, authLevel: 'anonymous', handler: withGameNegotiation(createQuickRoundHandler(resolvePublicApi, item.action)),

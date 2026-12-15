@@ -219,6 +219,17 @@ describe('private setup and index contracts', () => {
     expect(isManualIndexInput({ value: '12.3', effectiveDate: '2026-01-01', source: '' })).toBe(false);
   });
 
+  it('accepts the two unverified public HI writers and nothing that merely looks like them', () => {
+    const observation = { id: ids[1], value: '12', effectiveDate: '2026-01-01', source: 'GHIN',
+      recordedAt: '2026-01-01T12:00:00Z', previousObservationId: null };
+    const quickFix = { kind: 'public-quick-round-fix', eventId: ids[2], verified: false };
+    expect(isIndexObservation({ ...observation, recordedBy: quickFix })).toBe(true);
+    expect(isIndexObservation({ ...observation, recordedBy: { kind: 'public-player-creation', verified: false } })).toBe(true);
+    expect(isIndexObservation({ ...observation, recordedBy: { ...quickFix, verified: true } })).toBe(false);
+    expect(isIndexObservation({ ...observation, recordedBy: { ...quickFix, eventId: 'not-an-id' } })).toBe(false);
+    expect(isIndexObservation({ ...observation, recordedBy: { ...quickFix, extra: 1 } })).toBe(false);
+  });
+
   it('rejects malformed or mixed-revision workspaces without throwing at the network boundary', () => {
     const workspace = {
       event: { id: ids[0], name: 'Fictional Event', createdAt: '2026-01-01', role: 'owner', status: 'active', etag: 'current' },

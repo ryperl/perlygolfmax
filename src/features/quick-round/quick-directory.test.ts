@@ -17,6 +17,16 @@ describe('Quick round directory paging', () => {
       .mockResolvedValueOnce({ items: [] });
     expect((await loadQuickDirectory(old, signal, vi.fn())).publicPlayerCreation).toBe(false);
   });
+  it('offers the HI fix only when every page advertises it', async () => {
+    const signal = new AbortController().signal;
+    const current = vi.fn().mockResolvedValueOnce({ items: [], quickHandicapFix: true, continuationToken: 'next' })
+      .mockResolvedValueOnce({ items: [], quickHandicapFix: true });
+    expect((await loadQuickDirectory(current, signal, vi.fn())).quickHandicapFix).toBe(true);
+    // A page from an older API instance leaves the action off.
+    const mixed = vi.fn().mockResolvedValueOnce({ items: [], quickHandicapFix: true, continuationToken: 'next' })
+      .mockResolvedValueOnce({ items: [] });
+    expect((await loadQuickDirectory(mixed, signal, vi.fn())).quickHandicapFix).toBe(false);
+  });
   it('resumes the failed cursor without re-reading completed pages', async () => {
     const read = vi.fn<(signal: AbortSignal, cursor?: string) => Promise<QuickPage<{ readonly id: string }>>>()
       .mockResolvedValueOnce({ items: [{ id: 'fictional-a' }], continuationToken: 'next' })

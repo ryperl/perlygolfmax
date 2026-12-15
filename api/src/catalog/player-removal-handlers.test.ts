@@ -18,7 +18,7 @@ async function fixture(organizer = true) {
   };
   async function send(action: PlayerRemovalAction, body: unknown = {}, headers: Record<string, string> = {}) {
     const { etag } = await f.players.get(creator, created.id);
-    const request = new HttpRequest({ method: 'POST', url: `https://fictional.example/api/organizer/players/${created.id}/${action}`,
+    const request = new HttpRequest({ method: 'POST', url: `https://fictional.example/api/organizer/players/${created.id}/${action}?observationActors=2`,
       params: { playerId: created.id }, headers: { Authorization: 'Bearer fictional', 'Content-Type': 'application/json',
         'If-Match': etag, 'Idempotency-Key': identifier(801), ...headers }, body: { string: JSON.stringify(body) } });
     return createPlayerRemovalHandler(() => api, action)(request, new InvocationContext());

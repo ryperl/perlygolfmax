@@ -123,6 +123,15 @@ export interface IndexInput {
   readonly source: string;
 }
 
+/** The whole Quick round HI fix request a catalog receipt is bound to, preconditions included. */
+export interface PublicIndexFixRequest {
+  readonly eventId: string;
+  readonly playerId: string;
+  readonly handicapIndexValue: string;
+  readonly expectedHandicapIndexValue: string | null;
+  readonly expectedEtag: string;
+}
+
 export class TablePlayerCatalog {
   constructor(private readonly table: TableClient, private readonly allowed: CatalogPermission) {}
 
@@ -162,6 +171,58 @@ export class TablePlayerCatalog {
       return this.stillSaved(saved);
     }
     return result;
+  }
+
+  /**
+   * Records an HI fixed from a Quick round as the golfer's current index, so later rounds use it. The server authors
+   * the observation. It is conditional on `expectedObservationId`, the saved HI read during the round checks, so a
+   * fix from another phone in between is refused, never silently replaced. A retry with the same request ID and the
+   * same whole request replays; anything else under that ID conflicts. The fix always becomes current: it is an
+   * explicit correction, not a dated GHIN history entry.
+   */
+  async fixPublicIndex(requestId: string, request: PublicIndexFixRequest,
+    expectedObservationId: string | null): Promise<IndexObservation> {
+    const rowKey = `public-index-fix:${requestId}`;
+    const requestDigest = digest(request);
+    const replay = async (): Promise<IndexObservation | undefined> => {
+      const receipt = await optionalRow(this.table, partitionKey, rowKey);
+      if (!receipt) return undefined;
+      if (receipt.requestDigest !== requestDigest) throw new ApiError(409, 'PLAYER_REQUEST_CONFLICT');
+      return decode(receipt.content, isIndexObservation);
+    };
+    const existing = await replay();
+    if (existing) return existing;
+    const { eventId, playerId, handicapIndexValue: value } = request;
+    const row = await this.row(playerId);
+    const current = player(row, playerId);
+    // Nothing to record: the golfer's saved HI already has this value, for example after another phone's fix.
+    if (current.currentIndex?.value === value) return current.currentIndex;
+    if ((current.currentIndex?.id ?? null) !== expectedObservationId) throw new ApiError(409, 'HANDICAP_INDEX_CHANGED');
+    if (typeof row.lastObservationId !== 'string' || row.lastObservationId !== '' && !isUuid(row.lastObservationId)) {
+      throw new ApiError(503, 'INVALID_STORED_CATALOG');
+    }
+    const now = new Date();
+    const observation: IndexObservation = {
+      id: randomUUID(), ...defaultManualIndex(value, now), recordedAt: now.toISOString(),
+      recordedBy: { kind: 'public-quick-round-fix', eventId, verified: false },
+      previousObservationId: row.lastObservationId || null,
+    };
+    try {
+      await this.table.submitTransaction([
+        ['update', { partitionKey, rowKey: playerKey(playerId),
+          content: canonical({ ...storedProfile(current), currentIndex: observation }),
+          lastObservationId: observation.id }, 'Merge', { etag: current.etag }],
+        ['create', { partitionKey, rowKey: observationKey(playerId, observation.id), content: canonical(observation) }],
+        ['create', { partitionKey, rowKey, requestDigest, content: canonical(observation),
+          actor: canonical(observation.recordedBy), createdAt: observation.recordedAt }],
+      ]);
+    } catch (error) {
+      if (!isConflict(error)) throw error;
+      const saved = await replay();
+      if (!saved) throw new ApiError(409, 'HANDICAP_INDEX_CHANGED');
+      return saved;
+    }
+    return observation;
   }
 
   /** A replayed creation must not hand out the ID of a player the organizer has since deleted. */

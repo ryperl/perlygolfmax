@@ -16,9 +16,11 @@ function fixture() {
     courses: f.courses, players: f.players, workspace: f.workspace,
   };
   const context = new InvocationContext({ invocationId: 'fictional-catalog-test', logHandler: () => undefined });
-  const call = (action: CatalogAction, method = 'GET', body?: unknown, params: Record<string, string> = {}, headers: Record<string, string> = {}, query = '') => {
+  // Calls act as the current organizer browser, which sends the observation marker; `olderBrowser` leaves it off.
+  const call = (action: CatalogAction, method = 'GET', body?: unknown, params: Record<string, string> = {}, headers: Record<string, string> = {}, query = '', olderBrowser = false) => {
+    const marker = olderBrowser ? '' : `${query ? '&' : '?'}observationActors=2`;
     const request = new HttpRequest({
-      url: `https://fictional.example.test/api/fixture${query}`, method, params,
+      url: `https://fictional.example.test/api/fixture${query}${marker}`, method, params,
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': identifier(100), ...headers },
       ...(body === undefined ? {} : { body: { string: typeof body === 'string' ? body : JSON.stringify(body) } }),
     });
@@ -287,6 +289,25 @@ describe('bounded authorized catalog/setup HTTP handlers', () => {
     const cursor = Buffer.from('{"nextPartitionKey":"catalog:course:ghin:12:11","nextRowKey":"catalog-course"}').toString('base64');
     expect(await f.call('courses', 'GET', undefined, {}, {}, `?cursor=${encodeURIComponent(cursor)}`)).toMatchObject({ status: 200 });
     expect(f.list.mock.calls[0]?.[0]?.queryOptions?.filter).toContain("RowKey eq 'catalog-course'");
+  });
+
+  it('lets an older organizer browser read players without a Quick round HI fix, but refuses its writes with 426', async () => {
+    const f = fixture();
+    const fixed = await f.players.create(creator, identifier(260), 'Fictional Fixed Golfer');
+    const plain = await f.players.create(creator, identifier(261), 'Fictional Plain Golfer');
+    await f.players.fixPublicIndex(identifier(262), { eventId: identifier(263), playerId: fixed.id,
+      handicapIndexValue: '12', expectedHandicapIndexValue: null, expectedEtag: '"fictional"' }, null);
+    const read = (playerId: string, olderBrowser = false) =>
+      f.call('player', 'GET', undefined, { playerId }, {}, '', olderBrowser);
+    expect(await read(fixed.id, true)).toMatchObject({ status: 426,
+      jsonBody: { code: 'OBSERVATION_ACTORS_CLIENT_UPDATE_REQUIRED' } });
+    expect(await read(fixed.id)).toMatchObject({ status: 200 });
+    expect(await read(plain.id, true)).toMatchObject({ status: 200 });
+    const rename = vi.spyOn(f.players, 'rename');
+    const current = await f.players.get(creator, fixed.id);
+    expect(await f.call('player', 'PATCH', { displayName: 'Fictional Renamed' }, { playerId: fixed.id },
+      { 'If-Match': current.etag }, '', true)).toMatchObject({ status: 426 });
+    expect(rename).not.toHaveBeenCalled();
   });
 
   it('fails closed on limiter and storage failures with safe diagnostics and no-store responses', async () => {

@@ -11,7 +11,7 @@ const roundId = identifier(500);
 
 function request(method: 'GET' | 'PUT', body?: unknown, headers: Record<string, string> = {}) {
   return new HttpRequest({
-    url: 'https://fictional.example.test/api/events/test/rounds/test/corrections',
+    url: 'https://fictional.example.test/api/events/test/rounds/test/corrections?observationActors=2',
     method,
     params: { id: event.id, roundId },
     headers: {

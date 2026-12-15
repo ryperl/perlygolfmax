@@ -91,7 +91,7 @@ describe('purse browser/HTTP/storage contract', () => {
   it('denies members and expired sessions, and rejects malformed/oversized writes before publication', async () => {
     const f = await fixture();
     const call = (method: string, body?: string, headers: Record<string, string> = {}) => f.handler(new HttpRequest({
-      url: 'https://fictional.example.test/api/fixture', method, params: { id: event.id },
+      url: 'https://fictional.example.test/api/fixture?observationActors=2', method, params: { id: event.id },
       headers: { authorization: 'fictional', 'Content-Type': 'application/json',
         'If-None-Match': '*', 'Idempotency-Key': identifier(800), ...headers },
       ...(body === undefined ? {} : { body: { string: body } }),

@@ -668,8 +668,8 @@ round scores, per-player hole writes, overall leaderboard and purse reads.
 Its Quick-round namespace additionally exposes allowlisted selection reads and
 Quick-only creation/setup writes. Ordinary-event game writes have only the
 separately approved pre-scoring internal-game scope; other public game changes
-require the stored Quick-round policy. The create-only player exception below
-does not grant public global catalog edits, purse/access
+require the stored Quick-round policy. The create-only player and Quick round
+HI fix exceptions below do not grant other public global catalog edits, purse/access
 mutations, ordinary-event archive or audit history routes. Quick rounds have a
 separate public archive operation; private endpoints remain JWT-only.
 
@@ -698,6 +698,64 @@ is held until retry confirms it or the visitor explicitly discards with a warnin
 A known pre-write rejection permits changes with a new identity only for a
 changed payload. Confirmed creation selects the player in the in-memory round
 draft, not a round save. Round failure retries only the conditional round write.
+
+### Quick round HI fix
+
+Decided 2026-12-15: anyone in a Quick round may fix a golfer's HI. The fix is
+used for the rest of that round and for the golfer's future rounds.
+
+`POST /api/public/quick-rounds/{id}/players/{playerId}/handicap-index` accepts
+exactly `handicapIndexValue` (the new HI) and `expectedHandicapIndexValue` (the
+HI the round showed, or null). It needs a UUID `Idempotency-Key`, the round's
+exact `If-Match` event revision and the scoring game markers; no account token.
+Each attempt charges the site `public-browse` / `catalog-write` quota and the
+round's `public-score` / `setup-write` quota. Every check runs before any write:
+
+- The event must be an active Quick round and the golfer on its round.
+- The HI the round uses now must equal `expectedHandicapIndexValue` (409
+  `HANDICAP_INDEX_CHANGED`), unless it already equals the new value.
+- A completed round stays frozen (409 `QUICK_ROUND_COMPLETE`) and nothing is
+  written, not even the saved HI.
+- A client without every current scoring marker gets 426
+  `QUICK_HANDICAP_FIX_CLIENT_UPDATE_REQUIRED`, whatever the round's games.
+
+Then two separate acknowledgements, in order:
+
+1. The golfer's saved HI. One catalog transaction makes a fresh server
+   observation current, with `{ kind: "public-quick-round-fix", eventId,
+   verified: false }` attribution and a `public-index-fix` receipt bound to the
+   digest of the whole request, preconditions included. It is conditional on
+   the saved observation read during the checks: a fix from another phone in
+   between gets 409 `HANDICAP_INDEX_CHANGED`, never a silent overwrite. No
+   observation is written when the saved HI already has the value.
+2. The round. One event transaction, conditional on the event revision, writes
+   an immutable `quick-index-fix` receipt for every acknowledged fix, so an
+   identical retry always replays. For a started, unfinished round it also
+   issues a corrected input revision (the request ID), keeps the original
+   capture, cards and lock, and records the inputs before and after, review
+   warnings and Dots award audit, attributed to the public-score actor. Score
+   writes bound to the old revision get `SCORE_INPUTS_CHANGED`. An unstarted
+   round reads the saved HI; its revision check makes a first score that lands
+   mid-fix fail the fix with `EVENT_CHANGED` instead of confirming a fix that
+   round does not use.
+
+A changed payload under the same key is 409. After `EVENT_CHANGED` the saved HI
+stays fixed; the visitor refreshes and repeats the fix, which then changes only
+the round. The page then requires setup review if the course or golfers changed
+meanwhile. Player selection pages add `quickHandicapFix: true` only for a
+request with the `quickHandicapFix=1` marker, since older browsers reject
+unknown page keys; without it the action stays hidden. An open fix form holds
+setup saves, steps and archiving, and an unconfirmed fix stays locked until it
+is confirmed, refused or explicitly discarded. A quota refusal (429) never
+releases it. Responses carry only IDs, the new HI and `roundUpdated`.
+
+Older organizer browsers reject the new attribution, so private responses that
+carry observations are negotiated with `observationActors=2`. Without it, player
+list, profile and history reads, the owner workspace, the correction model, the
+owner purse and the full event leaderboard return 426 `OBSERVATION_ACTORS_CLIENT_UPDATE_REQUIRED` only when they hold a
+Quick round fix. Writes that return observations or adopt current catalog HI
+(workspace save, round HI refresh, player rename and new HI, archive, restore,
+corrections, purse save) need the marker before any write.
 Public creation never grants editing/deleting other profiles, private catalog
 reads/history, ordinary-event setup or scored-round roster changes.
 

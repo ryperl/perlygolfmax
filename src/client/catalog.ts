@@ -1,7 +1,7 @@
 import {
   boundedText, isCourseCatalogPage, isCourseId, isCourseImportManifest, isCourseImportSession,
   isCourseVersion, isManualIndexInput, isPlayerCatalogPage, isPlayerIndexHistory,
-  isPlayerProfile, isTeeProfile, isVersionId,
+  isPlayerProfile, isTeeProfile, isVersionId, observationActorsQuery,
 } from '../contracts/catalog';
 import { isEventRevision, isUuid } from '../contracts/events';
 import { isEventHandicapRefreshResult } from '../contracts/player-handicap-update';
@@ -10,7 +10,7 @@ import type {
   CourseCatalogPage, CourseImportManifest, CourseImportSession, CourseVersion,
   IndexObservation, ManualIndexInput, PlayerCatalogPage, PlayerIndexHistory, PlayerProfile, TeeProfile,
 } from '../domain/catalog';
-import { createPrivateRequest } from './private-request';
+import { createPrivateRequest, withMarker } from './private-request';
 import { isPlayerDeletionResult } from '../contracts/player-removal';
 import type { PlayerDeletionResult } from '../domain/player-removal';
 
@@ -48,6 +48,8 @@ function requireValid(valid: boolean): void {
 
 export function createCatalogClient(apiUrl: string, getToken: () => Promise<string>, send: typeof fetch = fetch): CatalogClient {
   const request = createPrivateRequest(apiUrl, getToken, send);
+  // Player routes answer with HI observations, so they say this browser can read every observation writer.
+  const playerRequest = withMarker(request, observationActorsQuery);
   const path = (id: string) => `catalog/courses/imports/${encodeURIComponent(id)}`;
   const pagePath = (base: string, cursor?: string) => cursor ? `${base}?${new URLSearchParams({ cursor }).toString()}` : base;
   function importResponse(value: unknown, id?: string): CourseImportSession {
@@ -61,7 +63,7 @@ export function createCatalogClient(apiUrl: string, getToken: () => Promise<stri
     let cursor: string | undefined;
     const seen = new Set<string>();
     do {
-      const history = await request(pagePath(`catalog/players/${encodeURIComponent(player.id)}/indices`, cursor), signal);
+      const history = await playerRequest(pagePath(`catalog/players/${encodeURIComponent(player.id)}/indices`, cursor), signal);
       if (!isPlayerIndexHistory(history)) throw new Error('The requested initial observation was not confirmed. Invalid history response; refresh saved data before retrying.');
       if (history.observations.some(matches)) return;
       cursor = history.continuationToken;
@@ -72,7 +74,7 @@ export function createCatalogClient(apiUrl: string, getToken: () => Promise<stri
   }
   async function changeArchive(action: 'archive' | 'restore', player: PlayerProfile, requestId: string, signal: AbortSignal) {
     requireValid(isUuid(player.id) && isEventRevision(player.etag) && isUuid(requestId));
-    const value = await request(`organizer/players/${encodeURIComponent(player.id)}/${action}`, signal, {
+    const value = await playerRequest(`organizer/players/${encodeURIComponent(player.id)}/${action}`, signal, {
       method: 'POST', body: {}, etag: player.etag, requestId,
     });
     if (!isPlayerProfile(value) || value.id !== player.id) throw new Error('Invalid player response. Refresh the catalog before retrying.');
@@ -121,13 +123,13 @@ export function createCatalogClient(apiUrl: string, getToken: () => Promise<stri
       return value;
     },
     async players(signal, cursor) {
-      const value = await request(pagePath('catalog/players', cursor), signal);
+      const value = await playerRequest(pagePath('catalog/players', cursor), signal);
       if (!isPlayerCatalogPage(value)) throw new Error('Invalid player catalog response.');
       return value;
     },
     async player(playerId, signal) {
       requireValid(isUuid(playerId));
-      const value = await request(`catalog/players/${encodeURIComponent(playerId)}`, signal);
+      const value = await playerRequest(`catalog/players/${encodeURIComponent(playerId)}`, signal);
       if (!isPlayerProfile(value) || value.id !== playerId) throw new Error('Invalid player response. Nothing was loaded.');
       return value;
     },
@@ -144,7 +146,7 @@ export function createCatalogClient(apiUrl: string, getToken: () => Promise<stri
     async createPlayer(displayName, requestId, signal, initialIndex) {
       requireValid(boundedText(displayName) && isUuid(requestId)
         && (initialIndex === undefined || isManualIndexInput(initialIndex)));
-      const value = await request('catalog/players', signal, {
+      const value = await playerRequest('catalog/players', signal, {
         method: 'POST', body: { displayName, ...(initialIndex === undefined ? {} : { initialIndex }) }, requestId,
       });
       if (!isPlayerProfile(value) || value.id !== requestId) throw new Error('Invalid saved player response. Your draft is kept. Refresh saved data before retrying.');
@@ -153,7 +155,7 @@ export function createCatalogClient(apiUrl: string, getToken: () => Promise<stri
     },
     async renamePlayer(player, displayName, signal) {
       requireValid(isUuid(player.id) && isEventRevision(player.etag) && boundedText(displayName));
-      const value = await request(`catalog/players/${encodeURIComponent(player.id)}`, signal, {
+      const value = await playerRequest(`catalog/players/${encodeURIComponent(player.id)}`, signal, {
         method: 'PATCH', body: { displayName }, etag: player.etag,
       });
       if (!isPlayerProfile(value) || value.id !== player.id) throw new Error('Invalid updated player response.');
@@ -161,14 +163,14 @@ export function createCatalogClient(apiUrl: string, getToken: () => Promise<stri
     },
     async history(playerId, signal, cursor) {
       requireValid(isUuid(playerId));
-      const value = await request(pagePath(`catalog/players/${encodeURIComponent(playerId)}/indices`, cursor), signal);
+      const value = await playerRequest(pagePath(`catalog/players/${encodeURIComponent(playerId)}/indices`, cursor), signal);
       if (!isPlayerIndexHistory(value)) throw new Error('Invalid handicap history response.');
       return value;
     },
     async recordIndex(player, observation, requestId, signal) {
       requireValid(isUuid(player.id) && isEventRevision(player.etag) && isUuid(requestId)
         && isManualIndexInput(observation));
-      const value = await request(`catalog/players/${encodeURIComponent(player.id)}/indices`, signal, {
+      const value = await playerRequest(`catalog/players/${encodeURIComponent(player.id)}/indices`, signal, {
         method: 'POST', body: observation, requestId, etag: player.etag,
       });
       if (!isPlayerProfile(value) || value.id !== player.id) throw new Error('Invalid saved handicap response. Refresh history.');

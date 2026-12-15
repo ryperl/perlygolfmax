@@ -16,6 +16,7 @@ import { requireManager } from './courses.js';
 import type { TableCourseCatalog } from './courses.js';
 import type { TablePlayerCatalog } from './players.js';
 import { privateReadResponse } from '../private-transport.js';
+import { readableObservations, requireObservationActors } from './observation-actors.js';
 import { supportsWolfOrders, supportsDotsHighLow, supportsDotsRulesV3 } from '../scoring/murphy-transport.js';
 import { DotsRulesV3ClientUpdateRequired } from '../../../src/contracts/dots-rules-v3.js';
 import { WolfOrdersClientUpdateRequired } from '../../../src/contracts/wolf-orders.js';
@@ -82,13 +83,18 @@ export function createCatalogHandler(resolveApi: () => CatalogSetupApi, action: 
         const expected = etag(request);
         const body = await readJson(request);
         if (!isRecord(body) || Object.keys(body).length !== 0) throw new ApiError(400, 'INVALID_INDEX_REFRESH');
+        requireObservationActors(request);
         return response(200, await api.workspace.refreshIndices(identity, id, roundId, requestId, expected, supportsWolfOrders(request), supportsDotsHighLow(request), supportsDotsRulesV3(request)));
       }
       if (action === 'workspace') {
         const id = uuid(request.params.id);
-        if (!write) return response(200, privateReadResponse(request, await api.workspace.get(identity, id)));
+        if (!write) {
+          const workspace = readableObservations(request, await api.workspace.get(identity, id));
+          return response(200, privateReadResponse(request, workspace));
+        }
         const expected = etag(request);
         let body = await readJson(request, maximumEventSetupBytes);
+        requireObservationActors(request);
         let publication;
         if (isRecord(body) && (Object.hasOwn(body, 'privateUpload') || Object.hasOwn(body, 'privateCommit'))) {
           const received = await api.workspace.receive(identity, id, body, expected);
@@ -129,7 +135,7 @@ export function createCatalogHandler(resolveApi: () => CatalogSetupApi, action: 
         return response(200, await api.courses.publish(identity, id, body.expectedEtag));
       }
       if (action === 'players') {
-        if (!write) return response(200, await api.players.list(identity, readCursor(request)));
+        if (!write) return response(200, readableObservations(request, await api.players.list(identity, readCursor(request))));
         const id = uuid(request.headers.get('Idempotency-Key'));
         const body = await readJson(request);
         if (!isRecord(body) || !boundedText(body.displayName)) throw new ApiError(400, 'INVALID_PLAYER_NAME');
@@ -138,19 +144,23 @@ export function createCatalogHandler(resolveApi: () => CatalogSetupApi, action: 
       }
       const playerId = uuid(request.params.playerId);
       if (action === 'player') {
-        if (!write) return response(200, await api.players.get(identity, playerId));
+        if (!write) return response(200, readableObservations(request, await api.players.get(identity, playerId)));
         const expected = etag(request);
         const body = await readJson(request);
         if (!isRecord(body) || !boundedText(body.displayName)) throw new ApiError(400, 'INVALID_PLAYER_NAME');
+        requireObservationActors(request);
         return response(200, await api.players.rename(identity, playerId, body.displayName, expected));
       }
-      if (!write) return response(200, await api.players.history(identity, playerId, readCursor(request)));
+      if (!write) {
+        return response(200, readableObservations(request, await api.players.history(identity, playerId, readCursor(request))));
+      }
       const observationId = uuid(request.headers.get('Idempotency-Key'));
       const expected = etag(request);
       const body = await readJson(request);
       if (!isRecord(body) || !isHandicapIndex(body.value) || !isDateOnly(body.effectiveDate) || !boundedText(body.source, 200)) {
         throw new ApiError(400, 'INVALID_INDEX_OBSERVATION');
       }
+      requireObservationActors(request);
       return response(200, await api.players.observe(identity, playerId, observationId, {
         value: body.value, effectiveDate: body.effectiveDate, source: body.source,
       }, expected));

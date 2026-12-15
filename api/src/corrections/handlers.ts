@@ -7,6 +7,7 @@ import { readJson, response } from '../http.js';
 import type { VerifyIdentity } from '../identity.js';
 import type { RequestLimiter } from '../limits.js';
 import { privateReadResponse } from '../private-transport.js';
+import { readableObservations, requireObservationActors } from '../catalog/observation-actors.js';
 import type { TableWorkspaceStore } from '../setup/store.js';
 import { supportsGameCalculations } from '../scoring/murphy-transport.js';
 import { GameCalculationsClientUpdateRequired } from '../../../src/contracts/game-calculations.js';
@@ -40,11 +41,13 @@ export function createCorrectionsHandler(resolveApi: () => CorrectionsApi, actio
       const roundId = uuid(request.params.roundId);
       if (request.method !== (action === 'write' ? 'PUT' : 'GET')) return response(405, { code: 'METHOD_NOT_ALLOWED' });
       if (action === 'model') {
-        return response(200, privateReadResponse(request, await api.workspace.correctionModel(identity, eventId, roundId)));
+        const model = readableObservations(request, await api.workspace.correctionModel(identity, eventId, roundId));
+        return response(200, privateReadResponse(request, model));
       }
       const requestId = uuid(request.headers.get('Idempotency-Key'));
       const body = await readJson(request, 12 * 1024);
       if (!isRoundCorrectionWriteRequest(body)) throw new ApiError(400, 'INVALID_ROUND_CORRECTION');
+      requireObservationActors(request);
       const value = await api.workspace.correctRound(identity, eventId, roundId, requestId, body, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
       return response(200, privateReadResponse(request, value));
     } catch (error) {

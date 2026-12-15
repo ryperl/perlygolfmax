@@ -107,7 +107,7 @@ describe('anonymous Quick round transport', () => {
       .mockImplementationOnce(() => Promise.resolve(json({ items: [{ ...player, currentIndex: null }] })));
     const client = createQuickRoundClient('https://fictional.example.test/api', send);
     expect((await client.players(signal, 'first')).items).toEqual([player]);
-    expect(send.mock.calls[0]?.[0]).toBe('https://fictional.example.test/api/public/quick-rounds/players?cursor=first');
+    expect(send.mock.calls[0]?.[0]).toBe('https://fictional.example.test/api/public/quick-rounds/players?cursor=first&quickHandicapFix=1');
     await expect(client.players(signal, 'next')).rejects.toThrow('Invalid Quick round player');
     await expect(client.create('invalid', input, signal)).rejects.toThrow('Invalid Quick round identifier');
     await expect(client.create(eventId, { ...input, rounds: [] }, signal)).rejects.toThrow('Check the Quick round');
@@ -128,5 +128,33 @@ describe('anonymous Quick round transport', () => {
     expect(url).toBe('https://fictional.example.test/api/public/quick-rounds/game-templates?gameTemplates=1');
     expect(new Headers(init?.headers).get('Authorization')).toBeNull();
     await expect(read(new AbortController().signal)).rejects.toThrow('Shared templates could not be read.');
+  });
+  it('sends an HI fix with its revision, retry ID and game markers, and accepts only the matching acknowledgement', async () => {
+    const playerId = fictionalId(9200);
+    const requestId = fictionalId(9201);
+    const fix = { handicapIndexValue: '12.1', expectedHandicapIndexValue: '14' };
+    const acknowledged = { eventId, playerId, requestId, handicapIndexValue: '12.1', roundUpdated: true };
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(json(acknowledged))
+      .mockResolvedValueOnce(json({ ...acknowledged, handicapIndexValue: '12' }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'QUICK_ROUND_COMPLETE' }),
+        { status: 409, headers: { 'Content-Type': 'application/json' } }));
+    const fixIndex = createQuickRoundClient('https://fictional.example.test/api', send).fixHandicapIndex;
+    if (!fixIndex) throw new Error('Expected the HI fix adapter');
+    await expect(fixIndex(eventId, playerId, workspace.etag, requestId, fix, signal)).resolves.toEqual(acknowledged);
+    const [url, init] = send.mock.calls[0] ?? [];
+    if (typeof url !== 'string') throw new Error('Expected a request URL');
+    expect(url).toMatch(new RegExp(`/public/quick-rounds/${eventId}/players/${playerId}/handicap-index\\?`));
+    expect(url).toContain('wolfOrders=1&dotsHighLow=2&dotsRules=3');
+    const headers = new Headers(init?.headers);
+    expect(init?.method).toBe('POST');
+    expect(headers.get('If-Match')).toBe(workspace.etag);
+    expect(headers.get('Idempotency-Key')).toBe(requestId);
+    expect(headers.get('Authorization')).toBeNull();
+    await expect(fixIndex(eventId, playerId, workspace.etag, requestId, fix, signal)).rejects.toThrow('not confirmed');
+    await expect(fixIndex(eventId, playerId, workspace.etag, requestId, fix, signal)).rejects.toThrow('round is finished');
+    await expect(fixIndex(eventId, playerId, workspace.etag, requestId, { ...fix, handicapIndexValue: 'low' }, signal))
+      .rejects.toThrow('Nothing was sent');
+    expect(send).toHaveBeenCalledTimes(3);
   });
 });

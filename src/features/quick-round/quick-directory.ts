@@ -6,6 +6,16 @@ export interface QuickDirectory<T> {
   readonly seen: readonly string[];
   readonly complete: boolean;
   readonly publicPlayerCreation?: boolean;
+  /** Every page read so far advertised the Quick round HI fix. */
+  readonly quickHandicapFix?: boolean;
+}
+
+/** A capability holds only when every page advertised it, so a mixed deployment keeps the action off. */
+type DirectoryCapability = 'publicPlayerCreation' | 'quickHandicapFix';
+
+function advertised(page: object, flag: DirectoryCapability, sofar: boolean | undefined): boolean {
+  const offered = flag in page && Reflect.get(page, flag) === true;
+  return offered && (sofar ?? true);
 }
 
 export async function loadQuickDirectory<T extends { readonly id: string }>(
@@ -22,9 +32,9 @@ export async function loadQuickDirectory<T extends { readonly id: string }>(
     if (cursor && (cursor === progress.cursor || progress.seen.includes(cursor))) throw new Error('Directory paging repeated. Refresh the directory before searching.');
     const items = new Map(progress.items.map((item) => [item.id, item]));
     for (const item of page.items) items.set(item.id, item);
-    const creation = 'publicPlayerCreation' in page && page.publicPlayerCreation === true;
     progress = { items: [...items.values()], ...(cursor ? { cursor } : {}),
-      publicPlayerCreation: creation && (progress.publicPlayerCreation ?? true),
+      publicPlayerCreation: advertised(page, 'publicPlayerCreation', progress.publicPlayerCreation),
+      quickHandicapFix: advertised(page, 'quickHandicapFix', progress.quickHandicapFix),
       seen: cursor ? [...progress.seen, cursor] : progress.seen, complete: !cursor };
     remember(progress);
   }

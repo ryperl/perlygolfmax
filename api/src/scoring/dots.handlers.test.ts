@@ -131,12 +131,15 @@ describe('Dots HTTP namespaces and public internal authority', () => {
       const plan = { eventId: event.id, currency: 'USD', funding: { kind: 'fixed', budgetMinor: 100 },
         pools: [{ id: identifier(26010), name: 'Fictional sweep pot', source: { kind: 'manual' },
           awardUnit: 'pot', amountMinor: 100, recipientIds: [f.playerId] }] };
-      expect(await purse(f.request({ plan, resolutions: [] }, 26011), f.context))
+      // The purse save also needs the observation marker; this browser lacks only category sweeps.
+      const sweepsOnlyMissing = '?observationActors=2';
+      expect(await purse(f.request({ plan, resolutions: [] }, 26011, {}, sweepsOnlyMissing), f.context))
         .toMatchObject({ status: 426, jsonBody: { code: 'CATEGORY_SWEEPS_CLIENT_UPDATE_REQUIRED' } });
-      expect(await purse(f.request({ privateUpload: {} }, 26011), f.context)).toMatchObject({ status: 426 });
+      expect(await purse(f.request({ privateUpload: {} }, 26011, {}, sweepsOnlyMissing), f.context))
+        .toMatchObject({ status: 426 });
       expect(f.rows).toEqual(beforeMoney);
       expect(f.submit).not.toHaveBeenCalled();
-      expect(await purse(f.request({ plan, resolutions: [] }, 26011, {}, '?categorySweeps=1'), f.context))
+      expect(await purse(f.request({ plan, resolutions: [] }, 26011, {}, '?categorySweeps=1&observationActors=2'), f.context))
         .toMatchObject({ status: 200 });
     }
   });

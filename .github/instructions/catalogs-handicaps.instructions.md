@@ -24,8 +24,8 @@ paths:
   catalogs. Event ownership is not catalog authority.
 - Use allowlisted member projections, immutable course versions and captured
   round inputs.
-- The only public (and only anonymous) catalog write is creating a shared
-  player:
+- The only public (and only anonymous) catalog writes are creating a shared
+  player and the Quick round HI fix below. Creating a shared player:
   - Create-only, with a required name and manually entered GHIN HI. No public
     profile edits, index history, account fields or catalog administration.
   - The server authors fresh IDs, observation dates and the unverified
@@ -35,6 +35,15 @@ paths:
   - Advertise `publicPlayerCreation` before enabling the two-field Quick setup
     form. Keep unconfirmed entries and retry identity, separate from the
     conditional round save.
+- Quick round HI fix (decided 2026-12-15): anyone in a Quick round may fix a
+  golfer on it. The server records an unverified `public-quick-round-fix`
+  observation as the current HI, then gives an unfinished started round a
+  corrected input revision with a public audit receipt. Completed rounds stay
+  frozen. Conditional on the round revision, the HI the round showed and the
+  saved observation; every acknowledged fix has an event receipt. Advertised as
+  `quickHandicapFix` only to `quickHandicapFix=1` requests. Private
+  responses that carry observations need `observationActors=2`. See
+  `docs/operations.md`.
 
 ## Catalog screens
 
@@ -54,9 +63,10 @@ paths:
   freezes every index atomically, with an immutable capture receipt and the
   setup lock.
 - Started and archived rounds never adopt later catalog changes automatically.
-  Exception: the explicit manager-only roster HI shortcut may apply its
+  Exceptions: the explicit manager-only roster HI shortcut may apply its
   acknowledged catalog observation to unfinished started rounds in the selected
-  active event. Completed rounds stay frozen.
+  active event, and the Quick round HI fix to its own unfinished round.
+  Completed rounds stay frozen.
 - A round is complete when every golfer has a saved, non-unplayed disposition
   on every hole. Guard completion with the same conditional event transaction;
   keep original captures, cards, locks and private audits, and issue corrected

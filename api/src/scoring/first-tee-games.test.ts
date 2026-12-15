@@ -16,7 +16,8 @@ import { isRecord } from '../../../src/contracts/events.js';
 import type { RoundScores } from '../../../src/domain/scoring.js';
 import { murphyTransport, supportsDotsHighLow, supportsDotsRulesV3 } from './murphy-transport.js';
 
-const base = 'murphy=score-v1&paree=score-v1&stringRules=2&dotsCalls=score-v1&categorySweeps=1&churchyNames=1&sweepRules=2&dotCoexistence=2&gameHandicaps=1&gameCalculations=2';
+const base = 'murphy=score-v1&paree=score-v1&stringRules=2&dotsCalls=score-v1&categorySweeps=1&churchyNames=1&sweepRules=2&dotCoexistence=2&gameHandicaps=1&gameCalculations=2'
+  + '&observationActors=2';
 const current = `${base}&wolfOrders=1&dotsHighLow=1`;
 
 async function fixture() {

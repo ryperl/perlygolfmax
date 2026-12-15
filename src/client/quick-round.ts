@@ -11,8 +11,15 @@ import { sixesOrderChangesQuery } from '../contracts/sixes-order-changes-negotia
 import { rotationOrderChangesQuery } from '../contracts/rotation-order-changes-negotiation';
 import { isCourseId, isVersionId } from '../contracts/catalog';
 import { isEventSetupInput, isEventWorkspace } from '../contracts/setup';
-import { isPublicPlayerInput, isQuickCourse, isQuickCourseVersion, isQuickPage, isQuickPlayer, isQuickPlayerPage } from '../contracts/quick-round';
-import type { PublicPlayerInput, QuickCourse, QuickCourseVersion, QuickPage, QuickPlayer, QuickPlayerPage } from '../domain/quick-round';
+import {
+  isPublicPlayerInput, isQuickCourse, isQuickCourseVersion, isQuickHandicapFixInput, isQuickHandicapFixResult, isQuickPage,
+  isQuickPlayer, isQuickPlayerPage, quickHandicapFixQuery,
+} from '../contracts/quick-round';
+import type {
+  PublicPlayerInput, QuickCourse, QuickCourseVersion, QuickHandicapFixInput, QuickHandicapFixResult, QuickPage, QuickPlayer,
+  QuickPlayerPage,
+} from '../domain/quick-round';
+import { scoringRulesQuery } from './scoring';
 import type { EventSetupInput, EventWorkspace } from '../domain/setup';
 import type { QuickRoundGameTemplate } from '../domain/game-templates';
 import { gameTemplatesMarker, gameTemplatesVersion, isQuickRoundGameTemplateList } from '../contracts/game-templates';
@@ -31,6 +38,12 @@ export interface QuickRoundClient {
   readonly create: (eventId: string, input: EventSetupInput, signal: AbortSignal) => Promise<EventWorkspace>;
   readonly load: (eventId: string, signal: AbortSignal) => Promise<EventWorkspace>;
   readonly save: (eventId: string, etag: string, requestId: string, input: EventSetupInput, signal: AbortSignal) => Promise<EventWorkspace>;
+  /**
+   * Fixes a golfer's HI for the rest of this round and their future rounds. Call it only when the player directory
+   * advertises `quickHandicapFix`. A retry must reuse the request ID, revision and input.
+   */
+  readonly fixHandicapIndex?: (eventId: string, playerId: string, etag: string, requestId: string,
+    input: QuickHandicapFixInput, signal: AbortSignal) => Promise<QuickHandicapFixResult>;
   /** The templates organizers share with Quick rounds; call it only for a round that advertises them. */
   readonly sharedTemplates?: (signal: AbortSignal) => Promise<readonly QuickRoundGameTemplate[]>;
 }
@@ -110,6 +123,20 @@ export function createQuickRoundClient(apiUrl: string, send: typeof fetch = fetc
         throw new Error('Archive is not confirmed. Refresh saved data before retrying.');
       }
     },
+    async fixHandicapIndex(eventId, playerId, etag, requestId, input, signal) {
+      id(eventId);
+      id(playerId);
+      if (!isEventRevision(etag) || !isUuid(requestId) || !isQuickHandicapFixInput(input)) {
+        throw new Error('Check the Handicap Index. Nothing was sent.');
+      }
+      // The full scoring marker set: a started round's games decide whether this client may change its inputs.
+      const path = `${eventId}/players/${playerId}/handicap-index?${scoringRulesQuery}`;
+      const value = await request(path, signal, { method: 'POST', body: input, etag, requestId });
+      const confirmed = isQuickHandicapFixResult(value) && value.eventId === eventId && value.playerId === playerId
+        && value.requestId === requestId && value.handicapIndexValue === input.handicapIndexValue;
+      if (!confirmed) throw new Error('The HI fix is not confirmed. Retry to check the same fix.');
+      return value;
+    },
     create: (eventId, input, signal) => write(eventId, null, eventId, input, signal),
     save: (eventId, etag, requestId, input, signal) => write(eventId, etag, requestId, input, signal),
     async sharedTemplates(signal) {
@@ -124,7 +151,7 @@ export function createQuickRoundClient(apiUrl: string, send: typeof fetch = fetc
       return value;
     },
     async players(signal, cursor) {
-      const value = await request(pagePath('players', cursor), signal);
+      const value = await request(`${pagePath('players', cursor)}${cursor ? '&' : '?'}${quickHandicapFixQuery}`, signal);
       if (!isQuickPlayerPage(value)) throw new Error('Invalid Quick round player selections.');
       return value;
     },

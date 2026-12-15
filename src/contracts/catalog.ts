@@ -141,12 +141,30 @@ export function isManualIndexInput(value: unknown): value is ManualIndexInput {
   return isRecord(value) && isHandicapIndex(value.value) && isDateOnly(value.effectiveDate) && boundedText(value.source, 200);
 }
 
+/** The writer of an HI fixed from a Quick round. */
+export const quickFixActorKind = 'public-quick-round-fix';
+
+/**
+ * Browsers built before the Quick round HI fix reject an observation it wrote. Organizer reads and writes that
+ * return observations ask with this marker; without it, a response holding one gets this 426 code instead.
+ */
+export const observationActorsQuery = 'observationActors=2';
+export const observationActorsClientUpdateCode = 'OBSERVATION_ACTORS_CLIENT_UPDATE_REQUIRED';
+
 export function isIndexObservation(value: unknown): value is IndexObservation {
   return isRecord(value) && isUuid(value.id) && isHandicapIndex(value.value) && isDateOnly(value.effectiveDate)
-    && boundedText(value.source, 200) && instant(value.recordedAt) && isRecord(value.recordedBy)
-    && (isUuid(value.recordedBy.tenantId) && isUuid(value.recordedBy.objectId)
-      || Object.keys(value.recordedBy).length === 2 && value.recordedBy.kind === 'public-player-creation' && value.recordedBy.verified === false)
+    && boundedText(value.source, 200) && instant(value.recordedAt) && isObservationActor(value.recordedBy)
     && (value.previousObservationId === null || isUuid(value.previousObservationId));
+}
+
+/** An organizer account, or one of the two unverified public writers: player creation and a Quick round HI fix. */
+function isObservationActor(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (isUuid(value.tenantId) && isUuid(value.objectId)) return true;
+  if (value.verified !== false) return false;
+  const keyCount = Object.keys(value).length;
+  if (value.kind === 'public-player-creation') return keyCount === 2;
+  return value.kind === quickFixActorKind && keyCount === 3 && isUuid(value.eventId);
 }
 
 export function isPlayerProfile(value: unknown): value is PlayerProfile {

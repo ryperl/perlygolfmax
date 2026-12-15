@@ -1,4 +1,5 @@
 import { isEventRevision, isUuid } from '../contracts/events';
+import { observationActorsQuery } from '../contracts/catalog';
 import { ballDropQuery } from '../contracts/ball-drop-negotiation';
 import { ninesQuery } from '../contracts/nines-negotiation';
 import { sixesQuery } from '../contracts/sixes-negotiation';
@@ -12,7 +13,7 @@ import { rotationOrderChangesQuery } from '../contracts/rotation-order-changes-n
 import { isEventSetupInput, isEventWorkspace } from '../contracts/setup';
 import type { EventSetupInput, EventWorkspace } from '../domain/setup';
 import { maximumEventSetupBytes, sameOverallCompetition } from '../domain/setup';
-import { createPrivateRequest, readPrivateValue, writePrivateValue } from './private-request';
+import { createPrivateRequest, readPrivateValue, writePrivateValue, withMarker } from './private-request';
 import { sameTeeSelections } from '../domain/tees';
 import { groupStartingHole } from '../domain/round-navigation';
 
@@ -23,8 +24,9 @@ export interface SetupClient {
 }
 
 export function createSetupClient(apiUrl: string, getToken: () => Promise<string>, send: typeof fetch = fetch): SetupClient {
-  const request = createPrivateRequest(apiUrl, getToken, send);
-  const setupRequest = createPrivateRequest(apiUrl, getToken, send, maximumEventSetupBytes);
+  // Every read and write here may carry HI observations, so this client says it can read every writer.
+  const request = withMarker(createPrivateRequest(apiUrl, getToken, send), observationActorsQuery);
+  const setupRequest = withMarker(createPrivateRequest(apiUrl, getToken, send, maximumEventSetupBytes), observationActorsQuery);
   return {
     async load(eventId, signal) {
       if (!isUuid(eventId)) throw new Error('Invalid event identifier.');
