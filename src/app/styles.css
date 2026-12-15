@@ -410,6 +410,8 @@ main:focus { outline: none; }
 .overview-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; }
 .panel { padding: 28px; border: 1px solid var(--cp-card-border); background: var(--cp-surface); box-shadow: var(--cp-card-shadow); border-radius: var(--cp-radius-card); }
 .panel > p:not(.eyebrow) { margin-top: 12px; color: var(--cp-text-muted); font-size: 0.85rem; }
+.app-error h1 { font-size: 1.5rem; }
+.app-error button { margin-top: 20px; }
 .section-heading { display: flex; justify-content: space-between; gap: 12px; }
 .section-heading a { font-size: 0.75rem; }
 .inset-note { display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--cp-border); margin-top: 24px; padding-top: 24px; font-size: 0.8rem; }

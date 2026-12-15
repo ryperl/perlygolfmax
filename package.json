@@ -27,7 +27,7 @@
     "test:changed": "vitest run --changed",
     "test:watch": "vitest",
     "test:smoke": "playwright test",
-    "test:smoke:built-app": "playwright test tests/smoke/app.spec.ts tests/smoke/build-version.spec.ts tests/smoke/catalog-layout.spec.ts tests/smoke/games-layout.spec.ts tests/smoke/public-scoring-styles.spec.ts tests/smoke/round-differential.spec.ts tests/smoke/saved-event-layout.spec.ts tests/smoke/organizer-layout.spec.ts tests/smoke/scoring-layout.spec.ts tests/smoke/stroke-dots.spec.ts"
+    "test:smoke:built-app": "playwright test tests/smoke/app.spec.ts tests/smoke/app-recovery.spec.ts tests/smoke/build-version.spec.ts tests/smoke/catalog-layout.spec.ts tests/smoke/games-layout.spec.ts tests/smoke/public-scoring-styles.spec.ts tests/smoke/round-differential.spec.ts tests/smoke/saved-event-layout.spec.ts tests/smoke/organizer-layout.spec.ts tests/smoke/scoring-layout.spec.ts tests/smoke/stroke-dots.spec.ts"
   },
   "dependencies": {
     "@azure/msal-browser": "5.27.0",
