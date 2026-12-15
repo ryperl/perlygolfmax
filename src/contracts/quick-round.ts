@@ -1,4 +1,7 @@
-import type { PublicPlayerInput, QuickCourse, QuickCourseVersion, QuickPage, QuickPlayer, QuickPlayerPage } from '../domain/quick-round.js';
+import type {
+  PublicPlayerInput, QuickCourse, QuickCourseVersion, QuickHandicapFixInput, QuickHandicapFixResult, QuickPage,
+  QuickPlayer, QuickPlayerPage,
+} from '../domain/quick-round.js';
 import { boundedText, isCourseId, isCourseMetadata, isHandicapIndex, isTeeProfile, isVersionId } from './catalog.js';
 import { isRecord, isUuid } from './events.js';
 
@@ -24,8 +27,9 @@ export function isPublicPlayerInput(value: unknown): value is PublicPlayerInput 
 }
 
 export function isQuickPlayerPage(value: unknown): value is QuickPlayerPage {
-  return isRecord(value) && keys(value, ['items', 'continuationToken', 'publicPlayerCreation'])
+  return isRecord(value) && keys(value, ['items', 'continuationToken', 'publicPlayerCreation', 'quickHandicapFix'])
     && (value.publicPlayerCreation === undefined || typeof value.publicPlayerCreation === 'boolean')
+    && (value.quickHandicapFix === undefined || typeof value.quickHandicapFix === 'boolean')
     && isQuickPage({ items: value.items, ...(value.continuationToken === undefined ? {} : { continuationToken: value.continuationToken }) }, isQuickPlayer);
 }
 
@@ -42,4 +46,17 @@ export function isQuickCourseVersion(value: unknown): value is QuickCourseVersio
     && isRecord(value.data) && Array.isArray(value.data.teeProfiles) && value.data.teeProfiles.length > 0
     && value.data.teeProfiles.every(isTeeProfile)
     && new Set(value.data.teeProfiles.map((tee) => tee.id)).size === value.data.teeProfiles.length;
+}
+
+export function isQuickHandicapFixInput(value: unknown): value is QuickHandicapFixInput {
+  if (!isRecord(value) || Object.keys(value).length !== 2) return false;
+  if (!isHandicapIndex(value.handicapIndexValue)) return false;
+  return value.expectedHandicapIndexValue === null || isHandicapIndex(value.expectedHandicapIndexValue);
+}
+
+export function isQuickHandicapFixResult(value: unknown): value is QuickHandicapFixResult {
+  const allowed = ['eventId', 'playerId', 'requestId', 'handicapIndexValue', 'roundUpdated'];
+  if (!isRecord(value) || !keys(value, allowed)) return false;
+  return isUuid(value.eventId) && isUuid(value.playerId) && isUuid(value.requestId)
+    && isHandicapIndex(value.handicapIndexValue) && typeof value.roundUpdated === 'boolean';
 }

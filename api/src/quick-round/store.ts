@@ -2,7 +2,10 @@ import { odata } from '@azure/data-tables';
 import type { TableClient } from '@azure/data-tables';
 import type { EventSetupInput } from '../../../src/domain/setup.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
-import type { QuickCourse, QuickCourseVersion, QuickPage, QuickPlayerPage } from '../../../src/domain/quick-round.js';
+import type {
+  QuickCourse, QuickCourseVersion, QuickHandicapFixResult, QuickPage, QuickPlayerPage,
+} from '../../../src/domain/quick-round.js';
+import { isQuickHandicapFixInput } from '../../../src/contracts/quick-round.js';
 import {
   TablePlayerCatalog, archivedAt, currentRosterProfiles, isDeletedPlayerRow, requireSelectablePlayers,
 } from '../catalog/players.js';
@@ -15,6 +18,13 @@ import { ApiError } from '../errors.js';
 import { readPublicAccess } from '../public-access/authority.js';
 import { receivePrivateWrite } from '../private-transport.js';
 import type { TableWorkspaceStore } from '../setup/store.js';
+
+/** Which negotiated game rules the calling client can show; see the 426 rules for older clients. */
+export interface QuickFixClients {
+  readonly wolfOrders: boolean;
+  readonly dotsHighLow: boolean;
+  readonly dotsRulesV3: boolean;
+}
 
 export class TableQuickRoundStore {
   constructor(private readonly table: TableClient, private readonly workspace: TableWorkspaceStore) {}
@@ -38,11 +48,25 @@ export class TableQuickRoundStore {
       if (row.partitionKey !== 'catalog:players' || row.rowKey !== `player:${player.id}`) throw new ApiError(503, 'INVALID_STORED_CATALOG');
       return { id: player.id, displayName: player.displayName, handicapIndexValue: player.currentIndex?.value ?? null };
     });
-    return { items, publicPlayerCreation: true, ...(result.continuationToken ? { continuationToken: result.continuationToken } : {}) };
+    const capabilities = { publicPlayerCreation: true, quickHandicapFix: true };
+    return { items, ...capabilities, ...(result.continuationToken ? { continuationToken: result.continuationToken } : {}) };
   }
 
   async createPlayer(requestId: string, input: unknown) {
     return new TablePlayerCatalog(this.table, () => false).createPublic(requestId, input);
+  }
+
+  /** Fixes a golfer's HI from this Quick round: the saved HI first, then the round if scoring has started. */
+  async fixIndex(eventId: string, playerId: string, requestId: string, etag: string, input: unknown,
+    clients: QuickFixClients): Promise<QuickHandicapFixResult> {
+    if (!isUuid(eventId) || !isUuid(playerId) || !isUuid(requestId) || !isEventRevision(etag)) {
+      throw new ApiError(400, 'INVALID_REQUEST_ID');
+    }
+    if (!isQuickHandicapFixInput(input)) throw new ApiError(400, 'INVALID_QUICK_HANDICAP_FIX');
+    const binding = { eventId, playerId, ...input, expectedEtag: etag };
+    const catalog = new TablePlayerCatalog(this.table, () => false);
+    const recordObservation = () => catalog.fixPublicIndex(requestId, eventId, playerId, input.handicapIndexValue);
+    return this.workspace.fixQuickRoundIndex(binding, requestId, recordObservation, clients);
   }
 
   async version(courseId: string, versionId: string): Promise<QuickCourseVersion> {

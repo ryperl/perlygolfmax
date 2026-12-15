@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { QuickCourseVersion, QuickPlayer } from '../../domain/quick-round';
+import type { QuickCourseVersion, QuickHandicapFixInput, QuickPlayer } from '../../domain/quick-round';
 import { PublicPlayerForm } from './PublicPlayerForm';
+import { QuickHandicapFix } from './QuickHandicapFix';
+import type { FixableGolfer } from './QuickHandicapFix';
 import type { QuickRoundClient } from '../../client/quick-round';
 import type { EventRosterPlayer, EventSetupInput, EventWorkspace } from '../../domain/setup';
 import type { RoundScores } from '../../domain/scoring';
@@ -32,6 +34,25 @@ interface SaveAttempt {
 
 function failureMessage(failure: unknown): string {
   return failure instanceof Error ? failure.message : 'Request failed. Your draft is retained; try again when connected.';
+}
+
+/** The loaded directory with this visit's HI fixes applied, so an unstarted round shows the fixed HI at once. */
+function withFixedIndexes(players: readonly QuickPlayer[], fixed: ReadonlyMap<string, string>): readonly QuickPlayer[] {
+  if (fixed.size === 0) return players;
+  return players.map((player) => {
+    const value = fixed.get(player.id);
+    if (value === undefined) return player;
+    return { ...player, handicapIndexValue: value };
+  });
+}
+
+/** The saved round's golfers with the HI it uses now: captured once scoring started, else the saved HI. */
+function fixableGolfers(workspace: EventWorkspace | undefined): readonly FixableGolfer[] {
+  const round = workspace?.rounds[0];
+  if (!round) return [];
+  return round.players.map((player) => ({
+    id: player.playerId, displayName: player.displayName, handicapIndexValue: player.handicapIndexValue ?? null,
+  }));
 }
 
 function requireQuick(workspace: EventWorkspace, eventId: string): EventWorkspace {
@@ -98,6 +119,8 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   const [gameDirty, setGameDirty] = useState(false);
   // A recent round's golfers are being read; saving waits so the copy can't land after the save.
   const [copyBusy, setCopyBusy] = useState(false);
+  // HIs fixed in this visit, shown in the loaded directory until its next read includes them.
+  const [fixedIndexes, setFixedIndexes] = useState<ReadonlyMap<string, string>>(new Map());
   const [scoreAttempt, setScoreAttempt] = useState(0);
   const [roundResult, setRoundResult] = useState<{ readonly workspace: EventWorkspace; readonly attempt: number; readonly round?: RoundScores; readonly error?: string }>();
   const [versionResult, setVersionResult] = useState<QuickCourseVersion>();
@@ -123,8 +146,8 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   const problems = setupProblems(draft);
   const directoriesReady = Boolean(courses.items && players.items);
   // Golfers created in this visit join the loaded directory until the next directory read includes them.
-  const directoryPlayers = [...(players.items ?? []),
-    ...createdPlayers.filter((player) => !players.items?.some((saved) => saved.id === player.id))];
+  const directoryPlayers = withFixedIndexes([...(players.items ?? []),
+    ...createdPlayers.filter((player) => !players.items?.some((saved) => saved.id === player.id))], fixedIndexes);
   // Archived golfers are left out of the directory but may already be on this round, so setup
   // still needs their names and handicaps. They are never offered as new-player suggestions.
   const setupPlayers = [...directoryPlayers, ...rosterOnlyPlayers(workspace?.roster ?? [], directoryPlayers)];
@@ -304,6 +327,16 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
       if (!controller.signal.aborted) setWorking(false);
     }
   }
+  /** Sends a golfer's HI fix, then reloads the round so its handicaps and score revision are current. */
+  async function fixHandicap(playerId: string, input: QuickHandicapFixInput, requestId: string, revision: string,
+    signal: AbortSignal) {
+    if (!client.fixHandicapIndex) throw new Error('Fixing a handicap is unavailable in this app version.');
+    const result = await client.fixHandicapIndex(eventId, playerId, revision, requestId, input, signal);
+    setFixedIndexes((current) => new Map(current).set(playerId, result.handicapIndexValue));
+    const value = requireQuick(await client.load(eventId, signal), eventId);
+    if (!signal.aborted) setWorkspace(value);
+    return result;
+  }
   /** The first hole of the selected tee and side, where a new playing group starts. */
   function newGroupStartingHole(current: EventSetupInput): number | undefined {
     const firstRound = current.rounds[0];
@@ -362,6 +395,10 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   const startBlocked = Boolean(nextAction) || gamesOpen && !canStart || !canSave && !canStart
     || Boolean(attempt && attempt.next !== 'scores');
   // Archiving leaves the page, so it waits for anything that could still change the draft, such as a copy read.
+  // Offered once the round is saved, when the API advertises it. A fix never touches the setup draft.
+  const canFixHandicaps = players.quickHandicapFix && Boolean(client.fixHandicapIndex) && step === 'players'
+    && Boolean(savedRound) && !captureGap;
+  const fixBlocked = working || gameDirty || Boolean(attempt) || conflict || playerFormOpen || copyBusy;
   const archiveBlocked = working || gameDirty || changed || Boolean(attempt) || conflict || Boolean(setupRefreshError)
     || Boolean(nextAction) || playerFormOpen || copyBusy;
   const currentStep: QuickStep = gamesOpen ? 'games' : step;
@@ -418,6 +455,8 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
         onChange={(value) => { setDraft(value); setMessage(''); setReview(false); }} />}
       {round?.courseVersionId && !version && !versionError && <p role="status">Loading selected course tees…</p>}
       {versionError && <><p role="alert">{versionError}</p><button disabled={working} onClick={() => { setVersionAttempt((value) => value + 1); }}>Retry course tees</button></>}
+      {canFixHandicaps && workspace && <QuickHandicapFix golfers={fixableGolfers(workspace)} revision={workspace.etag}
+        disabled={fixBlocked} onFix={fixHandicap} />}
       </div>
       {captureGap && !scoreError && <p role="alert">Captured setup needs refresh before reviewing locked inputs. Use Refresh &amp; review setup.</p>}
       {message && <p role={attempt || conflict ? 'alert' : 'status'}>{message}</p>}

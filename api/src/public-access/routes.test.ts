@@ -46,6 +46,7 @@ describe('fixed anonymous public namespace registration', () => {
         { route: 'public/quick-rounds/{id}', methods: ['PUT'], authLevel: 'anonymous' },
         { route: 'public/quick-rounds/{id}/workspace', methods: ['GET', 'PUT'], authLevel: 'anonymous' },
         { route: 'public/quick-rounds/{id}/archive', methods: ['PUT'], authLevel: 'anonymous' },
+        { route: 'public/quick-rounds/{id}/players/{playerId}/handicap-index', methods: ['POST'], authLevel: 'anonymous' },
         // Read-only list of templates organizers share with Quick rounds.
         { route: 'public/quick-rounds/game-templates', methods: ['GET'], authLevel: 'anonymous' },
       ]);

@@ -44,17 +44,22 @@ async function conflictBody(response: Response): Promise<unknown> {
 }
 
 /**
- * Game template conflicts the organizer fixes in place rather than by reloading. A stale template revision
- * (`GAME_TEMPLATE_CHANGED`) stays an ordinary changed-data conflict.
+ * Conflicts with their own explanation rather than the generic reload message:
+ * - Game template conflicts the organizer fixes in place. A stale template revision (`GAME_TEMPLATE_CHANGED`)
+ *   stays an ordinary changed-data conflict.
+ * - Quick round HI fixes refused before any write, because the round finished or another phone fixed it first.
  */
-const templateConflictMessages: Readonly<Record<string, string>> = {
+const namedConflictMessages: Readonly<Record<string, string>> = {
   GAME_TEMPLATE_NAME_TAKEN: 'You already have a template with this name. Choose another name.',
   GAME_TEMPLATE_LIMIT_REACHED: 'You have reached the limit of 50 templates. Delete one before saving another.',
+  QUICK_ROUND_COMPLETE: 'This round is finished, so its handicaps stay as they were. Nothing was changed.',
+  HANDICAP_INDEX_CHANGED:
+    'This golfer\'s HI was already changed. Refresh to see it before fixing it again. Nothing was changed.',
 };
 
-function templateConflictMessage(failure: unknown): string | undefined {
+function namedConflictMessage(failure: unknown): string | undefined {
   if (!isRecord(failure) || typeof failure.code !== 'string') return undefined;
-  return templateConflictMessages[failure.code];
+  return namedConflictMessages[failure.code];
 }
 
 /** The archived golfer IDs from a `PLAYER_ARCHIVED` refusal, or undefined for any other conflict. */
@@ -132,8 +137,8 @@ export function createPrivateRequest(apiUrl: string, getToken: () => Promise<str
       const failure = await conflictBody(response);
       const archived = archivedPlayerIds(failure);
       if (archived) throw new ArchivedPlayersError(archived);
-      const templateMessage = templateConflictMessage(failure);
-      if (templateMessage !== undefined) throw new PrivateRequestError(409, templateMessage);
+      const namedMessage = namedConflictMessage(failure);
+      if (namedMessage !== undefined) throw new PrivateRequestError(409, namedMessage);
       throw new EventChangedError('This data changed. Refresh before approving and retrying. Your draft was preserved.');
     }
     if (!response.ok) throw new PrivateRequestError(response.status, response.status === 403

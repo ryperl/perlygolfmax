@@ -110,12 +110,19 @@ export interface IndexObservation {
   readonly effectiveDate: string;
   readonly source: string;
   readonly recordedAt: string;
-  readonly recordedBy: AccountIdentity | PublicPlayerCreationActor;
+  readonly recordedBy: AccountIdentity | PublicPlayerCreationActor | PublicHandicapFixActor;
   readonly previousObservationId: string | null;
 }
 
 export interface PublicPlayerCreationActor {
   readonly kind: 'public-player-creation';
+  readonly verified: false;
+}
+
+/** Anyone in a Quick round corrected this golfer's HI. Unverified, like a public creation. */
+export interface PublicHandicapFixActor {
+  readonly kind: 'public-quick-round-fix';
+  readonly eventId: string;
   readonly verified: false;
 }
 

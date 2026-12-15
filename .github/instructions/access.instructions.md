@@ -57,8 +57,9 @@ An explicit product decision:
 - Keep the whole-round capture and lock at the first score, drafts and
   confirmed saves after failures, and explicit conflict review.
 - Nothing else is granted publicly: no catalog writes (except create-only
-  players, see the catalogs rules), corrections, purse or KP administration,
-  archived-data reads, restore, delete or general organizer privileges.
+  players and the Quick round HI fix, see the catalogs rules), other
+  corrections, purse or KP administration, archived-data reads, restore, delete
+  or general organizer privileges.
 - Any visitor may archive a ready active Quick round after confirmation, with
   the exact event revision, an immutable public-event receipt, a stable retry
   identity and the request budgets. Every saved score, capture and history entry
