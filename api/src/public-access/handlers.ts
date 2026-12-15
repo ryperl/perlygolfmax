@@ -102,7 +102,9 @@ export function createPublicHandler(resolveApi: () => PublicApi, action: PublicA
       if (action === 'events') {
         const identity = { kind: 'public-browse' as const };
         await api.limiter.check(identity, 'events-read');
-        return response(200, await api.publicEvents.list(identity, continuationToken(request)));
+        // Each extra provider page read for this response costs one more unit, as a separate request would.
+        const chargeExtraPage = () => api.limiter.check(identity, 'events-read');
+        return response(200, await api.publicEvents.list(identity, continuationToken(request), chargeExtraPage));
       }
       if (!isUuid(request.params.id)) throw new ApiError(404, 'PUBLIC_EVENT_NOT_AVAILABLE');
       const eventId = request.params.id;

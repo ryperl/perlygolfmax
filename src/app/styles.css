@@ -251,6 +251,28 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .button-link:focus { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
 .button-link svg { flex: none; }
 /* Public start page: the golfer's own event first, then the rest, then the less common actions. */
+/* Loading putt: the ball rolls to the cup and drops in every 1.8s. Lime stays a small highlight (the flag). */
+.loading-golfer { display: grid; justify-items: center; gap: 4px; padding: 24px 0; color: var(--cp-text-muted); }
+.loading-golfer p { margin: 0; }
+.loading-golfer-green { fill: var(--cp-surface-soft); stroke: var(--cp-border-strong); stroke-width: 1; }
+.loading-golfer-cup { fill: var(--cp-text); }
+.loading-golfer-pin { stroke: var(--cp-text); stroke-width: 2; }
+.loading-golfer-flag { fill: var(--cp-lime); stroke: var(--cp-text); stroke-width: 1; }
+.loading-golfer-ball {
+  fill: var(--cp-surface);
+  stroke: var(--cp-text);
+  stroke-width: 1.5;
+  animation: loading-golfer-putt 1.8s ease-out infinite;
+}
+@keyframes loading-golfer-putt {
+  0% { transform: translate(0, 0); opacity: 1; }
+  70% { transform: translate(58px, 0); opacity: 1; }
+  82% { transform: translate(62px, 6px); opacity: 0; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-golfer-ball { animation: none; }
+}
 .event-directory { display: grid; gap: 16px; }
 .event-directory-error { display: grid; gap: 12px; justify-items: start; }
 .event-directory-group { display: grid; gap: 8px; }

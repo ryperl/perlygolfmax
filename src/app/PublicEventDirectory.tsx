@@ -7,6 +7,7 @@ import { eventStartDateLabel } from '../domain/event-schedule';
 import type { SavedScoreLocation } from '../domain/score-location';
 import { QuickRoundArchive } from '../features/quick-round';
 import { eventTabHref } from './navigation';
+import { LoadingGolfer } from './LoadingGolfer';
 import type { EventTab } from './navigation';
 import { loadScoreLocation, scoreLocationHref } from './score-resume';
 import { splitYourEvents } from './your-events';
@@ -58,7 +59,7 @@ export function PublicEventDirectory({ services, selection, restoreWarningShown 
     <h1>{selection ? 'Choose an event' : 'Events'}</h1>
     {/* Storage can fail after launch too; say so rather than silently dropping the resume card. */}
     {saved.error && !restoreWarningShown && <p role="status">{saved.error}</p>}
-    {!page && !error && <p role="status">Loading events…</p>}
+    {!page && !error && <LoadingGolfer label="Loading events…" />}
     {error && <div className="event-directory-error">
       <p role="alert">{error}</p>
       <button type="button" onClick={retry}>Try again</button>

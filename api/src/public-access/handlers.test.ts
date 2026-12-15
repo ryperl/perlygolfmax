@@ -228,7 +228,7 @@ describe('explicit unsigned public HTTP namespace', () => {
     expect(list).not.toHaveBeenCalled();
     const token = Buffer.from(JSON.stringify({ nextPartitionKey: event.id, nextRowKey: 'event' })).toString('base64');
     expect((await f.invoke('events', undefined, {}, {}, `?continuationToken=${encodeURIComponent(token)}&status=archived`)).status).toBe(200);
-    expect(list).toHaveBeenCalledWith({ kind: 'public-browse' }, token);
+    expect(list).toHaveBeenCalledWith({ kind: 'public-browse' }, token, expect.any(Function));
     f.seed({ ...f.row('event'), status: 'archived' });
     expect(await f.invoke('events')).toMatchObject({ status: 200, jsonBody: { events: [] } });
   });

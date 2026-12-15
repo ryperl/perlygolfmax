@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { memoryTable, identifier } from '../../test/catalog-fixtures.js';
 import { creator, event, member } from '../../test/fixtures.js';
 import { TableEventStore } from '../events/store.js';
@@ -6,6 +6,7 @@ import { TablePublicEventStore } from './store.js';
 import { readEventAccess } from '../event-access.js';
 import { createPublicApi } from './runtime.js';
 import { TableEventAdministration } from '../event-administration/store.js';
+import { ApiError } from '../errors.js';
 
 describe('unsigned bounded active-event discovery', () => {
   it('keeps unrelated active events discoverable during and after a confirmed event deletion', async () => {
@@ -33,7 +34,7 @@ describe('unsigned bounded active-event discovery', () => {
     expect(f.rows.get(`${event.id}|event`)).toEqual(active);
   });
 
-  it('retains the directory cursor through a full page of deletion markers', async () => {
+  it('reads past a full provider page of deletion markers in the same response', async () => {
     const f = memoryTable();
     for (let index = 0; index < 51; index++) f.seed(index < 50
       ? { partitionKey: identifier(6000 + index), rowKey: 'event', kind: 'event-deletion',
@@ -41,12 +42,9 @@ describe('unsigned bounded active-event discovery', () => {
       : { partitionKey: identifier(6000 + index), rowKey: 'event', name: 'Fictional surviving event',
         createdAt: event.createdAt, status: 'active' });
     const store = new TablePublicEventStore(f.table);
-    const first = await store.list({ kind: 'public-browse' });
-    expect(first.events).toEqual([]);
-    expect(first.continuationToken).toBeDefined();
-    const second = await store.list({ kind: 'public-browse' }, first.continuationToken);
-    expect(second.events.map((item) => item.id)).toEqual([identifier(6050)]);
-    expect(second.continuationToken).toBeUndefined();
+    const result = await store.list({ kind: 'public-browse' });
+    expect(result.events.map((item) => item.id)).toEqual([identifier(6050)]);
+    expect(result.continuationToken).toBeUndefined();
     expect(f.submit).not.toHaveBeenCalled();
   });
   it('projects dates, normalizes explicit stored clears and fails closed on malformed calendar dates', async () => {
@@ -62,7 +60,7 @@ describe('unsigned bounded active-event discovery', () => {
     f.seed({ ...row, startDate: '2026-02-29' });
     await expect(store.list({ kind: 'public-browse' })).rejects.toMatchObject({ status: 503 });
   });
-  it('pages provider rows once per request, returns only active viewer summaries, no synthetic account admission', async () => {
+  it('returns a small directory in one response with only active viewer summaries, no synthetic account admission', async () => {
     const f = memoryTable();
     for (let index = 0; index < 57; index++) f.seed({
       partitionKey: identifier(5000 + index), rowKey: 'event', name: `Fictional Public Event ${String(index)}`,
@@ -70,42 +68,66 @@ describe('unsigned bounded active-event discovery', () => {
       creatorTenantId: member.tenantId, creatorObjectId: member.objectId, privateAudit: 'Fictional protected history',
     });
     const store = new TablePublicEventStore(f.table);
-    const principal = { kind: 'public-browse' as const };
-    const first = await store.list(principal);
-    expect(first.events).toHaveLength(25);
-    expect(first.continuationToken).toBeDefined();
-    expect(f.list).toHaveBeenCalledTimes(1);
-    const second = await store.list(principal, first.continuationToken);
-    expect(second.events).toHaveLength(4);
-    expect(second.continuationToken).toBeUndefined();
-    expect(new Set([...first.events, ...second.events].map((item) => item.id)).size).toBe(29);
-    for (const summary of [...first.events, ...second.events]) {
+    const charge = vi.fn(() => Promise.resolve());
+    const first = await store.list({ kind: 'public-browse' }, undefined, charge);
+    // 57 rows are two provider pages of 50, read and charged inside one request.
+    expect(first.events).toHaveLength(29);
+    expect(first.continuationToken).toBeUndefined();
+    expect(charge).toHaveBeenCalledTimes(1);
+    expect(new Set(first.events.map((item) => item.id)).size).toBe(29);
+    for (const summary of first.events) {
       expect(summary.status).toBe('active');
       expect(summary.role).toBe('viewer');
       expect(Object.keys(summary).sort()).toEqual(['createdAt', 'etag', 'id', 'name', 'role', 'status']);
     }
-    expect(JSON.stringify({ first, second })).not.toContain('privateAudit');
-    expect(JSON.stringify({ first, second })).not.toContain(member.objectId);
+    expect(JSON.stringify(first)).not.toContain('privateAudit');
+    expect(JSON.stringify(first)).not.toContain(member.objectId);
     expect(f.submit).not.toHaveBeenCalled();
     expect(f.create).not.toHaveBeenCalled();
     expect((await new TableEventStore(f.table).list(member)).events).toEqual([]);
     await expect(readEventAccess(f.table, member, identifier(5000))).rejects.toMatchObject({ status: 404 });
   });
 
-  it('returns an empty bounded page with a continuation when all first-page events are archived', async () => {
+  it('stops after the provider page bound and hands back a cursor that resumes without repeats', async () => {
     const f = memoryTable();
-    for (let index = 0; index < 51; index++) f.seed({
-      partitionKey: identifier(5000 + index), rowKey: 'event', name: 'Fictional bounded archive',
-      createdAt: event.createdAt, ...(index < 50 ? { status: 'archived' } : {}),
+    // 260 rows are six provider pages of 50: one more than a single response may read.
+    for (let index = 0; index < 260; index++) f.seed({
+      partitionKey: identifier(7000 + index), rowKey: 'event', name: 'Fictional bounded event',
+      createdAt: event.createdAt, ...(index < 250 ? { status: 'archived' } : {}),
     });
     const store = new TablePublicEventStore(f.table);
-    const first = await store.list({ kind: 'public-browse' });
+    const charge = vi.fn(() => Promise.resolve());
+    const first = await store.list({ kind: 'public-browse' }, undefined, charge);
     expect(first.events).toEqual([]);
     expect(first.continuationToken).toBeDefined();
-    expect(f.list).toHaveBeenCalledTimes(1);
-    const second = await store.list({ kind: 'public-browse' }, first.continuationToken);
-    expect(second.events).toHaveLength(1);
+    expect(charge).toHaveBeenCalledTimes(4);
+    const second = await store.list({ kind: 'public-browse' }, first.continuationToken, charge);
+    expect(second.events).toHaveLength(10);
     expect(second.events[0]).toMatchObject({ status: 'active', role: 'viewer' });
+    expect(second.continuationToken).toBeUndefined();
+  });
+
+  it('ends early with the events and cursor already read when the budget runs out between pages', async () => {
+    const f = memoryTable();
+    for (let index = 0; index < 51; index++) f.seed({ partitionKey: identifier(7400 + index), rowKey: 'event',
+      name: 'Fictional limited event', createdAt: event.createdAt, status: 'active' });
+    const store = new TablePublicEventStore(f.table);
+    const spent = () => Promise.reject(new ApiError(429, 'REQUEST_LIMIT_EXCEEDED'));
+    const first = await store.list({ kind: 'public-browse' }, undefined, spent);
+    expect(first.events).toHaveLength(50);
+    expect(first.continuationToken).toBeDefined();
+    const rest = await store.list({ kind: 'public-browse' }, first.continuationToken, spent);
+    expect(rest.events.map((item) => item.id)).toEqual([identifier(7450)]);
+    expect(rest.continuationToken).toBeUndefined();
+  });
+
+  it('fails the whole response when charging an extra page fails for another reason', async () => {
+    const f = memoryTable();
+    for (let index = 0; index < 51; index++) f.seed({ partitionKey: identifier(7400 + index), rowKey: 'event',
+      name: 'Fictional limited event', createdAt: event.createdAt, status: 'active' });
+    const outage = () => Promise.reject(new Error('Fictional limit store outage'));
+    await expect(new TablePublicEventStore(f.table).list({ kind: 'public-browse' }, undefined, outage))
+      .rejects.toThrow('Fictional limit store outage');
   });
 
   it('rechecks all event revisions after reading the page and rejects a late archive without publishing stale data', async () => {

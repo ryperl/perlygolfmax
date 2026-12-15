@@ -90,6 +90,14 @@ export function readEventRoute(hash: string): string {
   return catalog === 'courses' || catalog === 'players' ? catalog : '';
 }
 
+/** True when the public event directory renders for this address, after any launch resume redirect. */
+export function opensPublicDirectory(hash: string, search = ''): boolean {
+  if (isOrganizerRoute(hash, search)) return false;
+  if (readPage(hash, search) === 'preview') return false;
+  const route = readEventRoute(hash);
+  return route === '' || route.startsWith('select:');
+}
+
 /** The scoring page's Edit games link for an organizer: the round's Games step in event setup. */
 export function setupGamesHref(eventId: string, roundId: string): string {
   return `#organizer?${new URLSearchParams({ event: eventId, step: 'games', setupRound: roundId }).toString()}`;
