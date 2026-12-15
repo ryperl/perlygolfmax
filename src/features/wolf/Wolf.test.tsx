@@ -6,6 +6,7 @@ import { strokeGameFixture, strokeGameId } from '../../domain/stroke-games.test-
 import { WolfHoleControls } from './WolfHoleControls';
 import { WolfResults } from './WolfResults';
 import { WolfSoloProgress } from './WolfSoloProgress';
+import { golferButton, queryOrderPicker } from '../../test/tap-order';
 
 function fixture() {
   const f = strokeGameFixture();
@@ -26,26 +27,47 @@ describe('Wolf declarations and ledger', () => {
     expect(screen.getByLabelText('Wolf declaration')).toBeDisabled();
     let draft: WolfHoleRecord | undefined;
     const labels = ['First Wolf', 'Second Wolf', 'Third Wolf', 'Fourth Wolf'];
-    for (const [index, id] of [...game.playerIds].reverse().entries()) {
-      fireEvent.change(screen.getByLabelText(labels[index] ?? ''), { target: { value: id } });
+    const reversed = [...f.cards].reverse();
+    // Three taps; the golfer left over becomes Fourth Wolf by itself.
+    for (const [index, card] of reversed.slice(0, 3).entries()) {
+      fireEvent.click(golferButton(card.displayName));
       draft = onChange.mock.lastCall?.[0];
       view.rerender(<WolfHoleControls {...props} draft={draft} />);
-      expect(screen.getByLabelText(labels[index] ?? '')).toHaveValue(id);
+      expect(golferButton(card.displayName)).toHaveAccessibleName(`${card.displayName}, ${labels[index] ?? ''}`);
     }
+    expect(draft?.order?.playerIds).toEqual([...game.playerIds].reverse());
     expect(draft?.choice.mode).toBe('order');
     view.rerender(<WolfHoleControls {...props} draft={draft} wolfId={game.playerIds[3] ?? null} />);
     fireEvent.change(screen.getByLabelText('Wolf declaration'), { target: { value: 'pig' } });
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ choice: { mode: 'pig' }, order: draft?.order });
     view.rerender(<WolfHoleControls {...props} saved={draft} savedOrder={draft?.order}
       wolfId={game.playerIds[3] ?? null} />);
-    expect(screen.queryByLabelText('First Wolf')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     expect(screen.getByLabelText('Wolf declaration')).toBeEnabled();
     view.rerender(<WolfHoleControls {...props} holeNumber={6} />);
-    expect(screen.queryByLabelText('First Wolf')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     expect(screen.getByText(/Choose the order at this group/)).toBeVisible();
     view.rerender(<WolfHoleControls {...props} orderSupported={false} />);
-    expect(screen.getByLabelText('First Wolf')).toBeDisabled();
+    expect(golferButton(f.cards[0]?.displayName ?? '')).toBeDisabled();
   });
+  it('drops the unsaved Wolf record when the first-tee order is cleared, instead of keeping an empty order', () => {
+    const { f, game: legacy } = fixture();
+    const game: WolfGameDefinition = { ...legacy, version: 2, stakeMinor: null, orderMode: 'first-tee-v1' };
+    const onChange = vi.fn<(record: WolfHoleRecord) => void>();
+    const onClearOrder = vi.fn();
+    const first = game.playerIds[0] ?? '';
+    const draft: WolfHoleRecord = { number: 5, choice: { gameId: game.id, gameEtag: 'current', mode: 'order' },
+      order: { playerIds: [first, '', '', ''] } };
+    render(<WolfHoleControls game={game} wolfId={null} holeNumber={5} firstHole={5} etag="current" saved={undefined}
+      draft={draft} players={f.cards} disabled={false} orderSupported onChange={onChange} onClearOrder={onClearOrder} />);
+    const firstName = f.cards.find((card) => card.playerId === first)?.displayName ?? '';
+    // Undoing the only chosen golfer and pressing Clear order both drop the record.
+    fireEvent.click(golferButton(firstName));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear order' }));
+    expect(onClearOrder).toHaveBeenCalledTimes(2);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('uses names only for partners and tracks acknowledged solo turns without counting a draft or blocking choices', () => {
     const { f, game: legacy, wolfId } = fixture();
     const game: WolfGameDefinition = { ...legacy, version: 2, stakeMinor: null };

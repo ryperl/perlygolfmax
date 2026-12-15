@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { setupUser } from '../../test/user-event';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { orderPicker, queryOrderPicker, tapGolfers } from '../../test/tap-order';
 import { dotsFixture } from '../dots/dots.test-support';
 import { EventChangedError } from '../../client/events';
 import { OwnerScoresView } from './OwnerScoresView';
@@ -34,9 +35,10 @@ describe('separate Dots in the scoring workflow', () => {
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '9');
     const firstScorer = round.cards[0];
     if (!firstScorer) throw new Error('Missing fictional golfer');
-    expect(screen.getByLabelText('Dots P1').compareDocumentPosition(
+    expect(orderPicker().compareDocumentPosition(
       screen.getByRole('textbox', { name: `${firstScorer.displayName} score` })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const [index, playerId] of f.ids.entries()) await user.selectOptions(screen.getByLabelText(`Dots P${String(index + 1)}`), playerId);
+    // Three taps in P1-P3 order; the last golfer fills P4.
+    await tapGolfers(user, round.cards.slice(0, 3).map((card) => card.displayName));
     expect(store.client.save).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Par for blanks' }));
     const scorer = round.cards[2];
@@ -50,7 +52,7 @@ describe('separate Dots in the scoring workflow', () => {
     expect(first?.[3]).toBe(9);
     expect(first?.[4].dots?.[0]).toMatchObject({ number: 9, rotation: { playerIds: f.ids },
       players: [{ playerId: scorer.playerId, counts: { sandy: 1 } }] });
-    expect(screen.queryByLabelText('Dots P1')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: `${game.name} partner rotation` })).getByText(/Saved teams/)).toBeVisible();
     expect(within(nextForm).queryByText(/Cycle starts on hole/)).not.toBeInTheDocument();
     expect(within(nextForm).queryByText('Preview partner cycle')).not.toBeInTheDocument();
@@ -62,11 +64,35 @@ describe('separate Dots in the scoring workflow', () => {
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '9');
     await user.click(screen.getByRole('button', { name: 'Next: specials' }));
     await user.click(screen.getByRole('button', { name: `Clear ${game.name} hole specials` }));
-    expect(screen.queryByLabelText('Dots P1')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     expect(store.client.save).toHaveBeenCalledTimes(4);
     await user.click(screen.getByRole('button', { name: 'Discard unsaved scores' }));
     expect(store.read().cards[0]?.holes.find((hole) => hole.number === 9)?.score.dots?.[0]?.rotation?.playerIds).toEqual(f.ids);
   });
+
+  it.each(['Clear order', 'undo the only golfer'] as const)(
+    'saves raw scores after the scorer clears a half-chosen order (%s), sending no order', async (howCleared) => {
+      const f = dotsFixture();
+      if (!f.round.games) throw new Error('Missing fictional games.');
+      const game = { ...f.game, version: 2 as const, mode: 'rotating' as const, rotationHoles: 3 as const };
+      const round = { ...f.round, dotsRulesVersions: [1, 2] as const,
+        cards: f.round.cards.map((card) => ({ ...card, holes: card.holes.map((hole) => ({ ...hole, score: { kind: 'unplayed' as const } })) })),
+        games: { ...f.round.games, configuration: { ...f.round.games.configuration, games: [game] } } };
+      const store = memoryScores(round), user = setupUser();
+      render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
+      await screen.findByRole('heading', { name: 'Round scorecard' });
+      await user.click(screen.getByRole('button', { name: 'Enter scores' }));
+      const firstName = round.cards[0]?.displayName ?? '';
+      await tapGolfers(user, [firstName]);
+      if (howCleared === 'Clear order') await user.click(screen.getByRole('button', { name: 'Clear order' }));
+      else await tapGolfers(user, [firstName]);
+      await user.click(screen.getByRole('button', { name: 'Par for blanks' }));
+      await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
+      await screen.findByRole('form', { name: 'Group 1 hole 2 entry' });
+      expect(store.client.save).toHaveBeenCalledTimes(4);
+      expect(vi.mocked(store.client.save).mock.calls.every((call) =>
+        call[4].dots?.every((record) => record.rotation === undefined) ?? true)).toBe(true);
+    });
 
   it('fills personal pars in one tap while preserving explicit clears, pickups and another golfer’s canonical Dots draft', async () => {
     const f = dotsFixture();

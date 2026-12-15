@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { setupUser } from '../../test/user-event';
+import { golferButton, queryOrderPicker, tapGolfers } from '../../test/tap-order';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { churchieV3Fixture } from '../../domain/churchie-v3.test-support';
 import type { RoundScores } from '../../domain/scoring';
@@ -25,6 +26,13 @@ function initial(mode: 'tee' | 'approach' = 'approach') {
   return { f, round };
 }
 
+/** The golfer's name on screen, for tapping them in the order picker. */
+function nameOf(f: ReturnType<typeof churchieV3Fixture>, playerId: string): string {
+  const card = f.cards.find((entry) => entry.playerId === playerId);
+  if (!card) throw new Error('Missing fictional golfer');
+  return card.displayName;
+}
+
 function churchieStore(f: ReturnType<typeof churchieV3Fixture>, round: RoundScores) {
   const store = memoryScores(round);
   const original = vi.mocked(store.client.save).getMockImplementation();
@@ -48,13 +56,13 @@ describe('Churchie actual-circuit partner selection and shared specials', () => 
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
-    await user.selectOptions(screen.getByLabelText('Closest approach'), closest);
-    await user.click(screen.getByRole('button', { name: 'Reset unsaved order' }));
+    await tapGolfers(user, [nameOf(f, closest)]);
+    await user.click(screen.getByRole('button', { name: 'Clear order' }));
     expect(store.client.save).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Discard unsaved scores' })).toBeDisabled();
     fireEvent.change(screen.getByRole('textbox', { name: 'Fictional golfer 1 score' }), { target: { value: '5' } });
-    await user.selectOptions(screen.getByLabelText('Closest approach'), closest);
-    await user.click(screen.getByRole('button', { name: 'Reset unsaved order' }));
+    await tapGolfers(user, [nameOf(f, closest)]);
+    await user.click(screen.getByRole('button', { name: 'Clear order' }));
     expect(screen.getByRole('textbox', { name: 'Fictional golfer 1 score' })).toHaveValue('5');
     expect(screen.getByRole('button', { name: 'Discard unsaved scores' })).toBeEnabled();
     expect(store.client.save).not.toHaveBeenCalled();
@@ -70,9 +78,7 @@ describe('Churchie actual-circuit partner selection and shared specials', () => 
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
-    await user.selectOptions(screen.getByLabelText('Closest approach'), closest);
-    await user.selectOptions(screen.getByLabelText('Farthest approach'), anchor);
-    await user.selectOptions(screen.getByLabelText('Next farthest approach'), nextFarthest);
+    await tapGolfers(user, [closest, anchor, nextFarthest].map((id) => nameOf(f, id)));
     await user.click(screen.getByRole('button', { name: 'Par for blanks' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Fictional golfer 2 score' }), { target: { value: '3' } });
     await openGolferSpecials(user, 'Fictional golfer 2');
@@ -85,7 +91,7 @@ describe('Churchie actual-circuit partner selection and shared specials', () => 
     await screen.findByText(/Fictional interrupted Churchie save/);
     expect(screen.getByRole('form', { name: 'Group 1 hole 10 entry' })).toBeVisible();
     await backToScores(user);
-    expect(screen.getByLabelText('Closest approach')).toHaveValue(closest);
+    expect(golferButton(nameOf(f, closest))).toHaveAccessibleName(`${nameOf(f, closest)}, Closest approach`);
     const requestId = vi.mocked(firstSave).mock.calls[0]?.[6];
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByRole('form', { name: 'Group 1 hole 11 entry' });
@@ -95,7 +101,7 @@ describe('Churchie actual-circuit partner selection and shared specials', () => 
       players: [{ playerId: closest, counts: { sandy: 2 } }],
     });
     expect(vi.mocked(firstSave).mock.calls.slice(2).every((call) => call[4].churchy === undefined)).toBe(true);
-    expect(screen.queryByLabelText('Closest approach')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     const saved = store.read().cards.find((card) => card.playerId === anchor)?.holes.find((hole) => hole.number === 10)?.score.churchy;
     expect(saved).toMatchObject({ version: 3, rotation: { playerIds: [closest, remaining, nextFarthest, anchor] } });
     const result = store.read().games?.results.find((result) => result.gameId === f.game.id);
@@ -123,11 +129,9 @@ describe('Churchie actual-circuit partner selection and shared specials', () => 
     expect(store.read().games?.results[0]?.churchy?.order).toBeUndefined();
     expect(store.read().cards.every((card) => card.holes.find((hole) => hole.number === 10)?.score.kind === 'strokes')).toBe(true);
     await user.selectOptions(screen.getByLabelText('Jump to hole'), '10');
-    expect(screen.getByLabelText('Closest approach')).toBeEnabled();
-    for (const [label, id] of [['Closest approach', f.ids[0]], ['Farthest approach', f.ids[3]], ['Next farthest approach', f.ids[2]]] as const) {
-      if (!id) throw new Error('Missing fictional golfer');
-      await user.selectOptions(screen.getByLabelText(label), id);
-    }
+    expect(screen.getByText('Tap: Closest approach')).toBeVisible();
+    // Closest, farthest, next farthest: the golfer left over is P2.
+    await tapGolfers(user, [f.ids[0], f.ids[3], f.ids[2]].map((id) => nameOf(f, id ?? '')));
     await user.click(screen.getByRole('button', { name: 'Save & Next Hole' }));
     await screen.findByRole('form', { name: 'Group 1 hole 11 entry' });
     expect(store.read().games?.results[0]?.churchy?.order?.playerIds).toEqual(f.ids);
@@ -138,7 +142,7 @@ describe('Churchie actual-circuit partner selection and shared specials', () => 
     render(<OwnerScoresView client={store.client} eventId={round.eventId} roundId={round.roundId} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Round scorecard' });
     await user.click(screen.getByRole('button', { name: 'Enter scores' }));
-    expect(screen.queryByLabelText('Closest approach')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Current teams' })).toBeVisible();
     expect(screen.queryByText('Churchie partners', { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Churchie partner rotation' })).not.toBeInTheDocument();

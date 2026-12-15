@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { golferButton } from '../../test/tap-order';
 import { useState } from 'react';
 import type { WolfGameDefinition } from '../../domain/wolf';
 import { strokeGameId } from '../../domain/stroke-games.test-support';
@@ -171,11 +172,11 @@ describe('separate internal game setup and capability boundaries', () => {
     if (!playerId) throw new Error('Missing fictional golfer.');
     const view = render(<><RoundGameHoleControls {...props} playerId={playerId} /><RoundGameHoleControls {...props} /></>);
     expect(screen.getByRole('button', { name: `Dots for Fictional golfer 1 · ${game.name}` })).toBeDisabled();
-    expect(screen.getByLabelText('Dots P1')).toBeDisabled();
+    expect(golferButton('Fictional golfer 1')).toBeDisabled();
     view.rerender(<><RoundGameHoleControls {...props} round={{ ...round, dotsRulesVersions: [1, 2] }} playerId={playerId} />
       <RoundGameHoleControls {...props} round={{ ...round, dotsRulesVersions: [1, 2] }} /></>);
     expect(screen.getByRole('button', { name: `Dots for Fictional golfer 1 · ${game.name}` })).toBeEnabled();
-    expect(screen.getByLabelText('Dots P1')).toBeEnabled();
+    expect(golferButton('Fictional golfer 1')).toBeEnabled();
   });
 
   it('uses each personal hole par for Gorilla but the default par for category contests', () => {

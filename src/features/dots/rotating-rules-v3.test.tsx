@@ -10,6 +10,7 @@ import { matchGamesFixture } from '../../domain/match-games.test-support';
 import { dotsRotationContext } from '../../domain/dots';
 import type { DotsGameDefinition, DotsHoleRecord } from '../../domain/dots';
 import { chooseDotsMode } from '../../test/dots-mode';
+import { golferButton, queryOrderPicker } from '../../test/tap-order';
 
 describe('updated rotating Dots setup and first teams', () => {
   it('previews actual off-low net comparisons and never awards a sweep on a pushed High lane', () => {
@@ -52,7 +53,7 @@ describe('updated rotating Dots setup and first teams', () => {
     expect(screen.getByText(/High 1 \+ Low 1 \+ Sweep 1 = 3 each/)).toBeVisible();
     expect(screen.getByRole('region', { name: 'Review Dots setup' })).toHaveTextContent('Off lowest golfer');
     expect(screen.getByRole('region', { name: 'Review Dots setup' })).toHaveTextContent(`every ${String(length)} played holes`);
-    expect(screen.queryByRole('combobox', { name: 'Closest approach' })).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     chooseDotsMode('individual');
     expect(screen.queryByRole('radiogroup', { name: 'Choose first teams by' })).not.toBeInTheDocument();
     chooseDotsMode('rotating-3');
@@ -97,17 +98,14 @@ describe('updated rotating Dots setup and first teams', () => {
         locked={locked} onChange={setRecord} />;
     }
     const view = render(<Order />);
-    const labels = orderMode === 'approach'
-      ? ['Closest approach', 'Next closest approach', 'Next farthest approach', 'Farthest approach']
-      : ['First in tee flip', 'Second in tee flip', 'Third in tee flip', 'Fourth in tee flip'];
-    for (const [index, label] of labels.entries()) {
-      fireEvent.change(screen.getByRole('combobox', { name: label }), { target: { value: f.ids[index] } });
-    }
+    const firstPrompt = orderMode === 'approach' ? 'Tap: Closest approach' : 'Tap: First in tee flip';
+    expect(screen.getByText(firstPrompt)).toBeVisible();
+    for (const card of f.cards.slice(0, 3)) fireEvent.click(golferButton(card.displayName));
     expect(screen.getByText(/Partner preview/)).toHaveTextContent(orderMode === 'approach'
       ? 'Fictional golfer 1 + Fictional golfer 4 vs Fictional golfer 2 + Fictional golfer 3'
       : 'Fictional golfer 1 + Fictional golfer 2 vs Fictional golfer 3 + Fictional golfer 4');
     view.rerender(<Order locked />);
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     expect(screen.getByText(/Saved teams/)).toBeVisible();
   });
 });

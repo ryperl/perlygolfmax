@@ -1,0 +1,22 @@
+/*
+ * Tap-in-order partner picker. Every golfer button is the same size (two columns, one fixed height that fits the
+ * name and the position line), so the grid never goes ragged. A chosen golfer gets the accent fill, a number and
+ * its position name, so the state never depends on color alone.
+ */
+.tap-order { margin-block: .5rem; container-type: inline-size; }
+.tap-order-prompt { margin: 0 0 .5rem; font-weight: 650; }
+.tap-order-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.tap-order-golfer { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-width: 0; height: 4.5rem; margin: 0; padding: 6px 10px; border-radius: var(--cp-radius-tile); }
+.tap-order-golfer[aria-pressed="true"] { border-color: var(--cp-accent); background: var(--cp-accent); color: var(--cp-accent-fg); }
+.tap-order-name, .tap-order-slot-label { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tap-order-name { font-size: 1rem; font-weight: 700; }
+.tap-order-slot { display: flex; align-items: center; gap: 6px; max-width: 100%; font-size: .8rem; font-weight: 600; }
+.tap-order-number { display: grid; flex: none; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%;
+  background: var(--cp-accent-fg); color: var(--cp-accent); font-size: .75rem; font-weight: 800; }
+.tap-order-clear { margin: .5rem 0 0; }
+/* Two columns would cut names off on the narrowest phones or with large text, so the golfers stack there. */
+@container (width < 19rem) {
+  .tap-order-grid { grid-template-columns: minmax(0, 1fr); }
+  .tap-order-golfer { height: 4rem; }
+}

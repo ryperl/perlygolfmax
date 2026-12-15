@@ -23,3 +23,21 @@ export const churchiePositionLabels: Readonly<Record<'tee' | 'approach', readonl
   tee: ['Churchie P1', 'Churchie P2', 'Churchie P3', 'Churchie P4'],
   approach: ['Closest approach', 'Second closest approach', 'Third closest approach', 'Farthest approach'],
 };
+
+/** One position in a partner order, listed in the order the scorer fills them. */
+export interface TapOrderSlot {
+  /** For example "Closest approach" or "First Wolf". */
+  readonly label: string;
+  /** Where the golfer goes in the saved order (P1 is 0). */
+  readonly position: number;
+}
+
+export interface TapOrderGolfer {
+  readonly playerId: string;
+  readonly displayName: string;
+}
+
+/** Slots for an order whose tap order is simply P1, P2, P3, P4. */
+export function slotsInPositionOrder(labels: readonly string[]): readonly TapOrderSlot[] {
+  return labels.map((label, position) => ({ label, position }));
+}

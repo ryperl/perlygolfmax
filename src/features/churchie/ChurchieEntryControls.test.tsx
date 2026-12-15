@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { orderPicker, queryOrderPicker } from '../../test/tap-order';
 import { churchieV3Fixture } from '../../domain/churchie-v3.test-support';
 import type { ChurchieSpecialsV3 } from '../../domain/churchie';
 import { ChurchieEntryControls } from './ChurchieEntryControls';
@@ -63,7 +64,7 @@ describe('Churchie default named category controls', () => {
     const teams = screen.getByRole('group', { name: 'Current teams' });
     expect(teams).toHaveTextContent(first);
     expect(teams.closest('details')).toBeNull();
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
     view.rerender(<ChurchieEntryControls {...props} holeNumber={14} />);
     expect(teams).toHaveTextContent(second);
@@ -81,7 +82,7 @@ describe('Churchie default named category controls', () => {
     const props = { round, game: f.game, saved: record, draft: undefined, disabled: false, orderOnly: true, onChange };
     const view = render(<ChurchieEntryControls {...props} holeNumber={14} />);
     expect(screen.getByRole('group', { name: 'Current teams' })).toHaveTextContent('Order recorded late');
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(queryOrderPicker()).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     view.rerender(<ChurchieEntryControls {...props} holeNumber={99} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Current teams are unavailable');
@@ -97,7 +98,8 @@ describe('Churchie default named category controls', () => {
     const props = { round, game: f.game, saved: undefined, draft: undefined,
       disabled: false, orderOnly: true, onChange };
     const view = render(<ChurchieEntryControls {...props} holeNumber={10} />);
-    expect(screen.getByLabelText('Closest approach')).toBeEnabled();
+    expect(screen.getByText('Tap: Closest approach')).toBeVisible();
+    expect(orderPicker()).toBeVisible();
     view.rerender(<ChurchieEntryControls {...props} holeNumber={14} />);
     expect(screen.getByText(/Teams pending/)).toBeVisible();
     expect(screen.queryByRole('group', { name: 'Current teams' })).not.toBeInTheDocument();
