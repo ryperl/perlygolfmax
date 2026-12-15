@@ -117,7 +117,7 @@ export function createPrivateRequest(apiUrl: string, getToken: () => Promise<str
       throw new SessionExpiredError('This tester link is unavailable, expired or revoked. Ask the organizer for a new link.');
     }
     if (authorization === 'None' && [401, 403, 404].includes(response.status)) {
-      throw new SessionExpiredError('This event or round is no longer available publicly. Choose an active event.');
+      throw new SessionExpiredError('This event is no longer available.');
     }
     if (response.status === 401) throw new SessionExpiredError('Your session expired. Sign in again.');
     if (response.status === 426) throw new PrivateRequestError(426, write

@@ -26,11 +26,18 @@ describe('whole event directory', () => {
     const signal = new AbortController().signal;
     await expect(loadEventDirectory({ list }, signal, 'active', progress)).rejects.toBe(failure);
     expect(checkpoint?.events).toEqual([fictionalEvent]);
-    expect(eventDirectoryFailure(failure)).toContain("Couldn't load every event. Try again.");
-    if (failure instanceof PrivateRequestError) expect(eventDirectoryFailure(failure)).toContain('Wait 12 seconds');
+    if (failure instanceof PrivateRequestError) {
+      expect(eventDirectoryFailure(failure)).toBe('Events are busy right now. Wait 12 seconds, then try again.');
+    } else {
+      expect(eventDirectoryFailure(failure)).toBe("We couldn't load events right now. Check your connection and try again.");
+    }
     const result = await loadEventDirectory({ list }, signal, 'active', progress, checkpoint);
     expect(result.events.map((event) => event.id)).toEqual(['another', fictionalEvent.id]);
     expect(list.mock.calls.map((call) => call[1])).toEqual([undefined, 'next', 'next']);
+  });
+  it('says a busy wait without a Retry-After lasts the default minute', () => {
+    expect(eventDirectoryFailure(new PrivateRequestError(429, 'Fictional quota')))
+      .toBe('Events are busy right now. Wait 60 seconds, then try again.');
   });
   it('does not publish or fetch further pages after cancellation', async () => {
     const controller = new AbortController();

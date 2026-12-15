@@ -8,6 +8,7 @@ import type { SavedScoreLocation } from '../domain/score-location';
 import { QuickRoundArchive } from '../features/quick-round';
 import { eventTabHref } from './navigation';
 import { LoadingGolfer } from '../features/loading';
+import { rainDelayTitle, StatusPanel } from './StatusPanel';
 import type { EventTab } from './navigation';
 import { loadScoreLocation, scoreLocationHref } from './score-resume';
 import { splitYourEvents } from './your-events';
@@ -16,13 +17,15 @@ interface PublicEventDirectoryProps {
   readonly services: PublicServices;
   readonly selection?: EventTab | undefined;
   readonly restoreWarningShown?: boolean | undefined;
+  /** A one-line note, such as why launch opened Events instead of the last round. */
+  readonly notice?: string | undefined;
 }
 
 /**
  * The public start page. The golfer's own event leads with a one-tap return to scoring; Quick round creation and
  * Refresh follow the lists because a returning golfer rarely needs them.
  */
-export function PublicEventDirectory({ services, selection, restoreWarningShown }: PublicEventDirectoryProps) {
+export function PublicEventDirectory({ services, selection, restoreWarningShown, notice }: PublicEventDirectoryProps) {
   const [attempt, setAttempt] = useState(0);
   const progress = useRef<EventDirectoryProgress | undefined>(undefined);
   const scope = useRef(services);
@@ -57,13 +60,13 @@ export function PublicEventDirectory({ services, selection, restoreWarningShown 
   const rowProps = { services, selection, onChanged: restart };
   return <section className="event-directory">
     <h1>{selection ? 'Choose an event' : 'Events'}</h1>
+    {notice && <p role="status">{notice}</p>}
     {/* Storage can fail after launch too; say so rather than silently dropping the resume card. */}
     {saved.error && !restoreWarningShown && <p role="status">{saved.error}</p>}
     {!page && !error && <LoadingGolfer label="Loading events…" />}
-    {error && <div className="event-directory-error">
-      <p role="alert">{error}</p>
+    {error && <StatusPanel art="rain-delay" title={rainDelayTitle} message={error}>
       <button type="button" onClick={retry}>Try again</button>
-    </div>}
+    </StatusPanel>}
     {resumeEvent && remembered && !selection && <ResumeCard event={resumeEvent} place={remembered} />}
     {split && split.yours.length > 0 && <EventList title="Your events" events={split.yours} {...rowProps} />}
     {split && split.others.length > 0 && <EventList title={split.yours.length > 0 ? 'Other events' : 'Active events'}

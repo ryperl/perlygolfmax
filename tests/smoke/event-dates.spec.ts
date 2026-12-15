@@ -50,7 +50,7 @@ test('public date order waits for every directory page and recovers a quota page
     });
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto(`${origin}/#events?choose=1`);
-    await expect(page.getByRole('alert')).toContainText("Couldn't load every event. Try again.");
+    await expect(page.getByRole('alert')).toContainText('Events are busy right now. Wait 1 second, then try again.');
     await expect(page.getByRole('list', { name: 'Active events' })).toHaveCount(0);
     await expect(page.getByText('Fictional Later', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Try again', exact: true }).click();

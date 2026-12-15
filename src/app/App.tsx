@@ -97,6 +97,16 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
     onChange();
   }), []);
   const hash = useSyncExternalStore(subscribe, getHash);
+  // An event the public service no longer serves. Its Overview, Rounds and Group tabs would only lead back to the
+  // same dead end, so they are hidden while it is the event in view.
+  const [goneEvent, setGoneEvent] = useState<string | null>(null);
+  const forgetGoneEvent = useCallback((eventId: string) => {
+    setGoneEvent(eventId);
+    setSelectedEvent((current) => {
+      if (current === eventId) return null;
+      return current;
+    });
+  }, []);
   const page = readPage(hash, window.location.search);
   const organizer = isOrganizerRoute(hash, window.location.search);
   const activePage = readEventRoute(hash).startsWith('score:') ? 'rounds' : page === 'organizer' ? 'events' : page;
@@ -104,6 +114,8 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
   const eventInRoute = readSelectedEvent(hash);
   const activeEvent = eventInRoute ?? selectedEvent;
   const previewTab = readPreviewTab(hash);
+  const eventTabsHidden = activeEvent !== null && activeEvent === goneEvent;
+  const visibleNavigation = eventTabsHidden ? navigation.filter((item) => item.id === 'events') : navigation;
   const mainRef = useRef<HTMLElement>(null);
   const previousPage = useRef(routeIdentity);
   const [accountHost, setAccountHost] = useState<HTMLDivElement | null>(null);
@@ -148,7 +160,7 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
       </header>
       {page === 'preview' && <div className="demo-banner"><span className="demo-dot" aria-hidden="true" /><strong>Demo clubhouse</strong><span>Fictional data. Nothing here is saved or synced.</span></div>}
       {page !== 'tester' && <nav className="navigation" aria-label="Main navigation">
-        {navigation.map((item) => (
+        {visibleNavigation.map((item) => (
           <a href={item.id === 'events' ? '#events?choose=1' : eventTabHref(item.id, activeEvent)} key={item.id} aria-current={activePage === item.id ? 'page' : undefined}>{item.label}</a>
         ))}
       </nav>}
@@ -157,7 +169,8 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
         <AppErrorBoundary resetKey={hash}>
           <Suspense fallback={page === 'preview' ? null : <LoadingGolfer label="Loading event screen…" />}>
             {organizer ? <EventsPage onSignedOut={clearSelection} accountHost={accountHost} />
-              : page !== 'preview' ? <PublicEventsPage services={publicServices} restoreWarningShown={Boolean(initial.error)} />
+              : page !== 'preview' ? <PublicEventsPage services={publicServices} restoreWarningShown={Boolean(initial.error)}
+                onEventGone={forgetGoneEvent} />
                 : null}
           </Suspense>
           {page === 'preview' && <>
