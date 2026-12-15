@@ -8,6 +8,7 @@ import type { EventWorkspace } from '../domain/setup';
 import { EventTripView, summarizeEntryProgress } from '../features/event-trip';
 import type { EventEntryProgress, RoundEntryProgressState } from '../features/event-trip';
 import type { EventTab } from './navigation';
+import { LoadingGolfer } from '../features/loading';
 const PlayerHandicapDialog = lazy(async () => ({ default: (await import('../features/catalog')).PlayerHandicapDialog }));
 
 type SavedEventState =
@@ -123,7 +124,7 @@ export function SavedEventPage({ client, scores, catalog, eventId, view, onSessi
   return <section ref={section}>
     <div className="event-actions"><button disabled={state.kind === 'loading' || selected !== undefined} onClick={() => { setRefresh((value) => value + 1); }}>Refresh event</button></div>
     {notice?.eventId === eventId && <p role="status">{notice.text}</p>}
-    {state.kind === 'loading' && <p role="status">Loading saved event…</p>}
+    {state.kind === 'loading' && <LoadingGolfer label="Loading saved event…" />}
     {state.kind === 'error' && <div className="panel"><p role="alert">{state.message}</p><a href="#events">Choose another event</a></div>}
     {state.kind === 'ready' && <EventTripView workspace={state.workspace} view={view} progress={progress}
       onEditHandicap={catalog ? (playerId) => { setEditing({ eventId, catalog, playerId }); setNotice(undefined); } : undefined} />}

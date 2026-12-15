@@ -5,6 +5,12 @@ import type { PublicLeaderboardSummary } from '../domain/public-leaderboard';
 import { EventLeaderboard } from '../features/leaderboard';
 import { EventSkinsPanel } from '../features/event-skins';
 import { EventReviewBanner } from '../features/event-review';
+import { LoadingGolfer } from '../features/loading';
+
+function resultsLoadingLabel(eventSkins: boolean | undefined): string {
+  if (eventSkins) return 'Loading event skins…';
+  return 'Loading overall results…';
+}
 
 export function PublicLeaderboardPage({ client, eventId, eventSkins, onSessionExpired }: {
   readonly client: PublicLeaderboardClient;
@@ -43,7 +49,7 @@ export function PublicLeaderboardPage({ client, eventId, eventSkins, onSessionEx
       {eventSkins && <a href={`#overview?event=${encodeURIComponent(eventId)}`}>Back to event overview</a>}
       <button disabled={!current} onClick={() => { setAttempt((value) => value + 1); }}>Refresh {eventSkins ? 'event skins' : 'overall results'}</button>
     </div>
-    {!current && <p role="status">Loading {eventSkins ? 'event skins' : 'overall results'}…</p>}
+    {!current && <LoadingGolfer label={resultsLoadingLabel(eventSkins)} />}
     {current?.error && <p role="alert">{current.error}</p>}
     {current?.value?.kind === 'overall' && <EventLeaderboard value={current.value} />}
     {current?.value?.kind === 'event-skins' && <EventSkinsPanel key={eventId} value={current.value}

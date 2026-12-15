@@ -31,6 +31,20 @@ describe('saved event view loading', () => {
     expect(view.client.save).not.toHaveBeenCalled();
   });
 
+  it.each(['overview', 'group'] as const)('shows the putt loader on %s until the saved event arrives', async (tab) => {
+    const client = fakeSetup();
+    let finish: ((workspace: EventWorkspace) => void) | undefined;
+    const pending = new Promise<EventWorkspace>((resolve) => { finish = resolve; });
+    vi.mocked(client.load).mockReturnValueOnce(pending);
+    const { container } = render(<SavedEventPage client={client} eventId={fictionalWorkspace.event.id} view={tab}
+      onSessionExpired={vi.fn()} />);
+    const loader = () => container.querySelector('.loading-golfer');
+
+    expect(loader()).toHaveTextContent('Loading saved event…');
+    await act(async () => { finish?.(fictionalWorkspace); await pending; });
+    expect(loader()).toBeNull();
+  });
+
   function deferred<T>() {
     let resolve: (value: T) => void = () => { throw new Error('Promise not initialized.'); };
     let reject: (failure: unknown) => void = () => { throw new Error('Promise not initialized.'); };

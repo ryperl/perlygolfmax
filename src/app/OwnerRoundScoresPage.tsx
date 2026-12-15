@@ -10,7 +10,7 @@ import { OwnerScoresView } from '../features/scoring';
 import type { RoundCorrectionsClient } from '../client/round-corrections';
 import { roundToneFor } from '../features/round-theme';
 import { browserDotPresets } from './dot-presets';
-import { LoadingGolfer } from './LoadingGolfer';
+import { LoadingGolfer } from '../features/loading';
 import { setupGamesHref } from './navigation';
 
 const RoundCorrectionsDialog = lazy(async () => ({ default: (await import('../features/corrections')).RoundCorrectionsDialog }));
@@ -56,7 +56,7 @@ export function OwnerRoundScoresPage({ setup, scores, corrections, eventId, roun
   const selected = workspace?.rounds.find((round) => round.id === roundId);
   if (!workspace || !selected) return <p role="alert">This round is no longer available. Return to the event overview to select a saved round.</p>;
   if (correcting && corrections && workspace.event.role === 'owner' && workspace.event.status === 'active') {
-    return <Suspense fallback={<p role="status">Loading correction tools…</p>}>
+    return <Suspense fallback={<LoadingGolfer label="Loading correction tools…" />}>
       <RoundCorrectionsDialog client={corrections} eventId={eventId} roundId={roundId} roundName={selected.name}
         onSessionExpired={onSessionExpired} onClose={() => {
           setCorrecting(false); setResult(undefined); setAttempt((value) => value + 1);

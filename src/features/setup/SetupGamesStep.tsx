@@ -7,6 +7,7 @@ import type { ScoresClient } from '../../client/scoring';
 import type { RoundGameDefinition } from '../../domain/games';
 import type { GameWriteResult, RoundScores } from '../../domain/scoring';
 import { RoundGamesPanel } from '../games';
+import { LoadingGolfer } from '../loading';
 
 /** Why the Games step cannot show a round's games yet, or null when it can. */
 export type SetupGamesBlock = 'unavailable' | 'not-saved' | null;
@@ -95,7 +96,7 @@ export function SetupGamesStep(props: SetupGamesStepProps) {
       <button type="button" onClick={() => { setAttempt((value) => value + 1); }}>Retry loading games</button>
     </div>;
   }
-  if (!current?.round) return <p role="status">Loading games…</p>;
+  if (!current?.round) return <LoadingGolfer label="Loading games…" />;
   return <LoadedRoundGames {...props} round={current.round} onDirtyChange={reportDirty}
     onRound={(round) => { setLoaded({ key: savedKey, attempt, round }); }} />;
 }

@@ -7,7 +7,7 @@ import { eventStartDateLabel } from '../domain/event-schedule';
 import type { SavedScoreLocation } from '../domain/score-location';
 import { QuickRoundArchive } from '../features/quick-round';
 import { eventTabHref } from './navigation';
-import { LoadingGolfer } from './LoadingGolfer';
+import { LoadingGolfer } from '../features/loading';
 import type { EventTab } from './navigation';
 import { loadScoreLocation, scoreLocationHref } from './score-resume';
 import { splitYourEvents } from './your-events';

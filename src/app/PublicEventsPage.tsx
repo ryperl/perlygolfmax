@@ -19,7 +19,7 @@ import {
   clearScoreLocation, isResumeLink, loadScoreLocation, readScoreLocation, saveScoreLocation, scoreLocationHref,
 } from './score-resume';
 import { browserDotPresets } from './dot-presets';
-import { LoadingGolfer } from './LoadingGolfer';
+import { LoadingGolfer } from '../features/loading';
 import { recentQuickRoundSource } from './recent-quick-round-source';
 import { createSharedTemplateCache } from './game-template-library';
 const PublicPursePage = lazy(async () => ({ default: (await import('./PublicPursePage')).PublicPursePage }));
@@ -81,10 +81,10 @@ export function PublicEventsPage({ services: override, restoreWarningShown }: Pu
   if (kind === 'score' && eventId && roundId) return <PublicRoundPage key={`${eventId}:${roundId}`}
     services={services} eventId={eventId} roundId={roundId} onUnavailable={ended} />;
   if ((kind === 'leaderboard' || kind === 'event-skins') && eventId) return <PublicLeaderboardPage eventSkins={kind === 'event-skins'} client={services.leaderboard} eventId={eventId} onSessionExpired={ended} />;
-  if (kind === 'purse' && eventId) return <Suspense fallback={<p role="status">Loading winnings…</p>}>
+  if (kind === 'purse' && eventId) return <Suspense fallback={<LoadingGolfer label="Loading winnings…" />}>
     <PublicPursePage client={services.purse} eventId={eventId} onSessionExpired={ended} />
   </Suspense>;
-  if (kind === 'group' && eventId) return <Suspense fallback={<p role="status">Loading group…</p>}>
+  if (kind === 'group' && eventId) return <Suspense fallback={<LoadingGolfer label="Loading group…" />}>
     <PublicGroupPage services={services} eventId={eventId} onUnavailable={ended} />
   </Suspense>;
   if (isEventTab(kind) && eventId) return <SavedEventPage client={services.setup} scores={services.scores}

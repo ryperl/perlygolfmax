@@ -10,7 +10,7 @@ import { loadScoreLocation, readScoreLocation, sameScoreLocation, scoreLocationH
 import type { SavedScoreLocation } from '../domain/score-location';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { BuildVersion } from './BuildVersion';
-import { LoadingGolfer } from './LoadingGolfer';
+import { LoadingGolfer } from '../features/loading';
 import { readPublicApiUrl } from '../client/config';
 import { prefetchFirstEventsPage } from '../client/first-events-page';
 // Shared scoring styles must load before either lazy public or organizer route.
@@ -175,7 +175,7 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
             {previewTab === 'overview' && <TripOverview trip={demoTrip} />}
             {previewTab === 'rounds' && <RoundsView rounds={demoTrip.rounds} />}
             {previewTab === 'group' && <GroupView golfers={demoTrip.golfers} />}
-            {previewTab === 'tilt' && <Suspense fallback={<p role="status">Loading Tilt demo...</p>}>
+            {previewTab === 'tilt' && <Suspense fallback={<LoadingGolfer label="Loading Tilt demo…" />}>
               <TiltPreviewPage />
             </Suspense>}
           </>}

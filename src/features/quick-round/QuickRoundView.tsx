@@ -22,6 +22,7 @@ import { roundTee } from '../../domain/round-tee';
 import { addGolferToDraft } from './quick-draft';
 import { CopyFromQuickRound } from './CopyFromQuickRound';
 import { copyQuickRound, quickRoundCopyMessage, type QuickRoundRoster, type QuickRoundSource } from './recent-quick-rounds';
+import { LoadingGolfer } from '../loading';
 
 interface SaveAttempt {
   readonly input: EventSetupInput;
@@ -378,7 +379,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
     <header><p className="eyebrow">Quick round</p><h1>{workspace?.event.name ?? 'Play a Quick round'}</h1>
       <p>Public round · anyone can edit setup and games.</p></header>
     {!loading && !loadError && <SetupSteps steps={stepItems} current={currentStep} onSelect={selectStep} />}
-    {loading && <p role="status">Loading Quick round…</p>}
+    {loading && <LoadingGolfer label="Loading Quick round…" />}
     {loadError && <><p role="alert">{loadError}</p><button onClick={() => { setLoadAttempt((value) => value + 1); }}>Retry opening round</button></>}
     <PublicPlayerForm create={client.createPlayer}
       available={players.publicPlayerCreation && Boolean(client.createPlayer) && directoriesReady && !loading && !loadError && !locked

@@ -7,6 +7,12 @@ import { EventLeaderboard } from '../features/leaderboard';
 import { EventSkinsPanel, EventSkinsSettings } from '../features/event-skins';
 import { EventReviewBanner } from '../features/event-review';
 import { leaderboardReviewNotices } from '../domain/event-review';
+import { LoadingGolfer } from '../features/loading';
+
+function resultsLoadingLabel(eventSkins: boolean | undefined): string {
+  if (eventSkins) return 'Loading event skins…';
+  return 'Loading overall results…';
+}
 
 export function EventLeaderboardPage({ client, eventId, onSessionExpired, eventSkins = false }: {
   readonly eventSkins?: boolean;
@@ -50,7 +56,7 @@ export function EventLeaderboardPage({ client, eventId, onSessionExpired, eventS
   return <section>
     {current?.value && <EventReviewBanner notices={leaderboardReviewNotices(current.value)} />}
     <button disabled={!current} onClick={() => { setAttempt((value) => value + 1); }}>Refresh {eventSkins ? 'event skins' : 'overall results'}</button>
-    {!current && <p role="status">Loading {eventSkins ? 'event skins' : 'overall results'}…</p>}
+    {!current && <LoadingGolfer label={resultsLoadingLabel(eventSkins)} />}
     {current?.error && <div><p role="alert">{current.error}</p><a href="#events">Choose another event</a></div>}
     {eventSkins && current?.value && current.value.workspace.eventSkinsSupported === true
       && current.value.workspace.event.role === 'owner' && current.value.workspace.event.status === 'active'
