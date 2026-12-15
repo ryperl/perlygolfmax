@@ -83,12 +83,10 @@ describe('shared specials setup and presets', () => {
     expect(screen.getByLabelText('Other')).toBeChecked();
   });
 
-  it('calls Dime Sticky in Churchie descriptions without renaming Super Dime', () => {
+  it('shows no special glossary in setup, so rules stay in the game rules', () => {
     render(<Editor mode="linked" context="churchie" supportedKinds={allKinds} onChange={vi.fn()} />);
-    fireEvent.click(screen.getByText('What each special means'));
-    expect(screen.getByText('Approach inside the flagstick; replaced by Super Dime.')).toBeVisible();
-    expect(screen.getByText('Approach inside the putter, replacing Sticky.')).toBeVisible();
-    expect(screen.getAllByText('Sticky', { selector: 'dt' })).toHaveLength(1);
+    expect(screen.queryByText('What each special means')).not.toBeInTheDocument();
+    expect(screen.queryByText('Approach inside the flagstick; replaced by Super Dime.')).not.toBeInTheDocument();
   });
 
   it('copies the explicitly applied preset without implicit changes or live bindings', () => {

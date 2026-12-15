@@ -89,11 +89,6 @@
   }
 }
 .dots-special-reasons { margin: .5rem 0 0; padding-inline-start: 1.1rem; color: var(--cp-text-muted); font-size: .8rem; }
-.dots-special-meanings { margin-top: .5rem; }
-.dots-special-meanings summary { display: list-item; min-height: 44px; align-content: center; cursor: pointer; }
-.dots-special-meanings dl { display: grid; gap: .35rem; margin: 0; font-size: .8rem; }
-.dots-special-meanings dt { font-weight: 700; }
-.dots-special-meanings dd { margin: 0; color: var(--cp-text-muted); }
 
 /* Value sheet (QD04b): a modal bottom sheet. */
 .special-sheet {

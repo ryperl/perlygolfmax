@@ -80,7 +80,7 @@ async function openGameStandings(page: Page, name: string) {
   })) await summary.click();
 }
 
-test('Dots description distinguishes entered and calculated awards without changing the game', async ({ page }, testInfo) => {
+test('saved Dots results explain entered and calculated awards; setup no longer shows the rules', async ({ page }, testInfo) => {
   const fixture = await openDotsFixture(page, testInfo, 'setup-v3');
   try {
     await page.setViewportSize({ width: 320, height: 900 });
@@ -92,8 +92,17 @@ test('Dots description distinguishes entered and calculated awards without chang
     for (const name of ['Long Drive', 'Blue Plate', 'Birdie · Automatic', 'Manual Sweep']) {
       await editor.getByRole('checkbox', { name, exact: true }).check();
     }
-    const summary = editor.getByText('How Dots works', { exact: true });
-    const help = editor.getByRole('region', { name: 'Dots game description', exact: true });
+    // The rules moved out of setup (2026-12-14); they still show beside the saved game's standings.
+    await expect(editor.getByText('How Dots works', { exact: true })).toHaveCount(0);
+    await expect(editor.getByText('What each special means', { exact: true })).toHaveCount(0);
+    await narrowControls(page, editor);
+    await editor.getByRole('button', { name: 'Save game', exact: true }).click();
+    await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
+    const gameName = fixture.counters().configurations[0]?.find((game) => game.kind === 'dots')?.name ?? 'Missing Dots';
+    await openGameStandings(page, gameName);
+    const results = page.getByRole('region', { name: `${gameName} results`, exact: true });
+    const summary = results.getByText('How Dots works', { exact: true });
+    const help = results.getByRole('region', { name: 'Dots game description', exact: true });
     await expect(help).toBeHidden();
     await summary.focus();
     await summary.press('Enter');
@@ -105,10 +114,9 @@ test('Dots description distinguishes entered and calculated awards without chang
     await expect(help).toContainText('Carried dots and second qualifiers do not increase this bonus');
     await expect(help).toContainText('SO changes net comparisons, not Birdie or String');
     await expect(help.getByRole('button')).toHaveCount(0);
-    await narrowControls(page, editor);
     await summary.press('Enter');
     await expect(help).toBeHidden();
-    expect(fixture.counters().configurations).toHaveLength(0);
+    expect(fixture.counters().configWrites).toBe(1);
     expect(fixture.counters().writes).toBe(0);
     expect(fixture.counters().pageErrors).toEqual([]);
   } finally { await fixture.close(); }
@@ -910,9 +918,6 @@ test('Dots setup stays compact and selects all compatible specials without losin
         }
       }
     }
-    const hogan = dotsSpecialCatalog.find((special) => special.kind === 'hogan');
-    await editor.getByText('What each special means', { exact: true }).click();
-    await expect(editor.getByText(hogan?.description ?? 'Missing Hogan', { exact: true })).toBeVisible();
     expect(fixture.counters().configWrites).toBe(0);
     await editor.getByRole('button', { name: 'Save game', exact: true }).click();
     await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();

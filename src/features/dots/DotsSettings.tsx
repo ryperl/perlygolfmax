@@ -13,7 +13,6 @@ import type { PlayerCourseHandicap } from '../../domain/scoring';
 import { dotsSpecialCatalog } from '../../domain/dots';
 import { formatMoney, parseMoney } from '../../domain/money';
 import { DotSpecialsSettings } from './DotSpecialsSettings';
-import { DotsGameDescription } from './DotsGameDescription';
 import { dotSpecialModeCompatible } from './dot-preset-options';
 import { dotsModeChange } from './dots-mode-change';
 import { HighLowRuleSelect, LegacySweepControls, RotatingUpgradeButton } from './DotsAdvancedSettings';
@@ -352,9 +351,6 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
     <DotsStep {...stepProps} number={specialsNumber} title={`Which specials count? (${String(specials.length)})`}>
     {!manualSweepSupported && <small>Manual Sweep is temporarily unavailable in this app version.</small>}
     <small>Qualifying scores are gross. Automatic dots are calculated from saved scores and selections.</small>
-    <DotsGameDescription specials={specials} mode={mode} manualSweep={manualSweep}
-      highLowVersion={describedHighLowVersion(draft)} linkedToNines={linkedToNines}
-      {...(mode === 'linked' && linkedSixes ? { linkedSixesName: sixesGameName(linkedSixes.rotationHoles) } : {})} />
     <DotSpecialsSettings specials={specials} mode={specialsMode} manualSweep={manualSweep}
       highLowSweep={describedHighLowVersion(draft) === 2}
       {...(supportedKinds === undefined ? {} : { supportedKinds })}

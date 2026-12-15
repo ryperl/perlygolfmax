@@ -35,17 +35,6 @@ interface OpenSheet {
   readonly opener: HTMLButtonElement;
 }
 
-// Churchie calls Dime "Sticky", but Super Dime keeps its own name, so only a standalone Dime is aliased.
-const standaloneDime = /(?<!Super )\bDime\b/gu;
-
-/** A Dots catalog description as Churchie players read it, with Dime called Sticky. */
-function churchieDescription(description: string): string {
-  return description.replace(standaloneDime, 'Sticky');
-}
-
-const manualSweepDescription =
-  'Scorer-declared Sweep. Shared with current teammates; independent of automatic category and High/Low sweeps.';
-
 function catalogEntry(kind: DotsSpecialKind): CatalogSpecial | undefined {
   return dotsSpecialCatalog.find((special) => special.kind === kind);
 }
@@ -77,11 +66,6 @@ export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds =
   function labelOf(kind: DotsSpecialKind): string {
     if (manualSweepShown && kind === 'sweep') return 'Manual Sweep';
     return dotSpecialLabel(kind, context);
-  }
-  function descriptionOf(special: CatalogSpecial): string {
-    if (manualSweepShown && special.kind === 'sweep') return manualSweepDescription;
-    if (context === 'churchie') return churchieDescription(special.description);
-    return special.description;
   }
   function unsupported(kind: DotsSpecialKind): boolean {
     return !supportedKinds.includes(kind);
@@ -141,13 +125,6 @@ export function DotSpecialsSettings({ specials, mode, onChange, supportedKinds =
       <li key={kind} id={reasonId(kind)}>
         {unavailableReason(labelOf(kind), kind, unsupported(kind), selectionOf(kind) !== undefined)}
       </li>)}</ul>}
-    <details className="dots-special-meanings">
-      <summary>What each special means</summary>
-      <dl>{dotsSpecialCatalog.map((special) => <div key={special.kind}>
-        <dt>{labelOf(special.kind)}</dt>
-        <dd>{descriptionOf(special)}</dd>
-      </div>)}</dl>
-    </details>
     {sheet !== null && <SpecialValueSheet key={sheet.kind} label={labelOf(sheet.kind)} units={unitsOf(sheet.kind)}
       defaultUnits={defaultSpecialUnits(sheet.kind, context)} on={selectionOf(sheet.kind) !== undefined}
       returnFocusTo={sheet.opener}
