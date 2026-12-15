@@ -1,5 +1,8 @@
+import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from './test';
-import { createServer } from 'vite';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { build, preview } from 'vite';
 import { isHoleScore } from '../../src/contracts/scoring';
 import { isRecord } from '../../src/contracts/events';
 import type { ScoreWriteResult } from '../../src/domain/scoring';
@@ -8,14 +11,106 @@ import { fictionalResumeRound } from './score-resume-fixture-data';
 import { fictionalCapturedRound } from './games-fixture-data';
 import { calculateCourseHandicap } from '../../src/domain/stableford';
 
+const fixtureEntry = 'tests/smoke/public-app-fixture.tsx';
+
+/** The built fixture's entry script and stylesheet, as served paths. */
+interface FixtureAssets {
+  readonly script: string;
+  readonly styles: readonly string[];
+}
+
+/**
+ * Bundles the public app fixture once and serves it like the deployed app.
+ * Every visit in this test is a cold page load. Served from the dev server, each load fetched and evaluated
+ * hundreds of unbundled modules, which made up most of the run time and on CI WebKit came close to the timeout.
+ */
+async function startBundledFixture(testInfo: TestInfo) {
+  const outDir = testInfo.outputPath('public-app-bundle');
+  await build({
+    configFile: false, logLevel: 'error', esbuild: { jsx: 'automatic' },
+    build: {
+      outDir, emptyOutDir: true, manifest: true, minify: false, reportCompressedSize: false,
+      rollupOptions: { input: fixtureEntry },
+    },
+  });
+  const server = await preview({
+    configFile: false, logLevel: 'error',
+    build: { outDir }, preview: { host: '127.0.0.1', port: 0 },
+  });
+  const address = server.httpServer.address();
+  if (!address || typeof address === 'string') throw new Error('Public app fixture server did not start.');
+  return {
+    origin: `http://127.0.0.1:${String(address.port)}`,
+    assets: readFixtureAssets(outDir),
+    close: () => server.close(),
+  };
+}
+
+function readFixtureAssets(outDir: string): FixtureAssets {
+  const manifest: unknown = JSON.parse(readFileSync(join(outDir, '.vite', 'manifest.json'), 'utf8'));
+  if (!isRecord(manifest)) throw new Error('Missing public app fixture manifest.');
+  const entry = manifest[fixtureEntry];
+  if (!isRecord(entry) || typeof entry.file !== 'string') throw new Error('Missing public app fixture entry.');
+  const styles = Array.isArray(entry.css) ? entry.css.filter((file): file is string => typeof file === 'string') : [];
+  return { script: `/${entry.file}`, styles: styles.map((file) => `/${file}`) };
+}
+
+function fixturePage(assets: FixtureAssets) {
+  const styleLinks = assets.styles.map((href) => `<link rel="stylesheet" href="${href}">`).join('');
+  return '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">'
+    + `<link rel="manifest" href="/manifest.webmanifest">${styleLinks}</head>`
+    + `<body><div id="public-app-fixture"></div><script type="module" src="${assets.script}"></script></body></html>`;
+}
+
+/**
+ * The scoring layout does not depend on the hole, so it is checked on the first visit (opened from a link), the
+ * first resumed cold visit, and the last visit (Save Hole in place of Save & Next Hole). Every visit still checks
+ * that it resumes on the right hole and saves.
+ */
+const layoutCheckVisits = new Set([1, 2, 18]);
+
+/** Checks the compact mobile scoring screen: one row of round actions, round score buttons, Refresh below Save. */
+async function expectCompactScoringLayout(page: Page, saveLabel: string) {
+  await expect(page.getByRole('button', { name: /^Sign (in|out)$/ })).toHaveCount(0);
+  const roundPicker = page.getByRole('combobox', { name: 'Round', exact: true });
+  expect(await roundPicker.evaluate((element) => element.closest('details'))).toBeNull();
+  await expect(page.locator('.score-round-tools')).toHaveCount(0);
+  const toolbar = page.locator('.score-toolbar');
+  for (const name of ['Scorecards', 'Enter scores', 'Games', 'Leaderboard']) {
+    await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  const actionBounds = await Promise.all((await toolbar.getByRole('button').all()).map((button) => button.boundingBox()));
+  const firstAction = actionBounds[0];
+  if (!firstAction) throw new Error('Missing mobile round actions.');
+  for (const bounds of actionBounds) {
+    if (!bounds) throw new Error('Missing visible mobile action.');
+    expect(bounds.y).toBeCloseTo(firstAction.y, 0);
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+  }
+  // Refresh stays in the top row as on every scoring screen, and is repeated below Save & Next.
+  await expect(toolbar.getByRole('button', { name: 'Refresh saved round', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+  // The -, + and X buttons are round: each must be as wide as it is tall, not stretched into an oval.
+  for (const control of await page.locator('.entry-value button').all()) {
+    const box = await control.boundingBox();
+    if (!box) throw new Error('Missing score control.');
+    expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  }
+  const save = page.getByRole('button', { name: saveLabel, exact: true });
+  const refresh = page.locator('.group-save-actions').getByRole('button', { name: 'Refresh saved round', exact: true });
+  await expect(refresh.locator('svg')).toBeVisible();
+  await expect(refresh.locator('.score-action-label')).toBeHidden();
+  const saveBounds = await save.boundingBox();
+  const refreshBounds = await refresh.boundingBox();
+  if (!saveBounds || !refreshBounds) throw new Error('Missing scoring actions.');
+  expect(refreshBounds.y).toBeGreaterThanOrEqual(saveBounds.y + saveBounds.height);
+}
+
 test('the full public app resumes the next hole across eighteen home-screen-style cold visits', async ({ page }, testInfo) => {
   test.setTimeout(90000);
-  const server = await createServer({
-    configFile: false, cacheDir: testInfo.outputPath('vite-cache'),
-    server: { host: '127.0.0.1', port: 0, hmr: false }, esbuild: { jsx: 'automatic' },
-    optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] },
-    logLevel: 'error',
-  });
+  const fixture = await startBundledFixture(testInfo);
   let stored = structuredClone(fictionalResumeRound);
   const capturedIndices = new Map(stored.cards.map((card, index) => [
     card.playerId, index === 0 ? '18.9' : index === 1 ? '0' : index === 2 ? '+2.1' : null,
@@ -37,14 +132,8 @@ test('the full public app resumes the next hole across eighteen home-screen-styl
   const errors: string[] = [];
   page.on('pageerror', (error) => { errors.push(error.message); });
   try {
-    await server.listen();
-    const address = server.httpServer?.address();
-    if (!address || typeof address === 'string') throw new Error('Public app fixture server did not start.');
-    const origin = `http://127.0.0.1:${String(address.port)}`;
-    await page.route(`${origin}/`, (route) => route.fulfill({
-      contentType: 'text/html',
-      body: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"></head><body><div id="public-app-fixture"></div><script type="module" src="/tests/smoke/public-app-fixture.tsx"></script></body></html>',
-    }));
+    const origin = fixture.origin;
+    await page.route(`${origin}/`, (route) => route.fulfill({ contentType: 'text/html', body: fixturePage(fixture.assets) }));
     await page.route(`${origin}/__public-api/**`, async (route) => {
       const request = route.request();
       expect(request.headers().authorization).toBeUndefined();
@@ -131,44 +220,12 @@ test('the full public app resumes the next hole across eighteen home-screen-styl
         await expect(page.locator('.entry-heading h3').nth(1)).toContainText('NH');
       }
       expect(await page.evaluate(() => window.innerWidth)).toBe(402);
-      await expect(page.getByRole('button', { name: /^Sign (in|out)$/ })).toHaveCount(0);
       const roundPicker = page.getByRole('combobox', { name: 'Round', exact: true });
       await expect(roundPicker).toHaveValue(stored.roundId);
       await expect(roundPicker).toBeVisible();
       await expect(roundPicker).toBeEnabled();
-      expect(await roundPicker.evaluate((element) => element.closest('details'))).toBeNull();
-      await expect(page.locator('.score-round-tools')).toHaveCount(0);
-      const toolbar = page.locator('.score-toolbar');
-      for (const name of ['Scorecards', 'Enter scores', 'Games', 'Leaderboard']) {
-        await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible();
-      }
-      const actionBounds = await Promise.all((await toolbar.getByRole('button').all()).map((button) => button.boundingBox()));
-      const firstAction = actionBounds[0];
-      if (!firstAction) throw new Error('Missing mobile round actions.');
-      for (const bounds of actionBounds) {
-        if (!bounds) throw new Error('Missing visible mobile action.');
-        expect(bounds.y).toBeCloseTo(firstAction.y, 0);
-        expect(bounds.width).toBeGreaterThanOrEqual(44);
-        expect(bounds.height).toBeGreaterThanOrEqual(44);
-      }
-      // Refresh stays in the top row as on every scoring screen, and is repeated below Save & Next.
-      await expect(toolbar.getByRole('button', { name: 'Refresh saved round', exact: true })).toHaveCount(1);
-      await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
-      // The -, + and X buttons are round: each must be as wide as it is tall, not stretched into an oval.
-      for (const control of await page.locator('.entry-value button').all()) {
-        const box = await control.boundingBox();
-        if (!box) throw new Error('Missing score control.');
-        expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
-        expect(box.width).toBeGreaterThanOrEqual(44);
-      }
-      const save = page.getByRole('button', { name: visit === 18 ? 'Save Hole' : 'Save & Next Hole', exact: true });
-      const refresh = page.locator('.group-save-actions').getByRole('button', { name: 'Refresh saved round', exact: true });
-      await expect(refresh.locator('svg')).toBeVisible();
-      await expect(refresh.locator('.score-action-label')).toBeHidden();
-      const saveBounds = await save.boundingBox();
-      const refreshBounds = await refresh.boundingBox();
-      if (!saveBounds || !refreshBounds) throw new Error('Missing scoring actions.');
-      expect(refreshBounds.y).toBeGreaterThanOrEqual(saveBounds.y + saveBounds.height);
+      const saveLabel = visit === 18 ? 'Save Hole' : 'Save & Next Hole';
+      if (layoutCheckVisits.has(visit)) await expectCompactScoringLayout(page, saveLabel);
       const field = page.getByLabel('Fictional golfer 3 score', { exact: true });
       await expect(field).toBeInViewport({ ratio: 1 });
       const before = await field.evaluate((element) => element.getBoundingClientRect().top + scrollY);
@@ -179,7 +236,7 @@ test('the full public app resumes the next hole across eighteen home-screen-styl
       await expect(roundPicker).toBeDisabled();
       expect(await field.evaluate((element) => element.getBoundingClientRect().top + scrollY)).toBeCloseTo(before, 0);
       if (visit === 1) await page.screenshot({ path: testInfo.outputPath('focused-group-entry.png') });
-      await page.getByRole('button', { name: visit === 18 ? 'Save Hole' : 'Save & Next Hole', exact: true }).click();
+      await page.getByRole('button', { name: saveLabel, exact: true }).click();
       await expect(page.getByRole('status', { name: 'Scores saved', exact: true })).toBeVisible();
       await expect(roundPicker).toBeEnabled();
       expect(stored.cards[2]?.holes[hole - 1]?.score).toEqual({ kind: 'strokes', strokes: 4 });
@@ -207,5 +264,5 @@ test('the full public app resumes the next hole across eighteen home-screen-styl
     await expect(roster.getByLabel('No Handicap Index', { exact: true })).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
-  } finally { await server.close(); }
+  } finally { await fixture.close(); }
 });
