@@ -10,6 +10,7 @@ import { loadScoreLocation, readScoreLocation, sameScoreLocation, scoreLocationH
 import type { SavedScoreLocation } from '../domain/score-location';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { BuildVersion } from './BuildVersion';
+import { LoadingGolfer } from './LoadingGolfer';
 import { readPublicApiUrl } from '../client/config';
 import { prefetchFirstEventsPage } from '../client/first-events-page';
 // Shared scoring styles must load before either lazy public or organizer route.
@@ -154,7 +155,7 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
       <main id="main-content" ref={mainRef} tabIndex={-1}>
         {initial.error && <p role="status">{initial.error}</p>}
         <AppErrorBoundary resetKey={hash}>
-          <Suspense fallback={page === 'preview' ? null : <p role="status">Loading event screen...</p>}>
+          <Suspense fallback={page === 'preview' ? null : <LoadingGolfer label="Loading event screen…" />}>
             {organizer ? <EventsPage onSignedOut={clearSelection} accountHost={accountHost} />
               : page !== 'preview' ? <PublicEventsPage services={publicServices} restoreWarningShown={Boolean(initial.error)} />
                 : null}
