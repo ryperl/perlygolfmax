@@ -89,17 +89,41 @@ async function openSetupSections(user = setupUser()) {
   if (summary?.closest('details')?.open === false) await user.click(summary);
 }
 
-/** The Players step button that adds or removes one golfer, as the old checkbox toggled them. */
+/** The roster's Add or Remove button for one golfer, or none while the golfer has neither. */
+function findGolferToggle(roster: HTMLElement, name: string): HTMLElement | null {
+  const remove = within(roster).queryByRole('button', { name: `Remove ${name}`, hidden: true });
+  if (remove) return remove;
+  return within(roster).queryByRole('button', { name: new RegExp(`^Add ${name},`), hidden: true });
+}
+
+/**
+ * The Players step button that adds or removes one golfer, once it can be clicked.
+ *
+ * Until the catalog read finishes, the roster lists saved golfers as unavailable rows that also say
+ * "Remove <name>", inside a disabled form. When the catalog arrives React replaces that row, so a button found
+ * earlier is no longer on the page. jest-dom calls a detached button enabled, and a click on it does nothing.
+ * Waiting here for an enabled button that is still on the page means callers always click the live control.
+ */
 async function golferToggle(name: string) {
   // Searching only the roster keeps this fast: a role query over the whole setup form, with its hidden steps
   // and rounds, made the longer flows time out on CI. The roster may be hidden while another step shows.
   return waitFor(() => {
     const roster = document.querySelector<HTMLElement>('fieldset.setup-roster');
     if (!roster) throw new Error('The Players roster is not on the page yet.');
-    const remove = within(roster).queryByRole('button', { name: `Remove ${name}`, hidden: true });
-    if (remove) return remove;
-    return within(roster).getByRole('button', { name: new RegExp(`^Add ${name},`), hidden: true });
+    // A cheap check first: role queries are slow, and the form re-renders often while the catalog loads.
+    expect(roster).toBeEnabled();
+    const toggle = findGolferToggle(roster, name);
+    if (!toggle) throw new Error(`The roster has no Add or Remove button for ${name} yet.`);
+    expect(toggle).toBeEnabled();
+    return toggle;
   });
+}
+
+/** Whether the roster still lists the golfer as in the event. */
+function golferInEvent(name: string): boolean {
+  const roster = document.querySelector<HTMLElement>('fieldset.setup-roster');
+  if (!roster) return false;
+  return within(roster).queryByRole('button', { name: `Remove ${name}`, hidden: true }) !== null;
 }
 
 /** Any add or remove control for the fictional golfers, to check the catalog-dependent list is absent. */
@@ -586,14 +610,8 @@ describe('saved event workspace', () => {
     const user = setupUser();
     await openSetupSections(user);
     for (const player of fictionalPlayers.slice(count)) {
-      const toggle = await golferToggle(player.displayName);
-      await waitFor(() => { expect(toggle).toBeEnabled(); });
-      await user.click(toggle);
-      // Wait for the removal to land before the next click: on a slow runner a click on a control that is
-      // re-rendering can be lost, and the save then carries a golfer the test meant to remove.
-      await waitFor(() => {
-        expect(screen.queryByRole('button', { name: `Remove ${player.displayName}`, hidden: true })).toBeNull();
-      });
+      await user.click(await golferToggle(player.displayName));
+      expect(golferInEvent(player.displayName)).toBe(false);
     }
     const save = screen.getByRole('button', { name: 'Save event workspace' });
     await waitFor(() => { expect(save).toBeEnabled(); });
