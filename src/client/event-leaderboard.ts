@@ -1,4 +1,5 @@
 import { isEventRevision, isUuid } from '../contracts/events';
+import { observationActorsQuery } from '../contracts/catalog';
 import { isEventSkinsChange, isEventSkinsConfiguration } from '../contracts/event-skins';
 import { sameJsonValue } from '../contracts/round-context';
 import type { EventSkinsChange, EventSkinsConfiguration } from '../domain/event-skins';
@@ -40,7 +41,8 @@ export function createEventLeaderboardClient(apiUrl: string, getToken: () => Pro
     },
     async load(eventId, signal) {
       if (!isUuid(eventId)) throw new Error('Invalid event identifier.');
-      const value = await readPrivateValue(request, `events/${encodeURIComponent(eventId)}/leaderboard?${scoringRulesQuery}`, signal);
+      const path = `events/${encodeURIComponent(eventId)}/leaderboard?${scoringRulesQuery}&${observationActorsQuery}`;
+      const value = await readPrivateValue(request, path, signal);
       if (!isEventLeaderboardView(value) || value.workspace.event.id !== eventId) {
         throw new Error('Invalid overall leaderboard response. Nothing was loaded.');
       }

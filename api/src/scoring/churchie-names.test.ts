@@ -147,7 +147,7 @@ describe('Churchie custom-name HTTP negotiation and publication fences', () => {
       expect(await purse(f.request('PUT', { privateUpload: {} }), f.context)).toMatchObject({ status: 426 });
       expect(f.rows).toEqual(before);
       expect(f.submit).not.toHaveBeenCalled();
-      expect(await purse(f.request('PUT', { plan, resolutions: [] }, 'churchyNames=1', null, 28011), f.context))
+      expect(await purse(f.request('PUT', { plan, resolutions: [] }, 'churchyNames=1&observationActors=2', null, 28011), f.context))
         .toMatchObject({ status: 200 });
     } else {
       expect(f.rows).toEqual(before);

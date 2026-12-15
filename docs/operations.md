@@ -751,11 +751,11 @@ releases it. Responses carry only IDs, the new HI and `roundUpdated`.
 
 Older organizer browsers reject the new attribution, so private responses that
 carry observations are negotiated with `observationActors=2`. Without it, player
-list, profile and history reads, the owner workspace and the correction model
-return 426 `OBSERVATION_ACTORS_CLIENT_UPDATE_REQUIRED` only when they hold a
+list, profile and history reads, the owner workspace, the correction model, the
+owner purse and the full event leaderboard return 426 `OBSERVATION_ACTORS_CLIENT_UPDATE_REQUIRED` only when they hold a
 Quick round fix. Writes that return observations or adopt current catalog HI
 (workspace save, round HI refresh, player rename and new HI, archive, restore,
-corrections) need the marker before any write.
+corrections, purse save) need the marker before any write.
 Public creation never grants editing/deleting other profiles, private catalog
 reads/history, ordinary-event setup or scored-round roster changes.
 

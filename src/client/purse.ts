@@ -1,4 +1,5 @@
 import { isEventRevision, isUuid } from '../contracts/events';
+import { observationActorsQuery } from '../contracts/catalog';
 import { isPursePlan, isPurseTieResolution } from '../contracts/purse';
 import { isEventPurseView, isPurseWriteResult } from '../contracts/purse-settings';
 import type { PursePlan, PurseTieResolution } from '../domain/purse';
@@ -18,7 +19,8 @@ export function createPurseClient(apiUrl: string, getToken: () => Promise<string
   const request = createPrivateRequest(apiUrl, getToken, send, maximumPurseRequestBytes);
   const path = (eventId: string) => {
     if (!isUuid(eventId)) throw new Error('Invalid event identifier.');
-    return `events/${encodeURIComponent(eventId)}/purse?${scoringRulesQuery}`;
+    // The purse answers with the event setup, whose HI observations need the observation marker.
+    return `events/${encodeURIComponent(eventId)}/purse?${scoringRulesQuery}&${observationActorsQuery}`;
   };
   return {
     async load(eventId, signal) {

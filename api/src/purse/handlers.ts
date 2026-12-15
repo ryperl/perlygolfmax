@@ -26,6 +26,7 @@ import { DotsRulesV3ClientUpdateRequired } from '../../../src/contracts/dots-rul
 import { DotsHighLowClientUpdateRequired } from '../../../src/contracts/dots-high-low-rules.js';
 import { PullyMurphyClientUpdateRequired } from '../../../src/contracts/pully-murphy.js';
 import { supportsGameCalculations } from '../scoring/murphy-transport.js';
+import { readableObservations, requireObservationActors } from '../catalog/observation-actors.js';
 
 export interface PurseApi {
   readonly verify: VerifyIdentity;
@@ -56,7 +57,7 @@ export function createPurseHandler(resolveApi: () => PurseApi) {
       const eventId = request.params.id;
       if (!isUuid(eventId)) throw new ApiError(400, 'INVALID_REQUEST_ID');
       const chargeRead = (units: number) => api.limiter.check(identity, 'scores-read', units);
-      if (request.method === 'GET') return response(200, privateReadResponse(request, murphyTransport(await api.purse.get(identity, eventId, chargeRead), negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)));
+      if (request.method === 'GET') return response(200, privateReadResponse(request, murphyTransport(readableObservations(request, await api.purse.get(identity, eventId, chargeRead)), negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)));
       const match = request.headers.get('If-Match');
       const none = request.headers.get('If-None-Match');
       const expected = match !== null && none === null && isEventRevision(match) && !match.includes(',') ? match
@@ -64,6 +65,8 @@ export function createPurseHandler(resolveApi: () => PurseApi) {
       const requestId = request.headers.get('Idempotency-Key');
       if (expected === undefined) throw new ApiError(400, 'PURSE_REVISION_REQUIRED');
       if (!isUuid(requestId)) throw new ApiError(400, 'INVALID_REQUEST_ID');
+      // A purse save answers with the event setup, which holds HI observations; refuse before staging anything.
+      requireObservationActors(request);
       const received = await api.purse.receive(identity, eventId, expected, requestId, await readJson(request, maximumPurseRequestBytes), stringRules, dotsCalls, chargeRead, categorySweeps, churchieNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
       if (received.kind === 'part') return response(200, { privateStaged: { id: received.id, index: received.index } });
       const body = received.value;

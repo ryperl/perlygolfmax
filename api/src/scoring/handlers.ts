@@ -31,6 +31,7 @@ import { supportsWolfOrders, supportsDotsHighLow, supportsDotsRulesV3 } from './
 import { DotsRulesV3ClientUpdateRequired, requireDotsRulesV3InValue } from '../../../src/contracts/dots-rules-v3.js';
 import { WolfOrdersClientUpdateRequired, requireWolfOrdersInValue } from '../../../src/contracts/wolf-orders.js';
 import { DotsHighLowClientUpdateRequired, requireDotsHighLowInValue } from '../../../src/contracts/dots-high-low-rules.js';
+import { readableObservations } from '../catalog/observation-actors.js';
 
 export interface ScoringApi {
   readonly verify: VerifyIdentity;
@@ -106,7 +107,8 @@ export function createScoringHandler(resolveApi: () => ScoringApi, action: Scori
         if (request.query.get('view') === 'event-skins-details') {
           return response(200, read(calculateEventSkinsDetails(value.workspace, value.roundScores)));
         }
-        return response(200, read(value));
+        // Only the full view carries the event setup and its HI observations.
+        return response(200, read(readableObservations(request, value)));
       }
       const roundId = uuid(request.params.roundId);
       const lean = request.query.get('format') === 'lean';
