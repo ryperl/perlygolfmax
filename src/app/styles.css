@@ -251,36 +251,26 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .button-link:focus { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
 .button-link svg { flex: none; }
 /* Public start page: the golfer's own event first, then the rest, then the less common actions. */
-/* Loading golfer: one swing every 1.6s, the ball leaving at impact (about two thirds through). */
+/* Loading putt: the ball rolls to the cup and drops in every 1.8s. Lime stays a small highlight (the flag). */
 .loading-golfer { display: grid; justify-items: center; gap: 4px; padding: 24px 0; color: var(--cp-text-muted); }
 .loading-golfer p { margin: 0; }
-.loading-golfer-ground { stroke: var(--cp-border-strong); stroke-width: 2; }
-.loading-golfer-body-fill { fill: var(--cp-text); }
-.loading-golfer-body,
-.loading-golfer-arms { fill: none; stroke: var(--cp-text); stroke-linecap: round; }
-.loading-golfer-body { stroke-width: 5; }
-.loading-golfer-arms { stroke-width: 4; }
-.loading-golfer-shaft { stroke: var(--cp-border-strong); stroke-width: 2; }
-.loading-golfer-ball { fill: var(--cp-surface); stroke: var(--cp-text); stroke-width: 1.5; }
-.loading-golfer-swing {
-  transform-box: view-box;
-  transform-origin: 50px 34px;
-  animation: loading-golfer-swing 1.6s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+.loading-golfer-green { fill: var(--cp-surface-soft); stroke: var(--cp-border-strong); stroke-width: 1; }
+.loading-golfer-cup { fill: var(--cp-text); }
+.loading-golfer-pin { stroke: var(--cp-text); stroke-width: 2; }
+.loading-golfer-flag { fill: var(--cp-lime); stroke: var(--cp-text); stroke-width: 1; }
+.loading-golfer-ball {
+  fill: var(--cp-surface);
+  stroke: var(--cp-text);
+  stroke-width: 1.5;
+  animation: loading-golfer-putt 1.8s ease-out infinite;
 }
-.loading-golfer-ball { animation: loading-golfer-ball 1.6s linear infinite; }
-@keyframes loading-golfer-swing {
-  0% { transform: rotate(20deg); }
-  40%, 55% { transform: rotate(-150deg); }
-  72% { transform: rotate(30deg); }
-  100% { transform: rotate(200deg); }
-}
-@keyframes loading-golfer-ball {
-  0%, 66% { transform: translate(0, 0); opacity: 1; }
-  90% { transform: translate(34px, -26px); opacity: 1; }
-  91%, 100% { opacity: 0; }
+@keyframes loading-golfer-putt {
+  0% { transform: translate(0, 0); opacity: 1; }
+  70% { transform: translate(58px, 0); opacity: 1; }
+  82% { transform: translate(62px, 6px); opacity: 0; }
+  100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .loading-golfer-swing,
   .loading-golfer-ball { animation: none; }
 }
 .event-directory { display: grid; gap: 16px; }
