@@ -5,6 +5,12 @@ import type {
 import { boundedText, isCourseId, isCourseMetadata, isHandicapIndex, isTeeProfile, isVersionId } from './catalog.js';
 import { isRecord, isUuid } from './events.js';
 
+/**
+ * Browsers built before the Quick round HI fix reject a player page with any key they do not know, so the
+ * API adds `quickHandicapFix` only for a request that asks with this marker. Any other value gets none.
+ */
+export const quickHandicapFixQuery = 'quickHandicapFix=1';
+
 function keys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
   return Object.keys(value).every((key) => allowed.includes(key));
 }

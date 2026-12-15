@@ -722,21 +722,31 @@ Then two separate acknowledgements, in order:
 
 1. The golfer's saved HI. One catalog transaction makes a fresh server
    observation current, with `{ kind: "public-quick-round-fix", eventId,
-   verified: false }` attribution and a digest-bound `public-index-fix` receipt.
-   No observation is written when the saved HI already has the value.
-2. A started, unfinished round. One event transaction issues a corrected input
-   revision (the request ID), keeps the original capture, cards and lock, and
-   writes an immutable `quick-index-fix` receipt with the inputs before and
-   after, review warnings and Dots award audit, recorded by the public-score
-   actor. Score writes bound to the old revision get `SCORE_INPUTS_CHANGED`. An
-   unstarted round needs no event write: it reads the saved HI.
+   verified: false }` attribution and a `public-index-fix` receipt bound to the
+   digest of the whole request, preconditions included. It is conditional on
+   the saved observation read during the checks: a fix from another phone in
+   between gets 409 `HANDICAP_INDEX_CHANGED`, never a silent overwrite. No
+   observation is written when the saved HI already has the value.
+2. The round. One event transaction, conditional on the event revision, writes
+   an immutable `quick-index-fix` receipt for every acknowledged fix, so an
+   identical retry always replays. For a started, unfinished round it also
+   issues a corrected input revision (the request ID), keeps the original
+   capture, cards and lock, and records the inputs before and after, review
+   warnings and Dots award audit, attributed to the public-score actor. Score
+   writes bound to the old revision get `SCORE_INPUTS_CHANGED`. An unstarted
+   round reads the saved HI; its revision check makes a first score that lands
+   mid-fix fail the fix with `EVENT_CHANGED` instead of confirming a fix that
+   round does not use.
 
-A retry with the same key, revision and payload replays; a changed payload is
-409. If the round write loses a race (409 `EVENT_CHANGED`), the saved HI stays
-fixed; the visitor refreshes and repeats the fix, which then changes only the
-round. Player selection pages advertise `quickHandicapFix: true`; missing or
-false capability hides the action. Responses carry only IDs, the new HI and
-`roundUpdated`.
+A changed payload under the same key is 409. After `EVENT_CHANGED` the saved HI
+stays fixed; the visitor refreshes and repeats the fix, which then changes only
+the round. The page then requires setup review if the course or golfers changed
+meanwhile. Player selection pages add `quickHandicapFix: true` only for a
+request with the `quickHandicapFix=1` marker, since older browsers reject
+unknown page keys; without it the action stays hidden. An open fix form holds
+setup saves, steps and archiving, and an unconfirmed fix stays locked until it
+is confirmed, refused or explicitly discarded. Responses carry only IDs, the
+new HI and `roundUpdated`.
 Public creation never grants editing/deleting other profiles, private catalog
 reads/history, ordinary-event setup or scored-round roster changes.
 

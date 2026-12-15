@@ -18,17 +18,19 @@ export interface QuickIndexFixBinding {
 }
 
 /**
- * The immutable audit of a Quick round HI fix that changed a started round. Like an organizer correction it keeps
- * the original capture and cards and records the inputs before and after, but the writer is the public round link.
+ * The immutable receipt of every acknowledged Quick round HI fix, so an identical retry always replays. When the fix
+ * changed a started round (`roundUpdated`), it also holds the audit: like an organizer correction it keeps the
+ * original capture and cards and records the inputs before and after, but the writer is the public round link.
  */
 export interface QuickIndexFixReceipt {
   readonly id: string;
   readonly roundId: string;
   readonly binding: QuickIndexFixBinding;
   readonly observationId: string;
-  readonly before: RoundCorrectionInput;
-  readonly after: RoundCorrectionInput;
-  readonly warnings: readonly RoundReviewWarning[];
+  readonly roundUpdated: boolean;
+  readonly before?: RoundCorrectionInput;
+  readonly after?: RoundCorrectionInput;
+  readonly warnings?: readonly RoundReviewWarning[];
   readonly dotAwardAudit?: readonly DotAwardAudit[];
   readonly recordedAt: string;
   readonly recordedBy: PublicScoreIdentity;
@@ -43,12 +45,17 @@ function isBinding(value: unknown): value is QuickIndexFixBinding {
 
 export function isQuickIndexFixReceipt(value: unknown): value is QuickIndexFixReceipt {
   if (!isRecord(value) || !isUuid(value.id) || !isUuid(value.roundId) || !isUuid(value.observationId)) return false;
-  if (!isBinding(value.binding)) return false;
-  if (!isRoundCorrectionInput(value.before) || !isRoundCorrectionInput(value.after)) return false;
-  if (!Array.isArray(value.warnings) || typeof value.recordedAt !== 'string') return false;
+  if (!isBinding(value.binding) || typeof value.roundUpdated !== 'boolean') return false;
+  if (value.roundUpdated && !isCorrectionAudit(value)) return false;
+  if (typeof value.recordedAt !== 'string') return false;
   if (!Number.isFinite(Date.parse(value.recordedAt))) return false;
   const actor = value.recordedBy;
   return isRecord(actor) && actor.kind === 'public-score' && actor.eventId === value.binding.eventId;
+}
+
+/** A fix that changed the round must carry the inputs before and after and its review warnings. */
+function isCorrectionAudit(value: Record<string, unknown>): boolean {
+  return isRoundCorrectionInput(value.before) && isRoundCorrectionInput(value.after) && Array.isArray(value.warnings);
 }
 
 export function sameBinding(left: QuickIndexFixBinding, right: QuickIndexFixBinding): boolean {

@@ -486,14 +486,18 @@ export class TableWorkspaceStore {
   }
 
   /**
-   * Fixes one golfer's HI from a Quick round, for anyone with the round link. Checks run before any write, then
-   * `recordObservation` saves the HI as the golfer's current index (a separate catalog acknowledgement). An unstarted
-   * round reads that index on its own; an unfinished started round also gets a corrected input revision with a
-   * public audit receipt. Completed rounds stay frozen. If the round write loses a race, the saved HI stays and the
-   * caller reloads and repeats the fix, which then changes only the round.
+   * Fixes one golfer's HI from a Quick round, for anyone with the round link. Every check runs before any write.
+   * Then two acknowledgements, kept separate as the catalog rules require:
+   * 1. `recordObservation` saves the HI as the golfer's current index, only if the saved HI is still the one read
+   *    during the checks, so two phones cannot silently overwrite each other's fix.
+   * 2. One conditional event transaction writes the receipt for every outcome and, for an unfinished started round,
+   *    a corrected input revision. Completed rounds stay frozen. A race with the first score, or any other round
+   *    change, fails this step with EVENT_CHANGED instead of confirming a fix the round does not use; the saved HI
+   *    stays, and repeating the fix after a refresh changes only the round.
    */
   async fixQuickRoundIndex(
-    binding: QuickIndexFixBinding, requestId: string, recordObservation: () => Promise<IndexObservation>,
+    binding: QuickIndexFixBinding, requestId: string,
+    recordObservation: (expectedObservationId: string | null) => Promise<IndexObservation>,
     clients: { readonly wolfOrders: boolean; readonly dotsHighLow: boolean; readonly dotsRulesV3: boolean },
   ): Promise<QuickHandicapFixResult> {
     const { eventId, playerId, expectedEtag: etag } = binding;
@@ -509,25 +513,57 @@ export class TableWorkspaceStore {
     const selected = round?.players.find((player) => player.playerId === playerId);
     if (!round || !selected) throw new ApiError(404, 'PLAYER_NOT_IN_EVENT');
     const shown = selected.handicapIndex?.value ?? null;
-    // A retry after the saved HI already changed sees the new value; anything else means the screen is stale.
+    // A repeat after the saved HI already changed sees the new value; anything else means the screen is stale.
     const alreadyFixed = sameIndexValue(shown ?? undefined, binding.handicapIndexValue);
     if (!alreadyFixed && shown !== binding.expectedHandicapIndexValue) throw new ApiError(409, 'HANDICAP_INDEX_CHANGED');
-    if (!round.scoringStarted) {
-      await recordObservation();
-      return fixResult(binding, requestId, false);
-    }
     const gameRounds = configuredGameRounds(access.event.gameRoundIds);
-    const games = await readGameConfiguration(this.table, eventId, round.id, gameRounds);
-    requireQuickFixClient(games?.games ?? [], clients);
-    const lock = await scoringLock(this.table, eventId, round.id);
-    if (!lock) throw new ApiError(503, 'INVALID_STORED_SCORE_LOCK');
-    await validateRefreshCapture(this.table, eventId, round, lock);
-    const cards = await correctionAuditCards(this.table, eventId, round, lock);
-    if (cards.every((card) => card.holes.every((hole) => hole.score.kind !== 'unplayed'))) {
-      throw new ApiError(409, 'QUICK_ROUND_COMPLETE');
+    const games = round.scoringStarted ? await readGameConfiguration(this.table, eventId, round.id, gameRounds) : undefined;
+    let cards: Awaited<ReturnType<typeof correctionAuditCards>> = [];
+    if (round.scoringStarted) {
+      requireQuickFixClient(games?.games ?? [], clients);
+      const lock = await scoringLock(this.table, eventId, round.id);
+      if (!lock) throw new ApiError(503, 'INVALID_STORED_SCORE_LOCK');
+      await validateRefreshCapture(this.table, eventId, round, lock);
+      cards = await correctionAuditCards(this.table, eventId, round, lock);
+      if (cards.every((card) => card.holes.every((hole) => hole.score.kind !== 'unplayed'))) {
+        throw new ApiError(409, 'QUICK_ROUND_COMPLETE');
+      }
     }
-    const observation = await recordObservation();
-    if (alreadyFixed) return fixResult(binding, requestId, false);
+    const [profile] = await currentRosterProfiles(this.table, [playerId]);
+    const observation = await recordObservation(profile?.currentIndex?.id ?? null);
+    const recordedAt = new Date().toISOString();
+    const key = quickIndexFixKey(requestId);
+    const actions: TransactionAction[] = [
+      ['update', { partitionKey: eventId, rowKey: 'event', playerIndexUpdatedAt: recordedAt }, 'Merge', { etag }],
+    ];
+    let receipt: QuickIndexFixReceipt = { id: requestId, roundId: round.id, binding, observationId: observation.id,
+      roundUpdated: false, recordedAt, recordedBy: actor };
+    if (round.scoringStarted && !alreadyFixed) {
+      const correction = await this.quickIndexCorrection({ eventId, round, playerId, observation, requestId,
+        games: games?.games ?? [], gamesEtag: games?.etag ?? null, cards });
+      actions.push(correction.action);
+      receipt = { ...receipt, ...correction.audit, roundUpdated: true };
+    }
+    actions.push(['create', { partitionKey: eventId, rowKey: key, kind: 'quick-index-fix',
+      content: await stagePrivateContent(this.table, eventId, key, actor, canonical(receipt)) }]);
+    try { await this.table.submitTransaction(actions); }
+    catch (error) {
+      const committed = await this.quickIndexFixReplay(binding, requestId);
+      if (committed) return committed;
+      if (isConflict(error)) throw new ApiError(409, 'EVENT_CHANGED');
+      throw error;
+    }
+    return fixResult(binding, requestId, receipt.roundUpdated);
+  }
+
+  /** The corrected round write and its audit for a Quick round HI fix; the original capture and cards are kept. */
+  private async quickIndexCorrection(fix: {
+    readonly eventId: string; readonly round: RoundSnapshot; readonly playerId: string;
+    readonly observation: IndexObservation; readonly requestId: string;
+    readonly games: readonly RoundGameDefinition[]; readonly gamesEtag: string | null;
+    readonly cards: Awaited<ReturnType<typeof correctionAuditCards>>;
+  }) {
+    const { eventId, round, playerId, observation, requestId, games, gamesEtag, cards } = fix;
     if (round.inputRevision === requestId) throw new ApiError(409, 'QUICK_INDEX_FIX_REQUEST_CONFLICT');
     const row = await optionalRow(this.table, eventId, `round:${round.id}`);
     if (!row) throw new ApiError(503, 'INVALID_STORED_WORKSPACE');
@@ -536,36 +572,20 @@ export class TableWorkspaceStore {
         if (player.playerId !== playerId) return player;
         return { ...player, handicapIndex: observation };
       }) };
-    const churchiePresent = games?.games.some((game) => game.kind === 'churchy') ?? false;
+    const churchiePresent = games.some((game) => game.kind === 'churchy');
     const warnings = [...(round.reviewWarnings ?? [])];
     for (const warning of this.reviewWarnings(round, updated, false, churchiePresent)) {
       if (!warnings.some((existing) => existing.code === warning.code)) warnings.push(warning);
     }
     const after: RoundSnapshot = { ...updated, reviewWarnings: warnings };
-    const dotAwardAudit = buildDotAwardAudit(games?.games ?? [], round, after, cards, cards, games?.etag ?? null);
-    const receipt: QuickIndexFixReceipt = {
-      id: requestId, roundId: round.id, binding, observationId: observation.id,
-      before: correctionInput(round, games?.games), after: correctionInput(after, games?.games), warnings,
-      ...(dotAwardAudit.length ? { dotAwardAudit } : {}), recordedAt: new Date().toISOString(), recordedBy: actor,
-    };
-    const key = quickIndexFixKey(requestId);
-    const actions: TransactionAction[] = [
-      ['update', { partitionKey: eventId, rowKey: 'event', playerIndexUpdatedAt: receipt.recordedAt },
-        'Merge', { etag }],
-      ['update', { partitionKey: eventId, rowKey: `round:${round.id}`,
-        content: await stagePrivateContent(this.table, eventId, `round:${round.id}`, actor, canonical(after)) },
-      'Merge', { etag: revision(row) }],
-      ['create', { partitionKey: eventId, rowKey: key, kind: 'quick-index-fix',
-        content: await stagePrivateContent(this.table, eventId, key, actor, canonical(receipt)) }],
-    ];
-    try { await this.table.submitTransaction(actions); }
-    catch (error) {
-      const committed = await this.quickIndexFixReplay(binding, requestId);
-      if (committed) return committed;
-      if (isConflict(error)) throw new ApiError(409, 'EVENT_CHANGED');
-      throw error;
-    }
-    return fixResult(binding, requestId, true);
+    const dotAwardAudit = buildDotAwardAudit(games, round, after, cards, cards, gamesEtag);
+    const actor: PublicScoreIdentity = { kind: 'public-score', eventId };
+    const action: TransactionAction = ['update', { partitionKey: eventId, rowKey: `round:${round.id}`,
+      content: await stagePrivateContent(this.table, eventId, `round:${round.id}`, actor, canonical(after)) },
+    'Merge', { etag: revision(row) }];
+    const audit = { before: correctionInput(round, games), after: correctionInput(after, games), warnings,
+      ...(dotAwardAudit.length ? { dotAwardAudit } : {}) };
+    return { action, audit };
   }
 
   private async quickIndexFixReplay(
@@ -579,7 +599,7 @@ export class TableWorkspaceStore {
       throw new ApiError(503, 'INVALID_STORED_QUICK_INDEX_FIX');
     }
     if (!sameBinding(receipt.binding, binding)) throw new ApiError(409, 'QUICK_INDEX_FIX_REQUEST_CONFLICT');
-    return fixResult(binding, requestId, true);
+    return fixResult(binding, requestId, receipt.roundUpdated);
   }
 
   async correctionModel(identity: AccountIdentity, eventId: string, roundId: string): Promise<RoundCorrectionReadModel> {

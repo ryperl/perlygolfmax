@@ -123,6 +123,15 @@ export interface IndexInput {
   readonly source: string;
 }
 
+/** The whole Quick round HI fix request a catalog receipt is bound to, preconditions included. */
+export interface PublicIndexFixRequest {
+  readonly eventId: string;
+  readonly playerId: string;
+  readonly handicapIndexValue: string;
+  readonly expectedHandicapIndexValue: string | null;
+  readonly expectedEtag: string;
+}
+
 export class TablePlayerCatalog {
   constructor(private readonly table: TableClient, private readonly allowed: CatalogPermission) {}
 
@@ -166,12 +175,15 @@ export class TablePlayerCatalog {
 
   /**
    * Records an HI fixed from a Quick round as the golfer's current index, so later rounds use it. The server authors
-   * the observation; a retry with the same request ID replays it, and a different payload under that ID conflicts.
-   * The fix always becomes current: it is an explicit correction, not a dated GHIN history entry.
+   * the observation. It is conditional on `expectedObservationId`, the saved HI read during the round checks, so a
+   * fix from another phone in between is refused, never silently replaced. A retry with the same request ID and the
+   * same whole request replays; anything else under that ID conflicts. The fix always becomes current: it is an
+   * explicit correction, not a dated GHIN history entry.
    */
-  async fixPublicIndex(requestId: string, eventId: string, playerId: string, value: string): Promise<IndexObservation> {
+  async fixPublicIndex(requestId: string, request: PublicIndexFixRequest,
+    expectedObservationId: string | null): Promise<IndexObservation> {
     const rowKey = `public-index-fix:${requestId}`;
-    const requestDigest = digest({ eventId, playerId, value });
+    const requestDigest = digest(request);
     const replay = async (): Promise<IndexObservation | undefined> => {
       const receipt = await optionalRow(this.table, partitionKey, rowKey);
       if (!receipt) return undefined;
@@ -180,10 +192,12 @@ export class TablePlayerCatalog {
     };
     const existing = await replay();
     if (existing) return existing;
+    const { eventId, playerId, handicapIndexValue: value } = request;
     const row = await this.row(playerId);
     const current = player(row, playerId);
     // Nothing to record: the golfer's saved HI already has this value, for example after another phone's fix.
     if (current.currentIndex?.value === value) return current.currentIndex;
+    if ((current.currentIndex?.id ?? null) !== expectedObservationId) throw new ApiError(409, 'HANDICAP_INDEX_CHANGED');
     if (typeof row.lastObservationId !== 'string' || row.lastObservationId !== '' && !isUuid(row.lastObservationId)) {
       throw new ApiError(503, 'INVALID_STORED_CATALOG');
     }
@@ -205,7 +219,7 @@ export class TablePlayerCatalog {
     } catch (error) {
       if (!isConflict(error)) throw error;
       const saved = await replay();
-      if (!saved) throw new ApiError(409, 'PLAYER_CHANGED');
+      if (!saved) throw new ApiError(409, 'HANDICAP_INDEX_CHANGED');
       return saved;
     }
     return observation;

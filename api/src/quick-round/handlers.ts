@@ -83,7 +83,10 @@ export function createQuickRoundHandler(resolve: () => QuickRoundApi, action: Qu
       await limiter.check({ kind: 'public-browse' }, action === 'archive' ? 'events-manage'
         : writing ? action === 'create' ? 'events-create' : 'setup-write' : 'setup-read');
       if (action === 'courses') return response(200, await store.courses(readCursor(request)));
-      if (action === 'players') return response(200, await store.players(readCursor(request)));
+      if (action === 'players') {
+        const offerFix = request.query.getAll('quickHandicapFix').join(',') === '1';
+        return response(200, await store.players(readCursor(request), offerFix));
+      }
       if (action === 'version') return response(200, privateReadResponse(request,
         await store.version(request.params.courseId ?? '', request.params.versionId ?? '')));
       const id = request.params.id;

@@ -13,7 +13,7 @@ import { isCourseId, isVersionId } from '../contracts/catalog';
 import { isEventSetupInput, isEventWorkspace } from '../contracts/setup';
 import {
   isPublicPlayerInput, isQuickCourse, isQuickCourseVersion, isQuickHandicapFixInput, isQuickHandicapFixResult, isQuickPage,
-  isQuickPlayer, isQuickPlayerPage,
+  isQuickPlayer, isQuickPlayerPage, quickHandicapFixQuery,
 } from '../contracts/quick-round';
 import type {
   PublicPlayerInput, QuickCourse, QuickCourseVersion, QuickHandicapFixInput, QuickHandicapFixResult, QuickPage, QuickPlayer,
@@ -151,7 +151,7 @@ export function createQuickRoundClient(apiUrl: string, send: typeof fetch = fetc
       return value;
     },
     async players(signal, cursor) {
-      const value = await request(pagePath('players', cursor), signal);
+      const value = await request(`${pagePath('players', cursor)}${cursor ? '&' : '?'}${quickHandicapFixQuery}`, signal);
       if (!isQuickPlayerPage(value)) throw new Error('Invalid Quick round player selections.');
       return value;
     },

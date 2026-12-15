@@ -107,7 +107,7 @@ describe('anonymous Quick round transport', () => {
       .mockImplementationOnce(() => Promise.resolve(json({ items: [{ ...player, currentIndex: null }] })));
     const client = createQuickRoundClient('https://fictional.example.test/api', send);
     expect((await client.players(signal, 'first')).items).toEqual([player]);
-    expect(send.mock.calls[0]?.[0]).toBe('https://fictional.example.test/api/public/quick-rounds/players?cursor=first');
+    expect(send.mock.calls[0]?.[0]).toBe('https://fictional.example.test/api/public/quick-rounds/players?cursor=first&quickHandicapFix=1');
     await expect(client.players(signal, 'next')).rejects.toThrow('Invalid Quick round player');
     await expect(client.create('invalid', input, signal)).rejects.toThrow('Invalid Quick round identifier');
     await expect(client.create(eventId, { ...input, rounds: [] }, signal)).rejects.toThrow('Check the Quick round');

@@ -98,6 +98,8 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   const [workspace, setWorkspace] = useState<EventWorkspace>();
   const [createdPlayers, setCreatedPlayers] = useState<readonly QuickPlayer[]>([]);
   const [playerFormOpen, setPlayerFormOpen] = useState(false);
+  // A Fix HI form is open, perhaps holding an unconfirmed fix; other setup actions wait for it.
+  const [fixOpen, setFixOpen] = useState(false);
   const [loading, setLoading] = useState(Boolean(existingId));
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loadError, setLoadError] = useState('');
@@ -152,8 +154,10 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   // still needs their names and handicaps. They are never offered as new-player suggestions.
   const setupPlayers = [...directoryPlayers, ...rosterOnlyPlayers(workspace?.roster ?? [], directoryPlayers)];
   const setupBlocked = loading || working || gameDirty || Boolean(attempt) || conflict || Boolean(nextAction);
-  const canStart = Boolean(workspace && !copyBusy && !changed && !attempt && !conflict && !captureGap && !setupRefreshError && !gameDirty && !working && !loading && !playerFormOpen && scoreRound);
-  const canSave = !loading && !copyBusy && !working && !gameDirty && !conflict && !captureGap && !setupRefreshError && !nextAction && !playerFormOpen
+  // Either open form holds its own unconfirmed write, so setup saves, steps and archiving wait for it.
+  const formOpen = playerFormOpen || fixOpen;
+  const canStart = Boolean(workspace && !copyBusy && !changed && !attempt && !conflict && !captureGap && !setupRefreshError && !gameDirty && !working && !loading && !formOpen && scoreRound);
+  const canSave = !loading && !copyBusy && !working && !gameDirty && !conflict && !captureGap && !setupRefreshError && !nextAction && !formOpen
     && Boolean(attempt || changed && version && directoriesReady && problems.length === 0);
   useEffect(() => {
     if (!focusStep.current) return;
@@ -331,10 +335,19 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
   async function fixHandicap(playerId: string, input: QuickHandicapFixInput, requestId: string, revision: string,
     signal: AbortSignal) {
     if (!client.fixHandicapIndex) throw new Error('Fixing a handicap is unavailable in this app version.');
+    const beforeFix = workspace;
     const result = await client.fixHandicapIndex(eventId, playerId, revision, requestId, input, signal);
     setFixedIndexes((current) => new Map(current).set(playerId, result.handicapIndexValue));
-    const value = requireQuick(await client.load(eventId, signal), eventId);
-    if (!signal.aborted) setWorkspace(value);
+    const latest = requireQuick(await client.load(eventId, signal), eventId);
+    if (signal.aborted) return result;
+    setWorkspace(latest);
+    // Someone else may have changed the course or golfers since this page's last read. Adopting their revision
+    // quietly would let this draft's next save overwrite them, so ask for a review first, as a game save does.
+    if (!beforeFix || !sameSetupInput(inputFrom(beforeFix), inputFrom(latest))) {
+      setConflict(true);
+      setReview(false);
+      setMessage('HI fixed, but shared setup changed. Your setup draft is retained. Refresh and review before continuing.');
+    }
     return result;
   }
   /** The first hole of the selected tee and side, where a new playing group starts. */
@@ -396,17 +409,18 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
     || Boolean(attempt && attempt.next !== 'scores');
   // Archiving leaves the page, so it waits for anything that could still change the draft, such as a copy read.
   // Offered once the round is saved, when the API advertises it. A fix never touches the setup draft.
-  const canFixHandicaps = players.quickHandicapFix && Boolean(client.fixHandicapIndex) && step === 'players'
-    && Boolean(savedRound) && !captureGap;
+  const canFixHandicaps = fixOpen || players.quickHandicapFix && Boolean(client.fixHandicapIndex)
+    && step === 'players' && Boolean(savedRound) && !captureGap;
   const fixBlocked = working || gameDirty || Boolean(attempt) || conflict || playerFormOpen || copyBusy;
   const archiveBlocked = working || gameDirty || changed || Boolean(attempt) || conflict || Boolean(setupRefreshError)
-    || Boolean(nextAction) || playerFormOpen || copyBusy;
+    || Boolean(nextAction) || formOpen || copyBusy;
   const currentStep: QuickStep = gamesOpen ? 'games' : step;
   const stepState = { savedGames, scoringStarted: locked };
   const stepItems = quickSteps.map((choice) => ({ ...choice, summary: quickStepSummary(choice.step, draft, stepState),
     disabled: stepDisabled(choice.step) }));
   function stepDisabled(target: QuickStep): boolean {
     if (target === currentStep) return false;
+    if (fixOpen) return true;
     if (target === 'games') return addGamesBlocked;
     if (target === 'score') return startBlocked;
     return gamesOpen && leaveGamesBlocked;
@@ -431,7 +445,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
       }} />
     {!loading && !loadError && <>
       <div ref={setupRegion} tabIndex={-1} hidden={gamesOpen} className="quick-setup-content">
-      <button type="button" disabled={playerFormOpen} aria-expanded={full} onClick={() => { setFull((value) => !value); }}>{full ? 'Compact setup' : 'Open full setup'}</button>
+      <button type="button" disabled={formOpen} aria-expanded={full} onClick={() => { setFull((value) => !value); }}>{full ? 'Compact setup' : 'Open full setup'}</button>
       {(!courses.items || !players.items) && <div>
         {(courses.loading || players.loading) && <p role="status">Loading all saved courses and golfers…</p>}
         {courses.error && <><p role="alert">Courses incomplete: {courses.error}</p><button disabled={courses.loading} onClick={courses.retry}>Retry courses</button>
@@ -449,14 +463,14 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
         })}
         profiles={version?.data.teeProfiles ?? (savedRound && savedRound.courseId === round?.courseId && savedRound.courseVersionId === round.courseVersionId
           ? [savedRound.teeProfile, ...(savedRound.playerTees ?? []).map((entry) => entry.profile)].filter((profile, index, list) => list.findIndex((entry) => entry.id === profile.id) === index) : [])}
-        locked={locked} disabled={setupBlocked || playerFormOpen} full={full} part={step}
+        locked={locked} disabled={setupBlocked || formOpen} full={full} part={step}
         playerShortcut={recentRounds && <CopyFromQuickRound currentId={eventId} source={recentRounds}
-          disabled={setupBlocked || playerFormOpen} onCopied={copyRecentRound} onBusyChange={setCopyBusy} />}
+          disabled={setupBlocked || formOpen} onCopied={copyRecentRound} onBusyChange={setCopyBusy} />}
         onChange={(value) => { setDraft(value); setMessage(''); setReview(false); }} />}
       {round?.courseVersionId && !version && !versionError && <p role="status">Loading selected course tees…</p>}
       {versionError && <><p role="alert">{versionError}</p><button disabled={working} onClick={() => { setVersionAttempt((value) => value + 1); }}>Retry course tees</button></>}
       {canFixHandicaps && workspace && <QuickHandicapFix golfers={fixableGolfers(workspace)} revision={workspace.etag}
-        disabled={fixBlocked} onFix={fixHandicap} />}
+        disabled={fixBlocked} onFix={fixHandicap} onBlockingChange={setFixOpen} />}
       </div>
       {captureGap && !scoreError && <p role="alert">Captured setup needs refresh before reviewing locked inputs. Use Refresh &amp; review setup.</p>}
       {message && <p role={attempt || conflict ? 'alert' : 'status'}>{message}</p>}
@@ -464,7 +478,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
       {changed && <p role="status">Unsaved setup</p>}
       {changed && directoriesReady && problems.length > 0 && <ul aria-label="Setup needs attention">{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>}
       {(workspace || attempt) && <div className="quick-actions" hidden={gamesOpen}>
-        {(workspace || attempt) && <button type="button" disabled={working || gameDirty || playerFormOpen} onClick={() => { void refresh(); }}>Refresh & review setup</button>}
+        {(workspace || attempt) && <button type="button" disabled={working || gameDirty || formOpen} onClick={() => { void refresh(); }}>Refresh & review setup</button>}
         {review && <button type="button" disabled={working || gameDirty} onClick={() => {
           setAttempt(undefined); setConflict(false); setReview(false);
           setMessage('Draft reviewed against the latest setup. Save your changes when ready.');
@@ -528,7 +542,7 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
         <div className="quick-next-actions">
           {gamesOpen && <button type="button" disabled={leaveGamesBlocked} onClick={() => { showSetupPart('players'); }}>
             Back to players</button>}
-          {!gamesOpen && step === 'course' && <button type="button" disabled={playerFormOpen}
+          {!gamesOpen && step === 'course' && <button type="button" disabled={formOpen}
             onClick={() => { showSetupPart('players'); }}>Next: Players</button>}
           {!gamesOpen && step === 'players' && <button type="button" disabled={addGamesBlocked}
             onClick={() => { proceed('games'); }}>{nextLabel('games', 'Add games')}</button>}

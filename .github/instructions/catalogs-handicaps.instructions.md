@@ -39,8 +39,10 @@ paths:
   golfer on it. The server records an unverified `public-quick-round-fix`
   observation as the current HI, then gives an unfinished started round a
   corrected input revision with a public audit receipt. Completed rounds stay
-  frozen. Conditional on the round revision and the HI the round showed;
-  advertised as `quickHandicapFix`. See `docs/operations.md`.
+  frozen. Conditional on the round revision, the HI the round showed and the
+  saved observation; every acknowledged fix has an event receipt. Advertised as
+  `quickHandicapFix` only to `quickHandicapFix=1` requests. See
+  `docs/operations.md`.
 
 ## Catalog screens
 

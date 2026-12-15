@@ -58,7 +58,7 @@ async function fixture() {
         holes: holes.map((hole) => ({ number: hole.number, score: { kind: 'strokes', strokes: 4 } })) }) });
     }
   };
-  return { ...f, quick, scores, id, actor, fixer, peer, roundId, eventEtag, fix, startScoring, catalogIndex, roundIndex,
+  return { ...f, workspace, quick, scores, id, actor, fixer, peer, roundId, eventEtag, fix, startScoring, catalogIndex, roundIndex,
     finishRound };
 }
 
@@ -72,7 +72,7 @@ describe('Quick round HI fix', () => {
     const saved = await f.catalogIndex();
     expect(saved?.value).toBe('16.2');
     expect(saved?.recordedBy).toEqual({ kind: 'public-quick-round-fix', eventId: f.id, verified: false });
-    const players = await f.quick.players();
+    const players = await f.quick.players(undefined, true);
     expect(players.quickHandicapFix).toBe(true);
     expect(JSON.stringify(players)).not.toMatch(/public-quick-round-fix|recordedBy/);
   });
@@ -92,8 +92,8 @@ describe('Quick round HI fix', () => {
       f.rows.get(`${f.id}|quick-index-fix:${identifier(9100)}`)?.content)) as unknown;
     if (!isQuickIndexFixReceipt(receipt)) throw new Error('Invalid fictional HI fix receipt');
     expect(receipt.recordedBy).toEqual(f.actor);
-    expect(receipt.before.players).toContainEqual({ playerId: f.fixer.id, handicapIndexValue: '18.4' });
-    expect(receipt.after.players).toContainEqual({ playerId: f.fixer.id, handicapIndexValue: '12' });
+    expect(receipt.before?.players).toContainEqual({ playerId: f.fixer.id, handicapIndexValue: '18.4' });
+    expect(receipt.after?.players).toContainEqual({ playerId: f.fixer.id, handicapIndexValue: '12' });
     // The original capture is kept; a score saved against the old inputs must reload first.
     expect(f.rows.has(`${f.id}|index-capture:${f.roundId}`)).toBe(true);
     await expect(f.scores.write(f.actor, f.id, f.roundId, f.fixer.id, 2, { kind: 'strokes', strokes: 5 }, null,
@@ -133,10 +133,52 @@ describe('Quick round HI fix', () => {
     const f = await fixture();
     await f.startScoring();
     const catalog = new TablePlayerCatalog(f.table, () => false);
-    const earlier = await catalog.fixPublicIndex(identifier(9200), f.id, f.fixer.id, '12');
+    const before = await f.catalogIndex();
+    const earlier = await catalog.fixPublicIndex(identifier(9200), { eventId: f.id, playerId: f.fixer.id,
+      handicapIndexValue: '12', expectedHandicapIndexValue: '18.4', expectedEtag: f.eventEtag() }, before?.id ?? null);
     const result = await f.fix('12', '18.4', identifier(9201));
     expect(result.roundUpdated).toBe(true);
     expect((await f.catalogIndex())?.id).toBe(earlier.id);
+    expect(await f.roundIndex()).toBe('12');
+  });
+
+  it('replays an unstarted round fix from its receipt even after the round changes', async () => {
+    const f = await fixture();
+    const etag = f.eventEtag();
+    const first = await f.fix('16.2', '18.4', identifier(9100), etag);
+    expect(f.rows.has(`${f.id}|quick-index-fix:${identifier(9100)}`)).toBe(true);
+    await f.startScoring();
+    expect(await f.fix('16.2', '18.4', identifier(9100), etag)).toEqual(first);
+  });
+
+  it('refuses a saved-HI write when another fix landed after the checks read it', async () => {
+    const f = await fixture();
+    const read = await f.catalogIndex();
+    const catalog = new TablePlayerCatalog(f.table, () => false);
+    const request = (value: string) => ({ eventId: f.id, playerId: f.fixer.id, handicapIndexValue: value,
+      expectedHandicapIndexValue: '18.4', expectedEtag: f.eventEtag() });
+    await catalog.fixPublicIndex(identifier(9210), request('16'), read?.id ?? null);
+    await expect(catalog.fixPublicIndex(identifier(9211), request('14'), read?.id ?? null))
+      .rejects.toMatchObject({ code: 'HANDICAP_INDEX_CHANGED' });
+    expect((await f.catalogIndex())?.value).toBe('16');
+  });
+
+  it('never confirms a fix the round does not use when the first score lands between the checks and the save', async () => {
+    const f = await fixture();
+    const catalog = new TablePlayerCatalog(f.table, () => false);
+    const binding = { eventId: f.id, playerId: f.fixer.id, handicapIndexValue: '12',
+      expectedHandicapIndexValue: '18.4', expectedEtag: f.eventEtag() };
+    // The first score captures the old HI after this fix's checks passed but before its writes.
+    const racingScore = async (expected: string | null) => {
+      await f.startScoring();
+      return catalog.fixPublicIndex(identifier(9220), binding, expected);
+    };
+    await expect(f.workspace.fixQuickRoundIndex(binding, identifier(9220), racingScore, allClients))
+      .rejects.toMatchObject({ code: 'EVENT_CHANGED' });
+    expect((await f.catalogIndex())?.value).toBe('12');
+    expect(await f.roundIndex()).toBe('18.4');
+    // After a refresh, repeating the fix changes only the round.
+    expect((await f.fix('12', '18.4', identifier(9221))).roundUpdated).toBe(true);
     expect(await f.roundIndex()).toBe('12');
   });
 
@@ -152,6 +194,17 @@ describe('Quick round HI fix', () => {
 });
 
 describe('Quick round HI fix HTTP boundary', () => {
+  it('advertises the fix only to a client that asks with the marker, since older decoders reject the field', async () => {
+    const f = await fixture();
+    const limiter = { check: vi.fn().mockResolvedValue(undefined) };
+    const context = new InvocationContext({ invocationId: 'fictional-quick-players', logHandler: () => undefined });
+    const read = (query: string) => createQuickRoundHandler(() => ({ quickRounds: f.quick, limiter }), 'players')(
+      new HttpRequest({ method: 'GET', url: `https://fictional.example.test/api/public/quick-rounds/players${query}` }), context);
+    expect((await read('?quickHandicapFix=1')).jsonBody).toMatchObject({ quickHandicapFix: true });
+    expect((await read('')).jsonBody).not.toHaveProperty('quickHandicapFix');
+    expect((await read('?quickHandicapFix=2')).jsonBody).not.toHaveProperty('quickHandicapFix');
+  });
+
   it('charges the site catalog and round budgets, needs a revision and retry ID, and writes nothing after quota failure', async () => {
     const f = await fixture();
     const limiter = { check: vi.fn().mockResolvedValue(undefined) };

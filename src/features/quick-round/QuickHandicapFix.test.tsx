@@ -69,6 +69,27 @@ describe('Quick round HI fix', () => {
     expect(ids[2]).not.toBe(ids[1]);
   });
 
+  it('locks an unconfirmed fix and asks before discarding it, since it may already be saved', async () => {
+    const onFix = vi.fn<QuickHandicapFixProps['onFix']>()
+      .mockRejectedValueOnce(new PrivateRequestError(503, 'Saving could not be confirmed.'));
+    const blocking = vi.fn();
+    render(<QuickHandicapFix golfers={[golfer, peer]} revision="fictional-revision" disabled={false} onFix={onFix}
+      onBlockingChange={blocking} />);
+    enterFix('12');
+    expect(blocking).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save HI' }));
+    await screen.findByRole('button', { name: 'Retry HI fix' });
+    expect(screen.getByLabelText(`New Handicap Index for ${golfer.displayName}`)).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText(/may already be saved; discarding does not undo it/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep fix' }));
+    expect(screen.getByRole('button', { name: 'Retry HI fix' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard fix' }));
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    expect(blocking).toHaveBeenLastCalledWith(false);
+  });
+
   it('explains that the saved HI may already be fixed when the round changed while saving', async () => {
     const onFix = vi.fn<QuickHandicapFixProps['onFix']>().mockRejectedValue(new EventChangedError('changed'));
     renderFix(onFix);

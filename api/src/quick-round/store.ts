@@ -39,7 +39,8 @@ export class TableQuickRoundStore {
     return { items, ...(result.continuationToken ? { continuationToken: result.continuationToken } : {}) };
   }
 
-  async players(cursor?: string): Promise<QuickPlayerPage> {
+  /** `offerFix` only for a client that sent the `quickHandicapFix=1` marker; older decoders reject the field. */
+  async players(cursor?: string, offerFix = false): Promise<QuickPlayerPage> {
     const result = await page(this.table, odata`PartitionKey eq ${'catalog:players'} and RowKey ge ${'player:'} and RowKey lt ${'player;'}`, cursor);
     // Archived and deleted players are hidden from selection; rounds that use them read names elsewhere.
     const selectable = result.rows.filter((row) => !isDeletedPlayerRow(row) && archivedAt(row) === undefined);
@@ -48,7 +49,7 @@ export class TableQuickRoundStore {
       if (row.partitionKey !== 'catalog:players' || row.rowKey !== `player:${player.id}`) throw new ApiError(503, 'INVALID_STORED_CATALOG');
       return { id: player.id, displayName: player.displayName, handicapIndexValue: player.currentIndex?.value ?? null };
     });
-    const capabilities = { publicPlayerCreation: true, quickHandicapFix: true };
+    const capabilities = { publicPlayerCreation: true, ...(offerFix ? { quickHandicapFix: true } : {}) };
     return { items, ...capabilities, ...(result.continuationToken ? { continuationToken: result.continuationToken } : {}) };
   }
 
@@ -65,7 +66,8 @@ export class TableQuickRoundStore {
     if (!isQuickHandicapFixInput(input)) throw new ApiError(400, 'INVALID_QUICK_HANDICAP_FIX');
     const binding = { eventId, playerId, ...input, expectedEtag: etag };
     const catalog = new TablePlayerCatalog(this.table, () => false);
-    const recordObservation = () => catalog.fixPublicIndex(requestId, eventId, playerId, input.handicapIndexValue);
+    const recordObservation = (expectedObservationId: string | null) =>
+      catalog.fixPublicIndex(requestId, binding, expectedObservationId);
     return this.workspace.fixQuickRoundIndex(binding, requestId, recordObservation, clients);
   }
 
