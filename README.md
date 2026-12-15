@@ -159,6 +159,9 @@ cache, offline score storage, synchronization, or update prompt. An already-open
 page can continue displaying its bundled demo data without a connection, but
 offline navigation/reload is not supported or guaranteed. New builds are picked
 up on normal network reload; there is no service-worker update lifecycle.
+A tab left open across a deployment can ask for a screen file that no longer
+exists. That screen then offers **Reload** instead of blanking the app; unsaved
+entries on a failed screen are lost.
 Production PWA capabilities require HTTPS and platform-specific verification.
 
 ### Returning between holes

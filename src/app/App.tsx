@@ -8,6 +8,7 @@ import type { PublicServices } from '../client/public-events';
 import { isUuid } from '../contracts/events';
 import { loadScoreLocation, readScoreLocation, sameScoreLocation, scoreLocationHref } from './score-resume';
 import type { SavedScoreLocation } from '../domain/score-location';
+import { AppErrorBoundary } from './AppErrorBoundary';
 import { BuildVersion } from './BuildVersion';
 import { readPublicApiUrl } from '../client/config';
 import { prefetchFirstEventsPage } from '../client/first-events-page';
@@ -152,30 +153,32 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
       </nav>}
       <main id="main-content" ref={mainRef} tabIndex={-1}>
         {initial.error && <p role="status">{initial.error}</p>}
-        <Suspense fallback={page === 'preview' ? null : <p role="status">Loading event screen...</p>}>
-          {organizer ? <EventsPage onSignedOut={clearSelection} accountHost={accountHost} />
-            : page !== 'preview' ? <PublicEventsPage services={publicServices} restoreWarningShown={Boolean(initial.error)} />
-              : null}
-        </Suspense>
-        {page === 'preview' && <>
-          {/* Short visible labels fit the segmented control at 320px; the names keep "Demo" for context. */}
-          <nav className="segmented preview-tabs" aria-label="Fictional preview">
-            <a href="#preview" aria-label="Demo overview"
-              aria-current={previewTab === 'overview' ? 'page' : undefined}>Overview</a>
-            <a href="#preview?view=rounds" aria-label="Demo rounds"
-              aria-current={previewTab === 'rounds' ? 'page' : undefined}>Rounds</a>
-            <a href="#preview?view=group" aria-label="Demo group"
-              aria-current={previewTab === 'group' ? 'page' : undefined}>Group</a>
-            <a href="#preview?view=tilt" aria-label="Demo Tilt"
-              aria-current={previewTab === 'tilt' ? 'page' : undefined}>Tilt</a>
-          </nav>
-          {previewTab === 'overview' && <TripOverview trip={demoTrip} />}
-          {previewTab === 'rounds' && <RoundsView rounds={demoTrip.rounds} />}
-          {previewTab === 'group' && <GroupView golfers={demoTrip.golfers} />}
-          {previewTab === 'tilt' && <Suspense fallback={<p role="status">Loading Tilt demo...</p>}>
-            <TiltPreviewPage />
-          </Suspense>}
-        </>}
+        <AppErrorBoundary resetKey={hash}>
+          <Suspense fallback={page === 'preview' ? null : <p role="status">Loading event screen...</p>}>
+            {organizer ? <EventsPage onSignedOut={clearSelection} accountHost={accountHost} />
+              : page !== 'preview' ? <PublicEventsPage services={publicServices} restoreWarningShown={Boolean(initial.error)} />
+                : null}
+          </Suspense>
+          {page === 'preview' && <>
+            {/* Short visible labels fit the segmented control at 320px; the names keep "Demo" for context. */}
+            <nav className="segmented preview-tabs" aria-label="Fictional preview">
+              <a href="#preview" aria-label="Demo overview"
+                aria-current={previewTab === 'overview' ? 'page' : undefined}>Overview</a>
+              <a href="#preview?view=rounds" aria-label="Demo rounds"
+                aria-current={previewTab === 'rounds' ? 'page' : undefined}>Rounds</a>
+              <a href="#preview?view=group" aria-label="Demo group"
+                aria-current={previewTab === 'group' ? 'page' : undefined}>Group</a>
+              <a href="#preview?view=tilt" aria-label="Demo Tilt"
+                aria-current={previewTab === 'tilt' ? 'page' : undefined}>Tilt</a>
+            </nav>
+            {previewTab === 'overview' && <TripOverview trip={demoTrip} />}
+            {previewTab === 'rounds' && <RoundsView rounds={demoTrip.rounds} />}
+            {previewTab === 'group' && <GroupView golfers={demoTrip.golfers} />}
+            {previewTab === 'tilt' && <Suspense fallback={<p role="status">Loading Tilt demo...</p>}>
+              <TiltPreviewPage />
+            </Suspense>}
+          </>}
+        </AppErrorBoundary>
       </main>
       <footer className="site-footer">
         <div className="site-footer-brand">
