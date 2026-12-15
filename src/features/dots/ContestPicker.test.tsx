@@ -82,7 +82,7 @@ describe('category contest picker', () => {
     await user.click(contestChoice('Long Drive', '1st', golfer(0)));
     expect(hasSecondRow('Long Drive')).toBe(false);
     expect(contestOutcomeText('Long Drive')).toBe(`Long Drive · ${golfer(0)}`);
-    expect(screen.queryByText(/Big Dick/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Long Drive Assassin/)).not.toBeInTheDocument();
   });
 
   it('keeps KP and Blue Plate for Assassin while switched off, without claiming the contest is won', async () => {

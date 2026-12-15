@@ -11,9 +11,9 @@ const sides = [['riley', 'jamie'], ['sam', 'avery']] as const;
 const partnered = { name, counted: true, assassinSides: sides };
 
 describe('contest picker words', () => {
-  it('calls the Long Drive Assassin Big Dick and the others Assassin', () => {
-    expect(contestWords('long-drive')).toMatchObject({ first: 'Longest', assassin: 'Big Dick',
-      none: 'No one in the fairway · Long Drive carries', second: '2nd longest · only for Big Dick', par: 5 });
+  it('names the Long Drive Assassin for its contest and calls the others Assassin', () => {
+    expect(contestWords('long-drive')).toMatchObject({ first: 'Longest', assassin: 'Long Drive Assassin',
+      none: 'No one in the fairway · Long Drive carries', second: '2nd longest · only for Long Drive Assassin', par: 5 });
     expect(contestWords('kp')).toMatchObject({ first: 'Closest', assassin: 'Assassin',
       none: 'No one on the green · KP carries', qualifier: 'par 3 · green in regulation', par: 3 });
     expect(contestWords('blue-plate')).toMatchObject({ none: 'No one on the green · Blue Plate carries', par: 5 });
@@ -78,7 +78,7 @@ describe('contest outcome line', () => {
     expect(contestOutcome('kp', contest, partnered)).toEqual({ title: 'Assassin · Jamie + Riley',
       detail: 'Partners hold 1st and 2nd. Jamie also takes KP.' });
     const drive: DotsContest = { ...contest, kind: 'long-drive' };
-    expect(contestOutcome('long-drive', drive, partnered).title).toBe('Big Dick · Jamie + Riley');
+    expect(contestOutcome('long-drive', drive, partnered).title).toBe('Long Drive Assassin · Jamie + Riley');
   });
 
   it('explains no Assassin when the second plays on the other side', () => {
@@ -102,11 +102,10 @@ describe('contest outcome line', () => {
 });
 
 describe('Assassin hint', () => {
-  it('points par-3 players to the par-5 contests and names Big Dick only when Long Drive is played', () => {
-    expect(assassinHint(3, true)).toBe('Long Drive and Blue Plate on par 5s work the same way. '
-      + 'On Long Drive, Assassin is called Big Dick.');
+  it('points par-3 players to the par-5 contests and names Long Drive only when it is played', () => {
+    expect(assassinHint(3, true)).toBe('Long Drive and Blue Plate on par 5s work the same way.');
     expect(assassinHint(3, false)).toBe('Blue Plate on par 5s works the same way.');
-    expect(assassinHint(5, true)).toBe('On Long Drive, Assassin is called Big Dick.');
+    expect(assassinHint(5, true)).toBeUndefined();
     expect(assassinHint(5, false)).toBeUndefined();
     expect(assassinHint(4, true)).toBeUndefined();
   });

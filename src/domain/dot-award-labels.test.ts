@@ -31,11 +31,11 @@ function assassinFrom(kind: DotsContest['kind']): DotAward {
 }
 
 describe('Long Drive Assassin display name', () => {
-  it('shows a calculated Long Drive Assassin as Big Dick with its dots unchanged', () => {
+  it('names a calculated Long Drive Assassin for its contest with its dots unchanged', () => {
     const award = assassinFrom('long-drive');
     expect(isLongDriveAssassin(award)).toBe(true);
     expect(dotsAwardLabel(award)).toBe(longDriveAssassinLabel);
-    expect(longDriveAssassinLabel).toBe('Big Dick');
+    expect(longDriveAssassinLabel).toBe('Long Drive Assassin');
     expect(award).toMatchObject({ kind: 'assassin', dots: 1, recipientIds: ['A', 'B'] });
   });
 
@@ -56,7 +56,7 @@ describe('Long Drive Assassin display name', () => {
   });
 
   it('names the Assassin choice on the entry screen by its contest', () => {
-    expect(assassinLabelForContest('long-drive')).toBe('Big Dick');
+    expect(assassinLabelForContest('long-drive')).toBe('Long Drive Assassin');
     expect(assassinLabelForContest('kp')).toBe('Assassin');
     expect(assassinLabelForContest('blue-plate')).toBe('Assassin');
   });
