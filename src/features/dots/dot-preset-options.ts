@@ -112,17 +112,6 @@ export function fitPreset(preset: DotPreset, rules: PresetFitRules, context: 'do
   return fitPresetSpecials(preset.specials, rules);
 }
 
-/**
- * The same preset fitted again after the game's rules changed, so a special the old rules left out (Assassin in
- * individual play) comes back. Null when the specials are not exactly a preset: the user's own choices stay.
- */
-export function refitPreset(specials: readonly DotsSpecialSelection[], presets: readonly DotPreset[],
-  before: PresetFitRules, after: PresetFitRules): readonly DotsSpecialSelection[] | null {
-  if (specials.length === 0) return null;
-  const preset = presets.find((entry) => sameSpecials(fitPreset(entry, before, 'dots').specials, specials));
-  return preset === undefined ? null : fitPreset(preset, after, 'dots').specials;
-}
-
 /** The "Dots common" preset: every catalog special at its own default units. */
 export function dotsCommonSpecials(): readonly DotsSpecialSelection[] {
   return dotsSpecialCatalog.map((special) => ({ kind: special.kind, units: special.defaultUnits }));

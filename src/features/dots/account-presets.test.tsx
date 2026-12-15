@@ -48,7 +48,7 @@ describe('account specials presets', () => {
     render(<Controls account={account} store={readOnlyStore()} onChange={onChange} />);
     expect(screen.getByRole('group', { name: 'Your templates' })).toBeVisible();
     await user.selectOptions(screen.getByLabelText('Specials preset'), 'account:fictional-account');
-    expect(onChange).toHaveBeenCalledWith([{ kind: 'sandy', units: 4 }]);
+    expect(onChange).toHaveBeenCalledWith([{ kind: 'sandy', units: 4 }], account.presets[0]);
   });
 
   it('copies a device preset to the account once, keeping it on the device', async () => {

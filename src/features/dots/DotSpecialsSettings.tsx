@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { dotsSpecialCatalog } from '../../domain/dots';
 import type { DotsGameDefinition, DotsSpecialKind, DotsSpecialSelection } from '../../domain/dots';
-import type { DotPresetStore } from '../../client/dot-presets';
+import type { DotPreset, DotPresetStore } from '../../client/dot-presets';
 import type { AccountSpecialsPresets } from './account-presets';
 import type { PresetFitRules } from './dot-preset-options';
 import {
@@ -19,7 +19,8 @@ import './dots-settings.css';
 export interface DotSpecialsSettingsProps {
   readonly specials: readonly DotsSpecialSelection[];
   readonly mode: DotsGameDefinition['mode'];
-  readonly onChange: (specials: readonly DotsSpecialSelection[]) => void;
+  /** Called with the specials, and with the preset when the change is a pick from the preset list. */
+  readonly onChange: (specials: readonly DotsSpecialSelection[], picked?: DotPreset) => void;
   readonly supportedKinds?: readonly DotsSpecialKind[];
   readonly context?: 'dots' | 'churchie';
   readonly presetStore?: DotPresetStore;

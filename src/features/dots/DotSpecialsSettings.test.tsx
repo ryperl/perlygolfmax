@@ -129,6 +129,21 @@ describe('shared specials setup and presets', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 
+  it('withdraws Undo when the game\'s rules change, so it never restores a special the game cannot use', () => {
+    // Custom specials with Assassin in fixed partners, replaced by a preset that reads the same in both modes.
+    function Custom({ mode }: { readonly mode: 'fixed' | 'individual' }) {
+      const [specials, setSpecials] = useState<readonly DotsSpecialSelection[]>([{ kind: 'assassin', units: 3 }]);
+      return <DotSpecialsSettings mode={mode} supportedKinds={allKinds} manualSweep specials={specials}
+        onChange={setSpecials} />;
+    }
+    const view = render(<Custom mode="fixed" />);
+    fireEvent.change(presetList(), { target: { value: 'built-in:churcie-default' } });
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible();
+    view.rerender(<Custom mode="individual" />);
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Assassin · Automatic')).not.toBeChecked();
+  });
+
   it('withdraws Undo once the specials change after the pick, and offers none between two presets', () => {
     render(<Editor mode="individual" supportedKinds={allKinds} manualSweep onChange={vi.fn()} />);
     fireEvent.change(presetList(), { target: { value: 'built-in:dots-common' } });

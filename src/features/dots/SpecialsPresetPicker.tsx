@@ -15,6 +15,8 @@ interface AppliedPreset {
   readonly value: string;
   readonly specials: readonly DotsSpecialSelection[];
   readonly note: string | null;
+  /** The game's rules when the pick was made: specials restored under other rules may no longer be allowed. */
+  readonly rules: string;
   /** Specials set by hand that the pick replaced, for Undo; null when it replaced nothing of the user's own. */
   readonly replaced: ReplacedSpecials | null;
 }
@@ -30,7 +32,13 @@ interface SpecialsPresetPickerProps {
   readonly context: 'dots' | 'churchie';
   readonly accountPresets: readonly DotPreset[];
   readonly devicePresets: readonly DotPreset[];
-  readonly onChange: (specials: readonly DotsSpecialSelection[]) => void;
+  /** Called with the specials, and with the preset when the change is a pick from the list. */
+  readonly onChange: (specials: readonly DotsSpecialSelection[], picked?: DotPreset) => void;
+}
+
+/** The rules a preset is fitted to, as one comparable value. */
+function rulesKey(rules: PresetFitRules): string {
+  return [rules.mode, String(rules.manualSweep), String(rules.highLowSweep), ...rules.supportedKinds].join('|');
 }
 
 function presetOptions(source: string, presets: readonly DotPreset[]): readonly PresetOption[] {
@@ -77,7 +85,9 @@ SpecialsPresetPickerProps) {
     if (specials.length === 0) return false;
     return sameSpecials(fitPreset(option.preset, rules, context).specials, specials);
   }
-  const applied = lastApplied !== null && sameSpecials(lastApplied.specials, specials) ? lastApplied : null;
+  const appliedStillHolds = lastApplied !== null && lastApplied.rules === rulesKey(rules)
+    && sameSpecials(lastApplied.specials, specials);
+  const applied = appliedStillHolds ? lastApplied : null;
   // Two presets can hold the same specials, so the one the user picked wins over the first in the list.
   const picked = options.find((option) => option.value === applied?.value);
   const current = picked !== undefined && matches(picked) ? picked : options.find(matches);
@@ -95,8 +105,9 @@ SpecialsPresetPickerProps) {
     const option = options.find((entry) => entry.value === value);
     if (option === undefined) return;
     const fit = fitPreset(option.preset, rules, context);
-    setLastApplied({ value, specials: fit.specials, note: leftOutNote(fit.leftOut, context), replaced: replacedSpecials() });
-    onChange(fit.specials);
+    setLastApplied({ value, specials: fit.specials, note: leftOutNote(fit.leftOut, context), rules: rulesKey(rules),
+      replaced: replacedSpecials() });
+    onChange(fit.specials, option.preset);
   }
   function undo(replaced: ReplacedSpecials) {
     setLastApplied(null);

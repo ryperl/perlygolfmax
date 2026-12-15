@@ -14,8 +14,8 @@ import { dotsSpecialCatalog } from '../../domain/dots';
 import { formatMoney, parseMoney } from '../../domain/money';
 import { DotSpecialsSettings } from './DotSpecialsSettings';
 import type { PresetFitRules } from './dot-preset-options';
-import { builtInDotPresets, dotSpecialModeCompatible, legacyDotsSpecialKinds, refitPreset } from './dot-preset-options';
-import { devicePresetEntries } from './use-device-presets';
+import { dotSpecialModeCompatible, fitPreset, legacyDotsSpecialKinds } from './dot-preset-options';
+import { useFollowedPreset } from './use-followed-preset';
 import { dotsModeChange } from './dots-mode-change';
 import { HighLowRuleSelect, LegacySweepControls, RotatingUpgradeButton } from './DotsAdvancedSettings';
 import { hasLegacySweep } from './dots-advanced';
@@ -288,19 +288,22 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       manualSweep: next.dotsSweepRule === 'manual-v1' || manualSweepSupported && !hasLegacySweep(next),
       highLowSweep: describedHighLowVersion(next) === 2 };
   }
+  const followed = useFollowedPreset(specials, specialRules(draft), existing);
   /**
-   * Changes how Dots is played. In a new game a preset follows the change, so Individual to 3s brings Assassin
-   * back; specials the user set by hand, and every saved game, keep only what the change itself does.
+   * Changes how Dots is played. In a new game the picked preset follows the change, so Individual to 3s brings
+   * Assassin back; specials the user set by hand, and every saved game, keep only what the change itself does.
    */
   function changePlay(patch: DotsSetupDraft) {
     const next = { ...draft, ...patch };
-    const presets = [...builtInDotPresets, ...accountPresets?.presets ?? [], ...devicePresetEntries(presetStore)];
-    const rules = specialRules(next);
-    const refitted = existing ? null : refitPreset(specials, presets, specialRules(draft), rules);
-    if (refitted === null) {
+    const preset = existing ? null : followed.preset;
+    if (preset === null) {
+      if (patch.dotsSpecials !== undefined) followed.stop(patch.dotsSpecials);
       onChange(patch);
       return;
     }
+    const rules = specialRules(next);
+    const refitted = fitPreset(preset, rules, 'dots').specials;
+    followed.follow(preset, refitted);
     const manualSweepOn = rules.manualSweep && refitted.some((special) => special.kind === 'sweep');
     onChange({ ...patch, dotsSpecials: refitted, ...(manualSweepOn ? { dotsSweepRule: 'manual-v1' } : {}) });
   }
@@ -367,7 +370,9 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
       accountPresets={accountPresets}
       notes={<DotsSpecialsNotes specials={specials} manualSweep={manualSweep}
         manualSweepSupported={manualSweepSupported} />}
-      onChange={(dotsSpecials) => {
+      onChange={(dotsSpecials, picked) => {
+        if (picked === undefined) followed.stop(dotsSpecials);
+        else followed.follow(picked, dotsSpecials);
         const manualSweepOn = manualSweep && dotsSpecials.some((special) => special.kind === 'sweep');
         onChange({ dotsSpecials, ...(manualSweepOn ? { dotsSweepRule: 'manual-v1' } : {}) });
       }} />

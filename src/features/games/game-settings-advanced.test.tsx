@@ -7,6 +7,8 @@ import { churchieFixture } from '../../domain/churchie.test-support';
 import type { GameDraft } from './game-draft';
 import { draftFromGame, newGameDraft, setGameKind } from './game-draft';
 import { dotsCommonSpecials, fitPresetSpecials, legacyDotsSpecialKinds } from '../dots';
+import type { DotPreset, DotPresetStore } from '../../client/dot-presets';
+import { specialUnits } from '../dots/specials.test-support';
 import { GameSettings } from './GameSettings';
 import { basisLabels, chooseBasis, chosenBasis } from './handicap-basis.test-support';
 import { chooseDotsMode, dotsModeRadio } from '../../test/dots-mode';
@@ -21,15 +23,17 @@ interface HarnessProps {
   readonly onDraft?: (draft: GameDraft) => void;
   /** The scorer's own group, which new games prefer. */
   readonly defaultGroupNumber?: number;
+  readonly presetStore?: DotPresetStore;
 }
 
 /** A game form that keeps its draft, as the games panel does. */
-function Harness({ initial, existing = false, setupLocked = false, onDraft, defaultGroupNumber }: HarnessProps) {
+function Harness({ initial, existing = false, setupLocked = false, onDraft, defaultGroupNumber, presetStore }: HarnessProps) {
   const f = churchieFixture();
   const [draft, setDraft] = useState(initial);
   return <GameSettings draft={draft} existing={existing} setupLocked={setupLocked}
     onChange={(next) => { setDraft(next); onDraft?.(next); }} onSave={vi.fn()} onCancel={vi.fn()}
     {...(defaultGroupNumber === undefined ? {} : { defaultGroupNumber })}
+    {...(presetStore === undefined ? {} : { presetStore })}
     roster={f.cards} groups={f.snapshot.groups} supportedGameKinds={supported} gameHandicapsSupported
     wolfV2Supported wolfOrderSupported ballDropThreeNetSupported
     churchieEnabled churchieV3Supported allowChurchieCreation={!existing}
@@ -294,6 +298,30 @@ describe('GameSettings templates and Advanced for Dots and Churchie', () => {
     chooseDotsMode('rotating-3');
     expect(screen.getByLabelText('KP')).not.toBeChecked();
     expect(screen.getByLabelText('Assassin · Automatic')).not.toBeChecked();
+  });
+
+  it('keeps a Sweep switched off by hand off when High/Low is turned on and off again', () => {
+    render(<Harness initial={newGameDraft(true)} />);
+    fireEvent.change(screen.getByLabelText('Game type'), { target: { value: 'dots' } });
+    chooseDotsMode('rotating-3');
+    fireEvent.click(screen.getByLabelText('Manual Sweep'));
+    fireEvent.click(screen.getByLabelText('Net High/Low'));
+    fireEvent.click(screen.getByLabelText('Net High/Low'));
+    expect(screen.getByLabelText('Manual Sweep')).not.toBeChecked();
+  });
+
+  it('refits the preset that was picked, not another that looks the same in Individual', () => {
+    // A device preset that is Dots common with Assassin at 3: in Individual, where Assassin is left out, the two
+    // presets give the same specials.
+    const bigAssassin: DotPreset = { id: 'custom-fictional big assassin', name: 'Fictional big Assassin',
+      specials: dotsCommonSpecials().map((special) => special.kind === 'assassin' ? { ...special, units: 3 } : special) };
+    const store: DotPresetStore = { load: () => [bigAssassin], save: vi.fn() };
+    render(<Harness initial={newGameDraft(true)} presetStore={store} />);
+    fireEvent.change(screen.getByLabelText('Game type'), { target: { value: 'dots' } });
+    fireEvent.change(screen.getByLabelText('Specials preset'), { target: { value: `device:${bigAssassin.id}` } });
+    chooseDotsMode('fixed');
+    expect(screen.getByLabelText('Assassin · Automatic')).toBeChecked();
+    expect(specialUnits('Assassin')).toBe(3);
   });
 
   it('never refits a saved game to its preset', () => {

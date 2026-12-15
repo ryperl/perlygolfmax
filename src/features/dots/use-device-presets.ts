@@ -45,7 +45,3 @@ export function useDevicePresets(store: DotPresetStore | undefined): DevicePrese
   };
 }
 
-/** The device presets right now, or none when storage cannot be read: the picker already explains that error. */
-export function devicePresetEntries(store: DotPresetStore | undefined): readonly DotPreset[] {
-  return readPresets(store).entries;
-}
