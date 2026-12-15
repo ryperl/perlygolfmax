@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import './dots-settings.css';
 
 export type FirstTeamsMethod = 'tee-flip' | 'approach';
 

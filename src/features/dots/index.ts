@@ -13,3 +13,4 @@ export { hasDotsAdvancedSettings, hasLegacySweep, onOlderRotatingRules, playsHig
 export { dotsCommonSpecials, fitPresetSpecials, leftOutNote, legacyDotsSpecialKinds } from './dot-preset-options';
 export type { LeftOutSpecial } from './dot-preset-options';
 export type { AccountSpecialsPresets } from './account-presets';
+export { FirstTeamsChoice } from './FirstTeamsChoice';

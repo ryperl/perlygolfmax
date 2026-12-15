@@ -146,3 +146,5 @@
 .dot-preset-account li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
   min-width: 0; }
 .dot-preset-account li span { min-width: 0; overflow-wrap: anywhere; }
+/* First teams (Dots and Sixes): a visible label over the shared two-button game-basis row. */
+.first-teams-choice { display: grid; gap: .35rem; min-width: 0; }

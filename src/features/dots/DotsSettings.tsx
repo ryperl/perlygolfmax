@@ -17,7 +17,7 @@ import { dotSpecialModeCompatible } from './dot-preset-options';
 import { dotsModeChange } from './dots-mode-change';
 import { HighLowRuleSelect, LegacySweepControls, RotatingUpgradeButton } from './DotsAdvancedSettings';
 import { hasLegacySweep } from './dots-advanced';
-import { FirstTeamsChoice } from '../games/FirstTeamsChoice';
+import { FirstTeamsChoice } from './FirstTeamsChoice';
 import './dots-settings.css';
 import type { AccountSpecialsPresets } from './account-presets';
 

@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { FirstTeamsChoice } from './FirstTeamsChoice';
+import { FirstTeamsChoice } from '../dots';
 import { sixesPlayerCount } from '../../domain/sixes';
 import type { RoundGroup } from '../../domain/setup';
 import type { GameDraft } from './game-draft';
