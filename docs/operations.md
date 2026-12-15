@@ -716,7 +716,8 @@ round's `public-score` / `setup-write` quota. Every check runs before any write:
   `HANDICAP_INDEX_CHANGED`), unless it already equals the new value.
 - A completed round stays frozen (409 `QUICK_ROUND_COMPLETE`) and nothing is
   written, not even the saved HI.
-- A started round with games the client cannot show gets 426.
+- A client without every current scoring marker gets 426
+  `QUICK_HANDICAP_FIX_CLIENT_UPDATE_REQUIRED`, whatever the round's games.
 
 Then two separate acknowledgements, in order:
 
@@ -745,8 +746,16 @@ meanwhile. Player selection pages add `quickHandicapFix: true` only for a
 request with the `quickHandicapFix=1` marker, since older browsers reject
 unknown page keys; without it the action stays hidden. An open fix form holds
 setup saves, steps and archiving, and an unconfirmed fix stays locked until it
-is confirmed, refused or explicitly discarded. Responses carry only IDs, the
-new HI and `roundUpdated`.
+is confirmed, refused or explicitly discarded. A quota refusal (429) never
+releases it. Responses carry only IDs, the new HI and `roundUpdated`.
+
+Older organizer browsers reject the new attribution, so private responses that
+carry observations are negotiated with `observationActors=2`. Without it, player
+list, profile and history reads, the owner workspace and the correction model
+return 426 `OBSERVATION_ACTORS_CLIENT_UPDATE_REQUIRED` only when they hold a
+Quick round fix. Writes that return observations or adopt current catalog HI
+(workspace save, round HI refresh, player rename and new HI, archive, restore,
+corrections) need the marker before any write.
 Public creation never grants editing/deleting other profiles, private catalog
 reads/history, ordinary-event setup or scored-round roster changes.
 

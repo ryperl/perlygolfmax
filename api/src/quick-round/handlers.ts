@@ -10,6 +10,7 @@ import type { TableQuickRoundStore } from './store.js';
 import type { TableGameTemplateStore } from '../game-templates/store.js';
 import { requireMarker } from '../game-templates/handlers.js';
 import { supportsDotsHighLow, supportsDotsRulesV3, supportsWolfOrders } from '../scoring/murphy-transport.js';
+import { clientSupportsAllNegotiatedGames } from '../game-negotiation.js';
 
 export type QuickRoundAction = 'courses' | 'players' | 'create-player' | 'version' | 'create' | 'workspace' | 'archive'
   | 'game-templates' | 'fix-index';
@@ -36,6 +37,17 @@ function failure(error: unknown): { readonly status: number; readonly code: stri
 }
 
 /**
+ * Only current browsers call the HI fix, and a started round's games, deleted-game records and empty game lists all
+ * shape what a corrected round means. So instead of scanning them, require every scoring marker and refuse any older
+ * client with 426 before anything is written.
+ */
+function requireCurrentScoringClient(request: HttpRequest): void {
+  const current = clientSupportsAllNegotiatedGames() && supportsWolfOrders(request) && supportsDotsHighLow(request)
+    && supportsDotsRulesV3(request);
+  if (!current) throw new ApiError(426, 'QUICK_HANDICAP_FIX_CLIENT_UPDATE_REQUIRED');
+}
+
+/**
  * Anyone with the round link may fix a golfer's HI. It is charged to both the site catalog-write budget, since the
  * golfer's saved HI changes, and the round's own setup-write budget.
  */
@@ -51,13 +63,9 @@ async function fixIndex(
   const etag = request.headers.get('If-Match');
   if (!isUuid(requestId)) throw new ApiError(400, 'INVALID_REQUEST_ID');
   if (!isEventRevision(etag) || etag.includes(',')) throw new ApiError(400, 'EVENT_REVISION_REQUIRED');
-  const clients = {
-    wolfOrders: supportsWolfOrders(request),
-    dotsHighLow: supportsDotsHighLow(request),
-    dotsRulesV3: supportsDotsRulesV3(request),
-  };
+  requireCurrentScoringClient(request);
   const body = await readJson(request);
-  return response(200, await store.fixIndex(id, request.params.playerId ?? '', requestId, etag, body, clients));
+  return response(200, await store.fixIndex(id, request.params.playerId ?? '', requestId, etag, body));
 }
 
 export function createQuickRoundHandler(resolve: () => QuickRoundApi, action: QuickRoundAction) {

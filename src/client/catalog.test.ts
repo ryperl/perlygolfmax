@@ -23,7 +23,7 @@ describe('catalog API client', () => {
     await expect(client.player(player.id, signal())).resolves.toEqual(player);
     await expect(client.refreshEventIndex(eventId, player.id, observationId, 'event-v1', operationId, signal())).resolves.toEqual(saved);
     expect(send.mock.calls.map(([path]) => path)).toEqual([
-      `${url}/catalog/players/${player.id}`, `${url}/events/${eventId}/players/${player.id}/handicap-refresh?wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2&sixes=2&nassauStakes=1&gameSettings=1&gameRemoval=1&gameSides=1&wolfOrderChanges=1&sixesOrderChanges=1&rotationOrderChanges=1`,
+      `${url}/catalog/players/${player.id}?observationActors=2`, `${url}/events/${eventId}/players/${player.id}/handicap-refresh?wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2&sixes=2&nassauStakes=1&gameSettings=1&gameRemoval=1&gameSides=1&wolfOrderChanges=1&sixesOrderChanges=1&rotationOrderChanges=1`,
     ]);
     expect(send.mock.calls[1]?.[1]).toMatchObject({ method: 'POST', cache: 'no-store', credentials: 'omit',
       body: JSON.stringify({ observationId }), headers: { Authorization: 'Bearer fictional-token',
@@ -111,7 +111,7 @@ describe('catalog API client', () => {
       const client = createCatalogClient(url, token, send);
       await expect(client.createPlayer(player.displayName, player.id, signal(), input)).resolves.toMatchObject({ id: player.id, currentIndex: input });
       expect(send).toHaveBeenCalledTimes(1);
-      expect(send.mock.calls[0]?.[0]).toBe(`${url}/catalog/players`);
+      expect(send.mock.calls[0]?.[0]).toBe(`${url}/catalog/players?observationActors=2`);
       expect(send.mock.calls[0]?.[1]).toMatchObject({
         method: 'POST', body: JSON.stringify({ displayName: player.displayName, initialIndex: input }),
         headers: { 'Idempotency-Key': player.id },
@@ -150,8 +150,8 @@ describe('catalog API client', () => {
       .mockResolvedValueOnce(response({ observations: [original] }));
     const client = createCatalogClient(url, token, send);
     await expect(client.createPlayer(player.displayName, player.id, signal(), initial)).resolves.toEqual(updated);
-    expect(send.mock.calls[1]?.[0]).toBe(`${url}/catalog/players/${player.id}/indices`);
-    expect(send.mock.calls[2]?.[0]).toBe(`${url}/catalog/players/${player.id}/indices?cursor=older`);
+    expect(send.mock.calls[1]?.[0]).toBe(`${url}/catalog/players/${player.id}/indices?observationActors=2`);
+    expect(send.mock.calls[2]?.[0]).toBe(`${url}/catalog/players/${player.id}/indices?cursor=older&observationActors=2`);
     expect(send.mock.calls.filter(([, request]) => request?.method === 'POST')).toHaveLength(1);
   });
 
@@ -192,7 +192,8 @@ describe('catalog API client', () => {
     await client.restorePlayer(archived, fictionalId(32), signal());
     await expect(client.deletePlayer(archived, player.displayName, fictionalId(31), signal())).resolves.toEqual(deletion);
     expect(send.mock.calls.map(([path]) => path)).toEqual([
-      `${url}/organizer/players/${player.id}/archive`, `${url}/organizer/players/${player.id}/restore`,
+      `${url}/organizer/players/${player.id}/archive?observationActors=2`,
+      `${url}/organizer/players/${player.id}/restore?observationActors=2`,
       `${url}/organizer/players/${player.id}/delete`,
     ]);
     expect(send.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', body: '{}',

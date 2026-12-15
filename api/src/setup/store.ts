@@ -5,7 +5,9 @@ import type { AccountIdentity, EventSummary } from '../../../src/domain/events.j
 import type { ScoreActor } from '../../../src/domain/test-access.js';
 import type { IndexObservation, PlayerProfile } from '../../../src/domain/catalog.js';
 import { roundTee } from '../../../src/domain/round-tee.js';
-import type { EventRosterPlayer, EventSetupInput, EventWorkspace, OverallCompetition, RoundSnapshot } from '../../../src/domain/setup.js';
+import type {
+  EventRosterPlayer, EventSetupInput, EventWorkspace, OverallCompetition, RoundPlayerSnapshot, RoundSnapshot,
+} from '../../../src/domain/setup.js';
 import { isPrivateUpload, maximumPrivateWriteBytes } from '../../../src/contracts/private-values.js';
 import { isRecord, isUuid } from '../../../src/contracts/events.js';
 import { isEventSetupInput, isEventWorkspace, isOverallCompetition } from '../../../src/contracts/setup.js';
@@ -108,15 +110,6 @@ function sameIndexValue(before: string | undefined, after: string): boolean {
   if (before === undefined) return false;
   const signedValue = (value: string) => Number(value) * (value.startsWith('+') ? -1 : 1);
   return signedValue(before) === signedValue(after);
-}
-
-/** An older client gets 426 before any write when the round has games it cannot show. */
-function requireQuickFixClient(games: readonly RoundGameDefinition[],
-  clients: { readonly wolfOrders: boolean; readonly dotsHighLow: boolean; readonly dotsRulesV3: boolean }): void {
-  requireDotsRulesV3(games, clients.dotsRulesV3);
-  requireGameSupport(games);
-  requireWolfOrders(games, clients.wolfOrders);
-  requireDotsHighLow(games, clients.dotsHighLow);
 }
 
 export class TableWorkspaceStore {
@@ -498,7 +491,6 @@ export class TableWorkspaceStore {
   async fixQuickRoundIndex(
     binding: QuickIndexFixBinding, requestId: string,
     recordObservation: (expectedObservationId: string | null) => Promise<IndexObservation>,
-    clients: { readonly wolfOrders: boolean; readonly dotsHighLow: boolean; readonly dotsRulesV3: boolean },
   ): Promise<QuickHandicapFixResult> {
     const { eventId, playerId, expectedEtag: etag } = binding;
     const actor: PublicScoreIdentity = { kind: 'public-score', eventId };
@@ -520,7 +512,6 @@ export class TableWorkspaceStore {
     const games = round.scoringStarted ? await readGameConfiguration(this.table, eventId, round.id, gameRounds) : undefined;
     let cards: Awaited<ReturnType<typeof correctionAuditCards>> = [];
     if (round.scoringStarted) {
-      requireQuickFixClient(games?.games ?? [], clients);
       const lock = await scoringLock(this.table, eventId, round.id);
       if (!lock) throw new ApiError(503, 'INVALID_STORED_SCORE_LOCK');
       await validateRefreshCapture(this.table, eventId, round, lock);
@@ -529,8 +520,7 @@ export class TableWorkspaceStore {
         throw new ApiError(409, 'QUICK_ROUND_COMPLETE');
       }
     }
-    const [profile] = await currentRosterProfiles(this.table, [playerId]);
-    const observation = await recordObservation(profile?.currentIndex?.id ?? null);
+    const observation = await recordObservation(await this.savedObservationId(round, selected));
     const recordedAt = new Date().toISOString();
     const key = quickIndexFixKey(requestId);
     const actions: TransactionAction[] = [
@@ -554,6 +544,17 @@ export class TableWorkspaceStore {
       throw error;
     }
     return fixResult(binding, requestId, receipt.roundUpdated);
+  }
+
+  /**
+   * The saved-HI observation a fix is conditional on. An unstarted round already read it to check the HI the visitor
+   * saw, so reuse that read: reading again could adopt a fix made through another Quick round in between. A started
+   * round shows its captured HI instead, so the saved HI is read here.
+   */
+  private async savedObservationId(round: RoundSnapshot, selected: RoundPlayerSnapshot): Promise<string | null> {
+    if (!round.scoringStarted) return selected.handicapIndex?.id ?? null;
+    const [profile] = await currentRosterProfiles(this.table, [selected.playerId]);
+    return profile?.currentIndex?.id ?? null;
   }
 
   /** The corrected round write and its audit for a Quick round HI fix; the original capture and cards are kept. */

@@ -41,7 +41,8 @@ paths:
   corrected input revision with a public audit receipt. Completed rounds stay
   frozen. Conditional on the round revision, the HI the round showed and the
   saved observation; every acknowledged fix has an event receipt. Advertised as
-  `quickHandicapFix` only to `quickHandicapFix=1` requests. See
+  `quickHandicapFix` only to `quickHandicapFix=1` requests. Private
+  responses that carry observations need `observationActors=2`. See
   `docs/operations.md`.
 
 ## Catalog screens

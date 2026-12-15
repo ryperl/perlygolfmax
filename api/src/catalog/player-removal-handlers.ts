@@ -2,6 +2,7 @@ import { app } from '@azure/functions';
 import type { HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
 import type { AccountIdentity } from '../../../src/domain/events.js';
 import { isEventRevision, isRecord, isUuid } from '../../../src/contracts/events.js';
+import { requireObservationActors } from './observation-actors.js';
 import { ApiError } from '../errors.js';
 import { failureDiagnostics } from '../diagnostics.js';
 import { readJson, response } from '../http.js';
@@ -64,6 +65,8 @@ export function createPlayerRemovalHandler(resolve: () => PlayerRemovalApi, acti
       const confirmation = readConfirmation(action, input.body);
       const removal = api.playerRemoval;
       const { playerId, expected, requestId } = input;
+      // Archive and restore answer with the player's profile and current HI observation.
+      if (action !== 'delete') requireObservationActors(request);
       if (action === 'archive') return response(200, await removal.archive(identity, playerId, expected, requestId));
       if (action === 'restore') return response(200, await removal.restore(identity, playerId, expected, requestId));
       return response(200, await removal.delete(identity, playerId, expected, confirmation, requestId));

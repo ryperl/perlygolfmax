@@ -19,13 +19,6 @@ import { readPublicAccess } from '../public-access/authority.js';
 import { receivePrivateWrite } from '../private-transport.js';
 import type { TableWorkspaceStore } from '../setup/store.js';
 
-/** Which negotiated game rules the calling client can show; see the 426 rules for older clients. */
-export interface QuickFixClients {
-  readonly wolfOrders: boolean;
-  readonly dotsHighLow: boolean;
-  readonly dotsRulesV3: boolean;
-}
-
 export class TableQuickRoundStore {
   constructor(private readonly table: TableClient, private readonly workspace: TableWorkspaceStore) {}
 
@@ -58,8 +51,8 @@ export class TableQuickRoundStore {
   }
 
   /** Fixes a golfer's HI from this Quick round: the saved HI first, then the round if scoring has started. */
-  async fixIndex(eventId: string, playerId: string, requestId: string, etag: string, input: unknown,
-    clients: QuickFixClients): Promise<QuickHandicapFixResult> {
+  async fixIndex(eventId: string, playerId: string, requestId: string, etag: string,
+    input: unknown): Promise<QuickHandicapFixResult> {
     if (!isUuid(eventId) || !isUuid(playerId) || !isUuid(requestId) || !isEventRevision(etag)) {
       throw new ApiError(400, 'INVALID_REQUEST_ID');
     }
@@ -68,7 +61,7 @@ export class TableQuickRoundStore {
     const catalog = new TablePlayerCatalog(this.table, () => false);
     const recordObservation = (expectedObservationId: string | null) =>
       catalog.fixPublicIndex(requestId, binding, expectedObservationId);
-    return this.workspace.fixQuickRoundIndex(binding, requestId, recordObservation, clients);
+    return this.workspace.fixQuickRoundIndex(binding, requestId, recordObservation);
   }
 
   async version(courseId: string, versionId: string): Promise<QuickCourseVersion> {

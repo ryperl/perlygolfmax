@@ -161,6 +161,11 @@ export function createPrivateRequest(apiUrl: string, getToken: () => Promise<str
 
 type PrivateRequest = ReturnType<typeof createPrivateRequest>;
 
+/** Adds a request marker to every path a private request sends, after any query the path already has. */
+export function withMarker(request: PrivateRequest, marker: string): PrivateRequest {
+  return (path, signal, write) => request(`${path}${path.includes('?') ? '&' : '?'}${marker}`, signal, write);
+}
+
 async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');

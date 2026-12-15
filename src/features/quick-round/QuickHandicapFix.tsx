@@ -39,10 +39,14 @@ function shownIndex(value: string | null): string {
   return value ?? 'unknown';
 }
 
-/** A refusal (409) changed nothing for that request, so a new request ID is safe; anything else may have saved. */
+/**
+ * A refusal the server gives only after checking this request's receipt means the held fix did not commit, so a
+ * new request ID is safe. A quota refusal (429) comes before that check, so it says nothing about an earlier
+ * uncertain attempt; it and anything else keep the attempt held.
+ */
 function refused(failure: unknown): boolean {
   if (failure instanceof EventChangedError) return true;
-  return failure instanceof PrivateRequestError && [400, 409, 426, 429].includes(failure.status);
+  return failure instanceof PrivateRequestError && [400, 409, 426].includes(failure.status);
 }
 
 function failureText(failure: unknown): string {

@@ -15,8 +15,11 @@ import { isQuickHandicapFixResult } from '../../../src/contracts/quick-round.js'
 import { isQuickIndexFixReceipt } from '../setup/quick-index-fix.js';
 import { TableQuickRoundStore } from './store.js';
 import { createQuickRoundHandler } from './handlers.js';
+import { withGameNegotiation } from '../game-negotiation.js';
 
-const allClients = { wolfOrders: true, dotsHighLow: true, dotsRulesV3: true };
+// Every scoring marker a current browser sends; the HI fix refuses anything older.
+const currentMarkers = 'wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2&sixes=2&nassauStakes=1'
+  + '&gameSettings=1&gameRemoval=1&gameSides=1&wolfOrderChanges=1&sixesOrderChanges=1&rotationOrderChanges=1';
 
 /** A fictional Quick round with two public-created golfers: Fixer at HI 18.4 and Peer at HI 9. */
 async function fixture() {
@@ -37,8 +40,7 @@ async function fixture() {
   const roundId = created.rounds[0]?.id ?? '';
   const eventEtag = () => f.rows.get(`${id}|event`)?.etag ?? '';
   const fix = (value: string, expected: string | null, requestId = identifier(9100), etag = eventEtag()) =>
-    quick.fixIndex(id, fixer.id, requestId, etag, { handicapIndexValue: value, expectedHandicapIndexValue: expected },
-      allClients);
+    quick.fixIndex(id, fixer.id, requestId, etag, { handicapIndexValue: value, expectedHandicapIndexValue: expected });
   const startScoring = () => scores.write(actor, id, roundId, peer.id, 1, { kind: 'strokes', strokes: 4 }, null, identifier(9003));
   const catalogIndex = async () => (await f.players.get(creator, fixer.id)).currentIndex;
   const roundIndex = async () => (await quick.load(id)).rounds[0]?.players
@@ -163,6 +165,23 @@ describe('Quick round HI fix', () => {
     expect((await f.catalogIndex())?.value).toBe('16');
   });
 
+  it('keeps an unstarted round fix conditional on the HI it checked, even if another round fixed the golfer meanwhile',
+    async () => {
+      const f = await fixture();
+      const catalog = new TablePlayerCatalog(f.table, () => false);
+      const binding = { eventId: f.id, playerId: f.fixer.id, handicapIndexValue: '12',
+        expectedHandicapIndexValue: '18.4', expectedEtag: f.eventEtag() };
+      // Another Quick round fixes the same golfer after this fix's checks, leaving this round's revision unchanged.
+      const competingFix = async (expected: string | null) => {
+        const other = { ...binding, eventId: identifier(9230), handicapIndexValue: '15' };
+        await catalog.fixPublicIndex(identifier(9231), other, expected);
+        return catalog.fixPublicIndex(identifier(9232), binding, expected);
+      };
+      await expect(f.workspace.fixQuickRoundIndex(binding, identifier(9232), competingFix))
+        .rejects.toMatchObject({ code: 'HANDICAP_INDEX_CHANGED' });
+      expect((await f.catalogIndex())?.value).toBe('15');
+    });
+
   it('never confirms a fix the round does not use when the first score lands between the checks and the save', async () => {
     const f = await fixture();
     const catalog = new TablePlayerCatalog(f.table, () => false);
@@ -173,7 +192,7 @@ describe('Quick round HI fix', () => {
       await f.startScoring();
       return catalog.fixPublicIndex(identifier(9220), binding, expected);
     };
-    await expect(f.workspace.fixQuickRoundIndex(binding, identifier(9220), racingScore, allClients))
+    await expect(f.workspace.fixQuickRoundIndex(binding, identifier(9220), racingScore))
       .rejects.toMatchObject({ code: 'EVENT_CHANGED' });
     expect((await f.catalogIndex())?.value).toBe('12');
     expect(await f.roundIndex()).toBe('18.4');
@@ -185,10 +204,10 @@ describe('Quick round HI fix', () => {
   it('fixes only golfers in a Quick round, never an ordinary event', async () => {
     const f = await fixture();
     await expect(f.quick.fixIndex(f.id, f.playerId, identifier(9300), f.eventEtag(),
-      { handicapIndexValue: '12', expectedHandicapIndexValue: null }, allClients))
+      { handicapIndexValue: '12', expectedHandicapIndexValue: null }))
       .rejects.toMatchObject({ code: 'PLAYER_NOT_IN_EVENT' });
     await expect(f.quick.fixIndex(event.id, f.peerId, identifier(9301), f.rows.get(`${event.id}|event`)?.etag ?? '',
-      { handicapIndexValue: '12', expectedHandicapIndexValue: null }, allClients))
+      { handicapIndexValue: '12', expectedHandicapIndexValue: null }))
       .rejects.toMatchObject({ code: 'QUICK_ROUND_MANAGEMENT_FORBIDDEN' });
   });
 });
@@ -210,9 +229,11 @@ describe('Quick round HI fix HTTP boundary', () => {
     const limiter = { check: vi.fn().mockResolvedValue(undefined) };
     const context = new InvocationContext({ invocationId: 'fictional-quick-fix', logHandler: () => undefined });
     const body = { handicapIndexValue: '16.2', expectedHandicapIndexValue: '18.4' };
-    const invoke = (method: string, headers: Record<string, string>, value: unknown = body) =>
-      createQuickRoundHandler(() => ({ quickRounds: f.quick, limiter }), 'fix-index')(new HttpRequest({
-        method, url: `https://fictional.example.test/api/public/quick-rounds/${f.id}/players/${f.fixer.id}/handicap-index`,
+    const handler = withGameNegotiation(createQuickRoundHandler(() => ({ quickRounds: f.quick, limiter }), 'fix-index'));
+    const path = `https://fictional.example.test/api/public/quick-rounds/${f.id}/players/${f.fixer.id}/handicap-index`;
+    const invoke = (method: string, headers: Record<string, string>, value: unknown = body, query = currentMarkers) =>
+      handler(new HttpRequest({
+        method, url: `${path}?${query}`,
         params: { id: f.id, playerId: f.fixer.id },
         headers: { 'Content-Type': 'application/json', ...headers },
         ...(method === 'GET' ? {} : { body: { string: JSON.stringify(value) } }),
@@ -223,13 +244,18 @@ describe('Quick round HI fix HTTP boundary', () => {
     expect((await invoke('POST', { 'If-Match': f.eventEtag() })).status).toBe(400);
     expect((await invoke('POST', valid, { handicapIndexValue: 'low' })).status).toBe(400);
     const rows = new Map(f.rows);
+    // An older browser, here one without the game-removal marker, is refused before anything is written.
+    const older = await invoke('POST', valid, body, currentMarkers.replace('&gameRemoval=1', ''));
+    expect(older.status).toBe(426);
+    expect('jsonBody' in older && older.jsonBody).toEqual({ code: 'QUICK_HANDICAP_FIX_CLIENT_UPDATE_REQUIRED' });
+    expect(f.rows).toEqual(rows);
     limiter.check.mockRejectedValueOnce(new ApiError(429, 'REQUEST_LIMIT_EXCEEDED'));
     expect((await invoke('POST', valid)).status).toBe(429);
     expect(f.rows).toEqual(rows);
     limiter.check.mockClear();
     const result = await invoke('POST', valid);
     expect(result.status).toBe(200);
-    expect(isQuickHandicapFixResult(result.jsonBody)).toBe(true);
+    expect(isQuickHandicapFixResult('jsonBody' in result && result.jsonBody)).toBe(true);
     expect(limiter.check).toHaveBeenNthCalledWith(1, { kind: 'public-browse' }, 'catalog-write');
     expect(limiter.check).toHaveBeenNthCalledWith(2, f.actor, 'setup-write');
   });

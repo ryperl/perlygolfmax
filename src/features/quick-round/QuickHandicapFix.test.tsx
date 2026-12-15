@@ -69,6 +69,23 @@ describe('Quick round HI fix', () => {
     expect(ids[2]).not.toBe(ids[1]);
   });
 
+  it('keeps an uncertain fix held when a retry is only refused for quota', async () => {
+    const onFix = vi.fn<QuickHandicapFixProps['onFix']>()
+      .mockRejectedValueOnce(new PrivateRequestError(503, 'Saving could not be confirmed.'))
+      .mockRejectedValueOnce(new PrivateRequestError(429, 'Too many requests.'))
+      .mockResolvedValueOnce(acknowledged);
+    renderFix(onFix);
+    enterFix('12');
+    fireEvent.click(screen.getByRole('button', { name: 'Save HI' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry HI fix' }));
+    await screen.findByText('Too many requests.');
+    expect(screen.getByLabelText(`New Handicap Index for ${golfer.displayName}`)).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry HI fix' }));
+    await waitFor(() => { expect(onFix).toHaveBeenCalledTimes(3); });
+    const ids = new Set(onFix.mock.calls.map((call) => call[2]));
+    expect(ids.size).toBe(1);
+  });
+
   it('locks an unconfirmed fix and asks before discarding it, since it may already be saved', async () => {
     const onFix = vi.fn<QuickHandicapFixProps['onFix']>()
       .mockRejectedValueOnce(new PrivateRequestError(503, 'Saving could not be confirmed.'));
