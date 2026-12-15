@@ -56,18 +56,24 @@ function isLaunchAtRememberedPlace(location: SavedScoreLocation | null): locatio
 function initialNavigation() {
   const saved = loadScoreLocation();
   const legacy = legacyPublicRoute(getHash());
+  let restored = false;
   if (legacy) {
     const eventId = readSelectedEvent(legacy);
-    const destination = saved.location?.eventId === eventId ? scoreLocationHref(saved.location, { resume: true }) : legacy;
+    restored = saved.location?.eventId === eventId;
+    const destination = saved.location && restored ? scoreLocationHref(saved.location, { resume: true }) : legacy;
     window.history.replaceState(null, '', `${window.location.pathname}${destination}`);
   } else if ((!getHash() || getHash() === '#' || getHash() === '#events')
     && !isOrganizerRoute(getHash(), window.location.search) && saved.location) {
+    restored = true;
     window.history.replaceState(null, '', `${window.location.pathname}${scoreLocationHref(saved.location, { resume: true })}`);
   } else if (isLaunchAtRememberedPlace(saved.location)) {
     // A reload or a restored tab at the golfer's own place is a return to scoring, like opening the app.
+    restored = true;
     window.history.replaceState(null, '', `${window.location.pathname}${scoreLocationHref(saved.location, { resume: true })}`);
   }
-  return { eventId: readSelectedEvent(getHash()), error: saved.error };
+  // The route launch reopened on its own, as opposed to one the golfer chose (such as the Score hole card).
+  const restoredRoute = restored ? readEventRoute(getHash()) : null;
+  return { eventId: readSelectedEvent(getHash()), error: saved.error, restoredRoute };
 }
 
 /**
@@ -97,16 +103,21 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
     onChange();
   }), []);
   const hash = useSyncExternalStore(subscribe, getHash);
-  // An event the public service no longer serves. Its Overview, Rounds and Group tabs would only lead back to the
-  // same dead end, so they are hidden while it is the event in view.
-  const [goneEvent, setGoneEvent] = useState<string | null>(null);
+  // An event the public service no longer serves, and the route where that was found. Its Overview, Rounds and Group
+  // tabs would only lead back to the same dead end, so they are hidden on that route. Any other route forgets it, so
+  // an event an organizer restores gets its tabs back; a page that finds it still gone marks it again.
+  const [goneEvent, setGoneEvent] = useState<{ readonly eventId: string; readonly route: string } | null>(null);
   const forgetGoneEvent = useCallback((eventId: string) => {
-    setGoneEvent(eventId);
+    setGoneEvent({ eventId, route: readEventRoute(getHash()) });
     setSelectedEvent((current) => {
       if (current === eventId) return null;
       return current;
     });
   }, []);
+  // Launch restoration lasts only until the golfer goes anywhere else.
+  const [launchRoute, setLaunchRoute] = useState(initial.restoredRoute);
+  const eventRoute = readEventRoute(hash);
+  if (launchRoute !== null && eventRoute !== launchRoute) setLaunchRoute(null);
   const page = readPage(hash, window.location.search);
   const organizer = isOrganizerRoute(hash, window.location.search);
   const activePage = readEventRoute(hash).startsWith('score:') ? 'rounds' : page === 'organizer' ? 'events' : page;
@@ -114,7 +125,7 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
   const eventInRoute = readSelectedEvent(hash);
   const activeEvent = eventInRoute ?? selectedEvent;
   const previewTab = readPreviewTab(hash);
-  const eventTabsHidden = activeEvent !== null && activeEvent === goneEvent;
+  const eventTabsHidden = goneEvent !== null && goneEvent.route === eventRoute && activeEvent === goneEvent.eventId;
   const visibleNavigation = eventTabsHidden ? navigation.filter((item) => item.id === 'events') : navigation;
   const mainRef = useRef<HTMLElement>(null);
   const previousPage = useRef(routeIdentity);
@@ -170,7 +181,7 @@ export function App({ publicServices }: { readonly publicServices?: PublicServic
           <Suspense fallback={page === 'preview' ? null : <LoadingGolfer label="Loading event screen…" />}>
             {organizer ? <EventsPage onSignedOut={clearSelection} accountHost={accountHost} />
               : page !== 'preview' ? <PublicEventsPage services={publicServices} restoreWarningShown={Boolean(initial.error)}
-                onEventGone={forgetGoneEvent} />
+                onEventGone={forgetGoneEvent} launchRestoring={launchRoute !== null && eventRoute === launchRoute} />
                 : null}
           </Suspense>
           {page === 'preview' && <>

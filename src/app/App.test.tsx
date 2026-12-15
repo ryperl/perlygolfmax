@@ -260,6 +260,31 @@ describe('public app and organizer boundary', () => {
     expect(mainNavigation().getByRole('link', { name: 'Rounds' })).toHaveAttribute('href', `#rounds?event=${position.eventId}`);
   });
 
+  it('keeps the lost-ball screen when the golfer taps Score hole for a round its event no longer has', async () => {
+    saveScoreLocation({ ...position, roundId: fictionalId(999) });
+    // The golfer opened Events themselves, so launch restored nothing; the Score hole tap is their own choice.
+    navigate('#events?choose=1');
+    render(<App publicServices={fakePublicServices()} />);
+    await setupUser().click(await screen.findByRole('link', { name: /Score hole 2/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^This round is no longer available\.$/);
+    expect(screen.getByRole('link', { name: 'Go to Events' })).toBeVisible();
+    expect(window.location.hash).toContain(`round=${fictionalId(999)}`);
+  });
+
+  it('gives a restored event its tabs back after the golfer leaves the unavailable screen', async () => {
+    const services = fakePublicServices();
+    vi.mocked(services.setup.load).mockRejectedValueOnce(new SessionExpiredError('This event is no longer available.'));
+    navigate(`#events?event=${position.eventId}&round=${position.roundId}`);
+    render(<App publicServices={services} />);
+    await screen.findByRole('alert');
+    expect(mainNavigation().queryByRole('link', { name: 'Rounds' })).not.toBeInTheDocument();
+    // The organizer restores the event; its next read succeeds.
+    navigate('#events?choose=1');
+    navigate(`#overview?event=${position.eventId}`);
+    expect(await mainNavigation().findByRole('link', { name: 'Rounds' })).toHaveAttribute('href', `#rounds?event=${position.eventId}`);
+    expect(mainNavigation().getByRole('link', { name: 'The group' })).toBeVisible();
+  });
+
   it('does not erase a newer different-event scoring place when an old tab loses access', async () => {
     const newer = { ...position, eventId: fictionalId(1000), roundId: fictionalId(1001) };
     saveScoreLocation(newer);

@@ -48,6 +48,8 @@ interface PublicEventsPageProps {
   readonly restoreWarningShown?: boolean | undefined;
   /** The public service no longer serves this event, so the app stops linking its tabs to it. */
   readonly onEventGone?: ((eventId: string) => void) | undefined;
+  /** True while the page shows the round that launch reopened on its own, before the golfer went anywhere else. */
+  readonly launchRestoring?: boolean | undefined;
 }
 
 const directoryHash = '#events?choose=1';
@@ -89,7 +91,9 @@ function replaceWithDirectory() {
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
-export function PublicEventsPage({ services: override, restoreWarningShown, onEventGone }: PublicEventsPageProps) {
+export function PublicEventsPage({
+  services: override, restoreWarningShown, onEventGone, launchRestoring = false,
+}: PublicEventsPageProps) {
   const services = override ?? configured.services;
   const current = useSyncExternalStore(subscribe, route);
   const [unavailable, setUnavailable] = useState<RouteMessage>();
@@ -98,15 +102,16 @@ export function PublicEventsPage({ services: override, restoreWarningShown, onEv
     const warning = forgetGonePlace(current);
     const [, eventId] = current.split(':');
     if (eventGone && eventId) onEventGone?.(eventId);
-    // The resume marker means the app reopened the last round on its own while launching. The golfer did not ask
-    // for that round, so skip the dead end and show Events. A link they opened themselves keeps the message.
-    if (isResumeLink(window.location.hash)) {
+    // Launch reopened the last round on its own and it is still opening (the resume marker goes once the place is
+    // recorded). The golfer did not ask for that round, so skip the dead end and show Events. A link they chose,
+    // including the Score hole card, keeps the message.
+    if (launchRestoring && isResumeLink(window.location.hash)) {
       setRedirectNotice({ route: directoryRoute, from: current, message: withWarning(lastRoundGoneNotice, warning) });
       replaceWithDirectory();
       return;
     }
     setUnavailable({ route: current, message: withWarning(message, warning) });
-  }, [current, onEventGone]);
+  }, [current, onEventGone, launchRestoring]);
   const ended = useCallback((message: string) => { showGone(message, true); }, [showGone]);
   const roundGone = useCallback(() => { showGone(roundGoneMessage, false); }, [showGone]);
   // The render that sets the note may still read the gone round's route; any other route means the golfer moved on.
