@@ -43,7 +43,9 @@ function mount() {
 }
 async function enter(value = '+1.2') {
   const field = await screen.findByRole('textbox', { name: 'Handicap Index' });
-  await waitFor(() => { expect(field).toBeEnabled(); });
+  // The dialog focuses and selects the field once the player loads. Typing before that lands would have its
+  // first keys selected and overwritten, so wait for the focus rather than only for the field to be enabled.
+  await waitFor(() => { expect(field).toHaveFocus(); });
   const user = setupUser();
   await user.clear(field);
   await user.type(field, value);

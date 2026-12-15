@@ -56,7 +56,9 @@ describe('public group protected HI access', () => {
     const edit = await screen.findByRole('button', { name: `Update Handicap Index for ${profile.displayName}` });
     await user.click(edit);
     const input = await screen.findByRole('textbox', { name: 'Handicap Index' });
-    await waitFor(() => { expect(input).toBeEnabled(); });
+    // The dialog focuses and selects the field once the player loads. Typing before that lands would have its
+    // first keys selected and overwritten, so wait for the focus rather than only for the field to be enabled.
+    await waitFor(() => { expect(input).toHaveFocus(); });
     await user.type(input, '8.4');
     await user.click(screen.getByRole('button', { name: 'Save HI' }));
     await screen.findByText('HI saved. Completed rounds unchanged.');

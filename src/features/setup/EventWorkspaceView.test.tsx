@@ -83,23 +83,60 @@ async function configureRound(user: TestUser, number: number) {
 }
 
 /** Waits for the editable form and opens the collapsed saved-inputs review. */
-async function openSetupSections(user = setupUser()) {
+/**
+ * Waits until the organizer's courses and golfers have loaded. The form shows the saved workspace first, with the
+ * golfer-dependent controls (roster rows, personal tee choices) missing or disabled until this read finishes.
+ */
+async function catalogLoaded() {
+  await waitFor(() => { expect(screen.queryByText('Loading saved catalog selections...')).toBeNull(); });
+}
+
+/**
+ * Opens the saved-inputs section once the form is ready. A test that holds the catalog read open on purpose
+ * passes `catalog: 'loading'`.
+ */
+async function openSetupSections(user = setupUser(), catalog: 'loaded' | 'loading' = 'loaded') {
   await screen.findByRole('heading', { name: 'Configure event setup' });
+  if (catalog === 'loaded') await catalogLoaded();
   const summary = screen.queryByText('Saved round inputs and handicap review');
   if (summary?.closest('details')?.open === false) await user.click(summary);
 }
 
-/** The Players step button that adds or removes one golfer, as the old checkbox toggled them. */
+/** The roster's Add or Remove button for one golfer, or none while the golfer has neither. */
+function findGolferToggle(roster: HTMLElement, name: string): HTMLElement | null {
+  const remove = within(roster).queryByRole('button', { name: `Remove ${name}`, hidden: true });
+  if (remove) return remove;
+  return within(roster).queryByRole('button', { name: new RegExp(`^Add ${name},`), hidden: true });
+}
+
+/**
+ * The Players step button that adds or removes one golfer, once it can be clicked.
+ *
+ * Until the catalog read finishes, the roster lists saved golfers as unavailable rows that also say
+ * "Remove <name>", inside a disabled form. When the catalog arrives React replaces that row, so a button found
+ * earlier is no longer on the page. jest-dom calls a detached button enabled, and a click on it does nothing.
+ * Waiting here for an enabled button that is still on the page means callers always click the live control.
+ */
 async function golferToggle(name: string) {
   // Searching only the roster keeps this fast: a role query over the whole setup form, with its hidden steps
   // and rounds, made the longer flows time out on CI. The roster may be hidden while another step shows.
   return waitFor(() => {
     const roster = document.querySelector<HTMLElement>('fieldset.setup-roster');
     if (!roster) throw new Error('The Players roster is not on the page yet.');
-    const remove = within(roster).queryByRole('button', { name: `Remove ${name}`, hidden: true });
-    if (remove) return remove;
-    return within(roster).getByRole('button', { name: new RegExp(`^Add ${name},`), hidden: true });
+    // A cheap check first: role queries are slow, and the form re-renders often while the catalog loads.
+    expect(roster).toBeEnabled();
+    const toggle = findGolferToggle(roster, name);
+    if (!toggle) throw new Error(`The roster has no Add or Remove button for ${name} yet.`);
+    expect(toggle).toBeEnabled();
+    return toggle;
   });
+}
+
+/** Whether the roster still lists the golfer as in the event. */
+function golferInEvent(name: string): boolean {
+  const roster = document.querySelector<HTMLElement>('fieldset.setup-roster');
+  if (!roster) return false;
+  return within(roster).queryByRole('button', { name: `Remove ${name}`, hidden: true }) !== null;
 }
 
 /** Any add or remove control for the fictional golfers, to check the catalog-dependent list is absent. */
@@ -195,6 +232,7 @@ describe('players step shortcuts', () => {
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
       earlierEvents={springSource(() => read.promise)} />);
     await screen.findByLabelText('Round 1 name');
+    await catalogLoaded();
     const refresh = () => screen.getByRole('button', { name: /^Refresh captured setup HI/, hidden: true });
     const confirm = () => refresh().closest('fieldset');
     expect(confirm()).toBeEnabled();
@@ -269,6 +307,7 @@ describe('players step shortcuts', () => {
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={fakeCatalog()}
       earlierEvents={springSource(() => Promise.resolve(spring))} />);
     await screen.findByLabelText('Round 1 name');
+    await catalogLoaded();
     await user.click(stepButton('Players'));
     await user.click(screen.getByRole('button', { name: 'Copy from an earlier event' }));
     await user.click(await screen.findByRole('checkbox', { name: 'Also copy foursomes' }));
@@ -528,6 +567,8 @@ describe('saved event workspace', () => {
     fireEvent.change(eventDate, { target: { value: '2024-02-29' } });
     await userEvent.click(screen.getByRole('button', { name: 'Refresh workspace' }));
     await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeDisabled(); });
+    // Refresh reads the catalog again, and the whole form stays disabled until that read finishes.
+    await catalogLoaded();
     expect(date).toHaveValue('2026-11-07');
     expect(date).toBeEnabled();
     expect(eventDate).toHaveValue('2024-02-29');
@@ -570,6 +611,8 @@ describe('saved event workspace', () => {
     fireEvent.change(time, { target: { value: '08:30' } });
     await userEvent.click(screen.getByRole('button', { name: 'Refresh workspace' }));
     await waitFor(() => { expect(screen.getByLabelText('Round 1 name')).toBeDisabled(); });
+    // Refresh reads the catalog again, and the whole form stays disabled until that read finishes.
+    await catalogLoaded();
     expect(time).toHaveValue('08:30');
     expect(time).toBeEnabled();
     const save = screen.getByRole('button', { name: 'Save event workspace' });
@@ -586,14 +629,8 @@ describe('saved event workspace', () => {
     const user = setupUser();
     await openSetupSections(user);
     for (const player of fictionalPlayers.slice(count)) {
-      const toggle = await golferToggle(player.displayName);
-      await waitFor(() => { expect(toggle).toBeEnabled(); });
-      await user.click(toggle);
-      // Wait for the removal to land before the next click: on a slow runner a click on a control that is
-      // re-rendering can be lost, and the save then carries a golfer the test meant to remove.
-      await waitFor(() => {
-        expect(screen.queryByRole('button', { name: `Remove ${player.displayName}`, hidden: true })).toBeNull();
-      });
+      await user.click(await golferToggle(player.displayName));
+      expect(golferInEvent(player.displayName)).toBe(false);
     }
     const save = screen.getByRole('button', { name: 'Save event workspace' });
     await waitFor(() => { expect(save).toBeEnabled(); });
@@ -1101,7 +1138,7 @@ describe('saved event workspace', () => {
     const load = new Promise<PlayerCatalogPage>((resolve) => { finish = resolve; });
     vi.mocked(catalog.players).mockReturnValueOnce(load);
     render(<EventWorkspaceView eventId={fictionalEvent.id} canManageCatalog setup={setup} catalog={catalog} />);
-    await openSetupSections();
+    await openSetupSections(setupUser(), 'loading');
     await screen.findByText('10.2 — effective 2026-01-01; Fictional manual report');
     expect(screen.getAllByText('Loading current catalog HI...')).toHaveLength(4);
     expect(screen.getByRole('button', { name: /Refresh captured setup HI for/ })).toBeDisabled();
