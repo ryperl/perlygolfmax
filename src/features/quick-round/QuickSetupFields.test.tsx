@@ -15,6 +15,30 @@ function Fixture() {
     full locked={false} disabled={false} onChange={(value) => { setDraft({ ...value, allowPerGolferTees: value.allowPerGolferTees ?? false }); }} />;
 }
 
+describe('Quick round saved course', () => {
+  it('keeps a saved course the list no longer offers, and restores its saved version when picked again', () => {
+    const round = fictionalSetup.rounds[0];
+    if (!round) throw new Error('Missing fictional round.');
+    const saved = { id: round.courseId, name: 'Fictional Retired Course', versionId: round.courseVersionId };
+    const active = { id: 'ghin:902:905', name: 'Fictional Active Course', latestVersionId: 'b'.repeat(64) };
+    const changed = vi.fn<(value: EventSetupInput) => void>();
+    function Retained() {
+      const [draft, setDraft] = useState<EventSetupInput>(fictionalSetup);
+      return <QuickSetupFields draft={draft} courses={[active]} savedCourse={saved} players={fictionalPlayers}
+        profiles={[fictionalProfile]} full locked={false} disabled={false} part="course"
+        onChange={(value) => { setDraft(value); changed(value); }} />;
+    }
+    render(<Retained />);
+    const course = screen.getByRole('combobox', { name: 'Course' });
+    expect(course).toHaveValue(saved.id);
+    expect(within(course).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['Choose a saved course', 'Fictional Retired Course (saved course)', active.name]);
+    fireEvent.change(course, { target: { value: active.id } });
+    fireEvent.change(course, { target: { value: saved.id } });
+    expect(changed.mock.lastCall?.[0].rounds[0]).toMatchObject({ courseId: saved.id, courseVersionId: saved.versionId });
+  });
+});
+
 describe('Quick round setup selections', () => {
   it('fills one compact group up to four and automatically handles fifteen golfers without reshuffling saved peers on an explicit split', () => {
     const changed = vi.fn<(value: EventSetupInput) => void>();

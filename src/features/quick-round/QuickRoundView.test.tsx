@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuickPage, QuickPlayer } from '../../domain/quick-round';
 import { fictionalCourse, fictionalId, fictionalVersion } from '../../client/catalog.test-support';
 import { EventChangedError } from '../../client/events';
-import { ArchivedPlayersError } from '../../client/private-request';
+import { ArchivedPlayersError, InactiveCourseError } from '../../client/private-request';
 import { gameResult } from '../../client/scoring.test-support';
 import { stablefordPoints } from '../../domain/stableford';
 import { QuickRoundView } from './QuickRoundView';
@@ -190,6 +190,22 @@ describe('public Quick round controller', () => {
     await waitFor(() => { expect(source.client.create).toHaveBeenCalledTimes(2); });
     const [refused, corrected] = vi.mocked(source.client.create).mock.calls;
     expect(corrected?.[0]).not.toBe(refused?.[0]);
+  });
+
+  it('explains a course made inactive since the page loaded and saves the next attempt with a fresh round ID', async () => {
+    const source = quickSource();
+    vi.mocked(source.client.create).mockRejectedValueOnce(new InactiveCourseError());
+    render(<QuickRoundView {...source} />);
+    await choose();
+    fireEvent.click(screen.getByRole('button', { name: 'Add games' }));
+    expect(await screen.findByText(/made the chosen course inactive/)).toBeVisible();
+    // Refused before any write: no conflict lock and no retry of the refused attempt.
+    expect(screen.getByLabelText('Round / event name')).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Retry Add games' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add games' }));
+    await waitFor(() => { expect(source.client.create).toHaveBeenCalledTimes(2); });
+    const [refused, next] = vi.mocked(source.client.create).mock.calls;
+    expect(next?.[0]).not.toBe(refused?.[0]);
   });
 
   it('offers Retry Add games only after an in-flight save ends unconfirmed', async () => {

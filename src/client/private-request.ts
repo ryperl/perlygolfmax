@@ -17,6 +17,18 @@ export class PrivateRequestError extends Error {
 }
 
 /**
+ * The save picked a course the organizer made inactive since the page loaded. It was refused before
+ * any write, so the draft can pick another course and be saved again as a new attempt.
+ */
+export class InactiveCourseError extends Error {
+  constructor() {
+    super('The organizer made the chosen course inactive, so new rounds can\'t use it. '
+      + 'Choose another course and save again. Your draft is kept.');
+    this.name = 'InactiveCourseError';
+  }
+}
+
+/**
  * The save named golfers the organizer archived since the page loaded. It was refused before
  * any write, so the draft can be fixed by removing them and saved again as a new attempt.
  */
@@ -137,6 +149,7 @@ export function createPrivateRequest(apiUrl: string, getToken: () => Promise<str
       const failure = await conflictBody(response);
       const archived = archivedPlayerIds(failure);
       if (archived) throw new ArchivedPlayersError(archived);
+      if (isRecord(failure) && failure.code === 'COURSE_INACTIVE') throw new InactiveCourseError();
       const namedMessage = namedConflictMessage(failure);
       if (namedMessage !== undefined) throw new PrivateRequestError(409, namedMessage);
       throw new EventChangedError('This data changed. Refresh before approving and retrying. Your draft was preserved.');

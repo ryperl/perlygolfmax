@@ -21,8 +21,17 @@ describe('course activity helpers', () => {
     expect(retries.requestIdFor(fictionalEntry, 'deactivate')).toBe('request-1');
     expect(retries.requestIdFor(fictionalEntry, 'deactivate')).toBe('request-1');
     expect(retries.requestIdFor(inactive, 'reactivate')).toBe('request-2');
-    retries.confirmed();
+    retries.confirmed(inactive.id);
     expect(retries.requestIdFor(inactive, 'reactivate')).toBe('request-3');
+  });
+
+  it('keeps an unconfirmed course change while another course is changed and confirmed', () => {
+    let next = 0;
+    const retries = courseActivityRetries(() => `request-${String(++next)}`);
+    expect(retries.requestIdFor(fictionalEntry, 'deactivate')).toBe('request-1');
+    expect(retries.requestIdFor(other, 'deactivate')).toBe('request-2');
+    retries.confirmed(other.id);
+    expect(retries.requestIdFor(fictionalEntry, 'deactivate')).toBe('request-1');
   });
 
   it('replaces only the acknowledged course', () => {

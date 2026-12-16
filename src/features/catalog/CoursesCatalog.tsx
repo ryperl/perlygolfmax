@@ -95,7 +95,7 @@ function CoursesCatalogSession({ client }: { readonly client: CatalogClient }) {
         ? await client.deactivateCourse(course, requestId, signal)
         : await client.reactivateCourse(course, requestId, signal);
       signal.throwIfAborted();
-      activityRetries.current.confirmed();
+      activityRetries.current.confirmed(updated.id);
       directory.current.entries.set(updated.id, updated);
       setCourses((loaded) => loaded && withUpdatedCourse(loaded, updated));
       setNotice(activityDoneNotice(updated));

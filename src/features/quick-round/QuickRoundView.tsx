@@ -9,7 +9,7 @@ import type { RoundScores } from '../../domain/scoring';
 import type { ScoresClient } from '../../client/scoring';
 import type { DotPresetStore } from '../../client/dot-presets';
 import { EventChangedError } from '../../client/events';
-import { ArchivedPlayersError } from '../../client/private-request';
+import { ArchivedPlayersError, InactiveCourseError } from '../../client/private-request';
 import { RoundGamesPanel, canManageRoundGames } from '../games';
 import type { LoadTemplates } from '../games';
 import type { QuickRoundGameTemplate } from '../../domain/game-templates';
@@ -284,6 +284,13 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
           setMessage(failure.describe((id) => setupPlayers.find((player) => player.id === id)?.displayName));
           return;
         }
+        if (failure instanceof InactiveCourseError) {
+          // Also a definite refusal before any write: release the attempt so another course can be saved.
+          setAttempt(undefined);
+          if (!pending.etag) setEventId(crypto.randomUUID());
+          setMessage(failure.message);
+          return;
+        }
         if (failure instanceof EventChangedError) setConflict(true);
         setMessage(`${failureMessage(failure)} Save is not confirmed. Your draft and retry identity are retained.`);
       }
@@ -455,6 +462,9 @@ export function QuickRoundView({ client, scores, eventId: existingId, presetStor
           <button disabled={players.loading} onClick={players.restart}>Restart golfer directory</button></>}
       </div>}
       {directoriesReady && !captureGap && <QuickSetupFields draft={draft} courses={courses.items ?? []}
+        savedCourse={savedRound && {
+          id: savedRound.courseId, name: savedRound.course.name, versionId: savedRound.courseVersionId,
+        }}
         courseHandicaps={locked ? scoreRound?.courseHandicaps : undefined}
         players={setupPlayers.map((player) => {
           if (!locked) return player;

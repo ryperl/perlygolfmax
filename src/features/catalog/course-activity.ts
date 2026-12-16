@@ -4,7 +4,6 @@ import type { CourseCatalogEntry } from '../../domain/catalog';
 export type CourseActivityChange = 'deactivate' | 'reactivate';
 
 interface PendingChange {
-  readonly courseId: string;
   readonly etag: string;
   readonly change: CourseActivityChange;
   readonly requestId: string;
@@ -26,19 +25,22 @@ export function activityDoneNotice(course: CourseCatalogEntry): string {
 }
 
 /**
- * Keeps one retry identity per unconfirmed change, so retrying after a lost response replays the same
- * request instead of applying a second change. A different course, revision or change gets a fresh one.
+ * Keeps one retry identity per course for its unconfirmed change, so retrying after a lost response
+ * replays the same request instead of applying a second change. Changing another course meanwhile
+ * keeps it. A new revision or the opposite change for the same course gets a fresh one.
  */
 export function courseActivityRetries(newId: () => string = () => crypto.randomUUID()) {
-  let pending: PendingChange | null = null;
+  const pending = new Map<string, PendingChange>();
   return {
     requestIdFor(course: CourseCatalogEntry, change: CourseActivityChange): string {
-      const same = pending?.courseId === course.id && pending.etag === course.etag && pending.change === change;
-      if (!same || !pending) pending = { courseId: course.id, etag: course.etag, change, requestId: newId() };
-      return pending.requestId;
+      const existing = pending.get(course.id);
+      if (existing?.etag === course.etag && existing.change === change) return existing.requestId;
+      const fresh = { etag: course.etag, change, requestId: newId() };
+      pending.set(course.id, fresh);
+      return fresh.requestId;
     },
-    confirmed(): void {
-      pending = null;
+    confirmed(courseId: string): void {
+      pending.delete(courseId);
     },
   };
 }
