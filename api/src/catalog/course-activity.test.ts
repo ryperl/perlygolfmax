@@ -127,6 +127,25 @@ describe('rounds and inactive courses', () => {
       .rejects.toMatchObject({ status: 409, code: 'COURSE_INACTIVE' });
   });
 
+  it('finishes an admitted Quick round creation even if its course goes inactive before the retry', async () => {
+    const f = await roundsFixture();
+    const quickId = identifier(915);
+    // The first attempt wrote the event header, then lost its connection before publishing setup.
+    const publish = f.workspace.save.bind(f.workspace);
+    let interrupted = false;
+    f.workspace.save = (...args) => {
+      if (!interrupted) {
+        interrupted = true;
+        return Promise.reject(new Error('Fictional interrupted creation'));
+      }
+      return publish(...args);
+    };
+    await expect(f.quick.create(quickId, f.input)).rejects.toThrow('interrupted');
+    await f.deactivate(f.savedCourseId, identifier(916));
+    const created = await f.quick.create(quickId, f.input);
+    expect(created.rounds[0]?.courseId).toBe(f.savedCourseId);
+  });
+
   it('refuses a new Quick round on an inactive course before anything is created', async () => {
     const f = await roundsFixture();
     await f.deactivate(f.savedCourseId, identifier(911));
