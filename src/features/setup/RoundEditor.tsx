@@ -3,7 +3,7 @@ import type { CatalogClient } from '../../client/catalog';
 import { SessionExpiredError } from '../../client/events';
 import { PrivateRequestError } from '../../client/private-request';
 import type { CourseCatalogEntry, CourseVersion, PlayerProfile, TeeProfile } from '../../domain/catalog';
-import { homeCourseFirst } from '../catalog';
+import { homeCourseFirst, selectableCourses } from '../catalog';
 import type { RoundGroup, RoundSetupInput, RoundSnapshot } from '../../domain/setup';
 import { compatibleTeeLayouts } from '../../domain/tees';
 import { groupStartingHole } from '../../domain/round-navigation';
@@ -18,6 +18,13 @@ import { SetupPager } from './SetupPager';
  * step. Both halves stay mounted, so drafts and the course version read survive switching steps.
  */
 export type RoundEditorPart = 'course' | 'golfers';
+
+/** An inactive course only shows here when the round already uses it, so say why it is still listed. */
+function courseChoiceLabel(course: CourseCatalogEntry): string {
+  const label = `${course.name} — ${course.location}`;
+  if (course.inactiveAt === undefined) return label;
+  return `${label} (inactive)`;
+}
 
 export function RoundEditor({ round, number, saved, courses, players, rosterIds, client, onChange, onPending,
   allowPerGolferTees = false, onDenied, show, firstRoundGroups }: {
@@ -69,7 +76,7 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
       .filter((profile, index, list) => list.findIndex((other) => other.id === profile.id) === index) : [];
   const error = failure?.courseId === round.courseId && failure.versionId === versionId ? failure.message : '';
   // The saved-course list is short, so the dropdown alone is enough; the home course leads it.
-  const choices = homeCourseFirst(courses);
+  const choices = homeCourseFirst(selectableCourses(courses, [round.courseId, saved?.courseId]));
   const sourceTee = profiles.find((profile) => profile.id === round.teeProfileId);
   const hasVersion = loaded?.id === versionId && loaded.courseId === round.courseId;
   const tee = sourceTee && (hasVersion ? roundTee(sourceTee, round.roundSide) : sourceTee);
@@ -113,7 +120,7 @@ export function RoundEditor({ round, number, saved, courses, players, rosterIds,
       clearCourseSelection(event.target.value, '');
     }}><option value="">Choose a saved course</option>
       {saved && !courses.some((course) => course.id === saved.courseId) && <option value={saved.courseId}>{saved.course.name} (saved course)</option>}
-      {choices.map((course) => <option value={course.id} key={course.id}>{course.name} — {course.location}</option>)}
+      {choices.map((course) => <option value={course.id} key={course.id}>{courseChoiceLabel(course)}</option>)}
     </select></label>
     <label>Round {number} course version<select required value={versionId} disabled={!round.courseId} onChange={(event) => {
       clearCourseSelection(round.courseId, event.target.value);

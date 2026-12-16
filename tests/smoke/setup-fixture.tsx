@@ -50,6 +50,7 @@ const catalog: CatalogClient = {
   beginImport: unavailable, importStatus: unavailable, uploadProfile: unavailable, publish: unavailable,
   createPlayer: unavailable, renamePlayer: unavailable, history: unavailable, recordIndex: unavailable,
   archivePlayer: unavailable, restorePlayer: unavailable, deletePlayer: unavailable,
+  deactivateCourse: unavailable, reactivateCourse: unavailable,
 };
 let revision = 1;
 const setup: SetupClient = {

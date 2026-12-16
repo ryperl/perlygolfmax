@@ -12,6 +12,37 @@ function sourceFile(value: unknown = fictionalSource()) {
   return file;
 }
 
+describe('course activity in the catalog', () => {
+  it('makes a course inactive, tags it, and makes it active again', async () => {
+    const client = fakeCatalog();
+    const user = setupUser();
+    render(<CoursesCatalog client={client} />);
+    await screen.findByRole('heading', { name: fictionalEntry.name });
+    await user.click(screen.getByRole('button', { name: `Make inactive: ${fictionalEntry.name}` }));
+    expect(await screen.findByText(/is inactive\. It is hidden from course lists/)).toBeVisible();
+    expect(screen.getByText('Inactive')).toBeVisible();
+    expect(client.deactivateCourse).toHaveBeenCalledWith(fictionalEntry, expect.any(String), expect.any(AbortSignal));
+
+    await user.click(screen.getByRole('button', { name: `Make active: ${fictionalEntry.name}` }));
+    expect(await screen.findByText(/is active and shows in course lists again/)).toBeVisible();
+    expect(screen.queryByText('Inactive')).not.toBeInTheDocument();
+  });
+
+  it('retries an unconfirmed change with the same request ID', async () => {
+    const client = fakeCatalog();
+    vi.mocked(client.deactivateCourse).mockRejectedValueOnce(new Error('Fictional network failure.'));
+    const user = setupUser();
+    render(<CoursesCatalog client={client} />);
+    const button = await screen.findByRole('button', { name: `Make inactive: ${fictionalEntry.name}` });
+    await user.click(button);
+    expect(await screen.findByText('Fictional network failure.')).toBeVisible();
+    await user.click(button);
+    await screen.findByText('Inactive');
+    const [first, second] = vi.mocked(client.deactivateCourse).mock.calls;
+    expect(second?.[1]).toBe(first?.[1]);
+  });
+});
+
 describe('manager course catalog', () => {
   it('starts with compact searchable rows, keeps version IDs secondary and retains a closed import draft', async () => {
     const client = fakeCatalog();

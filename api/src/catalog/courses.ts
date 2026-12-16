@@ -9,14 +9,36 @@ import {
 } from '../../../src/contracts/catalog.js';
 import { ApiError } from '../errors.js';
 import { canonical, decode, digest, isConflict, optionalRow, page, revision } from './entities.js';
+import type { StoredRow } from './entities.js';
 import { metadata, profile, provenance } from './projections.js';
 
-const coursePartition = (id: string) => `catalog:course:${id}`;
+export const coursePartition = (id: string) => `catalog:course:${id}`;
+export const courseEntryKey = 'catalog-course';
 const importPartition = (id: string) => `catalog:import:${id}`;
 const versionRow = (id: string) => `version:${id}`;
 const teeRow = (version: string, id: number) => `version:${version}:profile:${String(id)}`;
 
 export type CatalogPermission = (identity: AccountIdentity) => boolean;
+
+/** When the organizer made the course inactive, or undefined while it is active. An empty string means active. */
+export function courseInactiveAt(row: StoredRow): string | undefined {
+  if (row.inactiveAt === undefined || row.inactiveAt === '') return undefined;
+  if (typeof row.inactiveAt !== 'string' || !Number.isFinite(Date.parse(row.inactiveAt))) {
+    throw new ApiError(503, 'INVALID_STORED_CATALOG');
+  }
+  return row.inactiveAt;
+}
+
+/** The organizer's view of a stored course entry, with its live revision and inactive marker. */
+export function storedCourseEntry(row: StoredRow): CourseCatalogEntry {
+  const entry = decode(row.content, isCourseCatalogEntry);
+  if (row.partitionKey !== coursePartition(entry.id)) throw new ApiError(503, 'INVALID_STORED_CATALOG');
+  const inactiveAt = courseInactiveAt(row);
+  // The stored content never carries the marker: it lives in its own column so a publish cannot clear it.
+  const { inactiveAt: _ignored, ...content } = entry;
+  void _ignored;
+  return { ...content, etag: revision(row), ...(inactiveAt === undefined ? {} : { inactiveAt }) };
+}
 
 export function requireManager(identity: AccountIdentity, allowed: CatalogPermission): void {
   if (!allowed(identity)) throw new ApiError(403, 'CATALOG_MANAGEMENT_FORBIDDEN');
@@ -27,13 +49,19 @@ export class TableCourseCatalog {
 
   async list(identity: AccountIdentity, cursor?: string): Promise<CourseCatalogPage> {
     requireManager(identity, this.allowed);
-    const result = await page(this.table, odata`RowKey eq ${'catalog-course'}`, cursor);
-    const courses = result.rows.map((row): CourseCatalogEntry => {
-      const entry = decode(row.content, isCourseCatalogEntry);
-      if (row.partitionKey !== coursePartition(entry.id)) throw new ApiError(503, 'INVALID_STORED_CATALOG');
-      return { ...entry, etag: revision(row) };
-    });
+    const result = await page(this.table, odata`RowKey eq ${courseEntryKey}`, cursor);
+    const courses = result.rows.map(storedCourseEntry);
     return { courses, ...(result.continuationToken ? { continuationToken: result.continuationToken } : {}) };
+  }
+
+  /**
+   * Refuses a course that new rounds may not pick: one the organizer made inactive. Rounds that already
+   * use the course keep it, so callers check only a newly chosen course.
+   */
+  async requireActiveCourse(courseId: string): Promise<void> {
+    const row = await optionalRow(this.table, coursePartition(courseId), courseEntryKey);
+    if (!row) return;
+    if (courseInactiveAt(row) !== undefined) throw new ApiError(409, 'COURSE_INACTIVE');
   }
 
   async start(identity: AccountIdentity, id: string, input: CourseImportManifest): Promise<CourseImportSession> {
@@ -155,7 +183,7 @@ export class TableCourseCatalog {
     const versionId = digest({ data, provenance: session.manifest.provenance });
     const { importedAt } = await this.manifest(id);
     const proposed: CourseVersion = { id: versionId, courseId: session.courseId, data, provenance: session.manifest.provenance, importedAt };
-    const root = await optionalRow(this.table, partitionKey, 'catalog-course');
+    const root = await optionalRow(this.table, partitionKey, courseEntryKey);
     if (root) decode(root.content, isCourseCatalogEntry);
     if ((root ? revision(root) : null) !== expectedEtag) throw new ApiError(409, 'COURSE_CHANGED');
     const existing = await optionalRow(this.table, partitionKey, versionRow(versionId));
@@ -167,11 +195,12 @@ export class TableCourseCatalog {
     const actions: TransactionAction[] = [
       ['create', { partitionKey, rowKey: receiptKey, versionId: version.id, expectedRevision: expectedEtag ?? '' }],
     ];
-    if (!root) actions.push(['create', { partitionKey, rowKey: 'catalog-course', content: canonical(entry) }]);
+    // Merge, not Replace: publishing a new version keeps the course's inactive marker column.
+    if (!root) actions.push(['create', { partitionKey, rowKey: courseEntryKey, content: canonical(entry) }]);
     else if (decode(root.content, isCourseCatalogEntry).currentVersionId !== versionId) {
-      actions.push(['update', { partitionKey, rowKey: 'catalog-course', content: canonical(entry) }, 'Replace', { etag: revision(root) }]);
+      actions.push(['update', { partitionKey, rowKey: courseEntryKey, content: canonical(entry) }, 'Merge', { etag: revision(root) }]);
     } else {
-      actions.push(['update', { partitionKey, rowKey: 'catalog-course', content: root.content }, 'Replace', { etag: revision(root) }]);
+      actions.push(['update', { partitionKey, rowKey: courseEntryKey, content: root.content }, 'Merge', { etag: revision(root) }]);
     }
     if (!existing) {
       actions.push(['create', { partitionKey, rowKey: versionRow(versionId), content: canonical(session.manifest), importedAt }]);

@@ -9,10 +9,10 @@ import { isQuickHandicapFixInput } from '../../../src/contracts/quick-round.js';
 import {
   TablePlayerCatalog, archivedAt, currentRosterProfiles, isDeletedPlayerRow, requireSelectablePlayers,
 } from '../catalog/players.js';
-import { isCourseCatalogEntry, isCourseId, isPlayerProfile, isVersionId } from '../../../src/contracts/catalog.js';
+import { isCourseId, isPlayerProfile, isVersionId } from '../../../src/contracts/catalog.js';
 import { isEventSetupInput } from '../../../src/contracts/setup.js';
 import { isEventRevision, isRecord, isUuid } from '../../../src/contracts/events.js';
-import { TableCourseCatalog } from '../catalog/courses.js';
+import { TableCourseCatalog, courseEntryKey, storedCourseEntry } from '../catalog/courses.js';
 import { canonical, decode, digest, isConflict, optionalRow, page, revision, transaction } from '../catalog/entities.js';
 import { ApiError } from '../errors.js';
 import { readPublicAccess } from '../public-access/authority.js';
@@ -23,12 +23,12 @@ export class TableQuickRoundStore {
   constructor(private readonly table: TableClient, private readonly workspace: TableWorkspaceStore) {}
 
   async courses(cursor?: string): Promise<QuickPage<QuickCourse>> {
-    const result = await page(this.table, odata`RowKey eq ${'catalog-course'}`, cursor);
-    const items = result.rows.map((row) => {
-      const course = decode(row.content, isCourseCatalogEntry);
-      if (row.partitionKey !== `catalog:course:${course.id}`) throw new ApiError(503, 'INVALID_STORED_CATALOG');
-      return { id: course.id, name: course.name, latestVersionId: course.currentVersionId };
-    });
+    const result = await page(this.table, odata`RowKey eq ${courseEntryKey}`, cursor);
+    // Inactive courses are hidden from selection; rounds that use them read their captured course elsewhere.
+    const selectable = result.rows.map(storedCourseEntry).filter((course) => course.inactiveAt === undefined);
+    const items = selectable.map((course) => ({
+      id: course.id, name: course.name, latestVersionId: course.currentVersionId,
+    }));
     return { items, ...(result.continuationToken ? { continuationToken: result.continuationToken } : {}) };
   }
 
@@ -100,6 +100,8 @@ export class TableQuickRoundStore {
     // A retried create for a round that already exists replays as before.
     if (!await optionalRow(this.table, eventId, 'event')) {
       requireSelectablePlayers(await currentRosterProfiles(this.table, input.playerIds), new Set());
+      const courses = new TableCourseCatalog(this.table, () => false);
+      for (const round of input.rounds) await courses.requireActiveCourse(round.courseId);
     }
     const hash = digest(input);
     try {

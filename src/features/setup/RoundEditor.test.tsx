@@ -66,6 +66,20 @@ function renderGroups(groups: readonly RoundGroup[]) {
   return changed;
 }
 
+describe('inactive courses in the round course list', () => {
+  it('hides inactive courses but keeps the one this round already uses, marked inactive', () => {
+    const inactiveAt = '2026-12-16T12:00:00Z';
+    const activeCourse = { ...otherCourse, id: 'ghin:902:905', name: 'Fictional Active Course' };
+    renderEditor([{ ...fictionalEntry, inactiveAt }, { ...otherCourse, inactiveAt }, activeCourse]);
+    const options = within(screen.getByRole('combobox', { name: 'Round 1 course' })).getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([
+      'Choose a saved course',
+      `${fictionalEntry.name} — ${fictionalEntry.location} (inactive)`,
+      `${activeCourse.name} — ${activeCourse.location}`,
+    ]);
+  });
+});
+
 describe('round setup editor', () => {
   it('selects either nine from an eighteen-hole tee and resets out-of-side starts', async () => {
     const profile = { ...fictionalProfile, holeCount: 18, totalPar: fictionalProfile.totalPar * 2,

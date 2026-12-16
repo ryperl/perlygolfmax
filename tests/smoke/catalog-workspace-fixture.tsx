@@ -98,6 +98,8 @@ function createFictionalCatalog(): CatalogClient {
       archivePlayer: () => Promise.reject(new Error('Fictional archive unavailable')),
       restorePlayer: () => Promise.reject(new Error('Fictional restore unavailable')),
       deletePlayer: () => Promise.reject(new Error('Fictional deletion unavailable')),
+      deactivateCourse: () => Promise.reject(new Error('Fictional course changes unavailable')),
+      reactivateCourse: () => Promise.reject(new Error('Fictional course changes unavailable')),
     };
 }
 

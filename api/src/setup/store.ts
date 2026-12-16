@@ -1002,6 +1002,8 @@ export class TableWorkspaceStore {
       }
       const version = publicQuick ? await this.courses.readCapturedVersion(round.courseId, round.courseVersionId)
         : await this.courses.getVersion(identity, round.courseId, round.courseVersionId);
+      // Only a newly chosen course must be active; a round keeps the course it already saved.
+      if (oldRound?.courseId !== round.courseId) await this.courses.requireActiveCourse(round.courseId);
       const sourceTee = version.data.teeProfiles.find((tee) => tee.id === round.teeProfileId);
       const roundSide = round.roundSide ?? oldRound?.roundSide ?? 'full';
       const teeProfile = sourceTee && roundTee(sourceTee, roundSide);
