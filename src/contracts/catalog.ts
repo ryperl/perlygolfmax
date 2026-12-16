@@ -120,7 +120,8 @@ export function isCourseImportSession(value: unknown): value is CourseImportSess
 
 export function isCourseCatalogEntry(value: unknown): value is CourseCatalogEntry {
   return isRecord(value) && isCourseId(value.id) && boundedText(value.name, 200)
-    && boundedText(value.location, 240) && isVersionId(value.currentVersionId) && isEventRevision(value.etag);
+    && boundedText(value.location, 240) && isVersionId(value.currentVersionId) && isEventRevision(value.etag)
+    && (value.inactiveAt === undefined || instant(value.inactiveAt));
 }
 
 export function isCourseVersion(value: unknown): value is CourseVersion {

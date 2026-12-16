@@ -941,6 +941,10 @@ export class TableWorkspaceStore {
     if (effectiveStartDate && effectiveEndDate && effectiveEndDate < effectiveStartDate) throw new ApiError(400, 'INVALID_EVENT_DATE_RANGE');
     if (Buffer.byteLength(JSON.stringify(input), 'utf8') > maximumPrivateWriteBytes) throw new ApiError(413, 'REQUEST_TOO_LARGE');
     const previous = await this.load(access.summary);
+    // A Quick round's first save checked its course before writing the event header. Once that header
+    // exists, finishing (or retrying) the same creation must not be refused, or the header is stranded.
+    const admittedQuickCreation = publicQuick && publication?.id === id
+      && access.event.quickCreationHash === publication.sha256;
     const allowPerGolferTees = input.allowPerGolferTees ?? previous.allowPerGolferTees;
     const eventSkins = previous.eventSkins;
     const overallCompetition = input.overallCompetition === undefined
@@ -1002,6 +1006,9 @@ export class TableWorkspaceStore {
       }
       const version = publicQuick ? await this.courses.readCapturedVersion(round.courseId, round.courseVersionId)
         : await this.courses.getVersion(identity, round.courseId, round.courseVersionId);
+      // Only a newly chosen course must be active; a round keeps the course it already saved.
+      const newlyChosen = oldRound?.courseId !== round.courseId;
+      if (newlyChosen && !admittedQuickCreation) await this.courses.requireActiveCourse(round.courseId);
       const sourceTee = version.data.teeProfiles.find((tee) => tee.id === round.teeProfileId);
       const roundSide = round.roundSide ?? oldRound?.roundSide ?? 'full';
       const teeProfile = sourceTee && roundTee(sourceTee, roundSide);

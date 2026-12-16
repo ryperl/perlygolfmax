@@ -39,6 +39,7 @@ export function Fixture() {
       uploadProfile: unavailable, publish: unavailable, players: unavailable, createPlayer: unavailable,
       renamePlayer: unavailable, history: unavailable,
       archivePlayer: unavailable, restorePlayer: unavailable, deletePlayer: unavailable,
+  deactivateCourse: unavailable, reactivateCourse: unavailable,
       player: () => Promise.resolve(player),
       recordIndex: (_old, input, id) => {
         player = { ...player, etag: 'fictional-player-v2', currentIndex: { ...original, ...input, id } };

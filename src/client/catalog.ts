@@ -1,5 +1,5 @@
 import {
-  boundedText, isCourseCatalogPage, isCourseId, isCourseImportManifest, isCourseImportSession,
+  boundedText, isCourseCatalogEntry, isCourseCatalogPage, isCourseId, isCourseImportManifest, isCourseImportSession,
   isCourseVersion, isManualIndexInput, isPlayerCatalogPage, isPlayerIndexHistory,
   isPlayerProfile, isTeeProfile, isVersionId, observationActorsQuery,
 } from '../contracts/catalog';
@@ -7,7 +7,7 @@ import { isEventRevision, isUuid } from '../contracts/events';
 import { isEventHandicapRefreshResult } from '../contracts/player-handicap-update';
 import type { EventHandicapRefreshResult } from '../domain/player-handicap-update';
 import type {
-  CourseCatalogPage, CourseImportManifest, CourseImportSession, CourseVersion,
+  CourseCatalogEntry, CourseCatalogPage, CourseImportManifest, CourseImportSession, CourseVersion,
   IndexObservation, ManualIndexInput, PlayerCatalogPage, PlayerIndexHistory, PlayerProfile, TeeProfile,
 } from '../domain/catalog';
 import { createPrivateRequest, withMarker } from './private-request';
@@ -21,6 +21,12 @@ export interface CatalogClient {
   readonly importStatus: (id: string, signal: AbortSignal) => Promise<CourseImportSession>;
   readonly uploadProfile: (id: string, profile: TeeProfile, signal: AbortSignal) => Promise<CourseImportSession>;
   readonly publish: (id: string, expectedEtag: string | null, signal: AbortSignal) => Promise<CourseVersion>;
+  /** Hides the course from Quick round and event setup course pickers. Rounds that already use it are unchanged. */
+  readonly deactivateCourse: (course: CourseCatalogEntry, requestId: string,
+    signal: AbortSignal) => Promise<CourseCatalogEntry>;
+  /** Shows an inactive course in course pickers again. */
+  readonly reactivateCourse: (course: CourseCatalogEntry, requestId: string,
+    signal: AbortSignal) => Promise<CourseCatalogEntry>;
   readonly players: (signal: AbortSignal, cursor?: string) => Promise<PlayerCatalogPage>;
   readonly player: (playerId: string, signal: AbortSignal) => Promise<PlayerProfile>;
   readonly refreshEventIndex: (eventId: string, playerId: string, observationId: string,
@@ -80,7 +86,20 @@ export function createCatalogClient(apiUrl: string, getToken: () => Promise<stri
     if (!isPlayerProfile(value) || value.id !== player.id) throw new Error('Invalid player response. Refresh the catalog before retrying.');
     return value;
   }
+  async function changeCourseActivity(action: 'deactivate' | 'reactivate', course: CourseCatalogEntry,
+    requestId: string, signal: AbortSignal) {
+    requireValid(isCourseId(course.id) && isEventRevision(course.etag) && isUuid(requestId));
+    const value = await request(`organizer/courses/${encodeURIComponent(course.id)}/${action}`, signal, {
+      method: 'POST', body: {}, etag: course.etag, requestId,
+    });
+    if (!isCourseCatalogEntry(value) || value.id !== course.id) {
+      throw new Error('Invalid course response. Refresh the catalog before retrying.');
+    }
+    return value;
+  }
   return {
+    deactivateCourse: (course, requestId, signal) => changeCourseActivity('deactivate', course, requestId, signal),
+    reactivateCourse: (course, requestId, signal) => changeCourseActivity('reactivate', course, requestId, signal),
     archivePlayer: (player, requestId, signal) => changeArchive('archive', player, requestId, signal),
     restorePlayer: (player, requestId, signal) => changeArchive('restore', player, requestId, signal),
     async deletePlayer(player, confirmation, requestId, signal) {

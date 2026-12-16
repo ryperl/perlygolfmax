@@ -202,5 +202,26 @@ describe('catalog API client', () => {
       headers: { 'If-Match': archived.etag, 'Idempotency-Key': fictionalId(31) } });
     await expect(client.deletePlayer(archived, 'Wrong name', fictionalId(33), signal())).rejects.toThrow('Invalid catalog request');
   });
-});
 
+  it('makes a course inactive and active again through organizer routes with revision and request identity', async () => {
+    const inactive = { ...fictionalEntry, etag: 'course-v2', inactiveAt: '2026-01-02T00:00:00Z' };
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(response(inactive))
+      .mockResolvedValueOnce(response(fictionalEntry));
+    const client = createCatalogClient(url, token, send);
+    await expect(client.deactivateCourse(fictionalEntry, fictionalId(40), signal())).resolves.toEqual(inactive);
+    await expect(client.reactivateCourse(inactive, fictionalId(41), signal())).resolves.toEqual(fictionalEntry);
+    const courseId = encodeURIComponent(fictionalEntry.id);
+    expect(send.mock.calls.map(([path]) => path)).toEqual([
+      `${url}/organizer/courses/${courseId}/deactivate`,
+      `${url}/organizer/courses/${courseId}/reactivate`,
+    ]);
+    expect(send.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', body: '{}',
+      headers: { 'If-Match': fictionalEntry.etag, 'Idempotency-Key': fictionalId(40) } });
+  });
+
+  it('rejects a course response for a different course', async () => {
+    const other = { ...fictionalEntry, id: 'ghin:1:2' };
+    const client = createCatalogClient(url, token, vi.fn<typeof fetch>().mockResolvedValue(response(other)));
+    await expect(client.deactivateCourse(fictionalEntry, fictionalId(42), signal())).rejects.toThrow('Invalid course response');
+  });
+});

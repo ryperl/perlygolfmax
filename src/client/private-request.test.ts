@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ArchivedPlayersError, createPrivateRequest, PrivateRequestError } from './private-request';
+import { ArchivedPlayersError, createPrivateRequest, InactiveCourseError, PrivateRequestError } from './private-request';
 import { EventChangedError } from './events';
 
 afterEach(() => { vi.useRealTimers(); });
@@ -19,6 +19,14 @@ describe('private catalog/setup transport', () => {
     expect(refused.playerIds).toEqual([archivedId]);
     expect(refused.describe(() => 'Fictional Archived Golfer')).toMatch(/^Fictional Archived Golfer was archived by the organizer/);
     await expect(request('events/fictional/workspace', new AbortController().signal, write)).rejects.toBeInstanceOf(EventChangedError);
+  });
+  it('reports a COURSE_INACTIVE refusal as a definite inactive-course refusal', async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ code: 'COURSE_INACTIVE' }),
+      { status: 409, headers: { 'Content-Type': 'application/json' } }));
+    const request = createPrivateRequest('https://fictional.example.test/api', () => Promise.resolve('fictional'), send);
+    const write = { method: 'PUT' as const, body: {}, requestId: 'fictional-operation' };
+    await expect(request('events/fictional/workspace', new AbortController().signal, write))
+      .rejects.toBeInstanceOf(InactiveCourseError);
   });
   it('surfaces the authoritative one-foursome Skins rejection without losing or retrying setup intent', async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ code: 'SKINS_FOURSOME_REQUIRED' }),

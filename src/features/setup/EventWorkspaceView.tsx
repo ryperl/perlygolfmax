@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CatalogClient } from '../../client/catalog';
 import { EventChangedError, SessionExpiredError } from '../../client/events';
-import { ArchivedPlayersError, PrivateRequestError } from '../../client/private-request';
+import { ArchivedPlayersError, InactiveCourseError, PrivateRequestError } from '../../client/private-request';
 import type { ScoresClient } from '../../client/scoring';
 import type { DotPresetStore } from '../../client/dot-presets';
 import type { GameTemplateLibrary } from '../games';
@@ -210,6 +210,10 @@ export function EventWorkspaceView({ eventId, canManageCatalog, setup, catalog, 
         }
         if (failure instanceof ArchivedPlayersError) {
           setNotice(failure.describe((id) => players?.find((player) => player.id === id)?.displayName));
+          return;
+        }
+        if (failure instanceof InactiveCourseError) {
+          setNotice(failure.message);
           return;
         }
         setNotice(failure instanceof Error ? failure.message : 'Save failed. Draft preserved; nothing was confirmed saved.');

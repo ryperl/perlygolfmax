@@ -89,6 +89,8 @@ export interface CourseCatalogEntry {
   readonly location: string;
   readonly currentVersionId: string;
   readonly etag: string;
+  /** When the organizer made the course inactive; absent while it is active. Inactive courses are hidden from course pickers. */
+  readonly inactiveAt?: string;
 }
 
 export interface CourseVersion {

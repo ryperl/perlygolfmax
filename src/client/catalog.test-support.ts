@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { CourseData, CourseImportManifest, CourseImportSession, CourseVersion, PlayerProfile, TeeProfile } from '../domain/catalog';
+import type { CourseCatalogEntry, CourseData, CourseImportManifest, CourseImportSession, CourseVersion, PlayerProfile, TeeProfile } from '../domain/catalog';
 import type { EventSummary } from '../domain/events';
 import type { EventSetupInput, EventWorkspace } from '../domain/setup';
 import type { CatalogClient } from './catalog';
@@ -85,6 +85,13 @@ export function fakeCatalog(): CatalogClient {
     importStatus: vi.fn().mockResolvedValue({ ...fictionalImport, profilesReceived: [901, 905] }),
     uploadProfile: vi.fn().mockImplementation((_id: string, profile: TeeProfile) => Promise.resolve({ ...fictionalImport, profilesReceived: [901, profile.id] })),
     publish: vi.fn().mockResolvedValue(fictionalVersion),
+    deactivateCourse: vi.fn().mockImplementation((course: CourseCatalogEntry) =>
+      Promise.resolve({ ...course, etag: 'course-v2', inactiveAt: '2026-01-02T00:00:00Z' })),
+    reactivateCourse: vi.fn().mockImplementation((course: CourseCatalogEntry) => {
+      const { inactiveAt: _removed, ...active } = course;
+      void _removed;
+      return Promise.resolve({ ...active, etag: 'course-v3' });
+    }),
     players: vi.fn().mockResolvedValue({ players: fictionalPlayers }),
     player: vi.fn().mockResolvedValue(fictionalPlayers[0]),
     refreshEventIndex: vi.fn().mockResolvedValue({ eventId: fictionalEvent.id, playerId: fictionalPlayers[0]?.id,

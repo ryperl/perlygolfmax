@@ -5,6 +5,9 @@ import type { CourseCatalogEntry, CourseData, CourseImportSession, CourseVersion
 import { useOperation } from './useOperation';
 import { TeeProfileSelector } from './TeeProfilePreview';
 import { catalogDirectoryProgress, readCatalogDirectory } from './catalog-directory';
+import {
+  activityButtonLabel, activityChangeFor, activityDoneNotice, courseActivityRetries, withUpdatedCourse,
+} from './course-activity';
 import './catalog.css';
 import { LoadingGolfer } from '../loading';
 
@@ -45,6 +48,7 @@ function CoursesCatalogSession({ client }: { readonly client: CatalogClient }) {
   const draft = useRef<ImportDraft | null>(null);
   const publicationRevision = useRef<{ readonly importId: string; readonly etag: string | null } | null>(null);
   const fileRead = useRef(0);
+  const activityRetries = useRef(courseActivityRetries());
   const operation = useOperation();
   const { busy, notice, conflict, run, setNotice, setConflict } = operation;
 
@@ -83,6 +87,20 @@ function CoursesCatalogSession({ client }: { readonly client: CatalogClient }) {
     } else { setImportTarget(target); fileRead.current += 1; }
     setPanel('import');
   }
+  function changeActivity(course: CourseCatalogEntry) {
+    void run(async (signal) => {
+      const change = activityChangeFor(course);
+      const requestId = activityRetries.current.requestIdFor(course, change);
+      const updated = change === 'deactivate'
+        ? await client.deactivateCourse(course, requestId, signal)
+        : await client.reactivateCourse(course, requestId, signal);
+      signal.throwIfAborted();
+      activityRetries.current.confirmed(updated.id);
+      directory.current.entries.set(updated.id, updated);
+      setCourses((loaded) => loaded && withUpdatedCourse(loaded, updated));
+      setNotice(activityDoneNotice(updated));
+    });
+  }
   function closePanel() { setPanel(undefined); (returnTo.current?.isConnected ? returnTo.current : addButton.current)?.focus(); }
 
   return <section className="catalog-view">
@@ -115,7 +133,8 @@ function CoursesCatalogSession({ client }: { readonly client: CatalogClient }) {
     {catalogComplete && courses?.length === 0 && <p>No saved courses.</p>}
     {catalogComplete && courses?.length !== 0 && matches?.length === 0 && <p>No courses match your search.</p>}
     <ul className="catalog-list" aria-label="Saved courses">{(!query.trim() || catalogComplete) && matches?.map((course) => <li className="catalog-row" key={course.id}>
-      <div><h2>{course.name}</h2><p>{course.location}</p></div>
+      <div><h2>{course.name}{course.inactiveAt && <span className="catalog-archived">Inactive</span>}</h2>
+        <p>{course.location}</p></div>
       <div className="catalog-row-actions"><button aria-label={`View ${course.name} version`} disabled={busy || initialPending || !catalogComplete} onClick={(event) => {
         returnTo.current = event.currentTarget; setPanel('version'); setInspected(null);
         void run(async (signal) => {
@@ -123,7 +142,9 @@ function CoursesCatalogSession({ client }: { readonly client: CatalogClient }) {
         if (!signal.aborted) setInspected(version);
       }); }}>View</button>
       <button aria-label={`Update ${course.name}`} disabled={busy || initialPending || !catalogComplete}
-        onClick={(event) => { openImport(event.currentTarget, course); }}>Update</button></div>
+        onClick={(event) => { openImport(event.currentTarget, course); }}>Update</button>
+      <button aria-label={`${activityButtonLabel(course)}: ${course.name}`} disabled={busy || initialPending}
+        onClick={() => { changeActivity(course); }}>{activityButtonLabel(course)}</button></div>
     </li>)}</ul>
     </div>
     <div className="catalog-editor" hidden={panel === undefined}>

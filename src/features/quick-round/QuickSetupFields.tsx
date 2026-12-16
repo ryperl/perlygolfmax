@@ -13,10 +13,19 @@ import { homeCourseFirst } from '../catalog';
 /** Which setup step is shown. Both parts stay mounted, so a search or an open group keeps its state. */
 export type QuickSetupPart = 'course' | 'players';
 
-export function QuickSetupFields({ draft, courses, players, profiles, courseHandicaps, locked, disabled, full, part,
-  playerShortcut, onChange }: {
+/** The course a saved round already uses, kept selectable after the organizer makes it inactive. */
+export interface SavedQuickCourse {
+  readonly id: string;
+  readonly name: string;
+  readonly versionId: string;
+}
+
+export function QuickSetupFields({ draft, courses, savedCourse, players, profiles, courseHandicaps, locked, disabled,
+  full, part, playerShortcut, onChange }: {
   readonly draft: EventSetupInput;
   readonly courses: readonly QuickCourse[];
+  /** The saved round's course; shown even when the course list no longer offers it. */
+  readonly savedCourse?: SavedQuickCourse | undefined;
   readonly players: readonly { readonly id: string; readonly displayName: string; readonly handicapIndexValue?: string | null }[];
   readonly profiles: readonly TeeProfile[];
   readonly courseHandicaps?: readonly PlayerCourseHandicap[] | undefined;
@@ -34,6 +43,13 @@ export function QuickSetupFields({ draft, courses, players, profiles, courseHand
   const round = draft.rounds[0];
   if (!round) return null;
   const sourceTee = profiles.find((profile) => profile.id === round.teeProfileId);
+  const retainedCourse = savedCourse && !courses.some((course) => course.id === savedCourse.id) ? savedCourse : undefined;
+  /** The course and version a dropdown choice stands for, including the retained saved course. */
+  function chosenCourse(id: string): { readonly courseId: string; readonly courseVersionId: string } {
+    if (retainedCourse?.id === id) return { courseId: id, courseVersionId: retainedCourse.versionId };
+    const course = courses.find((entry) => entry.id === id);
+    return { courseId: course?.id ?? '', courseVersionId: course?.latestVersionId ?? '' };
+  }
   const playingProfiles = profiles.flatMap((profile) => {
     const selected = locked && profile.holeCount === 9 ? profile : roundTee(profile, round.roundSide);
     return selected ? [selected] : [];
@@ -103,10 +119,10 @@ export function QuickSetupFields({ draft, courses, players, profiles, courseHand
     <fieldset disabled={disabled || locked}>
       <legend>Course</legend>
       <label>Course<select value={round.courseId} onChange={(event) => {
-        const course = courses.find((entry) => entry.id === event.target.value);
-        changeRound({ ...round, courseId: course?.id ?? '', courseVersionId: course?.latestVersionId ?? '', teeProfileId: 0, roundSide: 'full',
+        changeRound({ ...round, ...chosenCourse(event.target.value), teeProfileId: 0, roundSide: 'full',
           playerTeeSelections: [], groups: round.groups.map(({ number, playerIds }) => ({ number, playerIds })) });
       }}><option value="">Choose a saved course</option>
+        {retainedCourse && <option value={retainedCourse.id}>{retainedCourse.name} (saved course)</option>}
         {homeCourseFirst(courses).map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
       </select></label>
       <label>Default tee<select value={round.teeProfileId} onChange={(event) => {

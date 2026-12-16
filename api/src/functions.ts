@@ -37,6 +37,8 @@ import { TableEventAdministration } from './event-administration/store.js';
 import { registerEventAdministration } from './event-administration/handlers.js';
 import { TablePlayerRemoval } from './catalog/player-removal.js';
 import { registerPlayerRemoval } from './catalog/player-removal-handlers.js';
+import { TableCourseActivity } from './catalog/course-activity.js';
+import { registerCourseActivity } from './catalog/course-activity-handlers.js';
 import { TableGameTemplateStore, eventOwnerAuthor } from './game-templates/store.js';
 import { createGameTemplateHandler } from './game-templates/handlers.js';
 import type { GameTemplateApi } from './game-templates/handlers.js';
@@ -46,6 +48,7 @@ type RuntimeApi = EventApi & CatalogSetupApi & ScoringApi & PurseApi & GameTempl
   readonly testers: TableTesterAccessStore;
   readonly administration: TableEventAdministration;
   readonly playerRemoval: TablePlayerRemoval;
+  readonly courseActivity: TableCourseActivity;
 };
 let api: RuntimeApi | undefined;
 
@@ -69,6 +72,7 @@ function resolveApi(): RuntimeApi {
     testers: new TableTesterAccessStore(table),
     administration: new TableEventAdministration(table, manager),
     playerRemoval: new TablePlayerRemoval(table, manager),
+    courseActivity: new TableCourseActivity(table, manager),
     gameTemplates: new TableGameTemplateStore(table, eventOwnerAuthor(table, manager),
       () => churchieEnabled(process.env)),
   };
@@ -80,6 +84,7 @@ app.http('events', { route: 'events', methods: ['GET', 'POST'], authLevel: 'anon
 app.http('eventStatus', { route: 'events/{id}/status', methods: ['PATCH'], authLevel: 'anonymous', handler: withGameNegotiation(createHandler(resolveApi, 'event-status')) });
 registerEventAdministration(resolveApi);
 registerPlayerRemoval(resolveApi);
+registerCourseActivity(resolveApi);
 
 const catalogRoutes: readonly { readonly action: CatalogAction; readonly route: string; readonly methods: ('GET' | 'POST' | 'PUT' | 'PATCH')[] }[] = [
   { action: 'courses', route: 'catalog/courses', methods: ['GET'] },
