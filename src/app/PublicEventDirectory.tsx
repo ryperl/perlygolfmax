@@ -22,8 +22,8 @@ interface PublicEventDirectoryProps {
 }
 
 /**
- * The public start page. The golfer's own event leads with a one-tap return to scoring; Quick round creation and
- * Refresh follow the lists because a returning golfer rarely needs them.
+ * The public start page. Quick round creation sits beside the title so it stays one tap away however long the lists
+ * grow; the golfer's own event follows with a one-tap return to scoring, and Refresh closes the page.
  */
 export function PublicEventDirectory({ services, selection, restoreWarningShown, notice }: PublicEventDirectoryProps) {
   const [attempt, setAttempt] = useState(0);
@@ -59,7 +59,10 @@ export function PublicEventDirectory({ services, selection, restoreWarningShown,
   const resumeEvent = split?.yours[0];
   const rowProps = { services, selection, onChanged: restart };
   return <section className="event-directory">
-    <h1>{selection ? 'Choose an event' : 'Events'}</h1>
+    <header className="event-directory-header">
+      <h1>{selection ? 'Choose an event' : 'Events'}</h1>
+      {services.quickRounds && <NewQuickRoundLink />}
+    </header>
     {notice && <p role="status">{notice}</p>}
     {/* Storage can fail after launch too; say so rather than silently dropping the resume card. */}
     {saved.error && !restoreWarningShown && <p role="status">{saved.error}</p>}
@@ -73,16 +76,20 @@ export function PublicEventDirectory({ services, selection, restoreWarningShown,
       events={split.others} {...rowProps} />}
     {page?.events.length === 0 && <p>No active events.</p>}
     <div className="event-directory-actions">
-      {services.quickRounds && <a className="button-link" href="#events?quick=1">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
-          aria-hidden="true" focusable="false">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-        New Quick round
-      </a>}
       <button type="button" className="button-ghost" disabled={!page && !error} onClick={restart}>Refresh events</button>
     </div>
   </section>;
+}
+
+/** Opens Quick round setup. Shown before the events load, so a new group can start without waiting on the list. */
+function NewQuickRoundLink() {
+  return <a className="button-link event-directory-new" href="#events?quick=1">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"
+      aria-hidden="true" focusable="false">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+    New Quick round
+  </a>;
 }
 
 /** "Pick up where you left off": the remembered round and hole, one tap from Score and the other round tabs. */
