@@ -226,6 +226,8 @@ jobs:
                 ['organizer/players/00000000-0000-4000-8000-000000000003/archive', 'POST'],
                 ['organizer/players/00000000-0000-4000-8000-000000000003/restore', 'POST'],
                 ['organizer/players/00000000-0000-4000-8000-000000000003/delete', 'POST'],
+                ['organizer/courses/ghin%3A1%3A2/deactivate', 'POST'],
+                ['organizer/courses/ghin%3A1%3A2/reactivate', 'POST'],
                 ['events/00000000-0000-4000-8000-000000000001/players/00000000-0000-4000-8000-000000000003/handicap-refresh', 'POST'],
                 ['events/00000000-0000-4000-8000-000000000001/workspace', 'GET'],
                 ['events/00000000-0000-4000-8000-000000000001/workspace', 'PUT'],
