@@ -53,6 +53,22 @@ describe('Dots linked to a Nassau setup', () => {
     expect(screen.getByRole('checkbox', { name: /^Assassin/u })).toBeDisabled();
   });
 
+  it('clears the Nassau link when the mode changes, so linking again restores its price and golfers', () => {
+    const { changes, nassau, group } = renderEditor('singles');
+    const picker = () => screen.getByLabelText<HTMLSelectElement>('Linked game');
+    fireEvent.change(picker(), { target: { value: nassau.id } });
+    fireEvent.click(dotsModeRadio('individual'));
+    expect(changes.mock.lastCall?.[0]).toMatchObject({ linkedGameId: '', nassauDotPrice: undefined,
+      dotsPlayerIds: group });
+    fireEvent.click(dotsModeRadio('linked'));
+    expect(picker().value).toBe('');
+    expect(screen.queryByRole('radiogroup', { name: 'Price per dot' })).toBeNull();
+    fireEvent.change(picker(), { target: { value: nassau.id } });
+    expect(changes.mock.lastCall?.[0]).toMatchObject({ nassauDotPrice: { kind: 'half-front' },
+      dotsPlayerIds: group.slice(0, 2) });
+    expect(screen.getByRole('radio', { name: '50% of the front stake' })).toBeChecked();
+  });
+
   it('keeps Assassin for a 2v2 Nassau, where partners share dots', () => {
     const { changes, nassau } = renderEditor('two-v-two-best-ball', withAssassinAndSweep);
     fireEvent.change(screen.getByLabelText('Linked game'), { target: { value: nassau.id } });

@@ -358,6 +358,12 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   const leaveNassau: DotsSetupDraft = draft.nassauDotPrice === undefined ? {}
     : { nassauDotPrice: undefined, dotsPlayers: groupPlayers, dotsPlayerIds: groupPlayers };
   /**
+   * Changing mode away from a Nassau link also clears the link itself. Otherwise switching back to "Link to a game"
+   * would show the Nassau still chosen but without its price or golfers, and the save would be refused.
+   */
+  const leaveNassauMode: DotsSetupDraft = draft.nassauDotPrice === undefined ? {}
+    : { ...leaveNassau, linkedGameId: '' };
+  /**
    * Links Dots to a game. A Nassau brings its price and golfers, keeps only the specials its format allows, and
    * makes a Sweep manual, because a Nassau plays no High/Low. Sixes owns the automatic High/Low Sweep, so a
    * Sweep linked to it is manual too.
@@ -399,7 +405,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
           disabled={modeLocked(choice.value)} onChange={() => {
             const patch = dotsModeChange(draft, choice.value,
               { existing, smallGroup, ninesLink: smallGroupLink, v2Supported, v3Supported, compatible });
-            if (patch) changePlay({ ...leaveNassau, ...patch });
+            if (patch) changePlay({ ...leaveNassauMode, ...patch });
           }} />
         <span>{choice.label}</span>
       </label>)}
