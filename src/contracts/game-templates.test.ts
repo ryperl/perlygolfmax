@@ -146,13 +146,13 @@ describe('game template settings', () => {
     expect(isTemplateGameSettings(withoutRoundBoundFields(legacyWolf))).toBe(false);
   });
 
-  it('keeps the Nassau turn press out of templates until template routes negotiate it', () => {
+  it('keeps the Nassau turn press in a template, and refuses an unknown rule', () => {
     const turnPressNassau = { ...savedGames.nassau, turnPress: 'one-down-v1' as const };
-    expect(gameTemplateBlockReason(turnPressNassau)).toBe(
-      'This Nassau game uses the turn press, which templates cannot save yet.');
-    expect(templateGameSettings(turnPressNassau)).toBeNull();
-    expect(isTemplateGameSettings(withoutRoundBoundFields(turnPressNassau))).toBe(false);
-    expect(gameTemplateBlockReason(savedGames.nassau)).toBeNull();
+    expect(gameTemplateBlockReason(turnPressNassau)).toBeNull();
+    expect(templateGameSettings(turnPressNassau)).toMatchObject({ turnPress: 'one-down-v1' });
+    expect(isTemplateGameSettings(withoutRoundBoundFields(turnPressNassau))).toBe(true);
+    const unknownRule = { ...withoutRoundBoundFields(savedGames.nassau), turnPress: 'fictional-later-rule' };
+    expect(isTemplateGameSettings(unknownRule)).toBe(false);
   });
 });
 

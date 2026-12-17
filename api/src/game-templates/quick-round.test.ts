@@ -123,6 +123,23 @@ describe('Quick round template route', () => {
     expect((await call('gameTemplates=1', () => ({ limiter, gameTemplates: f.store }), 'POST')).status).toBe(405);
   });
 
+  it('sends a shared turn-press Nassau only to browsers that ask with nassauTurnPress=1', async () => {
+    const f = fixture();
+    const nassau = { kind: 'nassau', version: 1, basis: 'gross', variant: 'singles', automaticPresses: false,
+      stakes: { currency: 'USD', frontMinor: 500, backMinor: 500, overallMinor: 1000 },
+      playOrder: 'shared-group-v1', turnPress: 'one-down-v1' } as const;
+    const limiter = { check: vi.fn<RequestLimiter['check']>(() => Promise.resolve()) };
+    const api = () => ({ limiter, gameTemplates: f.store });
+    expect((await call('gameTemplates=1', api)).status).toBe(200);
+    await f.store.create(member, event.id, identifier(1), {
+      name: 'Fictional Shared Nassau', content: { kind: 'game', game: nassau }, usableInQuickRounds: true });
+    expect(await call('gameTemplates=1', api)).toMatchObject({
+      status: 426, jsonBody: { code: 'NASSAU_TURN_PRESS_CLIENT_UPDATE_REQUIRED' } });
+    const current = await call('gameTemplates=1&nassauTurnPress=1', api);
+    expect(current.status).toBe(200);
+    expect(isQuickRoundGameTemplateList(current.jsonBody)).toBe(true);
+  });
+
   it('sends 426 to an older client before the API is even resolved', async () => {
     const unconfigured = () => { throw new ApiError(503, 'SERVICE_NOT_CONFIGURED'); };
     expect(await call('', unconfigured)).toMatchObject({ status: 426,

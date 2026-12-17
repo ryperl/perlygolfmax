@@ -1513,7 +1513,11 @@ actions without it. Every route needs a verified account token and the
   member row; admission indexes are never read). Ownership is checked before
   the write; it lives in the event's partition, so it is not part of the
   template transaction.
-- The routes negotiate only `gameTemplates=1`, not the round-game markers.
+- The routes negotiate `gameTemplates=1`, not the round-game markers, with one
+  exception: a template list or write holding a Nassau with the turn press
+  needs `nassauTurnPress=1` too, or gets 426
+  `NASSAU_TURN_PRESS_CLIENT_UPDATE_REQUIRED` before any write. Lists without
+  one read as before.
   With `CHURCHY_GAME_ENABLED=false`, Churchie templates stay stored but are
   left out of lists, and creating, replacing or deleting one gets 403
   `CHURCHY_DISABLED`; other templates are unaffected.
@@ -1546,7 +1550,8 @@ and deletes it only when it does. `GET
 one page of at most 100 of those rows, charged to the shared `public-browse`
 `setup-read` budget, and returns `{ templates: [{ id, name, content }] }` by
 name, with no owner, revision or time. With `CHURCHY_GAME_ENABLED=false`, Churchie
-templates are left out. Quick round score reads advertise
+templates are left out. A list holding a turn-press Nassau needs
+`nassauTurnPress=1`, as on the organizer routes. Quick round score reads advertise
 `quickRoundGameTemplates: true`, and the Games step reads the list once per page
 view, only when that is advertised. A missing or other marker gets 426 before
 anything else.

@@ -5,6 +5,7 @@ import {
 } from '../contracts/game-templates';
 import type { GameTemplateInput, SavedGameTemplate } from '../domain/game-templates';
 import { maximumGameTemplateBytes } from '../domain/game-templates';
+import { nassauTurnPressMarker, nassauTurnPressVersion } from '../contracts/nassau-turn-press-negotiation';
 import { createPrivateRequest } from './private-request';
 
 /** The signed-in account's saved game templates (`/api/organizer/game-templates`). */
@@ -21,7 +22,9 @@ export interface GameTemplateClient {
 const unreadable = 'The template response could not be read. Refresh your templates before retrying.';
 
 function query(eventId?: string): string {
-  const parameters = new URLSearchParams({ [gameTemplatesMarker]: gameTemplatesVersion });
+  const parameters = new URLSearchParams({
+    [gameTemplatesMarker]: gameTemplatesVersion, [nassauTurnPressMarker]: nassauTurnPressVersion,
+  });
   if (eventId !== undefined) parameters.set('event', eventId);
   return parameters.toString();
 }

@@ -75,7 +75,8 @@ How these games score is in `docs/game-rules.md` ("How each game scores").
 - Older browsers need `nassauTurnPress=1` and the advertised `nassauTurnPress`
   capability; others get 426 `NASSAU_TURN_PRESS_CLIENT_UPDATE_REQUIRED` before
   any write for a round with the setting or a saved turn press (cards are
-  scanned too, since a deleted game can leave receipts).
+  scanned too, since a deleted game can leave receipts). Game template routes
+  check the same marker for a template list or write holding one.
 - Score basis and handicap rule stay editable after the first score, unless the
   game has a manual or turn press on its current sides: its proof records the match
   position under the saved rule, so the API refuses with 409
