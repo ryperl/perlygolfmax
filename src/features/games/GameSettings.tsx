@@ -55,8 +55,8 @@ type DraftKind = NonNullable<GameDraft['kind']>;
 function matchBetsText(draft: GameDraft): string {
   if (draft.kind === 'match-play') return 'One match and stake over the saved 9- or 18-hole playing circuit. Ties push; no carry.';
   if (draft.turnPress !== undefined) {
-    return '18 holes only. Front is the group\'s first nine from its starting hole, back the second nine; '
-      + 'with overall they are independent match bets. Ties push; no carry.';
+    return '18 holes only. Nines follow the group\'s starting hole: Front and Back from hole 1, First nine and '
+      + 'Second nine from any other start. With overall they are independent match bets. Ties push; no carry.';
   }
   return '18 holes only. Front 1–9, back 10–18 and overall are independent match bets. Ties push; no carry.';
 }
@@ -716,7 +716,8 @@ export function GameSettings({
             <option value="shared-group-v1">Shared group circuit</option>
           </select></label>
           <small id={startHint}>{draft.turnPress !== undefined
-            ? 'With the turn press, Front and Back are the group\'s first and second nine from its starting hole.'
+            ? 'With the turn press, nines follow the group\'s starting hole: Front and Back from hole 1, otherwise '
+              + 'First nine and Second nine.'
             : 'Front remains holes 1–9, Back remains 10–18; each bet follows actual played order.'}</small>
         </div>}
           {draft.kind === 'skins' && draft.carryovers && <div><label>Skins carry order

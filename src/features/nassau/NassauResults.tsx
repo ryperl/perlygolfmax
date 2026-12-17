@@ -4,6 +4,7 @@ import { matchSideName } from './match-side-name';
 import {
   blockingStalePressCount, earlierSidesReview, heldTurnPressMatchIds, heldTurnPressReview,
 } from './earlier-sides-review';
+import { namesPlayedNines, secondNineWords } from './nassau-board';
 import { NassauMatchBoard } from './NassauMatchBoard';
 import { NassauSettlement } from './NassauSettlement';
 import './nassau.css';
@@ -17,20 +18,27 @@ function handicapText(game: PressMatchGameDefinition): string {
   return 'Net · 100% captured CH off the lowest within each match';
 }
 
-function stakesText(game: PressMatchGameDefinition): string {
+function stakesText(game: PressMatchGameDefinition, playedNines: boolean): string {
   const { frontMinor, backMinor, overallMinor } = game.stakes;
   if (game.kind === 'match-play') return `${formatMoney(overallMinor, 'USD')} match`;
   if (frontMinor === backMinor && backMinor === overallMinor) return `${formatMoney(overallMinor, 'USD')} a bet`;
   const front = formatMoney(frontMinor, 'USD');
   const back = formatMoney(backMinor, 'USD');
-  return `Front ${front} · Back ${back} · Overall ${formatMoney(overallMinor, 'USD')}`;
+  const overall = formatMoney(overallMinor, 'USD');
+  if (playedNines) return `First nine ${front} · Second nine ${back} · Overall ${overall}`;
+  return `Front ${front} · Back ${back} · Overall ${overall}`;
 }
 
-/** The game's rules in one line: score basis, stakes per side and presses. */
-function nassauRulesLine(game: PressMatchGameDefinition): string {
-  const parts = [handicapText(game), `${stakesText(game)} per side`, 'Ties push'];
+/**
+ * The game's rules in one line: score basis, stakes per side and presses. `playedNines` names the nines First and
+ * Second, for a turn-press group that does not start on hole 1.
+ */
+function nassauRulesLine(game: PressMatchGameDefinition, playedNines: boolean): string {
+  const parts = [handicapText(game), `${stakesText(game, playedNines)} per side`, 'Ties push'];
   if (game.automaticPresses) parts.push('Auto press at 2 down');
-  if (game.kind === 'nassau' && game.turnPress !== undefined) parts.push('1 down at the turn may double the back');
+  if (game.kind === 'nassau' && game.turnPress !== undefined) {
+    parts.push(`1 down at the turn may double ${secondNineWords(playedNines)}`);
+  }
   return parts.join(' · ');
 }
 
@@ -56,7 +64,7 @@ export function NassauResults({ game, result, players = [], holePars = [] }: {
   const heldMatches = result ? heldTurnPressMatchIds(result) : new Set<string>();
   return <section className="game-results nassau-board" aria-label={`${game.name} matchboard`}>
     <h3>{game.name}</h3>
-    <p className="nassau-rules">{nassauRulesLine(game)}</p>
+    <p className="nassau-rules">{nassauRulesLine(game, result?.matches.some(namesPlayedNines) === true)}</p>
     {!result ? <p>Saved match results unavailable. Refresh to retry.</p> : <>
       {result.status === 'unavailable' && <p role="status">Match results are unavailable. Review the match setup.</p>}
       <NassauSettlement result={result} label={label} playerName={playerName} />

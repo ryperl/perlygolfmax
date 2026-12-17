@@ -69,10 +69,23 @@ describe('Nassau turn press in score entry', () => {
     expect(screen.queryByText(/at the turn/)).not.toBeInTheDocument();
   });
 
-  it('follows the starting hole: a group starting on 10 turns after 18 and presses from hole 1', () => {
+  it('follows the starting hole: a group starting on 10 turns after 18 and presses the second nine from hole 1', () => {
     const f = turnPressNassau({ startingHole: 10 });
     expect(f.secondNineStart).toBe(1);
     renderHole(f, 1);
+    expect(screen.getByRole('button', { name: 'Press the second nine: $5.00 → $10.00' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Press the back/ })).not.toBeInTheDocument();
+  });
+
+  it('says the second nine was pressed for a group starting on 10', () => {
+    const f = turnPressNassau({ startingHole: 10, pressed: true, playedThrough: 10 });
+    const saved = f.records[0];
+    renderHole(f, 1, { ...(saved ? { saved } : {}) });
+    expect(screen.getByText('Fictional golfer 2 pressed the second nine at the turn · Saved')).toBeInTheDocument();
+  });
+
+  it('keeps "the back" in the chip for a group starting on 1', () => {
+    renderHole(turnPressNassau({ startingHole: 1 }), 10);
     expect(screen.getByRole('button', { name: 'Press the back: $5.00 → $10.00' })).toBeInTheDocument();
   });
 
@@ -163,12 +176,28 @@ describe('Nassau turn press in results', () => {
     expect(back).not.toHaveTextContent('Pressed at the turn by');
   });
 
-  it('labels the nines from the starting hole for a group starting on 10', () => {
-    const f = turnPressNassau({ startingHole: 10, playedThrough: 12 });
+  it('names the nines First and Second, with their holes, for a group starting on 10', () => {
+    const f = turnPressNassau({ startingHole: 10, playedThrough: 12, pressed: true });
     render(<NassauResults game={f.game} result={f.result} players={f.cards} />);
     const board = screen.getByRole('region', { name: 'Fictional Turn Nassau matchboard' });
-    expect(within(board).getByRole('region', { name: 'Front bets' })).toHaveTextContent('Front holes 10–18');
-    expect(within(board).getByRole('region', { name: 'Back bets' })).toHaveTextContent('Back holes 1–9');
+    expect(within(board).getByRole('region', { name: 'First nine bets' })).toHaveTextContent('First nine holes 10–18');
+    const second = within(board).getByRole('region', { name: 'Second nine bets' });
+    expect(second).toHaveTextContent('Second nine holes 1–9');
+    expect(second).toHaveTextContent('Pressed at the turn by Fictional golfer 2 · $10.00 a side');
+    expect(board).toHaveTextContent('First nine $5.00 · Second nine $5.00 · Overall $10.00 per side');
+    expect(board).toHaveTextContent('1 down at the turn may double the second nine');
+    expect(within(board).queryByRole('region', { name: 'Front bets' })).not.toBeInTheDocument();
+  });
+
+  it('keeps Front and Back for a group starting on 1', () => {
+    const f = turnPressNassau({ startingHole: 1, playedThrough: 12 });
+    render(<NassauResults game={f.game} result={f.result} players={f.cards} />);
+    const board = screen.getByRole('region', { name: 'Fictional Turn Nassau matchboard' });
+    expect(within(board).getByRole('region', { name: 'Front bets' })).toHaveTextContent('Front holes 1–9');
+    expect(within(board).getByRole('region', { name: 'Back bets' })).toHaveTextContent('Back holes 10–18');
+    expect(board).toHaveTextContent('Front $5.00 · Back $5.00 · Overall $10.00 per side');
+    expect(board).toHaveTextContent('1 down at the turn may double the back');
+    expect(within(board).queryByText(/First nine|Second nine/)).not.toBeInTheDocument();
   });
 });
 

@@ -5,14 +5,23 @@ import { sameNassauProof } from '../../domain/nassau';
 import type { Scorecard } from '../../domain/scoring';
 import { formatMoney } from '../../domain/money';
 import { matchSideName } from './match-side-name';
+import { namesPlayedNines, secondNineWords } from './nassau-board';
 import './nassau.css';
 
 type Players = readonly Pick<Scorecard, 'playerId' | 'displayName'>[];
 
-/** "Press the back: $5 → $10": the second-nine stake before and after the turn press doubles it. */
-function turnPressChipText(game: Pick<NassauGameDefinition, 'stakes'>): string {
+/**
+ * "Press the back: $5 → $10": the second-nine stake before and after the turn press doubles it. A group that does not
+ * start on hole 1 reads "Press the second nine".
+ */
+function turnPressChipText(game: Pick<NassauGameDefinition, 'stakes'>, playedNines: boolean): string {
   const back = game.stakes.backMinor;
-  return `Press the back: ${formatMoney(back, 'USD')} → ${formatMoney(back * 2, 'USD')}`;
+  return `Press ${secondNineWords(playedNines)}: ${formatMoney(back, 'USD')} → ${formatMoney(back * 2, 'USD')}`;
+}
+
+/** True when any of the game's matches names its nines First and Second (a turn-press start off hole 1). */
+function playsNamedNines(result: NassauResults | undefined): boolean {
+  return result?.matches.some(namesPlayedNines) === true;
 }
 
 /** The same turn press as the server judges it: a stake edit after staging leaves the receipt valid. */
@@ -43,10 +52,11 @@ function trailingText(result: NassauResults, option: NassauTurnPressOption, play
 }
 
 function savedText(result: NassauResults, press: NassauTurnPress, players: Players): string {
+  const nine = secondNineWords(playsNamedNines(result));
   const match = result.matches.find((entry) => entry.id === press.matchId);
-  if (!match) return 'Pressed the back at the turn · Saved';
+  if (!match) return `Pressed ${nine} at the turn · Saved`;
   const side = press.pressingSide === 'a' ? match.sideA : match.sideB;
-  return `${matchSideName(side, players)} pressed the back at the turn · Saved`;
+  return `${matchSideName(side, players)} pressed ${nine} at the turn · Saved`;
 }
 
 /**
@@ -76,7 +86,8 @@ export function NassauTurnPressChoice({ game, result, players, holeNumber, recor
   if (open.length === 0 && savedPresses.length === 0 && noLongerFits.length === 0) return null;
   if (!supported) {
     if (open.length === 0) return null;
-    return <p role="status">Pressing the back at the turn is temporarily unavailable in this app version.</p>;
+    const nine = secondNineWords(playsNamedNines(result));
+    return <p role="status">Pressing {nine} at the turn is temporarily unavailable in this app version.</p>;
   }
   // A match presses at the turn once, so choosing a refreshed option replaces any receipt staged for that match.
   function stage(option: NassauTurnPressOption) {
@@ -94,7 +105,7 @@ export function NassauTurnPressChoice({ game, result, players, holeNumber, recor
         <p>{trailingText(result, option, players)}</p>
         <button type="button" className="nassau-turn-chip" aria-pressed={chosen}
           onClick={() => { if (chosen) unstage(option.matchId); else stage(option); }}>
-          {turnPressChipText(game)}
+          {turnPressChipText(game, playsNamedNines(result))}
         </button>
         {chosen && <small>Not saved yet · saves with this hole. Tap again to undo.</small>}
       </div>;

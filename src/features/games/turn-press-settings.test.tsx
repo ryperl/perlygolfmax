@@ -47,7 +47,8 @@ describe('Nassau turn press setting', () => {
     expect(screen.getByText(/Front 1–9, back 10–18/)).toBeInTheDocument();
     await user.click(toggle);
     expect(toggle).toBeChecked();
-    expect(screen.getByText(/Front is the group's first nine from its starting hole/)).toBeInTheDocument();
+    expect(screen.getByText(/Front and Back from hole 1, First nine and Second nine from any other start/))
+      .toBeInTheDocument();
     const draft = onDraft.mock.calls.at(-1)?.[0];
     if (!draft) throw new Error('Missing fictional draft');
     expect(buildGame(draft, playerIds)).toMatchObject({ kind: 'nassau', turnPress: 'one-down-v1' });

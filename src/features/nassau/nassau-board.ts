@@ -78,6 +78,7 @@ export function betVisibleThrough(view: BoardView, bet: NassauBetResult): boolea
 }
 
 const segmentTitles = { front: 'Front', back: 'Back', overall: 'Overall' } as const;
+const playedNineTitles = { front: 'First nine', back: 'Second nine', overall: 'Overall' } as const;
 
 /** Where a hole sits in the match's actual playing order, or -1 when the match does not have it. */
 function playIndex(match: NassauMatchResult, holeNumber: number): number {
@@ -102,6 +103,27 @@ export function followsPlayedNines(match: NassauMatchResult): boolean {
   if (!front || match.holes.length !== holesPerNine * 2) return false;
   const firstNine = match.holes.slice(0, holesPerNine);
   return front.startHole === firstNine[0]?.number && front.endHole === firstNine.at(-1)?.number;
+}
+
+/**
+ * True when a turn-press match's first nine is not printed holes 1–9 (a start on 10, or a shotgun start mid-circuit).
+ * Players then see "First nine" and "Second nine" rather than Front and Back. Only the words change: bet IDs and
+ * segment values stay `front` and `back`.
+ */
+export function namesPlayedNines(match: NassauMatchResult): boolean {
+  return followsPlayedNines(match) && match.holes[0]?.number !== 1;
+}
+
+/** The second nine in a sentence: "the back", or "the second nine" when the nines are named by play. */
+export function secondNineWords(playedNines: boolean): string {
+  if (playedNines) return 'the second nine';
+  return 'the back';
+}
+
+/** A nine's name as players see it: Front, Back or Overall, or First nine and Second nine (see namesPlayedNines). */
+export function nineTitle(segment: NassauBetResult['segment'], match: NassauMatchResult): string {
+  if (namesPlayedNines(match)) return playedNineTitles[segment];
+  return segmentTitles[segment];
 }
 
 /**
@@ -181,11 +203,11 @@ export function betTree(bets: readonly NassauBetResult[]): readonly BetTreeEntry
 }
 
 /** The bet's short name: its nine or the single match for a main bet, Press or Auto press for the others. */
-export function betName(bet: NassauBetResult, singleMatch: boolean): string {
+export function betName(bet: NassauBetResult, singleMatch: boolean, match: NassauMatchResult): string {
   if (bet.origin === 'automatic') return 'Auto press';
   if (bet.origin === 'manual') return 'Press';
   if (singleMatch) return 'Match';
-  return segmentTitles[bet.segment];
+  return nineTitle(bet.segment, match);
 }
 
 export function betHolesText(bet: NassauBetResult): string {
@@ -199,9 +221,9 @@ export function betHolesRange(bet: NassauBetResult): string {
   return `${String(bet.startHole)}–${String(bet.endHole)}`;
 }
 
-export function segmentTitle(bet: NassauBetResult, singleMatch: boolean): string {
+export function segmentTitle(bet: NassauBetResult, singleMatch: boolean, match: NassauMatchResult): string {
   if (singleMatch) return 'Match';
-  return segmentTitles[bet.segment];
+  return nineTitle(bet.segment, match);
 }
 
 /**

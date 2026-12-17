@@ -79,10 +79,10 @@ function BetBranch({ view, bet }: { readonly view: BoardView; readonly bet: Nass
   const presses = view.match.bets.filter((entry) => entry.parentBetId === bet.id && betVisibleThrough(view, entry));
   return <li>
     <div className="nassau-bet-line">
-      <span className="nassau-bet-name"><strong>{betName(bet, view.singleMatch)}</strong> {betHolesRange(bet)}</span>
+      <span className="nassau-bet-name"><strong>{betName(bet, view.singleMatch, view.match)}</strong> {betHolesRange(bet)}</span>
       <span className="nassau-pill" data-tone={status.tone}>{status.text}</span>
     </div>
-    {presses.length > 0 && <ul aria-label={`Presses of ${betName(bet, view.singleMatch)}, ${betHolesText(bet)}`}>
+    {presses.length > 0 && <ul aria-label={`Presses of ${betName(bet, view.singleMatch, view.match)}, ${betHolesText(bet)}`}>
       {presses.map((press) => <BetBranch key={press.id} view={view} bet={press} />)}
     </ul>}
   </li>;
@@ -103,7 +103,7 @@ function TurnPressNote({ view, primary }: { readonly view: BoardView; readonly p
 }
 
 function SegmentCard({ view, primary }: { readonly view: BoardView; readonly primary: NassauBetResult }) {
-  const title = segmentTitle(primary, view.singleMatch);
+  const title = segmentTitle(primary, view.singleMatch, view.match);
   const bets = view.match.bets.filter((bet) => bet.segment === primary.segment);
   const record = betRecord(bets);
   const net = view.latest ? sideNetMinor(bets, view.match.sideA) : null;

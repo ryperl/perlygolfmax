@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { NassauMatchResult } from '../../domain/nassau';
 import {
   betHoleNumbers, betRecord, betRunningPositions, betStatusThrough, betTree, betVisibleThrough, followsPlayedNines,
-  latestSavedIndex, playerBetRecord, positionMark, rankedSettlement, sideMarks, sideNetMinor, turnPressText,
+  latestSavedIndex, namesPlayedNines, nineTitle, playerBetRecord, positionMark, rankedSettlement, segmentTitle,
+  sideMarks, sideNetMinor, turnPressText,
 } from './nassau-board';
 import { pressingNassau } from './nassau-board.test-support';
 import { turnPressNassau } from './turn-press.test-support';
@@ -185,6 +186,27 @@ describe('Nassau board with the turn press', () => {
     if (!match) throw new Error('Missing fictional match');
     expect(followsPlayedNines(match)).toBe(false);
     expect(betHoleNumbers(match, bet(match, 'front'))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it('names the nines First and Second for a start on 10 or mid-circuit, keeping the bet segments', () => {
+    for (const start of [10, 5]) {
+      const match = turnMatch(start);
+      expect(namesPlayedNines(match)).toBe(true);
+      expect(segmentTitle(bet(match, 'front'), false, match)).toBe('First nine');
+      expect(segmentTitle(bet(match, 'back'), false, match)).toBe('Second nine');
+      expect(nineTitle('overall', match)).toBe('Overall');
+      expect(bet(match, 'back').segment).toBe('back');
+    }
+  });
+
+  it('keeps Front and Back for a turn-press start on 1 and for printed nines', () => {
+    const fromOne = turnMatch(1);
+    expect(namesPlayedNines(fromOne)).toBe(false);
+    expect(segmentTitle(bet(fromOne, 'front'), false, fromOne)).toBe('Front');
+    expect(segmentTitle(bet(fromOne, 'back'), false, fromOne)).toBe('Back');
+    const printed = pressingNassau(18, { startingHole: 10 }).result.matches[0];
+    if (!printed) throw new Error('Missing fictional match');
+    expect(segmentTitle(bet(printed, 'front'), false, printed)).toBe('Front');
   });
 
   it('names the turn press and the doubled stake only on the pressed second nine', () => {
