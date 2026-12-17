@@ -46,6 +46,14 @@ function pairwiseLabel(pair: Pairwise, playerId: string, name: (id: string) => s
   return `Due ${amount} from ${name(pair.fromPlayerId)}`;
 }
 
+
+/** A golfer's earned count with its unit: "1 dot", "3 dots", "—" while unavailable. */
+function countText(count: number | null, plural: string, singular: string): string {
+  if (count === null) return '—';
+  const unit = Math.abs(count) === 1 ? singular : plural;
+  return `${String(count)} ${unit}`;
+}
+
 export function InternalSettlement({ settlement, gameNames = [], ranked = false, progress = [], sourceLabels = ['Base', 'Specials'], provisional = false,
   unit = 'dots', nassauLink }: {
   readonly settlement: InternalGameSettlement;
@@ -93,7 +101,7 @@ export function InternalSettlement({ settlement, gameNames = [], ranked = false,
               <span>
                 <span className="internal-settlement-name">
                   <PlayerName name={player.displayName} initials={initials.get(player.playerId)} /></span>
-                <span className="internal-settlement-points">{player.totalDots ?? '—'} {unit}</span>
+                <span className="internal-settlement-points">{countText(player.totalDots, unit, singular)}</span>
                 {(gameNames.length > 1 || player.baseDots !== 0 && player.specialDots !== 0)
                   && <small className="internal-settlement-source">{baseLabel} {player.baseDots ?? '—'} + {specialLabel} {player.specialDots ?? '—'}</small>}
                 {progressLabel && <small className="internal-settlement-source">{progressLabel}</small>}

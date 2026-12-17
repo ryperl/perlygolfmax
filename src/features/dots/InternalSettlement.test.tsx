@@ -30,6 +30,21 @@ describe('internal settlement names', () => {
   });
 });
 
+describe('internal settlement counts', () => {
+  it('says "1 dot" for exactly one, and "dots" for zero, several or unavailable totals', () => {
+    const counts = { ...settlement(), players: [player('a', 'Rory Pine', 1), player('b', 'Alex Quill', 0),
+      player('c', 'Sam Reed', 3), { ...player('d', 'Jo Vale', 0), totalDots: null }] };
+    const { container } = render(<InternalSettlement settlement={counts} />);
+    const shown = [...container.querySelectorAll('.internal-settlement-points')].map((element) => element.textContent);
+    expect(shown).toEqual(['1 dot', '0 dots', '3 dots', '—']);
+  });
+
+  it('uses "1 point" for points games', () => {
+    const { container } = render(<InternalSettlement settlement={settlement()} unit="points" />);
+    expect(container.querySelector('.internal-settlement-points')?.textContent).toBe('1 point');
+  });
+});
+
 /**
  * Two fictional golfers at $1.00 per dot: Alex Quill earned 4 dots, Rory Pine 2,
  * so Rory owes Alex $2.00 head to head and the net totals match.
