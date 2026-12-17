@@ -1,4 +1,5 @@
-import type { PressMatchGameDefinition, NassauHoleRecord, NassauManualPress, NassauRoundContext } from './nassau.js';
+import type { PressMatchGameDefinition, NassauHoleRecord, NassauManualPress, NassauRoundContext, NassauTurnPress }
+  from './nassau.js';
 import type { WolfGameDefinition, WolfHoleRecord, WolfRoundInput } from './wolf.js';
 import { sameWolfChoice } from './wolf.js';
 import type { HoleScore, RoundScores, Scorecard } from './scoring.js';
@@ -70,7 +71,8 @@ export type RoundGameScoringContext = Pick<RoundScores, 'roundId' | 'layout' | '
   & { readonly stringRulesVersion?: 1 | 2; readonly dotsCategorySweepsVersion?: 0 | 1 };
 
 export class GameDeclarationConflictError extends Error {
-  constructor(message: string, readonly code: 'NASSAU_PRESS_CONFLICT' | 'WOLF_COMEBACK_CONFLICT' | 'WOLF_ORDER_CONFLICT' | 'DOTS_ROTATION_CONFLICT' | 'CHURCHY_ORDER_CONFLICT'
+  constructor(message: string, readonly code: 'NASSAU_PRESS_CONFLICT' | 'NASSAU_TURN_PRESS_CONFLICT'
+    | 'WOLF_COMEBACK_CONFLICT' | 'WOLF_ORDER_CONFLICT' | 'DOTS_ROTATION_CONFLICT' | 'CHURCHY_ORDER_CONFLICT'
     | 'SIXES_ORDER_CONFLICT' = 'NASSAU_PRESS_CONFLICT') { super(message); }
 }
 
@@ -78,6 +80,21 @@ function samePress(a: NassauManualPress, b: NassauManualPress): boolean {
   return a.id === b.id && a.parentBetId === b.parentBetId && a.matchId === b.matchId
     && a.startHole === b.startHole && a.declaredAfterHole === b.declaredAfterHole
     && a.pressingSide === b.pressingSide && a.proof === b.proof;
+}
+
+function sameTurnPress(a: NassauTurnPress, b: NassauTurnPress): boolean {
+  return a.id === b.id && a.matchId === b.matchId && a.betId === b.betId
+    && a.startHole === b.startHole && a.declaredAfterHole === b.declaredAfterHole
+    && a.pressingSide === b.pressingSide && a.proof === b.proof;
+}
+
+/** True when two lists hold the same turn-press receipts; an absent list is an empty one. */
+function sameTurnPresses(a: readonly NassauTurnPress[] = [], b: readonly NassauTurnPress[] = []): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((press) => {
+    const counterpart = b.find((entry) => entry.id === press.id);
+    return counterpart !== undefined && sameTurnPress(press, counterpart);
+  });
 }
 
 export function sameNassauRecords(a: readonly NassauHoleRecord[] | undefined, b: readonly NassauHoleRecord[] | undefined): boolean {
@@ -89,8 +106,28 @@ export function sameNassauRecords(a: readonly NassauHoleRecord[] | undefined, b:
       && record.presses.length === other.presses.length && record.presses.every((press) => {
         const counterpart = other.presses.find((entry) => entry.id === press.id);
         return counterpart !== undefined && samePress(press, counterpart);
-      });
+      })
+      && sameTurnPresses(record.turnPresses, other.turnPresses);
   });
+}
+
+/**
+ * Adds a record edit's turn presses to the saved ones. Receipts are append-only: a raw-only save or a clear
+ * never drops one, and a different receipt under a saved ID is a conflict.
+ */
+function mergeTurnPresses(
+  edits: readonly NassauTurnPress[] = [], saved: readonly NassauTurnPress[] = [],
+): readonly NassauTurnPress[] {
+  const merged = new Map(saved.map((press) => [press.id, press]));
+  for (const press of edits) {
+    const old = merged.get(press.id);
+    if (old && !sameTurnPress(old, press)) {
+      const message = 'A saved Nassau turn press cannot be replaced.';
+      throw new GameDeclarationConflictError(message, 'NASSAU_TURN_PRESS_CONFLICT');
+    }
+    merged.set(press.id, press);
+  }
+  return [...merged.values()];
 }
 
 export function sameWolfRecords(a: readonly WolfHoleRecord[] | undefined, b: readonly WolfHoleRecord[] | undefined): boolean {
@@ -119,8 +156,15 @@ export function mergeNassauRecords(edits: readonly NassauHoleRecord[], saved: re
       if (old && !samePress(old, press)) throw new GameDeclarationConflictError('A saved Nassau press cannot be replaced.');
       presses.set(press.id, press);
     }
-    if (outcomes.size || presses.size) result.set(edit.gameId, { ...edit, outcomes: [...outcomes.values()], presses: [...presses.values()] });
-    else result.delete(edit.gameId);
+    const turnPresses = mergeTurnPresses(edit.turnPresses, previous?.turnPresses);
+    const { turnPresses: _sent, ...rest } = edit;
+    void _sent;
+    // Records without a turn press keep the shape they had before the rule existed.
+    const turnPressField = turnPresses.length ? { turnPresses } : {};
+    if (outcomes.size || presses.size || turnPresses.length) {
+      const merged = { ...rest, outcomes: [...outcomes.values()], presses: [...presses.values()], ...turnPressField };
+      result.set(edit.gameId, merged);
+    } else result.delete(edit.gameId);
   }
   return [...result.values()];
 }

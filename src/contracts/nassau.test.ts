@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { NassauGameDefinition, NassauHoleRecord, NassauManualPress, NassauRoundContext } from '../domain/nassau.js';
+import type { NassauGameDefinition, NassauHoleRecord, NassauManualPress, NassauRoundContext, NassauTurnPress }
+  from '../domain/nassau.js';
 import { calculateNassau, calculateNassauFromHandicaps, nassauMatchId } from '../domain/nassau.js';
 import { publishedCourseHandicaps } from '../domain/playing-handicaps.js';
 import { isHoleScore } from './scoring.js';
 import { strokeGameFixture, strokeGameId } from '../domain/stroke-games.test-support.js';
-import { isNassauDefinition, isNassauHoleRecord, isNassauManualPress, isNassauResults,
-  nassauDefinitionMatchesRound, nassauRecordsMatchGame } from './nassau.js';
+import { isMatchPlayDefinition, isNassauDefinition, isNassauHoleRecord, isNassauManualPress, isNassauResults,
+  isNassauTurnPress, nassauDefinitionMatchesRound, nassauRecordsMatchGame } from './nassau.js';
 
 function fixture() {
   const f = strokeGameFixture(18);
@@ -176,5 +177,55 @@ describe('Nassau authoritative result contracts', () => {
     const published = { courseHandicaps: publishedCourseHandicaps(f.snapshot) };
     expect(isNassauResults(result, f.game, f.snapshot, f.cards, records, published)).toBe(true);
     expect(isNassauResults({ ...result, stalePresses: [] }, f.game, f.snapshot, f.cards, records, published)).toBe(false);
+  });
+});
+
+describe('Nassau turn-press contracts', () => {
+  const f = fixture();
+  const turnPress: NassauTurnPress = { id: strokeGameId(990), matchId: f.matchId, betId: `${f.matchId}:back`,
+    startHole: 10, declaredAfterHole: 9, pressingSide: 'b', proof: 'nassau-turn-v1:[]' };
+  const record: NassauHoleRecord = { ...f.record, number: 10, outcomes: [], turnPresses: [turnPress] };
+  const turnGame: NassauGameDefinition = { ...f.game, turnPress: 'one-down-v1' };
+
+  it('decodes the known turn-press setting on a Nassau', () => {
+    expect(isNassauDefinition(turnGame)).toBe(true);
+    expect(isNassauDefinition(f.game)).toBe(true);
+  });
+
+  it('fails closed on an unknown rule, and on Match Play', () => {
+    expect(isNassauDefinition({ ...f.game, turnPress: 'one-down-v2' })).toBe(false);
+    expect(isNassauDefinition({ ...f.game, turnPress: null })).toBe(false);
+    const matchPlay = { ...f.game, kind: 'match-play', stakes: { ...f.game.stakes, frontMinor: 0, backMinor: 0 } };
+    expect(isMatchPlayDefinition(matchPlay)).toBe(true);
+    expect(isMatchPlayDefinition({ ...matchPlay, turnPress: 'one-down-v1' })).toBe(false);
+  });
+
+  it('decodes a turn-press receipt on its second-nine hole', () => {
+    expect(isNassauTurnPress(turnPress)).toBe(true);
+    expect(isNassauHoleRecord(record)).toBe(true);
+    expect(isNassauHoleRecord(f.record)).toBe(true);
+    expect(isHoleScore({ kind: 'unplayed', nassau: [record] })).toBe(true);
+  });
+
+  it('rejects malformed receipts', () => {
+    const malformed: readonly unknown[] = [
+      { ...turnPress, betId: `${f.matchId}:front` },
+      { ...turnPress, proof: 'nassau-v1:[]' },
+      { ...turnPress, pressingSide: 'c' },
+      { ...turnPress, startHole: 9 },
+      { ...turnPress, extra: true },
+    ];
+    for (const press of malformed) expect(isNassauHoleRecord({ ...record, turnPresses: [press] })).toBe(false);
+    expect(isNassauHoleRecord({ ...record, turnPresses: [] })).toBe(false);
+    // Two receipts for one match: a match presses at the turn once.
+    const twice = [turnPress, { ...turnPress, id: strokeGameId(991) }];
+    expect(isNassauHoleRecord({ ...record, turnPresses: twice })).toBe(false);
+  });
+
+  it('accepts a turn press only for a Nassau with the setting and one of its current matches', () => {
+    expect(nassauRecordsMatchGame([record], turnGame)).toBe(true);
+    expect(nassauRecordsMatchGame([record], f.game)).toBe(false);
+    const otherMatch = { ...turnPress, matchId: 'fictional-match', betId: 'fictional-match:back' };
+    expect(nassauRecordsMatchGame([{ ...record, turnPresses: [otherMatch] }], turnGame)).toBe(false);
   });
 });

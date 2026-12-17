@@ -19,7 +19,8 @@ import { withGameNegotiation } from '../game-negotiation.js';
 
 // Every scoring marker a current browser sends; the HI fix refuses anything older.
 const currentMarkers = 'wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2&sixes=2&nassauStakes=1'
-  + '&gameSettings=1&gameRemoval=1&gameSides=1&wolfOrderChanges=1&sixesOrderChanges=1&rotationOrderChanges=1';
+  + '&gameSettings=1&gameRemoval=1&gameSides=1&wolfOrderChanges=1&sixesOrderChanges=1&rotationOrderChanges=1'
+  + '&nassauTurnPress=1';
 
 /** A fictional Quick round with two public-created golfers: Fixer at HI 18.4 and Peer at HI 9. */
 async function fixture() {

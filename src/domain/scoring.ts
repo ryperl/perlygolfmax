@@ -78,6 +78,8 @@ export interface RoundScores {
   readonly scoredGameSettings?: true;
   /** The API lets Nassau and Match Play sides change after scoring starts. */
   readonly scoredGameSides?: true;
+  /** The API can save and score the Nassau turn press (`turnPress` on a Nassau, and its receipts). */
+  readonly nassauTurnPress?: true;
   /** The API lets an earned Wolf game change its Wolf order after scoring starts. */
   readonly scoredWolfOrder?: true;
   /** The API lets a Sixes or 3s game change its P1-P4 order after scoring starts. */
