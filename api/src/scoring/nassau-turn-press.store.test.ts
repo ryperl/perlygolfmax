@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { MatchPlayGameDefinition, NassauGameDefinition, NassauHoleRecord, NassauOutcome, NassauTurnPress }
   from '../../../src/domain/nassau.js';
@@ -206,6 +207,29 @@ describe('Nassau turn press with older browsers', () => {
     const f = await scoringFixture(2);
     await expect(runWithNassauTurnPressSupport(false, () => f.scores.saveGames(creator, event.id, f.roundId,
       [nassau(f.input.playerIds)], null, identifier(41004)))).rejects.toMatchObject({ status: 426 });
+  });
+
+  it('refuses an older browser on a round that keeps receipts of a deleted turn-press Nassau', async () => {
+    // Saves a turn press, then deletes the game: its receipt stays on the group-first card.
+    const emptied = await supported(async () => {
+      const f = await firstNineOneDown();
+      const saved = await f.writeTurn(f.round, { kind: 'unplayed', nassau: [turnPressRecord(f.round, offeredPress(f.round))] });
+      const deleted = await f.scores.saveGames(creator, event.id, f.roundId, [], gamesEtag(saved.round), identifier(41005));
+      return { ...f, round: deleted.round };
+    });
+    const before = new Map(emptied.rows);
+    const opponent = emptied.input.playerIds[1] ?? '';
+    await expect(runWithNassauTurnPressSupport(false, () => emptied.scores.write(creator, event.id, emptied.roundId,
+      opponent, 11, { kind: 'strokes', strokes: 4 }, cardEtag(emptied.round, opponent), identifier(41006))))
+      .rejects.toMatchObject({ status: 426, code: 'NASSAU_TURN_PRESS_CLIENT_UPDATE_REQUIRED' });
+    // A staged game save is refused before its first part is stored, too.
+    const bytes = Buffer.from(JSON.stringify({ games: [] }));
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const part = { id: identifier(41007), bytes: bytes.length, parts: 1, sha256, index: 0, content: bytes.toString('base64') };
+    await expect(runWithNassauTurnPressSupport(false, () => emptied.scores.receiveGames(creator, event.id, emptied.roundId,
+      { privateUpload: part }, gamesEtag(emptied.round), identifier(41008))))
+      .rejects.toMatchObject({ status: 426, code: 'NASSAU_TURN_PRESS_CLIENT_UPDATE_REQUIRED' });
+    expect(new Map(emptied.rows)).toEqual(before);
   });
 
   it('leaves rounds without the turn press alone', async () => {

@@ -979,9 +979,10 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
       requireGameSupport(current?.games ?? []);
       requireDotsHighLow(current?.games ?? [], dotsHighLow);
     }
-    // A deleted Wolf game can leave versioned choices on the cards, so a client without changed Wolf orders is scanned too.
+    // A deleted Wolf game can leave versioned choices on the cards, and a deleted turn-press Nassau its receipts,
+    // so a client without changed Wolf orders or the turn press is scanned too.
     if ((!clientSupportsNassauStakes() || !clientSupportsGameSettings() || !clientSupportsGameRemoval()
-      || !clientSupportsWolfOrderChanges()) && head) {
+      || !clientSupportsWolfOrderChanges() || !clientSupportsNassauTurnPress()) && head) {
       const proposed = isRecord(body) && isRoundGameDefinitions(body.games) ? body.games : [];
       await this.requireScoredEditSupport(eventId, await this.snapshot(identity, eventId, roundId), undefined, proposed);
     }
