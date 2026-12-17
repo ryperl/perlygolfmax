@@ -1,5 +1,6 @@
 import { calculateDots, dotsManualKinds, dotsSpecialCatalog } from '../domain/dots.js';
-import type { DotsGameDefinition, DotsHoleRecord, DotsResults, DotsRotationStart, DotsSpecialKind } from '../domain/dots.js';
+import type { DotsGameDefinition, DotsHoleRecord, DotsResults, DotsRotationStart, DotsSpecialKind, NassauDotPrice }
+  from '../domain/dots.js';
 import type { DotHoleContext, DotRoundInput } from '../domain/dot-context.js';
 import { isEventRevision, isRecord, isUuid } from './events.js';
 import { sameJsonValue } from './round-context.js';
@@ -21,13 +22,31 @@ const isNinesTrio = (value: unknown): value is string[] => Array.isArray(value)
 const members = (value: unknown, individual = false): value is string[] => Array.isArray(value)
   && (individual ? value.length >= 1 && value.length <= 4 : value.length === 4) && value.every(isUuid) && distinct(value);
 
+/** Dots linked to a Nassau plays the Nassau's two to four golfers. */
+const isNassauGolfers = (value: unknown): value is string[] => Array.isArray(value)
+  && value.length >= 2 && value.length <= 4 && value.every(isUuid) && distinct(value);
+
+/** A version 1 linked Dots game carrying a Nassau price; the price itself is checked with the other fields. */
+function isNassauLink(value: Record<string, unknown>): boolean {
+  return value.version === 1 && value.mode === 'linked' && Object.hasOwn(value, 'nassauDotPrice');
+}
+
+/** Half the Nassau's Front stake, or a set amount in exact cents. */
+export function isNassauDotPrice(value: unknown): value is NassauDotPrice {
+  if (!isRecord(value)) return false;
+  if (value.kind === 'half-front') return keys(value, ['kind']);
+  return value.kind === 'set' && keys(value, ['kind', 'amountMinor']) && integer(value.amountMinor);
+}
+
 export function isDotsDefinition(value: unknown): value is DotsGameDefinition {
   if (!isRecord(value) || !keys(value, ['id', 'name', 'kind', 'version', 'groupNumber', 'playerIds', 'specials', 'mode'],
-    ['stakeMinor', 'partnerIds', 'linkedGameId', 'rotationHoles', 'sweepRule', 'highLow', 'orderMode', 'earlierOrders'])
+    ['stakeMinor', 'partnerIds', 'linkedGameId', 'rotationHoles', 'sweepRule', 'highLow', 'orderMode', 'earlierOrders',
+      'nassauDotPrice'])
     || !isUuid(value.id) || !text(value.name)
     || value.kind !== 'dots' || value.version !== 1 && value.version !== 2 && value.version !== 3 || !positive(value.groupNumber)
     || !members(value.playerIds, value.version === 1 && value.mode === 'individual')
       && !(value.version === 1 && value.mode === 'linked' && isNinesTrio(value.playerIds))
+      && !(isNassauLink(value) && isNassauGolfers(value.playerIds))
     || !Array.isArray(value.specials) || !value.specials.every((entry: unknown) =>
       isRecord(entry) && keys(entry, ['kind', 'units']) && special(entry.kind) && positive(entry.units))
     || !distinct(value.specials.map((entry: { readonly kind: DotsSpecialKind }) => entry.kind))) return false;
@@ -51,6 +70,9 @@ export function isDotsDefinition(value: unknown): value is DotsGameDefinition {
     && Object.hasOwn(value, 'stakeMinor') && (value.stakeMinor === null || integer(value.stakeMinor))
     && !Object.hasOwn(value, 'partnerIds') && !Object.hasOwn(value, 'linkedGameId');
   if (Object.hasOwn(value, 'rotationHoles')) return false;
+  if (Object.hasOwn(value, 'nassauDotPrice') && (value.mode !== 'linked' || !isNassauDotPrice(value.nassauDotPrice))) {
+    return false;
+  }
   if (value.mode === 'linked') return isUuid(value.linkedGameId) && value.linkedGameId !== value.id
     && !Object.hasOwn(value, 'stakeMinor') && !Object.hasOwn(value, 'partnerIds');
   if (value.mode !== 'individual' && value.mode !== 'fixed'

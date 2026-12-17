@@ -287,6 +287,32 @@ first hole is scored. All square, 1 up or 2 or more down: no turn press.
   review and not counted, and the game's money is unavailable until then, as
   with a stale press.
 
+**Dots on a Nassau.** A Dots game may link to a Nassau in the same playing
+group (one Dots game per Nassau). It plays the Nassau's golfers and current
+sides, keeps its own specials and units, and settles on its own line, never
+inside the Nassau bets. Each dot is worth one of two prices, chosen in setup:
+
+- **Half the Front stake** (default): the same all round. On a $5-$5-$10 Nassau
+  a dot is $2.50, also when the turn press doubles the back nine. Half an odd
+  stake rounds down to the cent; the leftover cent stays unallocated.
+- **A set price**, such as $1. Zero plays for dots only.
+
+Who earns and who pays depends on the format:
+
+| Format | Dots sides | Settles with |
+| --- | --- | --- |
+| Singles | Each golfer alone | The other golfer |
+| Three pairwise matches | Each golfer alone | Both other golfers |
+| 1v2 | Each golfer keeps their own dots | Each opponent; the pair never settles with each other |
+| 2v2 (best ball, aggregate) | The Nassau teams; dots are shared with the partner | Everyone, as partnered Dots (N = 4) |
+
+A Walk, Pickup or failed call awards the golfer's opponents. A Nassau plays no
+High/Low, so an automatic Sweep is refused (manual and Category Sweep work),
+and Assassin needs partners, so only 2v2 allows it. The price stays editable
+after the first score; the golfers and link stay locked, and while the Dots
+game is linked, the Nassau may rearrange its sides but not change its golfers.
+Deleting the Nassau deletes its Dots game in the same save.
+
 ### Wolf
 
 **Legacy Wolf (version 1)** uses an explicit foursome order and the group's
@@ -489,6 +515,12 @@ exactly as before. Setup offers 3 Net only when the capability is advertised.
 First-tee Wolf order separately negotiates `wolfOrders=1`, with advertised
 `wolfOrderVersion: 1`. Affected old reads and score, game, correction and purse
 publications fail before mutation. No general setup permission is added.
+
+Dots linked to a Nassau negotiates `nassauDots=1`, and the API advertises
+`nassauDots: true` on round scores. Older clients reading or writing a round
+with one receive 426 `NASSAU_DOTS_CLIENT_UPDATE_REQUIRED` before any change;
+rounds without one read exactly as before. Game templates never hold linked
+Dots, so template routes need no marker for it.
 
 Unmarked saved definitions retain their original rules: Stableford allowance,
 full-CH stroke games, off-low Churchie/Wolf, and match-participant-low

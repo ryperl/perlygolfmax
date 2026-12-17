@@ -41,8 +41,18 @@ labels changed.
   need explicit `dotsIndividualPlayerCounts` support, otherwise only legacy
   four-player individual play is allowed.
 - Standalone contexts stay independent until explicitly linked.
-- Linked Dots has no stake of its own, so deleting its Wolf, Nines or Sixes
-  base deletes it in the same save; the API refuses a save that keeps it.
+- Linked Dots takes its sides, and its stake or price, from its base, so
+  deleting its Wolf, Nines, Sixes or Nassau base deletes it in the same save;
+  the API refuses a save that keeps it.
+- Dots linked to a Nassau (`nassau-dots.ts`) carries `nassauDotPrice`: half the
+  Front stake (never the turn-press double) or a set price in cents. Only that
+  link has a price, and it needs one; it plays the Nassau's 2-4 golfers and
+  settles on its own line. Sides follow the Nassau's: golfers alone in singles
+  and three-way, golfer-owned awards (`awards: 'golfer'`) and opponent-only
+  pairs in 1v2, shared team dots in 2v2. No automatic Sweep; Assassin only in
+  2v2 (`nassauLinkSpecialsSupported`). The price stays editable after scoring.
+  Requires `nassauDots=1` and the advertised `nassauDots`, otherwise 426
+  `NASSAU_DOTS_CLIENT_UPDATE_REQUIRED`.
 - Dots cannot stack with Churchie. Thief is still deferred. Sixes and 3s
   High/Low is rotating Dots or the top-level Sixes game.
 

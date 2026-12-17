@@ -13,6 +13,11 @@ export interface DotHoleContext {
   readonly sweepMultiplier?: DotMultiplier;
   readonly sourceGameId?: string;
   readonly reason?: string;
+  /**
+   * `golfer`: each golfer's own awards stay with that golfer instead of being shared with their side, and
+   * sides only decide who is an opponent. Dots linked to a 1v2 Nassau uses it, so the pair's dots are their own.
+   */
+  readonly awards?: 'golfer';
 }
 
 export interface DotAward {

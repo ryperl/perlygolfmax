@@ -1,11 +1,13 @@
 import type { TableClient, TransactionAction } from '@azure/data-tables';
+import { linkedNassauGame, nassauDotsContexts } from '../../../src/domain/nassau-dots.js';
 import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts } from '../../../src/domain/linked-dots.js';
 import type { DotHoleContext } from '../../../src/domain/dot-context.js';
 import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupportsGameSettings, clientSupportsGameSides,
   clientSupportsNassauStakes, clientSupportsNines, clientSupportsSixes, requireGameRemovalClient, requireGameSettingsSupport,
   requireGameSidesSupport, requireGameSupport, clientSupportsWolfOrderChanges, requireWolfOrderChangesSupport,
   clientSupportsSixesOrderChanges, requireSixesOrderChangesSupport, clientSupportsRotationOrderChanges,
-  requireRotationOrderChangesSupport, clientSupportsNassauTurnPress, requireNassauTurnPressSupport }
+  requireRotationOrderChangesSupport, clientSupportsNassauTurnPress, requireNassauTurnPressSupport,
+  requireNassauDotsSupport }
   from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
@@ -134,8 +136,8 @@ function projectChange(change: ScoreChange, includeAudit = true): ScoreChange {
 
 /**
  * The sides a linked Dots declaration is checked against: Wolf's saved pairs (unchanged); for
- * Nines, every golfer alone; for Sixes, the current partners from the saved order on these cards.
- * Unlinked Dots needs none.
+ * Nines, every golfer alone; for Sixes, the current partners from the saved order on these cards; for a
+ * Nassau, its current sides. Unlinked Dots needs none.
  */
 function linkedDotsWriteContexts(game: DotsGameDefinition, games: readonly RoundGameDefinition[],
   results: readonly RoundGameResult[], round: RoundSnapshot, cards: readonly Scorecard[]): readonly DotHoleContext[] {
@@ -145,6 +147,8 @@ function linkedDotsWriteContexts(game: DotsGameDefinition, games: readonly Round
   if (nines) return ninesDotsContexts(nines, layoutNumbers);
   const sixes = linkedSixesGame(game, games, round.groups);
   if (sixes) return sixesDotsContexts(sixes, { layoutNumbers, groups: round.groups, cards });
+  const nassau = linkedNassauGame(game, games, round.groups);
+  if (nassau) return nassauDotsContexts(nassau, layoutNumbers);
   return results.find((result) => result.gameId === game.linkedGameId)?.wolf?.contexts ?? [];
 }
 
@@ -430,6 +434,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
       requireWolfOrderChangesSupport(games);
       requireSixesOrderChangesSupport(games);
       requireNassauTurnPressSupport(games);
+      requireNassauDotsSupport(games);
     }
     // Testers may see Churchie, so a changed Dots or Churchie order is checked for every client.
     requireRotationOrderChangesSupport(games);
@@ -643,6 +648,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
         scoredGameSettings: true as const,
         scoredGameSides: true as const,
         nassauTurnPress: true as const,
+        nassauDots: true as const,
         scoredWolfOrder: true as const,
         scoredSixesOrder: true as const,
         scoredRotationOrder: true as const,

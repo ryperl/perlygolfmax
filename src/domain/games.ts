@@ -7,7 +7,8 @@ import type { PublicScoreIdentity } from './public-access.js';
 import type { ChurchieGameDefinition, ChurchieResults } from './churchie.js';
 import type { WolfGameDefinition, WolfResults } from './wolf.js';
 import type { NassauGameDefinition, MatchPlayGameDefinition, NassauResults } from './nassau.js';
-import type { DotsGameDefinition, DotsResults } from './dots.js';
+import type { DotsGameDefinition, DotsResults, NassauDotPrice } from './dots.js';
+import { nassauDotPriceSetting } from './dots.js';
 import type { DotsHighLowResults } from './dots-high-low.js';
 import type { GameHandicapSettings } from './game-handicaps.js';
 import { sameOrderHistory } from './order-history.js';
@@ -272,6 +273,12 @@ export function maximumExactPointsForGame(game: RoundGameDefinition): number {
   return Math.floor(Number.MAX_SAFE_INTEGER / (18 * (isTeamGameDefinition(game) ? teamCountingSize(game.format) : 1)));
 }
 
+function sameNassauDotPrice(left: NassauDotPrice | undefined, right: NassauDotPrice | undefined): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  if (left.kind === 'set' && right.kind === 'set') return left.amountMinor === right.amountMinor;
+  return left.kind === right.kind;
+}
+
 export function sameGameDefinitions(left: readonly RoundGameDefinition[], right: readonly RoundGameDefinition[]): boolean {
   return left.length === right.length && left.every((game, index) => {
     const other = right[index];
@@ -292,6 +299,7 @@ export function sameGameDefinitions(left: readonly RoundGameDefinition[], right:
         && sameOrderHistory(game.earlierOrders, other.earlierOrders)
         && game.highLow?.version === other.highLow?.version && game.highLow?.handicapRule === other.highLow?.handicapRule
         && game.stakeMinor === other.stakeMinor && game.linkedGameId === other.linkedGameId
+        && sameNassauDotPrice(nassauDotPriceSetting(game), nassauDotPriceSetting(other))
         && game.playerIds.length === other.playerIds.length && game.playerIds.every((id, i) => id === other.playerIds[i])
         && (game.partnerIds?.length ?? 0) === (other.partnerIds?.length ?? 0)
         && (game.partnerIds ?? []).every((id, i) => id === other.partnerIds?.[i])

@@ -10,6 +10,10 @@ import { isPublicInternalGameDefinition, preservesProtectedGameDefinitions, save
   from '../../../src/domain/internal-game-management.js';
 import { hasConflictingSweep } from '../../../src/domain/internal-games.js';
 import { linkedNinesGame, linkedSixesGame, sixesLinkSpecialsSupported } from '../../../src/domain/linked-dots.js';
+import { linkedNassauGame, nassauGolfers, nassauLinkSpecialsSupported } from '../../../src/domain/nassau-dots.js';
+import { isNassauLinkedDots } from '../../../src/domain/dots.js';
+import type { DotsGameDefinition } from '../../../src/domain/dots.js';
+import type { NassauGameDefinition } from '../../../src/domain/nassau.js';
 
 export function isPublicInternalGame(game: RoundGameDefinition): boolean {
   return isPublicInternalGameDefinition(game);
@@ -62,9 +66,54 @@ function requireValidPointGameLinks(before: readonly RoundGameDefinition[], afte
   }
 }
 
+/** True when a save changes which golfers play a Nassau, not only how they are split into sides. */
+function changesNassauGolfers(previous: RoundGameDefinition | undefined, next: NassauGameDefinition): boolean {
+  if (previous?.kind !== 'nassau') return true;
+  const before = [...nassauGolfers(previous)].sort().join('|');
+  const after = [...nassauGolfers(next)].sort().join('|');
+  return before !== after;
+}
+
 /**
- * Deleting a Wolf, Nines or Sixes game also deletes the Dots game linked to it in the same save:
- * linked Dots has no stake of its own and settles at its base game's stake, so it cannot stand alone.
+ * The specials a Nassau cannot carry: an automatic Sweep (a Nassau plays no High/Low) and, without partners,
+ * Assassin. Refused with the same codes as the Sixes and Nines links.
+ */
+function requireNassauLinkSpecials(game: DotsGameDefinition, nassau: NassauGameDefinition): void {
+  if (nassauLinkSpecialsSupported(game, nassau)) return;
+  const automaticSweep = game.specials.some((special) => special.kind === 'sweep') && game.sweepRule !== 'manual-v1';
+  if (automaticSweep) throw new ApiError(400, 'INCOMPATIBLE_SWEEP_RULES');
+  throw new ApiError(400, 'INVALID_DOTS_LINK');
+}
+
+/**
+ * A Dots game linked to a Nassau must carry a price per dot, and only such a link may. It must be a valid link
+ * when this save creates or changes the Dots game, makes its target a Nassau, or changes the Nassau's golfers:
+ * linked Dots keeps its golfers once scored, so a Nassau that plays other golfers would leave it unavailable for
+ * good. Rearranging the same golfers into new sides is fine; every hole is recalculated with them.
+ */
+function requireValidNassauLinks(before: readonly RoundGameDefinition[], after: readonly RoundGameDefinition[],
+  round: RoundSnapshot): void {
+  for (const game of after) {
+    if (game.kind !== 'dots' || game.mode !== 'linked') continue;
+    const linked = after.find((entry) => entry.id === game.linkedGameId);
+    const priced = isNassauLinkedDots(game);
+    if (linked?.kind !== 'nassau') {
+      if (priced) throw new ApiError(400, 'INVALID_DOTS_LINK');
+      continue;
+    }
+    if (!priced) throw new ApiError(400, 'INVALID_DOTS_LINK');
+    const previousDots = before.find((entry) => entry.id === game.id);
+    const dotsUnchanged = previousDots?.kind === 'dots' && identicalGameDefinitions(previousDots, game);
+    const previousBase = before.find((entry) => entry.id === linked.id);
+    if (dotsUnchanged && !changesNassauGolfers(previousBase, linked)) continue;
+    requireNassauLinkSpecials(game, linked);
+    if (!linkedNassauGame(game, after, round.groups)) throw new ApiError(400, 'INVALID_DOTS_LINK');
+  }
+}
+
+/**
+ * Deleting a Wolf, Nines, Sixes or Nassau game also deletes the Dots game linked to it in the same save:
+ * linked Dots takes its sides, and its stake or price, from its base game, so it cannot stand alone.
  */
 function requireLinkedDotsDeletedWithBase(before: readonly RoundGameDefinition[],
   after: readonly RoundGameDefinition[]): void {
@@ -137,6 +186,7 @@ export function validateInternalGameChanges(
   }
   requireLinkedDotsDeletedWithBase(before, after);
   requireValidPointGameLinks(before, after, round);
+  requireValidNassauLinks(before, after, round);
   for (const groupNumber of affected) {
     const peers = after.filter((game) => (game.kind === 'dots' || game.kind === 'wolf' || game.kind === 'churchy')
       && game.groupNumber === groupNumber);
@@ -149,8 +199,10 @@ export function validateInternalGameChanges(
     for (const game of peers) {
       if (game.kind !== 'dots') continue;
       const linked = game.mode === 'linked' ? after.find((entry) => entry.id === game.linkedGameId) : undefined;
-      // Dots linked to Nines or Sixes is checked by requireValidPointGameLinks.
-      if (game.mode === 'linked' && (linked?.kind === 'nines' || linked?.kind === 'sixes')) continue;
+      // Dots linked to Nines or Sixes is checked by requireValidPointGameLinks, and to a Nassau by
+      // requireValidNassauLinks.
+      const checkedElsewhere = linked?.kind === 'nines' || linked?.kind === 'sixes' || linked?.kind === 'nassau';
+      if (game.mode === 'linked' && checkedElsewhere) continue;
       if (game.mode === 'linked' && (linked?.kind !== 'wolf' || linked.version !== 2
         || linked.groupNumber !== game.groupNumber || linked.playerIds.length !== game.playerIds.length
         || !linked.playerIds.every((id) => game.playerIds.includes(id))

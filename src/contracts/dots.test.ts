@@ -136,6 +136,24 @@ describe('Dots network contracts', () => {
     expect(isDotsDefinition({ ...base, mode: 'linked', linkedGameId: game.id })).toBe(false);
   });
 
+  it('accepts a Nassau price, with the Nassau\'s two to four golfers, only on linked Dots', () => {
+    const { stakeMinor: omitted, ...base } = game;
+    void omitted;
+    const linked = { ...base, mode: 'linked', linkedGameId };
+    expect(isDotsDefinition({ ...linked, playerIds: [A, B], nassauDotPrice: { kind: 'half-front' } })).toBe(true);
+    expect(isDotsDefinition({ ...linked, playerIds: [A, B, C], nassauDotPrice: { kind: 'set', amountMinor: 100 } }))
+      .toBe(true);
+    expect(isDotsDefinition({ ...linked, nassauDotPrice: { kind: 'set', amountMinor: 0 } })).toBe(true);
+    // Two golfers without a price is no known link; a price on another mode or a malformed price is refused.
+    expect(isDotsDefinition({ ...linked, playerIds: [A, B] })).toBe(false);
+    expect(isDotsDefinition({ ...linked, playerIds: [A], nassauDotPrice: { kind: 'half-front' } })).toBe(false);
+    expect(isDotsDefinition({ ...game, nassauDotPrice: { kind: 'half-front' } })).toBe(false);
+    for (const price of [{ kind: 'set', amountMinor: -1 }, { kind: 'set', amountMinor: 1.5 }, { kind: 'set' },
+      { kind: 'half-front', amountMinor: 100 }, { kind: 'half-back' }, null]) {
+      expect(isDotsDefinition({ ...linked, nassauDotPrice: price })).toBe(false);
+    }
+  });
+
   it.each([
     { specials: [{ kind: 'thief', units: 1 }] },
     { specials: [{ kind: 'sandy', units: 0 }] },
