@@ -4,12 +4,13 @@ import { setupUser } from '../../test/user-event';
 import { NassauResults } from './NassauResults';
 import { NassauStandings } from './NassauStandings';
 import { pressingNassau } from './nassau-board.test-support';
+import type { PressingOptions } from './nassau-board.test-support';
 
 const pars = Array.from({ length: 18 }, (_, index) => ({ number: index + 1, par: 4 }));
 const winner = 'Fictional golfer 1';
 
-function renderBoard(playedThrough = 18) {
-  const { game, cards, result } = pressingNassau(playedThrough);
+function renderBoard(playedThrough = 18, options: PressingOptions = {}) {
+  const { game, cards, result } = pressingNassau(playedThrough, options);
   render(<NassauResults game={game} result={result} players={cards} holePars={pars} />);
   return screen.getByRole('region', { name: 'Fictional Nassau matchboard' });
 }
@@ -93,6 +94,20 @@ describe('Nassau matchboard', () => {
     expect(within(board).getByRole('region', { name: 'Back bets' })).toHaveTextContent('All square · 6 to play');
   });
 
+  it('waits on a blank hole instead of calling every hole decided, and breaks the chart there', () => {
+    const board = renderBoard(18, { skipped: [2] });
+    expect(within(board).getByText('Waiting on hole 2')).toBeVisible();
+    const front = within(board).getByRole('region', { name: 'Front bets' });
+    expect(front.querySelectorAll('.nassau-chart-line')).toHaveLength(2);
+    expect(front.querySelectorAll('.nassau-chart-gap')).toHaveLength(1);
+  });
+
+  it('colors side B’s winnings as money due', () => {
+    const board = renderBoard(18, { reverseSides: true });
+    const front = within(board).getByRole('region', { name: 'Front bets' });
+    expect(within(front).getByText(`${winner} +$15.00`)).toHaveAttribute('data-money', 'due');
+  });
+
   it('waits for the first decided hole before showing the stepper', () => {
     const board = renderBoard(0);
     expect(within(board).getByText('No holes decided yet. Bets show here once the first hole is saved.')).toBeVisible();
@@ -119,6 +134,18 @@ describe('Nassau leaderboard standings', () => {
     ]);
     await user.click(within(standings).getByRole('button', { name: 'Every bet and press' }));
     expect(onOpenGames).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the stale-press and earlier-sides review notices', () => {
+    const { game, cards, result } = pressingNassau();
+    const stalePress = { id: 'fictional-press', parentBetId: 'fictional-bet', matchId: 'fictional-old-match',
+      startHole: 4, declaredAfterHole: 3, pressingSide: 'a' as const, proof: 'fictional-proof' };
+    const superseded = { code: 'superseded-outcome' as const, number: 1 };
+    const flagged = { ...result, stalePresses: [stalePress], issues: [superseded] };
+    render(<NassauStandings game={game} result={flagged} players={cards} />);
+    expect(screen.getByText(/1 stale press declaration/)).toBeVisible();
+    expect(screen.getByText(/Needs review: 1 hole with a concession or halve saved for earlier sides/)).toBeVisible();
+    expect(screen.queryByText('fictional-proof')).not.toBeInTheDocument();
   });
 
   it('says when saved results are unavailable, without inventing standings', () => {

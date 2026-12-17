@@ -49,12 +49,29 @@ export interface BoardView {
 }
 
 /**
- * A press shows once the position that started it was saved, which is the hole before it starts. Main bets
- * always show, so players see what is still to come.
+ * The hole whose saved position started a press: the manual declaration's hole, or the hole before the press
+ * within its parent bet. On a shared circuit that is not always the circuit's previous hole: a Front press
+ * starting on 1 can follow hole 9 when the group started on 8.
+ */
+function pressTriggerHole(match: NassauMatchResult, bet: NassauBetResult): number | null {
+  if (bet.manualPress) return bet.manualPress.declaredAfterHole;
+  const parent = match.bets.find((entry) => entry.id === bet.parentBetId);
+  if (!parent) return null;
+  const parentHoles = betHoleNumbers(match, parent);
+  const start = parentHoles.indexOf(bet.startHole);
+  if (start <= 0) return null;
+  return parentHoles[start - 1] ?? null;
+}
+
+/**
+ * A press shows once the position that started it was saved. Main bets always show, so players see what is to
+ * come.
  */
 export function betVisibleThrough(view: BoardView, bet: NassauBetResult): boolean {
   if (bet.origin === 'primary') return true;
-  return playIndex(view.match, bet.startHole) <= view.through + 1;
+  const trigger = pressTriggerHole(view.match, bet);
+  if (trigger === null) return playIndex(view.match, bet.startHole) <= view.through + 1;
+  return playIndex(view.match, trigger) <= view.through;
 }
 
 const segmentTitles = { front: 'Front', back: 'Back', overall: 'Overall' } as const;
@@ -217,6 +234,11 @@ export function betStatusThrough(match: NassauMatchResult, bet: NassauBetResult,
   if (positions === null) return { text: 'Unavailable', tone: 'review' };
   let position = 0;
   for (const number of played) position += outcomeDelta(match, number) ?? 0;
+  // Same rule as the server: a lead larger than the holes left wins the bet before its last hole.
+  if (Math.abs(position) > unknown.length) {
+    const leader = position > 0 ? names.a : names.b;
+    return { text: `${leader} won`, tone: 'settled' };
+  }
   return { text: liveText(position, unknown.length, names), tone: 'live' };
 }
 

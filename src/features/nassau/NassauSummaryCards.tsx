@@ -2,7 +2,8 @@ import type { NassauBetResult, NassauMatchResult, NassauSegment } from '../../do
 import { moneyDirection, signedMoney } from '../../domain/money';
 import type { BoardView } from './nassau-board';
 import {
-  betHoleNumbers, betHolesRange, betHolesText, betName, betRecord, betRunningPositions, betStatusThrough, betVisibleThrough,
+  betHoleNumbers, betHolesRange, betHolesText, betName, betRecord, betRunningPositions, betStatusThrough,
+  betVisibleThrough,
   segmentTitle, sideNetMinor,
 } from './nassau-board';
 
@@ -17,7 +18,10 @@ function playIndex(match: NassauMatchResult, holeNumber: number): number {
 
 
 interface ChartShape {
-  readonly points: string;
+  /** One polyline per unbroken run of decided holes; an undecided hole breaks the line. */
+  readonly lines: readonly string[];
+  /** Where undecided holes sit, drawn as open markers instead of an invented position. */
+  readonly gaps: readonly { readonly x: number; readonly hole: number }[];
   readonly marks: readonly { readonly x: number; readonly hole: number }[];
 }
 
@@ -26,14 +30,19 @@ function lineChartPoints(view: BoardView, bet: NassauBetResult): ChartShape {
   const positions = betRunningPositions(view.match, bet) ?? [];
   const step = (chart.width - chart.inset * 2) / Math.max(1, holes.length);
   const largest = Math.max(2, ...positions.map((entry) => Math.abs(entry.position ?? 0)));
-  const points = [`${String(chart.inset)},${String(chart.middle)}`];
-  let last = 0;
+  const lines: string[][] = [[`${String(chart.inset)},${String(chart.middle)}`]];
+  const gaps: { x: number; hole: number }[] = [];
   holes.forEach((number, index) => {
     if (playIndex(view.match, number) > view.through) return;
-    last = positions.find((entry) => entry.number === number)?.position ?? last;
     const x = chart.inset + (index + 1) * step;
-    const y = chart.middle - last * (chart.reach / largest);
-    points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    const position = positions.find((entry) => entry.number === number)?.position ?? null;
+    if (position === null) {
+      gaps.push({ x, hole: number });
+      lines.push([]);
+      return;
+    }
+    const y = chart.middle - position * (chart.reach / largest);
+    lines[lines.length - 1]?.push(`${x.toFixed(1)},${y.toFixed(1)}`);
   });
   const presses = view.match.bets.filter((entry) => entry.segment === bet.segment && entry.origin !== 'primary'
     && betVisibleThrough(view, entry) && holes.includes(entry.startHole));
@@ -41,7 +50,7 @@ function lineChartPoints(view: BoardView, bet: NassauBetResult): ChartShape {
     const x = chart.inset + holes.indexOf(press.startHole) * step;
     return { x, hole: press.startHole };
   });
-  return { points: points.join(' '), marks };
+  return { lines: lines.filter((line) => line.length > 0).map((line) => line.join(' ')), gaps, marks };
 }
 
 function PositionChart({ view, bet, title }: {
@@ -50,7 +59,7 @@ function PositionChart({ view, bet, title }: {
   readonly title: string;
 }) {
   if (betRunningPositions(view.match, bet) === null) return null;
-  const { points, marks } = lineChartPoints(view, bet);
+  const { lines, gaps, marks } = lineChartPoints(view, bet);
   const status = betStatusThrough(view.match, bet, view.through, view.names).text;
   return <svg className="nassau-chart" viewBox={`0 0 ${String(chart.width)} ${String(chart.height)}`} role="img"
     aria-label={`${title} position by hole: ${status}`}>
@@ -60,7 +69,8 @@ function PositionChart({ view, bet, title }: {
       <line x1={mark.x} y1={4} x2={mark.x} y2={chart.height - 12} />
       <text x={mark.x + 3} y={chart.height - 2}>P{mark.hole}</text>
     </g>)}
-    <polyline className="nassau-chart-line" points={points} />
+    {lines.map((points) => <polyline key={points} className="nassau-chart-line" points={points} />)}
+    {gaps.map((gap) => <circle key={gap.hole} className="nassau-chart-gap" cx={gap.x} cy={chart.middle} r={3} />)}
   </svg>;
 }
 
@@ -87,7 +97,7 @@ function SegmentCard({ view, primary }: { readonly view: BoardView; readonly pri
   return <section className="nassau-card" aria-label={`${title} bets`}>
     <div className="nassau-card-head">
       <h5>{title} <span>{betHolesText(primary)}</span></h5>
-      {net !== null && net !== 0 && <strong data-money={moneyDirection(net)}>
+      {net !== null && net !== 0 && <strong data-money={moneyDirection(Math.abs(net))}>
         {net > 0 ? view.names.a : view.names.b} {signedMoney(Math.abs(net))}
       </strong>}
     </div>

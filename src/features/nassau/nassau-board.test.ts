@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { NassauMatchResult } from '../../domain/nassau';
 import {
-  betHoleNumbers, betRecord, betRunningPositions, betStatusThrough, betTree, latestDecidedIndex, playerBetRecord,
-  positionMark, rankedSettlement, sideMarks, sideNetMinor,
+  betHoleNumbers, betRecord, betRunningPositions, betStatusThrough, betTree, betVisibleThrough, latestDecidedIndex,
+  playerBetRecord, positionMark, rankedSettlement, sideMarks, sideNetMinor,
 } from './nassau-board';
 import { pressingNassau } from './nassau-board.test-support';
 
@@ -124,5 +124,28 @@ describe('Nassau board helpers', () => {
     expect(betHoleNumbers(wrapped, overall)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 1, 2, 3, 4, 5, 6, 7]);
     const front = bet(match, 'front');
     expect(betHoleNumbers(wrapped, front)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it('marks a bet won once the replayed lead is more than the holes left, like the server', () => {
+    const match = onlyMatch();
+    const afterEight = 7;
+    expect(betStatusThrough(match, bet(match, 'front'), afterEight, names))
+      .toEqual({ text: 'Fictional Red won', tone: 'settled' });
+    expect(betStatusThrough(match, bet(match, 'front'), 6, names))
+      .toEqual({ text: 'Fictional Red won', tone: 'settled' });
+    expect(betStatusThrough(match, bet(match, 'front'), 5, names))
+      .toEqual({ text: 'Fictional Red 2 up · 3 to play', tone: 'live' });
+  });
+
+  it('shows a segment press once its parent bet’s previous hole is saved, even across the circuit', () => {
+    // The group starts on 8, so golfer 1 goes 2 up on 8 and 9 and the Front press starts on hole 1.
+    const match = pressingNassau(18, { startingHole: 8 }).result.matches[0];
+    if (!match) throw new Error('Missing fictional match');
+    const press = match.bets.find((entry) => entry.segment === 'front' && entry.origin === 'automatic');
+    if (!press) throw new Error('Missing fictional Front press');
+    expect(press.startHole).toBe(1);
+    const view = (through: number) => ({ match, names, through, latest: false, singleMatch: false });
+    expect(betVisibleThrough(view(0), press)).toBe(false);
+    expect(betVisibleThrough(view(1), press)).toBe(true);
   });
 });

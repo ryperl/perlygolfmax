@@ -37,7 +37,11 @@ function stripLabel(match: NassauMatchResult, index: number, through: number, na
 
 function nextHoleText(match: NassauMatchResult, through: number, holePars: HolePars): string {
   const next = match.holes[through + 1];
-  if (!next) return 'Every hole decided';
+  if (!next) {
+    const waiting = match.holes.find((hole) => hole.status !== 'complete' || hole.outcome === null);
+    if (waiting) return `Waiting on hole ${String(waiting.number)}`;
+    return 'Every hole decided';
+  }
   const par = holePars.find((hole) => hole.number === next.number)?.par;
   if (par === undefined) return `Next: hole ${String(next.number)}`;
   return `Next: hole ${String(next.number)} · par ${String(par)}`;

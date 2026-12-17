@@ -1,6 +1,7 @@
 import type { NassauBetResult, NassauMatchResult, PressMatchGameDefinition, NassauResults } from '../../domain/nassau';
 import { moneyDirection, signedMoney } from '../../domain/money';
 import { matchSideName } from './match-side-name';
+import { blockingStalePressCount, earlierSidesReview } from './earlier-sides-review';
 import type { MatchNames } from './nassau-board';
 import {
   betRecord, betStatusThrough, latestDecidedIndex, playerBetRecord, rankedSettlement, segmentTitle,
@@ -62,6 +63,8 @@ export function NassauStandings({ game, result, players = [], onOpenGames }: {
   }
   if (!result) return <p>Saved match results unavailable. Refresh to retry.</p>;
   const settlement = result.settlement;
+  const staleCount = blockingStalePressCount(result);
+  const review = earlierSidesReview(result);
   return <section className="nassau-standings" aria-label={`${game.name} standings`}>
     <ol className="nassau-ranks" aria-label={`${label} planned net`}>
       {rankedSettlement(settlement.players).map(({ player, position }) => <li key={player.playerId}>
@@ -87,6 +90,10 @@ export function NassauStandings({ game, result, players = [], onOpenGames }: {
     <p className="game-hint">
       Tiles show each main bet · {settlement.resolvedBetCount} bets settled · Planned only · Not paid
     </p>
+    {staleCount > 0 && <p role="status">
+      {staleCount} stale press declaration(s). Saved declarations remain read-only; refresh and review match inputs.
+    </p>}
+    {review !== null && <p role="status">{review}</p>}
     {onOpenGames && <button type="button" onClick={onOpenGames}>Every bet and press</button>}
   </section>;
 }
