@@ -1,9 +1,11 @@
 import { containsRepricedNassauPress } from '../contracts/nassau-stakes-negotiation.js';
 import { describe, expect, it } from 'vitest';
-import type { NassauGameDefinition, NassauHandicapInputs, NassauHoleRecord, NassauManualPress, NassauRoundContext, NassauVariant } from './nassau.js';
+import type { NassauGameDefinition, NassauHandicapInputs, NassauHoleRecord, NassauManualPress, NassauRoundContext,
+  NassauTurnPress, NassauVariant } from './nassau.js';
 import { calculateNassau, calculateNassauFromHandicaps, expectedNassauSidesVersion, hasCurrentNassauPress,
   isSupersededNassauMatch, nassauConfigurationIssues, nassauManualBetId, nassauMatchId, nassauMatchIds,
-  revalidateNassauManualPress, validateNassauManualPress, withNassauSidesVersion } from './nassau.js';
+  revalidateNassauManualPress, validateNassauManualPress, validateNassauTurnPress,
+  withNassauSidesVersion } from './nassau.js';
 import type { HoleScore, Scorecard } from './scoring.js';
 import { publishedCourseHandicaps } from './playing-handicaps.js';
 import { strokeGameCards, strokeGameFixture, strokeGameId } from './stroke-games.test-support.js';
@@ -502,5 +504,225 @@ describe('Nassau presses and historical proofs', () => {
       expect(result.issues).toContainEqual({ code: 'unknown-match', number: 1 });
       expect(result.status).toBe('unavailable');
     }
+  });
+});
+
+/** A Nassau with the turn-press rule, its group teeing off on `startingHole`. Stakes are $1 / $2 / $3. */
+function turnPressFixture(variant: NassauVariant = 'singles', startingHole = 1) {
+  const f = fixture(variant);
+  const game: NassauGameDefinition = { ...f.game, turnPress: 'one-down-v1' };
+  const snapshot = { ...f.snapshot, groups: f.snapshot.groups.map((group) => ({ ...group, startingHole })) };
+  return { ...f, game, snapshot };
+}
+
+/** Every golfer scores 4, except the listed winners, who make 3 on their holes. */
+function holesWonBy(cards: readonly Scorecard[], through: number, wins: Readonly<Record<number, readonly number[]>>) {
+  return played(cards, through, (player, hole) => wins[player]?.includes(hole) ? 3 : 4);
+}
+
+/** A playing sequence over all 18 holes: the second golfer (side B) loses hole 1 and halves the rest. */
+const oneDownAtTheTurn = { 0: [1] };
+
+/** The cards of a group that started on 10 and has played only 10–18 so far. */
+function backNineOnly(cards: readonly Scorecard[]): readonly Scorecard[] {
+  return cards.map((card) => ({ ...card, holes: card.holes.map((hole) =>
+    hole.number < 10 ? { ...hole, score: { kind: 'unplayed' as const } } : hole) }));
+}
+
+function turnPressRecord(gameId: string, press: NassauTurnPress, number = press.startHole): NassauHoleRecord {
+  return { number, gameId, gameEtag: 'fictional-game-revision', outcomes: [], presses: [], turnPresses: [press] };
+}
+
+function turnDeclaration(f: ReturnType<typeof turnPressFixture>, cards: readonly Scorecard[], matchId = f.matchId,
+  id = strokeGameId(985)): NassauTurnPress {
+  const options = calculateNassau(f.game, f.snapshot, cards).turnPressOptions ?? [];
+  return { id, ...required(options.find((option) => option.matchId === matchId)) };
+}
+
+function betOf(result: ReturnType<typeof calculateNassau>, id: string) {
+  return result.matches.flatMap((match) => match.bets).find((bet) => bet.id === id);
+}
+
+describe('Nassau turn press', () => {
+  it('lets the side exactly 1 down press the second nine at the turn, doubling only that bet', () => {
+    const f = turnPressFixture();
+    const turn = holesWonBy(f.cards, 9, oneDownAtTheTurn);
+    const press = turnDeclaration(f, turn);
+    expect(press).toMatchObject({ matchId: f.matchId, betId: `${f.matchId}:back`, pressingSide: 'b',
+      declaredAfterHole: 9, startHole: 10 });
+    expect(press.proof.startsWith('nassau-turn-v1:')).toBe(true);
+    expect(validateNassauTurnPress(f.game, f.snapshot, turn, [], press)).toEqual({ valid: true });
+
+    const records = [turnPressRecord(f.game.id, press)];
+    const result = calculateNassau(f.game, f.snapshot, holesWonBy(f.cards, 18, oneDownAtTheTurn), records);
+    expect(result.matches[0]?.bets.map((bet) => [bet.segment, bet.stakeMinor]))
+      .toEqual([['front', 100], ['back', 400], ['overall', 300]]);
+    expect(betOf(result, `${f.matchId}:back`)?.turnPress).toEqual(press);
+    expect(betOf(result, `${f.matchId}:front`)).not.toHaveProperty('turnPress');
+    expect(result.staleTurnPresses).toEqual([]);
+    expect(result.turnPressOptions).toEqual([]);
+    expect(result.status).toBe('complete');
+  });
+
+  it('offers no turn press when the match is all square, 2 down, or the first nine is unfinished', () => {
+    const f = turnPressFixture();
+    const allSquare = holesWonBy(f.cards, 9, {});
+    const twoDown = holesWonBy(f.cards, 9, { 0: [1, 2] });
+    const unfinished = holesWonBy(f.cards, 8, oneDownAtTheTurn);
+    for (const cards of [allSquare, twoDown, unfinished]) {
+      expect(calculateNassau(f.game, f.snapshot, cards).turnPressOptions).toEqual([]);
+    }
+  });
+
+  it('refuses a turn press called by the side 1 up, twice for one match, or with a reused ID', () => {
+    const f = turnPressFixture();
+    const turn = holesWonBy(f.cards, 9, oneDownAtTheTurn);
+    const press = turnDeclaration(f, turn);
+    const byLeader = { ...press, pressingSide: 'a' as const };
+    expect(validateNassauTurnPress(f.game, f.snapshot, turn, [], byLeader))
+      .toEqual({ valid: false, reason: 'ineligible-or-stale' });
+    const records = [turnPressRecord(f.game.id, press)];
+    expect(validateNassauTurnPress(f.game, f.snapshot, turn, records, press))
+      .toEqual({ valid: false, reason: 'duplicate-id' });
+    expect(validateNassauTurnPress(f.game, f.snapshot, turn, records, { ...press, id: strokeGameId(986) }))
+      .toEqual({ valid: false, reason: 'already-pressed' });
+  });
+
+  it('closes once the second nine starts, but keeps counting a turn press saved in time', () => {
+    const f = turnPressFixture();
+    const press = turnDeclaration(f, holesWonBy(f.cards, 9, oneDownAtTheTurn));
+    const started = holesWonBy(f.cards, 10, oneDownAtTheTurn);
+    expect(calculateNassau(f.game, f.snapshot, started).turnPressOptions).toEqual([]);
+    expect(validateNassauTurnPress(f.game, f.snapshot, started, [], press).valid).toBe(false);
+    const saved = calculateNassau(f.game, f.snapshot, started, [turnPressRecord(f.game.id, press)]);
+    expect(betOf(saved, `${f.matchId}:back`)?.stakeMinor).toBe(400);
+  });
+
+  it('doubles every second-nine press, automatic or manual, because presses copy their parent stake', () => {
+    const base = turnPressFixture();
+    const f = { ...base, game: { ...base.game, automaticPresses: true } };
+    const press = turnDeclaration(f, holesWonBy(f.cards, 9, oneDownAtTheTurn));
+    const records = [turnPressRecord(f.game.id, press)];
+    // Side B then wins 10 and 11, going 2 up on the doubled second nine.
+    const cards = holesWonBy(f.cards, 12, { 0: [1], 1: [10, 11] });
+    const result = calculateNassau(f.game, f.snapshot, cards, records);
+    const back = result.matches[0]?.bets.filter((bet) => bet.segment === 'back') ?? [];
+    expect(back.map((bet) => [bet.origin, bet.startHole, bet.stakeMinor]))
+      .toEqual([['primary', 10, 400], ['automatic', 12, 400]]);
+    const manualOption = required(result.pressOptions.find((option) => option.parentBetId === `${f.matchId}:back`));
+    const manual = { id: strokeGameId(987), ...manualOption };
+    const withManual = calculateNassau(f.game, f.snapshot, cards, [...records, pressRecord(f.game.id, manual)]);
+    expect(betOf(withManual, nassauManualBetId(f.game.id, manual.id))?.stakeMinor).toBe(400);
+    expect(betOf(withManual, `${f.matchId}:front`)?.stakeMinor).toBe(100);
+    expect(betOf(withManual, `${f.matchId}:overall`)?.stakeMinor).toBe(300);
+  });
+
+  it('keeps the second nine at twice the stake after a stake edit, without making the receipt stale', () => {
+    const f = turnPressFixture();
+    const press = turnDeclaration(f, holesWonBy(f.cards, 9, oneDownAtTheTurn));
+    const repriced = { ...f.game, stakes: { ...f.game.stakes, frontMinor: 150, backMinor: 250 } };
+    const result = calculateNassau(repriced, f.snapshot, holesWonBy(f.cards, 18, oneDownAtTheTurn),
+      [turnPressRecord(f.game.id, press)]);
+    expect(betOf(result, `${f.matchId}:back`)?.stakeMinor).toBe(500);
+    expect(result.staleTurnPresses).toEqual([]);
+    expect(result.issues).toEqual([]);
+  });
+
+  it('follows a back-nine start: 10–18 is the first nine, and the press doubles 1–9', () => {
+    const f = turnPressFixture('singles', 10);
+    const printedFrontPlayed = holesWonBy(f.cards, 9, oneDownAtTheTurn);
+    expect(calculateNassau(f.game, f.snapshot, printedFrontPlayed).turnPressOptions).toEqual([]);
+    const press = turnDeclaration(f, backNineOnly(holesWonBy(f.cards, 18, { 0: [10] })));
+    expect(press).toMatchObject({ declaredAfterHole: 18, startHole: 1, pressingSide: 'b' });
+    const result = calculateNassau(f.game, f.snapshot, holesWonBy(f.cards, 18, { 0: [10] }), [turnPressRecord(f.game.id, press)]);
+    expect(result.matches[0]?.bets.map((bet) => [bet.segment, bet.startHole, bet.endHole, bet.stakeMinor]))
+      .toEqual([['front', 10, 18, 100], ['back', 1, 9, 400], ['overall', 10, 9, 300]]);
+  });
+
+  it('leaves games without the rule on printed nines, with no turn press and their original result shape', () => {
+    const f = turnPressFixture('singles', 10);
+    const { turnPress: _rule, ...legacy } = f.game;
+    void _rule;
+    const cards = holesWonBy(f.cards, 18, { 0: [10] });
+    const result = calculateNassau(legacy, f.snapshot, cards);
+    expect(result).not.toHaveProperty('turnPressOptions');
+    expect(result).not.toHaveProperty('staleTurnPresses');
+    expect(result.matches[0]?.bets.map((bet) => [bet.segment, bet.startHole, bet.endHole]))
+      .toEqual([['front', 1, 9], ['back', 10, 18], ['overall', 1, 18]]);
+    // A turn-press receipt on such a game is never counted.
+    const press = turnDeclaration(f, backNineOnly(cards));
+    const withReceipt = calculateNassau(legacy, f.snapshot, cards, [turnPressRecord(f.game.id, press)]);
+    expect(betOf(withReceipt, `${f.matchId}:back`)?.stakeMinor).toBe(200);
+    expect(withReceipt.staleTurnPresses).toEqual([press]);
+    expect(withReceipt.issues).toContainEqual({ code: 'stale-turn-press', pressId: press.id });
+  });
+
+  it('keeps a turn press that no longer fits a corrected first nine for review, without counting it', () => {
+    const f = turnPressFixture();
+    const press = turnDeclaration(f, holesWonBy(f.cards, 9, oneDownAtTheTurn));
+    const corrected = holesWonBy(f.cards, 18, {});
+    const result = calculateNassau(f.game, f.snapshot, corrected, [turnPressRecord(f.game.id, press)]);
+    expect(result.staleTurnPresses).toEqual([press]);
+    expect(result.issues).toEqual([{ code: 'stale-turn-press', pressId: press.id }]);
+    expect(betOf(result, `${f.matchId}:back`)?.stakeMinor).toBe(200);
+    expect(betOf(result, `${f.matchId}:back`)).not.toHaveProperty('turnPress');
+    expect(result.status).toBe('unavailable');
+    expect(result.settlement.players.every((player) => player.netMinor === null)).toBe(true);
+  });
+
+  it('fails closed for a receipt on the wrong hole or two receipts for one match', () => {
+    const f = turnPressFixture();
+    const press = turnDeclaration(f, holesWonBy(f.cards, 9, oneDownAtTheTurn));
+    const cards = holesWonBy(f.cards, 18, oneDownAtTheTurn);
+    const wrongHole = calculateNassau(f.game, f.snapshot, cards, [turnPressRecord(f.game.id, press, 9)]);
+    expect(wrongHole.staleTurnPresses).toEqual([press]);
+    const second = { ...press, id: strokeGameId(988) };
+    const twice = { ...turnPressRecord(f.game.id, press), turnPresses: [press, second] };
+    const result = calculateNassau(f.game, f.snapshot, cards, [twice]);
+    expect(result.staleTurnPresses).toEqual([press, second]);
+    expect(betOf(result, `${f.matchId}:back`)?.stakeMinor).toBe(200);
+  });
+
+  it('lets each pairwise match decide alone', () => {
+    const f = turnPressFixture('three-way');
+    // The first golfer wins hole 1 against both others; the other two stay all square.
+    const turn = holesWonBy(f.cards, 9, oneDownAtTheTurn);
+    const options = calculateNassau(f.game, f.snapshot, turn).turnPressOptions ?? [];
+    const pressed = nassauMatchId(f.game.id, 0, 1);
+    expect(options.map((option) => option.matchId)).toEqual([pressed, nassauMatchId(f.game.id, 0, 2)]);
+    const press = turnDeclaration(f, turn, pressed);
+    const result = calculateNassau(f.game, f.snapshot, holesWonBy(f.cards, 18, oneDownAtTheTurn),
+      [turnPressRecord(f.game.id, press)]);
+    expect(result.matches.map((match) => betOf(result, `${match.id}:back`)?.stakeMinor)).toEqual([400, 200, 200]);
+  });
+
+  it('reports a doubled stake too large to count as unavailable', () => {
+    const base = turnPressFixture();
+    const f = { ...base, game: { ...base.game, stakes: { ...base.game.stakes, backMinor: Number.MAX_SAFE_INTEGER } } };
+    const press = turnDeclaration(f, holesWonBy(f.cards, 9, oneDownAtTheTurn));
+    const result = calculateNassau(f.game, f.snapshot, holesWonBy(f.cards, 18, oneDownAtTheTurn),
+      [turnPressRecord(f.game.id, press)]);
+    expect(betOf(result, `${f.matchId}:back`)).toMatchObject({ stakeMinor: null, status: 'unavailable' });
+    expect(result.status).toBe('unavailable');
+  });
+
+  it('keeps a turn press saved for earlier sides for review, and counts it toward the handicap lock', () => {
+    const f = turnPressFixture();
+    const press = turnDeclaration(f, holesWonBy(f.cards, 9, oneDownAtTheTurn));
+    const records = [turnPressRecord(f.game.id, press)];
+    expect(hasCurrentNassauPress(f.game, records)).toBe(true);
+    const swapped = { ...f.game, sides: [...f.game.sides].reverse(), sidesVersion: 1 };
+    const result = calculateNassau(swapped, f.snapshot, holesWonBy(f.cards, 18, oneDownAtTheTurn), records);
+    expect(result.issues).toEqual([{ code: 'superseded-turn-press', pressId: press.id }]);
+    expect(result.staleTurnPresses).toEqual([press]);
+    expect(result.status).toBe('complete');
+    expect(hasCurrentNassauPress(swapped, records)).toBe(false);
+  });
+
+  it('never gives Match Play a turn press', () => {
+    const f = turnPressFixture();
+    const matchPlay = { ...f.game, kind: 'match-play' as const,
+      stakes: { ...f.game.stakes, frontMinor: 0, backMinor: 0 } };
+    expect(nassauConfigurationIssues(matchPlay, f.snapshot)).toContainEqual({ code: 'invalid-definition' });
   });
 });

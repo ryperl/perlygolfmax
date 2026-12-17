@@ -243,6 +243,11 @@ Overall follows the entire shared circuit. Automatic and manual presses remain
 independent bets within their parent segment, and new proofs bind the selected
 rules and whole-group CH where required.
 
+Nassau with the turn press (`turnPress: "one-down-v1"`, off by default) splits
+its nines by the group's starting hole instead: Front is the first nine holes
+played and Back the second, so a group starting on 10 plays 10–18 as Front.
+Nassau saved without the flag keeps printed nines and never offers it.
+
 Singles setup uses Golfer/Opponent, then the selected names throughout entry
 and results. Team matches show their members and custom team names. Saved
 strokes calculate the normal outcome automatically; optional concede/halve
@@ -267,6 +272,20 @@ first.
 **Nassau** formats are singles, three pairwise individual matches, 1v2 best
 ball, and 2v2 best ball or aggregate. Without a `handicapRule`, net is off the
 match's lowest captured CH; with one, it uses full CH or whole-group SO.
+
+**Nassau turn press** (opt-in rule). When a match's first nine ends with one
+side exactly 1 down, that side may press the second nine, once, before its
+first hole is scored. All square, 1 up or 2 or more down: no turn press.
+
+- The second-nine bet becomes twice its configured stake, still twice after a
+  stake edit. Its presses, automatic or manual, copy that doubled stake. Front
+  and Overall do not change: $5-$5-$10 becomes $5-$10-$10.
+- Each pairwise match decides alone. Match Play has no turn press.
+- The receipt is saved on the second nine's first hole, on the canonical
+  group-first card. Its proof records the first-nine result without stakes.
+- If a corrected first-nine score no longer fits the receipt, it is kept for
+  review and not counted, and the game's money is unavailable until then, as
+  with a stale press.
 
 ### Wolf
 
