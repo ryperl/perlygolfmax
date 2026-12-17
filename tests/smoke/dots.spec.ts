@@ -3,6 +3,7 @@ import { expect, test } from './test';
 import { contrastRatio } from './contrast';
 import { dotsFixture, dotsPlayers, openDotsFixture, separateDotsGame } from './dots-fixture-data';
 import { golferButton, namesOf, orderPicker, tapGolfers } from './tap-order-support';
+import { declarationChip, wolfDeclaration } from './wolf-declaration-support';
 import {
   expectSpecialUnits, setSpecialUnits, specialUnitsButton, backToScores, contestChoice, noQualifierChoice, openGolferSpecials,
   openSpecialsStep, clearSpecials, openSpecialsGrid,
@@ -651,7 +652,7 @@ test('Wolf High/Low Sweep is opt-in and gives one extra dot to each winning team
     await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
     const entry = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
     await tapGolfers(entry, namesOf(dotsFixture.cards, dotsPlayers.slice(0, 3)));
-    await entry.getByRole('combobox', { name: 'Wolf declaration', exact: true }).selectOption(`partner:${partnerId}`);
+    await declarationChip(entry, namesOf(dotsFixture.cards, [partnerId])[0] ?? '').click();
     for (const [index, playerId] of dotsPlayers.entries()) await entry.getByLabel(`Fictional golfer ${String(index + 1)} score`, { exact: true }).fill(winning.has(playerId) ? '3' : '4');
     await entry.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect(page.getByRole('form', { name: 'Group 1 hole 2 entry', exact: true })).toBeVisible();
@@ -1089,18 +1090,19 @@ test('Wolf chooses named rotation on the first played tee before declaring, then
     await page.setViewportSize({ width: 320, height: 900 });
     const form = page.getByRole('form', { name: 'Group 1 hole 5 entry', exact: true });
     await expect(form.getByText('Tap: First Wolf', { exact: true })).toBeVisible();
-    await expect(form.getByRole('combobox', { name: 'Wolf declaration', exact: true })).toBeDisabled();
+    await expect(declarationChip(form, 'Blind ×2')).toBeDisabled();
     const order = [...dotsPlayers].reverse();
     await tapGolfers(form, namesOf(dotsFixture.cards, order.slice(0, 3)));
     await expect(form.getByText('Wolf: Fictional golfer 4 · Tees last', { exact: true })).toBeVisible();
-    await form.getByRole('combobox', { name: 'Wolf declaration', exact: true }).selectOption(`partner:${dotsPlayers[0] ?? ''}`);
+    await declarationChip(form, namesOf(dotsFixture.cards, [dotsPlayers[0] ?? ''])[0] ?? '').click();
     await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
     await narrowControls(page, form);
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     const next = page.getByRole('form', { name: 'Group 1 hole 6 entry', exact: true });
     await expect(next).toBeVisible();
     await expect(orderPicker(next)).toHaveCount(0);
-    await expect(next.getByText(/Saved Wolf rotation: Fictional golfer 4 → Fictional golfer 3 → Fictional golfer 2 → Fictional golfer 1/)).toBeVisible();
+    // Once saved, the order shows on the Games view, not on later holes.
+    await expect(next.getByText(/Wolf order|Wolf rotation/)).toHaveCount(0);
     await expect(next.getByText('Wolf: Fictional golfer 3 · Tees last', { exact: true })).toBeVisible();
     expect(fixture.counters().requests[0]?.score.wolf?.[0]).toMatchObject({
       number: 5, order: { playerIds: order }, choice: { mode: 'partner', partnerId: dotsPlayers[0] },
@@ -1335,13 +1337,14 @@ test('linked earned Wolf and Dots retain separate ledgers and one individual set
     expect(fixture.counters().roundReads).toBe(1);
     expect(fixture.counters().roundReadFormats).toEqual(['lean']);
     const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
-    const declaration = form.getByRole('combobox', { name: 'Wolf declaration', exact: true });
-    const declarationBox = await declaration.boundingBox(), scoreBox = await form.locator('.entry-value input').first().boundingBox();
+    const declaration = wolfDeclaration(form);
+    const declarationBox = await declaration.boundingBox();
+    const scoreBox = await form.locator('.entry-value input').first().boundingBox();
     expect(declarationBox && scoreBox && declarationBox.y < scoreBox.y).toBe(true);
-    await expect(declaration.getByRole('option', { name: 'Fictional golfer 2', exact: true })).toHaveCount(1);
-    await expect(declaration.getByRole('option', { name: /Partner:|immediately after/ })).toHaveCount(0);
+    await expect(declaration.getByRole('button', { name: 'Fictional golfer 2', exact: true })).toHaveCount(1);
+    await expect(declaration.getByRole('button', { name: /Partner:|immediately after/ })).toHaveCount(0);
     await expect(form.getByLabel('Saved solo Wolf turns')).toContainText('Fictional golfer 1');
-    await declaration.selectOption('pig');
+    await declarationChip(form, 'PIG ×3').click();
     await expect(form.getByLabel('Saved solo Wolf turns')).toContainText('Fictional golfer 1');
     await expect(form.getByRole('combobox', { name: 'Wolf match outcome', exact: true })).toHaveCount(0);
     await stageSpecials(form);
@@ -1383,7 +1386,7 @@ test('older API capabilities keep Dots and earned Wolf readonly without disablin
   const fixture = await openDotsFixture(page, testInfo, 'old-api');
   try {
     const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
-    await expect(form.getByRole('combobox', { name: 'Wolf declaration', exact: true })).toBeDisabled();
+    await expect(declarationChip(form, 'Blind ×2')).toBeDisabled();
     const linked = await openGolferSpecials(form, 'Fictional golfer 1');
     await expect(linked.getByRole('button', { name: 'Increase Sandy for Fictional golfer 1', exact: true })).toBeDisabled();
     await backToScores(form);

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { golferButton } from '../../test/tap-order';
+import { declarationChip } from '../../test/wolf-declaration';
 import { useState } from 'react';
 import type { WolfGameDefinition } from '../../domain/wolf';
 import { strokeGameId } from '../../domain/stroke-games.test-support';
@@ -112,14 +113,14 @@ describe('separate internal game setup and capability boundaries', () => {
       disabled: false, onNassauChange: vi.fn(), onWolfChange: vi.fn() };
     const view = render(<RoundGameHoleControls {...props} />);
     expect(screen.getByRole('alert')).toHaveTextContent("Hole 16: record Fictional golfer 4's Wolf declaration.");
-    expect(screen.getByLabelText('Wolf declaration')).toBeDisabled();
+    expect(declarationChip('Blind ×2')).toBeDisabled();
     const recovered = cards.map((card) => card.playerId === anchor ? { ...card, holes: card.holes.map((hole) =>
       hole.number === 16 ? { ...hole, score: { ...hole.score, wolf: [{
         number: 16, choice: { gameId: wolf.id, gameEtag: 'fictional-game-revision', mode: 'blind' as const },
       }] } } : hole) } : card);
     view.rerender(<RoundGameHoleControls {...props} round={{ ...round, ...f.round(recovered, [wolf]) }} />);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Wolf declaration')).toBeEnabled();
+    expect(declarationChip('Blind ×2')).toBeEnabled();
     expect(screen.getByText(/Comeback Wolf:/)).toBeVisible();
   });
 
@@ -331,6 +332,6 @@ describe('separate internal game setup and capability boundaries', () => {
     expect(screen.queryByLabelText('Wolf match outcome')).not.toBeInTheDocument();
     expect(canManageGame({ ...changed, wolfRulesVersions: [1] }, wolf)).toBe(false);
     view.rerender(<RoundGameHoleControls {...props} round={{ ...changed, wolfRulesVersions: [1] }} />);
-    expect(screen.getByLabelText('Wolf declaration')).toBeDisabled();
+    expect(declarationChip('Blind ×2')).toBeDisabled();
   });
 });

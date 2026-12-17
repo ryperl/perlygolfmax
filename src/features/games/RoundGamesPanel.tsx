@@ -23,9 +23,10 @@ import { startingDots } from './game-templates';
 import { canDeleteGame, canManageAllRoundGames, canManageGame, canManageRoundGames } from './game-permissions';
 import { hasEditableHandicapAfterScoring } from '../../domain/game-money';
 import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, scoredChangeProblem, scoredSettingsSupported,
-  scoredEditSupport, scoredGamesHint, scoredOrderPending, withSavedSidesVersion, withSavedOrder, currentPartnerOrder }
+  scoredEditSupport, scoredGamesHint, scoredOrderPending, withSavedSidesVersion, withSavedOrder, currentPartnerOrder, currentWolfOrder }
   from './scored-game-settings';
 import { gamesAfterDeleting, linkedDotsGames } from './game-deletion';
+import type { WolfOrderReceipt } from '../../domain/wolf';
 import { InternalSettlement } from '../dots';
 import { gameDisplayName } from './game-presentation';
 import { dotsSpecialCatalog } from '../../domain/dots';
@@ -113,6 +114,12 @@ function settlementUnit(settlement: InternalGameSettlement, games: readonly Roun
  * The draft for a saved game. A scored earned Wolf or Sixes game lists its golfers in its current order, which
  * may be the order chosen on the group's first hole rather than the saved player order.
  */
+/** A Wolf game's rotation for its results card; undefined for every other game. */
+function wolfOrderFor(game: RoundGameDefinition, round: RoundScores): WolfOrderReceipt | null | undefined {
+  if (game.kind !== 'wolf') return undefined;
+  return currentWolfOrder(game, round);
+}
+
 function savedGameDraft(round: RoundScores, game: RoundGameDefinition): GameDraft {
   const draft = draftFromGame(game);
   const order = round.setupLocked ? currentPartnerOrder(game, round) : null;
@@ -600,11 +607,13 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           <GameResults game={game} result={round.games?.results.find((result) => result.gameId === game.id)}
             holeNumbers={round.layout.map((hole) => hole.number)} players={round.cards} holePars={round.layout}
             playedHoles={game.kind === 'dots' ? dotsPlayedHoles(round.cards, game.playerIds) : undefined}
-            stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion} />
+            stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion}
+            wolfOrder={wolfOrderFor(game, round)} />
         </details> : <GameResults game={game} result={round.games?.results.find((result) => result.gameId === game.id)}
           holeNumbers={round.layout.map((hole) => hole.number)} players={round.cards} holePars={round.layout}
             playedHoles={game.kind === 'dots' ? dotsPlayedHoles(round.cards, game.playerIds) : undefined}
-          stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion} />}
+          stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion}
+          wolfOrder={wolfOrderFor(game, round)} />}
         {canManage && (canManageAllRoundGames(round) || canManageGame(round, game)) && <button type="button"
           disabled={changesBlocked || editor !== null || !supportsRoundGame(round, game.kind ?? 'stableford')
             || !canManageGame(round, game)}

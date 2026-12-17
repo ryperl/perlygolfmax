@@ -7,6 +7,7 @@ import { WolfHoleControls } from './WolfHoleControls';
 import { WolfResults } from './WolfResults';
 import { WolfSoloProgress } from './WolfSoloProgress';
 import { golferButton, queryOrderPicker } from '../../test/tap-order';
+import { declarationChip, pickedDeclarationChip } from '../../test/wolf-declaration';
 
 function fixture() {
   const f = strokeGameFixture();
@@ -24,7 +25,7 @@ describe('Wolf declarations and ledger', () => {
     const props = { game, wolfId: null, holeNumber: 5, firstHole: 5, etag: 'current',
       saved: undefined, draft: undefined, players: f.cards, disabled: false, orderSupported: true, onChange };
     const view = render(<WolfHoleControls {...props} />);
-    expect(screen.getByLabelText('Wolf declaration')).toBeDisabled();
+    expect(declarationChip('Blind ×2')).toBeDisabled();
     let draft: WolfHoleRecord | undefined;
     const labels = ['First Wolf', 'Second Wolf', 'Third Wolf', 'Fourth Wolf'];
     const reversed = [...f.cards].reverse();
@@ -38,15 +39,17 @@ describe('Wolf declarations and ledger', () => {
     expect(draft?.order?.playerIds).toEqual([...game.playerIds].reverse());
     expect(draft?.choice.mode).toBe('order');
     view.rerender(<WolfHoleControls {...props} draft={draft} wolfId={game.playerIds[3] ?? null} />);
-    fireEvent.change(screen.getByLabelText('Wolf declaration'), { target: { value: 'pig' } });
+    fireEvent.click(declarationChip('PIG ×3'));
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ choice: { mode: 'pig' }, order: draft?.order });
     view.rerender(<WolfHoleControls {...props} saved={draft} savedOrder={draft?.order}
       wolfId={game.playerIds[3] ?? null} />);
     expect(queryOrderPicker()).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Wolf declaration')).toBeEnabled();
+    // A saved order lives on the Games view, not on every hole.
+    expect(screen.queryByText(/Wolf order|Wolf rotation/)).not.toBeInTheDocument();
+    expect(declarationChip('Blind ×2')).toBeEnabled();
     view.rerender(<WolfHoleControls {...props} holeNumber={6} />);
     expect(queryOrderPicker()).not.toBeInTheDocument();
-    expect(screen.getByText(/Choose the order at this group/)).toBeVisible();
+    expect(screen.getByText('Wolf order: choose it on hole 5. Raw scores can still be saved.')).toBeVisible();
     view.rerender(<WolfHoleControls {...props} orderSupported={false} />);
     expect(golferButton(f.cards[0]?.displayName ?? '')).toBeDisabled();
   });
@@ -79,12 +82,12 @@ describe('Wolf declarations and ledger', () => {
       disabled: false, onChange: vi.fn() };
     const view = render(<WolfHoleControls {...props} holes={[]} />);
     expect(screen.getByLabelText('Saved solo Wolf turns')).toHaveTextContent(f.cards[0]?.displayName ?? '');
-    expect(screen.getByRole('option', { name: f.cards[1]?.displayName ?? '' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: /Partner:|immediately after/ })).not.toBeInTheDocument();
+    expect(declarationChip(f.cards[1]?.displayName ?? '')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Partner:|immediately after/ })).not.toBeInTheDocument();
     view.rerender(<WolfHoleControls {...props} holes={result.holes} />);
     expect(screen.getByLabelText('Saved solo Wolf turns')).not.toHaveTextContent(f.cards[0]?.displayName ?? '');
     expect(screen.getByLabelText('Saved solo Wolf turns')).toHaveTextContent('Reminder only; play is not blocked.');
-    expect(screen.getByLabelText('Wolf declaration')).toBeEnabled();
+    expect(declarationChip('Blind ×2')).toBeEnabled();
     const first = result.holes[0];
     if (!first) throw new Error('Missing fictional Wolf hole');
     view.rerender(<WolfSoloProgress game={game} players={f.cards} holes={game.playerIds.map((id, index) => ({
@@ -104,15 +107,15 @@ describe('Wolf declarations and ledger', () => {
       comeback: { status: 'available' as const, receipt, changed: false } };
     const view = render(<WolfHoleControls {...props} />);
     expect(screen.queryByLabelText('Wolf match outcome')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Wolf declaration'), { target: { value: 'blind' } });
+    fireEvent.click(declarationChip('Blind ×2'));
     expect(onChange.mock.lastCall?.[0]).toEqual({ number: 8, choice: { gameId: game.id, gameEtag: 'current', mode: 'blind' }, comeback: receipt });
     expect(view.container).not.toHaveTextContent(receipt.proof);
     view.rerender(<WolfHoleControls {...props} holeNumber={9} comeback={{ status: 'saved', receipt, changed: true }} />);
-    fireEvent.change(screen.getByLabelText('Wolf declaration'), { target: { value: 'pig' } });
+    fireEvent.click(declarationChip('PIG ×3'));
     expect(onChange.mock.lastCall?.[0].comeback).toBeUndefined();
     expect(screen.getByRole('status')).toHaveTextContent('chosen Wolf remains unchanged');
     view.rerender(<WolfHoleControls {...props} wolfId={null} comeback={{ status: 'pending', receipt: null, changed: false }} />);
-    expect(screen.getByLabelText('Wolf declaration')).toBeDisabled();
+    expect(declarationChip('Blind ×2')).toBeDisabled();
     expect(screen.getByText(/Wolf selection is pending authoritative/)).toBeVisible();
   });
 
@@ -139,15 +142,16 @@ describe('Wolf declarations and ledger', () => {
       players: f.cards, disabled: false, onChange };
     const view = render(<WolfHoleControls {...props} />);
     expect(screen.getByLabelText('Wolf match outcome')).toBeDisabled();
-    fireEvent.click(screen.getByText('Timing & rules'));
-    expect(screen.getByText(/before anyone tees off/)).toBeVisible();
-    fireEvent.change(screen.getByLabelText('Wolf declaration'), { target: { value: 'pig' } });
+    // The timing hint lives on the chips; there is no rules disclosure on the hole any more.
+    expect(screen.queryByText('Timing & rules')).not.toBeInTheDocument();
+    expect(declarationChip('PIG ×3')).toHaveAccessibleName('PIG ×3, before drives');
+    fireEvent.click(declarationChip('PIG ×3'));
     const staged = onChange.mock.calls[0]?.[0];
     expect(staged).toEqual({ number: 1, choice: { gameId: game.id, gameEtag: 'current', mode: 'pig' } });
     view.rerender(<WolfHoleControls {...props} draft={staged} />);
     fireEvent.change(screen.getByLabelText('Wolf match outcome'), { target: { value: 'halved' } });
     expect(onChange.mock.calls[1]?.[0]).toEqual({ ...staged, outcome: 'halved' });
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument();
   });
 
   it('locks saved choices while allowing outcome correction, disables PIG when absent, and disables all edits while saving', () => {
@@ -158,8 +162,8 @@ describe('Wolf declarations and ledger', () => {
     const props = { game: { ...game, allowPig: false }, wolfId, holeNumber: 1, etag: 'current',
       saved, draft: undefined, players: f.cards, disabled: false, onChange };
     const view = render(<WolfHoleControls {...props} />);
-    expect(screen.getByLabelText('Wolf declaration')).toBeDisabled();
-    expect(screen.queryByRole('option', { name: /PIG/ })).not.toBeInTheDocument();
+    expect(declarationChip('Blind ×2')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /PIG/ })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Wolf match outcome')).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Wolf match outcome'), { target: { value: 'scores' } });
     expect(onChange).toHaveBeenCalledWith({ ...saved, choice: { ...saved.choice, gameEtag: 'current' }, outcome: 'scores' });
@@ -175,14 +179,31 @@ describe('Wolf declarations and ledger', () => {
     const props = { game, wolfId, holeNumber: 1, etag: 'after-peer-game-change', saved, draft: undefined,
       players: f.cards, disabled: false, onChange };
     const view = render(<WolfHoleControls {...props} />);
-    expect(screen.getByLabelText('Wolf declaration')).toBeDisabled();
+    expect(declarationChip('Blind ×2')).toBeDisabled();
     expect(screen.getByText('Choice recorded after scores were saved. Tee-shot timing was not verified.')).toBeVisible();
     fireEvent.change(screen.getByLabelText('Wolf match outcome'), { target: { value: 'halved' } });
     expect(onChange.mock.calls[0]?.[0]).toEqual({ number: 1, choice: { ...saved.choice, gameEtag: 'after-peer-game-change' }, outcome: 'halved' });
     view.rerender(<WolfHoleControls {...props} draft={onChange.mock.calls[0]?.[0]} />);
     expect(screen.getByText('Choice recorded after scores were saved. Tee-shot timing was not verified.')).toBeVisible();
-    expect(screen.getByLabelText('Wolf declaration')).toHaveValue('blind');
+    expect(pickedDeclarationChip()).toHaveAccessibleName('Blind ×2, after drives');
     expect(saved.recordedLate).toBe(true);
+  });
+
+  it('shows the Wolf order on the results card, its late recovery, and where to choose a pending first-tee order', () => {
+    const { f, game } = fixture();
+    const names = f.cards.map((card) => card.displayName);
+    const result = calculateWolf(game, { layout: f.snapshot.teeProfile.holes, groups: f.snapshot.groups,
+      players: f.cards.map((card) => ({ playerId: card.playerId, displayName: card.displayName,
+        layout: f.snapshot.teeProfile.holes, strokeAllocation: true, handicap: 0 })) }, f.cards, []);
+    const view = render(<WolfResults game={game} result={result} order={{ playerIds: game.playerIds, recordedLate: true }} />);
+    expect(screen.getByText(`Wolf order: ${names.join(' → ')}`, { exact: false })).toBeVisible();
+    expect(screen.getByText('· Order recovered after scoring', { exact: false })).toBeVisible();
+
+    view.rerender(<WolfResults game={game} result={result} order={null} />);
+    expect(screen.getByText("Wolf order: Chosen on the group's first tee in score entry")).toBeVisible();
+
+    view.rerender(<WolfResults game={game} result={result} />);
+    expect(screen.queryByText(/Wolf order/)).not.toBeInTheDocument();
   });
 
   it('keeps legacy authoritative won/lost/balance, zeros and negatives without detailed winner receipts or dollars', () => {
@@ -217,10 +238,9 @@ describe('Wolf declarations and ledger', () => {
     render(<WolfHoleControls game={game} wolfId={result.holes[0]?.wolfId ?? null} holeNumber={1} etag="current" saved={saved}
       draft={undefined} players={f.cards} disabled={false} holes={result.holes} onChange={onChange} />);
     expect(screen.getByText(/made for a different Wolf before the order\s+changed/)).toBeVisible();
-    const declaration = screen.getByLabelText('Wolf declaration');
-    expect(declaration).toBeEnabled();
-    expect(declaration).toHaveValue('');
-    fireEvent.change(declaration, { target: { value: 'blind' } });
+    expect(declarationChip('Blind ×2')).toBeEnabled();
+    expect(pickedDeclarationChip()).toBeNull();
+    fireEvent.click(declarationChip('Blind ×2'));
     expect(onChange.mock.lastCall?.[0]).toEqual({ number: 1,
       choice: { gameId: game.id, gameEtag: 'current', orderVersion: 1, mode: 'blind' } });
     render(<WolfResults game={game} result={result} />);

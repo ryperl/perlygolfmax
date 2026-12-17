@@ -1,4 +1,4 @@
-import type { WolfGameDefinition, WolfResults as Results } from '../../domain/wolf';
+import type { WolfGameDefinition, WolfOrderReceipt, WolfResults as Results } from '../../domain/wolf';
 import { WolfSoloProgress } from './WolfSoloProgress';
 import { PlayerName } from '../player-names';
 import { playerInitials } from '../../domain/player-initials';
@@ -12,16 +12,35 @@ function earlierOrderReview(result: Results): string | null {
     + 'It is not counted; record those holes again in score entry.';
 }
 
-export function WolfResults({ game, result }: {
+/** "Hank → Moe → Lou → Sal", or what to do while a first-tee order is still to be chosen. */
+function orderText(order: WolfOrderReceipt | null, name: (id: string) => string): string {
+  if (!order) return 'Chosen on the group\'s first tee in score entry';
+  return order.playerIds.map(name).join(' → ');
+}
+
+export function WolfResults({ game, result, order, players = [] }: {
   readonly game: WolfGameDefinition;
   readonly result: Results | undefined;
+  /**
+   * The rotation in use now. It lives here rather than on every score entry hole. Undefined leaves the line out,
+   * null means a first-tee order is still to be chosen.
+   */
+  readonly order?: WolfOrderReceipt | null | undefined;
+  /** The round's golfers, so the order can name them before any Wolf result is saved. */
+  readonly players?: readonly { readonly playerId: string; readonly displayName: string }[];
 }) {
-  const name = (id: string) => result?.players.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable';
+  const name = (id: string) => {
+    const golfer = result?.players.find((player) => player.playerId === id)
+      ?? players.find((player) => player.playerId === id);
+    return golfer?.displayName ?? 'Golfer unavailable';
+  };
   const initials = playerInitials(result?.players ?? []);
   return <section className={`game-results wolf-results${game.version === 2 ? ' wolf-results-earned' : ''}`} aria-label={`${game.name} results`}>
     <h3>{game.name}</h3>
     <p>{game.basis === 'gross' ? 'Gross' : game.handicapRule === 'full-course-v1'
       ? 'Net · Full captured CH' : 'Net · SO off lowest in saved group'} · {game.version === 2 ? 'Saved earned dots' : 'Legacy transfer balance'} · Ties zero, no carry</p>
+    {order !== undefined && <p className="wolf-results-order">Wolf order: {orderText(order, name)}
+      {order?.recordedLate && <small> · Order recovered after scoring</small>}</p>}
     {!result ? <p>Saved Wolf results unavailable. Refresh to retry.</p> : <>
       <p>{result.status}{game.version === 1 && ' · No dollar settlement'}</p>
       <WolfSoloProgress game={game} holes={result.holes} players={result.players} />
