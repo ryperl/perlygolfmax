@@ -58,8 +58,10 @@ function highLowSweepText(highLowVersion: 1 | 2): string {
   return ' This saved High/Low version has no automatic High/Low Sweep.';
 }
 
-function categorySweepRecipients(playsAlone: boolean): string {
+function categorySweepRecipients(playsAlone: boolean, linkedToNassau: boolean): string {
   if (playsAlone) return 'one extra dot for that golfer.';
+  // Only a 2 vs 2 Nassau has partners who share dots; in 1 vs 2 each golfer keeps their own.
+  if (linkedToNassau) return 'one extra dot for that golfer, and in a 2 vs 2 Nassau for their partner too.';
   return 'one extra dot for that golfer and each current teammate.';
 }
 
@@ -145,7 +147,7 @@ export function DotsGameDescription({
       </li>)}</ul>}
       {categorySweep && <p>
         <strong>Automatic Category Sweep: </strong>The same golfer wins Long Drive and Blue Plate
-        on the same par-5 hole: {categorySweepRecipients(playsAlone)}
+        on the same par-5 hole: {categorySweepRecipients(playsAlone, linkedToNassau)}
         {' '}Different winners do not qualify. Carried dots and second qualifiers do not increase this bonus.
       </p>}
       {highLowVersion !== undefined && <p>

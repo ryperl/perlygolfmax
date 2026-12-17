@@ -42,6 +42,16 @@ describe('selected Dots game description', () => {
     expect(help).toHaveTextContent('Automatic High/Low Sweep');
   });
 
+  it('says a Nassau\'s Category Sweep reaches a partner only in 2 vs 2, never a 1 vs 2 partner', async () => {
+    const user = setupUser();
+    render(<DotsGameDescription mode="linked" linkedToNassau
+      specials={[{ kind: 'long-drive', units: 1 }, { kind: 'blue-plate', units: 1 }]} />);
+    await user.click(screen.getByText('How Dots works'));
+    const help = screen.getByRole('region', { name: 'Dots game description' });
+    expect(help).toHaveTextContent('one extra dot for that golfer, and in a 2 vs 2 Nassau for their partner too.');
+    expect(help).not.toHaveTextContent('each current teammate');
+  });
+
   it('keeps legacy linked Sweep automatic without claiming the new rotating High/Low bonus', async () => {
     const user = setupUser();
     render(<DotsGameDescription mode="linked" specials={[{ kind: 'sweep', units: 2 }]} />);
