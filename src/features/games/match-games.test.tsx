@@ -107,7 +107,7 @@ describe('shared match game setup and presentation', () => {
     const updated = { ...round, games: { configuration: { eventId: round.eventId, roundId: round.roundId,
       etag: 'match-v1', games: [game, wolf] }, results: [result] } };
     const view = render(<RoundLeaderboard round={updated} busy={false} onManageGames={vi.fn()} />);
-    expect(screen.getByRole('region', { name: 'Fictional Match Play matchboard' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Fictional Match Play standings' })).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Standings' })).not.toBeInTheDocument();
     view.rerender(<SavedScorecards round={updated} groupNumber={1} busy={false} onGroupChange={vi.fn()} onEnterScores={vi.fn()} />);
     expect(within(screen.getByLabelText('Game')).getByRole('option', { name: /Match Play/ })).toBeInTheDocument();
@@ -239,7 +239,7 @@ describe('shared match game setup and presentation', () => {
   it('renders the Nassau matchboard with no invented rank and excludes Nassau from individual scorecard metrics', () => {
     const { round } = fixture();
     const view = render(<RoundLeaderboard round={round} busy={false} onManageGames={vi.fn()} />);
-    expect(screen.getByRole('region', { name: 'Fictional Nassau matchboard' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Fictional Nassau standings' })).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Standings' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Fictional Red.*Fictional Blue/ })).toBeVisible();
     view.rerender(<SavedScorecards round={round} groupNumber={1} busy={false} onGroupChange={vi.fn()} onEnterScores={vi.fn()} />);

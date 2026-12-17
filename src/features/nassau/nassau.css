@@ -1,0 +1,450 @@
+/* Nassau and Match Play matchboard (Games tab) and compact standings (Leaderboard). */
+.nassau-board, .nassau-standings {
+  display: grid;
+  gap: .9rem;
+  min-width: 0;
+}
+.nassau-board h3, .nassau-board h4, .nassau-board h5, .nassau-standings h4 {
+  margin: 0;
+}
+.nassau-rules {
+  margin: 0;
+  color: var(--cp-text-muted);
+  font-size: .85rem;
+}
+
+/* Settlement: one row per golfer, money right-aligned. */
+.nassau-settlement {
+  display: grid;
+  gap: .5rem;
+  padding: .85rem;
+  border: 1px solid var(--cp-card-border, var(--cp-border));
+  border-radius: 14px;
+  background: var(--cp-surface);
+}
+.nassau-settlement-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .25rem .75rem;
+}
+.nassau-settlement-head span {
+  color: var(--cp-text-muted);
+  font-size: .8rem;
+}
+.nassau-settlement ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nassau-settlement li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 .75rem;
+  padding-block: .5rem;
+  border-top: 1px solid var(--cp-border);
+}
+.nassau-settlement-name {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.nassau-settlement li strong, .nassau-ranks li > strong {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.nassau-settlement li small {
+  grid-column: 1 / -1;
+  color: var(--cp-text-muted);
+}
+.nassau-settlement p {
+  margin: 0;
+}
+
+/* One match: hole strip, view switch, cards or ladder. */
+.nassau-match {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+.nassau-stepper {
+  display: grid;
+  gap: .5rem;
+  padding: .75rem;
+  border: 1px solid var(--cp-card-border, var(--cp-border));
+  border-radius: 14px;
+  background: var(--cp-surface);
+}
+.nassau-strip {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nassau-strip li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 2.4rem;
+  border-radius: 6px;
+  background: var(--cp-surface-soft);
+  color: var(--cp-text-muted);
+  font-size: .8rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.nassau-strip small {
+  font-size: .6rem;
+  font-weight: 600;
+  color: var(--cp-text-muted);
+}
+.nassau-strip li[data-state="future"] {
+  background: transparent;
+  border: 1px dashed var(--cp-border);
+  font-weight: 500;
+}
+.nassau-strip li[data-winner] {
+  background: var(--cp-round-surface, var(--cp-accent-soft));
+  color: var(--cp-text);
+  box-shadow: inset 0 0 0 1px var(--cp-round-line, var(--cp-accent));
+}
+.nassau-strip li[data-winner="b"] {
+  box-shadow: inset 0 0 0 1px var(--cp-gold);
+  background: transparent;
+}
+.nassau-strip li[aria-current="step"] {
+  outline: 2px solid var(--cp-text);
+  outline-offset: 1px;
+}
+.nassau-stepper-controls {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: .5rem;
+}
+.nassau-stepper-controls button {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 1.2rem;
+}
+.nassau-stepper-hole {
+  margin: 0;
+  text-align: center;
+  font-weight: 650;
+}
+.nassau-next {
+  margin: 0;
+  color: var(--cp-text-muted);
+  font-size: .85rem;
+  text-align: center;
+}
+
+/* Summary cards with the press tree. */
+.nassau-cards {
+  display: grid;
+  gap: .75rem;
+}
+.nassau-cards > p {
+  margin: 0;
+}
+.nassau-card {
+  display: grid;
+  gap: .4rem;
+  padding: .85rem;
+  border: 1px solid var(--cp-card-border, var(--cp-border));
+  border-radius: 14px;
+  background: var(--cp-surface);
+  min-width: 0;
+}
+.nassau-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .25rem .75rem;
+}
+.nassau-card-head h5 {
+  font-size: 1rem;
+}
+.nassau-card-head h5 span {
+  color: var(--cp-text-muted);
+  font-size: .8rem;
+  font-weight: 500;
+}
+.nassau-card-head strong {
+  font-variant-numeric: tabular-nums;
+}
+.nassau-card-record {
+  margin: 0;
+  color: var(--cp-text-soft);
+  font-size: .85rem;
+}
+.nassau-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 5rem;
+}
+.nassau-chart-key {
+  margin: 0;
+  color: var(--cp-text-muted);
+  font-size: .75rem;
+}
+.nassau-chart text {
+  fill: var(--cp-text-muted);
+  font-size: 10px;
+}
+.nassau-chart-square {
+  stroke: var(--cp-border-strong);
+  stroke-dasharray: 3 3;
+}
+.nassau-chart-line {
+  fill: none;
+  stroke: var(--cp-round-line, var(--cp-accent));
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.nassau-chart-gap {
+  fill: var(--cp-surface);
+  stroke: var(--cp-text-muted);
+}
+.nassau-chart-press line {
+  stroke: var(--cp-gold);
+}
+.nassau-chart-press text {
+  fill: var(--cp-gold);
+  font-weight: 700;
+}
+.nassau-tree, .nassau-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nassau-tree ul {
+  padding-inline-start: .7rem;
+  border-inline-start: 2px solid var(--cp-border-strong);
+  margin-inline-start: .3rem;
+}
+.nassau-bet-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem .5rem;
+  min-height: 44px;
+  border-top: 1px solid var(--cp-border);
+  font-size: .875rem;
+}
+.nassau-bet-name {
+  flex: 1 1 8rem;
+  min-width: 0;
+  color: var(--cp-text-muted);
+}
+.nassau-bet-name strong {
+  color: var(--cp-text);
+  font-weight: 650;
+}
+.nassau-pill {
+  margin-inline-start: auto;
+  padding: .2rem .55rem;
+  border: 1px solid var(--cp-border-strong);
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 700;
+}
+.nassau-pill[data-tone="live"] {
+  background: var(--cp-round-surface, var(--cp-accent-soft));
+  border-color: var(--cp-round-line, var(--cp-accent));
+}
+.nassau-pill[data-tone="upcoming"] {
+  border-style: dashed;
+  color: var(--cp-text-muted);
+}
+.nassau-pill[data-tone="review"] {
+  border-color: var(--cp-warning);
+}
+
+/* Hole by hole: a real table per nine, sized for a phone. */
+.nassau-ladder-wrap {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+  overflow-x: auto;
+}
+.nassau-ladder-wrap:focus-visible {
+  outline: 3px solid var(--cp-accent);
+  outline-offset: 3px;
+}
+.nassau-ladder-wrap > p {
+  margin: 0;
+}
+/* Outranks the shared .game-results table width, which suits wide standings tables, not this one. */
+.game-results table.nassau-ladder {
+  width: 100%;
+  min-width: 19rem;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-variant-numeric: tabular-nums;
+  font-size: .75rem;
+}
+.nassau-ladder caption {
+  text-align: start;
+  font-weight: 700;
+  font-size: .9rem;
+  padding-bottom: .25rem;
+}
+.nassau-ladder th, .nassau-ladder td {
+  height: 1.75rem;
+  padding: 0;
+  text-align: center;
+  border-radius: 5px;
+}
+.nassau-ladder thead th:first-child {
+  width: 4.6rem;
+}
+.nassau-ladder th[scope="row"] {
+  width: 4.6rem;
+  padding-inline-start: .2rem;
+  text-align: start;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nassau-ladder thead th, .nassau-ladder-par td {
+  color: var(--cp-text-muted);
+}
+.nassau-ladder-score td {
+  background: var(--cp-surface-soft);
+}
+.nassau-ladder-won td {
+  color: var(--cp-text-muted);
+  font-weight: 800;
+}
+.nassau-ladder-won td[data-winner] {
+  background: var(--cp-round-surface, var(--cp-accent-soft));
+  color: var(--cp-text);
+  box-shadow: inset 0 0 0 1px var(--cp-round-line, var(--cp-accent));
+}
+.nassau-ladder-won td[data-winner="b"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--cp-gold);
+}
+.nassau-ladder-bet td:not(:empty) {
+  background: var(--cp-surface-soft);
+  font-weight: 650;
+}
+.nassau-ladder-bet td[data-kind="final"] {
+  box-shadow: inset 0 0 0 2px var(--cp-round-line, var(--cp-accent));
+  font-weight: 800;
+}
+.nassau-ladder-bet td[data-kind="pending"] {
+  color: var(--cp-text-muted);
+}
+
+.nassau-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Leaderboard: ranked golfers, then uniform tiles per main bet. */
+.nassau-ranks {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--cp-card-border, var(--cp-border));
+  border-radius: 14px;
+  background: var(--cp-surface);
+  overflow: hidden;
+}
+.nassau-ranks li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .75rem;
+  min-height: 48px;
+  padding: .6rem .85rem;
+}
+.nassau-ranks li + li {
+  border-top: 1px solid var(--cp-border);
+}
+.nassau-rank {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--cp-surface-soft);
+  font-weight: 800;
+  font-size: .8rem;
+}
+.nassau-rank-name {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nassau-rank-name small {
+  color: var(--cp-text-muted);
+}
+.nassau-tiles-match {
+  display: grid;
+  gap: .5rem;
+}
+.nassau-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nassau-tiles[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.nassau-tile {
+  display: flex;
+  flex-direction: column;
+  gap: .15rem;
+  min-height: 7rem;
+  box-sizing: border-box;
+  padding: .6rem;
+  border: 1px solid var(--cp-card-border, var(--cp-border));
+  border-radius: 12px;
+  background: var(--cp-surface);
+  font-size: .78rem;
+  color: var(--cp-text-soft);
+  overflow-wrap: anywhere;
+}
+.nassau-tile strong {
+  color: var(--cp-text);
+  font-size: .9rem;
+}
+.nassau-tile-title {
+  color: var(--cp-text-muted);
+  font-weight: 700;
+}
+.nassau-tile-record {
+  margin-top: auto;
+  font-weight: 700;
+  color: var(--cp-text);
+}
+.nassau-standings > p {
+  margin: 0;
+}
+.nassau-standings > button {
+  justify-self: start;
+  min-height: 44px;
+}

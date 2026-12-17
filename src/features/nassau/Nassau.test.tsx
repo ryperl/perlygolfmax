@@ -31,9 +31,8 @@ describe('Nassau saved match UI', () => {
     const result = calculateNassau(game, snapshot, cards);
     const view = render(<NassauResults game={game} result={result} players={cards} />);
     const board = screen.getByRole('region', { name: 'Match Play matchboard' });
-    expect(within(board).getByText('Match', { exact: true })).toBeVisible();
-    expect(board).toHaveTextContent('Starts hole 8 · Ends hole 7');
-    expect(board).toHaveTextContent('Stake per side $1.01');
+    expect(within(board).getByRole('list', { name: 'Match bet and presses' })).toHaveTextContent('Match 8–7');
+    expect(board).toHaveTextContent('$1.01 match per side');
     expect(within(board).queryByText('Front', { exact: true })).not.toBeInTheDocument();
     expect(within(board).queryByText('Back', { exact: true })).not.toBeInTheDocument();
     expect(within(board).queryByText('Overall', { exact: true })).not.toBeInTheDocument();
@@ -142,14 +141,13 @@ describe('Nassau saved match UI', () => {
     ]);
     render(<NassauResults game={game} result={resultWithPress} players={cards} />);
     const board = screen.getByRole('region', { name: 'Fictional Nassau matchboard' });
-    expect(within(board).getByText('Front', { exact: true })).toBeVisible();
-    expect(within(board).getByText('Back', { exact: true })).toBeVisible();
-    expect(within(board).getByText('Overall', { exact: true })).toBeVisible();
-    expect(board).toHaveTextContent('Stake per side $1.01');
-    expect(board).toHaveTextContent('Press of Front (holes 1–9)');
-    expect(board).toHaveTextContent('Planned net settlement');
+    expect(within(board).getByRole('region', { name: 'Front bets' })).toBeVisible();
+    expect(within(board).getByRole('region', { name: 'Back bets' })).toBeVisible();
+    expect(within(board).getByRole('region', { name: 'Overall bets' })).toBeVisible();
+    expect(board).toHaveTextContent('Front $1.01 · Back $0.00 · Overall $1.00 per side');
+    expect(within(board).getByRole('list', { name: 'Presses of Front, holes 1–9' })).toHaveTextContent('Press 4–9');
+    expect(board).toHaveTextContent('Planned settlement');
     expect(within(screen.getByRole('region', { name: 'Nassau planned settlement' })).getAllByText('Pending', { exact: true })).toHaveLength(3);
-    expect(board.querySelector('.nassau-bet details')).not.toHaveAttribute('open');
     expect(board).not.toHaveTextContent(press.id);
     expect(board).not.toHaveTextContent(press.proof);
     expect(board).not.toHaveTextContent('internal-game-etag');
@@ -158,7 +156,7 @@ describe('Nassau saved match UI', () => {
   it('distinguishes known-zero pushes from unavailable stale declarations without fabricating money', () => {
     const { f, game, result } = fixture();
     const view = render(<NassauResults game={game} result={calculateNassau(game, f.snapshot, f.cards)} players={f.cards} />);
-    expect(screen.getAllByText(/Push/)).toHaveLength(3);
+    expect(screen.getAllByText('Push', { exact: true })).toHaveLength(3);
     expect(within(screen.getByRole('region', { name: 'Nassau planned settlement' })).getAllByText('$0.00', { exact: true })).toHaveLength(3);
     const option = result.pressOptions[0];
     if (!option) throw new Error('Missing fictional press');
@@ -182,6 +180,6 @@ describe('Nassau saved match UI', () => {
     expect(within(board).getByText(
       'Needs review: 1 hole with a concession or halve saved for earlier sides. Kept on the cards, not counted.')).toBeVisible();
     expect(within(board).queryByText(/stale press declaration/)).not.toBeInTheDocument();
-    expect(board).toHaveTextContent('Saved matches · in-progress');
+    expect(within(board).getByRole('heading', { name: /vs/ })).toBeVisible();
   });
 });

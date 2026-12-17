@@ -181,7 +181,7 @@ for (const count of [9, 18] as const) {
       await page.getByRole('button', { name: 'Games', exact: true }).click();
       const board = page.getByRole('region', { name: 'Match Play matchboard', exact: true });
       await expect(board.getByText('Match', { exact: true })).toBeVisible();
-      await expect(board.getByText('Match · manual press', { exact: true })).toBeVisible();
+      await expect(board.getByText('Press', { exact: true })).toBeVisible();
       await expect(board.getByText('Front', { exact: true })).toHaveCount(0);
       await expect(board.getByText('Back', { exact: true })).toHaveCount(0);
       // After scoring, the format locks but the sides, stake and handicap rules stay editable.
@@ -362,7 +362,7 @@ for (const theme of ['light', 'dark']) {
       await openWolf();
       const wolfResults = page.getByRole('region', { name: 'Wolf results', exact: true });
       await expect(wolfResults.getByRole('cell', { name: '3', exact: true })).toHaveCount(0);
-      await expect(page.getByRole('region', { name: 'Nassau matchboard', exact: true })).toContainText('0 resolved / 9 remaining');
+      await expect(page.getByRole('region', { name: 'Nassau matchboard', exact: true })).toContainText('No holes decided yet');
       await page.getByRole('button', { name: 'Refresh saved round', exact: true }).first().click();
       await openWolf();
       await expect(wolfResults.getByRole('columnheader', { name: 'Earned dots', exact: true })).toBeVisible();
