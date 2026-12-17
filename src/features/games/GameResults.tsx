@@ -66,7 +66,10 @@ export function GameResults({ game, result, holeNumbers, players, stringRulesVer
   }
 
   if (game.kind === 'churchy') return <ChurchieResults game={game} result={result} />;
-  if (game.kind === 'nassau' || game.kind === 'match-play') return <NassauResults game={game} result={result?.nassau} {...(players ? { players } : {})} />;
+  if (game.kind === 'nassau' || game.kind === 'match-play') {
+    return <NassauResults game={game} result={result?.nassau} {...(players ? { players } : {})}
+      {...(holePars ? { holePars } : {})} />;
+  }
   if (game.kind === 'wolf') return <WolfResults game={game} result={result?.wolf} />;
   if (game.kind === 'dots') {
     return <DotsResults game={game} result={result?.dots} highLow={result?.dotsHighLow} players={result?.players}

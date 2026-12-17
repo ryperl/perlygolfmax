@@ -1,0 +1,295 @@
+import type {
+  NassauBetResult, NassauMatchResult, NassauPlayerSettlement, NassauResults, NassauSide, NassauSideKey,
+} from '../../domain/nassau';
+
+/**
+ * Presentation helpers for the Nassau and Match Play matchboard. They only arrange what the server sent: hole
+ * outcomes, bet positions, statuses and settlements. Running positions are summed from the saved hole outcomes and
+ * shown only when that sum agrees with the server's own position for the bet.
+ */
+
+/** A bet with its depth in the press tree: 0 for a main bet, 1 for its press, 2 for a press of that press. */
+export interface BetTreeEntry {
+  readonly bet: NassauBetResult;
+  readonly depth: number;
+}
+
+/** One hole of a bet: the side A lead after it, or null while that hole is not decided yet. */
+export interface BetHolePosition {
+  readonly number: number;
+  readonly position: number | null;
+}
+
+export type BetTone = 'live' | 'settled' | 'upcoming' | 'review';
+
+export interface BetStatus {
+  readonly text: string;
+  readonly tone: BetTone;
+}
+
+export interface MatchNames {
+  readonly a: string;
+  readonly b: string;
+}
+
+export interface BetRecord {
+  readonly a: number;
+  readonly b: number;
+  readonly pushed: number;
+}
+
+export interface BoardView {
+  readonly match: NassauMatchResult;
+  readonly names: MatchNames;
+  /** Playing-order index of the hole the board shows the match after. */
+  readonly through: number;
+  /** True when `through` is the latest decided hole, so saved money applies. */
+  readonly latest: boolean;
+  readonly singleMatch: boolean;
+}
+
+/**
+ * A press shows once the position that started it was saved, which is the hole before it starts. Main bets
+ * always show, so players see what is still to come.
+ */
+export function betVisibleThrough(view: BoardView, bet: NassauBetResult): boolean {
+  if (bet.origin === 'primary') return true;
+  return playIndex(view.match, bet.startHole) <= view.through + 1;
+}
+
+const segmentTitles = { front: 'Front', back: 'Back', overall: 'Overall' } as const;
+
+/** Where a hole sits in the match's actual playing order, or -1 when the match does not have it. */
+function playIndex(match: NassauMatchResult, holeNumber: number): number {
+  return match.holes.findIndex((hole) => hole.number === holeNumber);
+}
+
+function inSegment(bet: NassauBetResult, holeNumber: number): boolean {
+  if (bet.segment === 'front') return holeNumber <= 9;
+  if (bet.segment === 'back') return holeNumber > 9;
+  return true;
+}
+
+/**
+ * The hole numbers a bet covers, in playing order. Shared-group bets run from their start to their end hole along
+ * the circuit. Older printed-order bets can end before they start on that circuit; those cover printed numbers.
+ */
+export function betHoleNumbers(match: NassauMatchResult, bet: NassauBetResult): readonly number[] {
+  const start = playIndex(match, bet.startHole);
+  const end = playIndex(match, bet.endHole);
+  if (start < 0 || end < 0) return [];
+  if (start <= end) {
+    return match.holes.slice(start, end + 1).map((hole) => hole.number).filter((number) => inSegment(bet, number));
+  }
+  return match.holes.map((hole) => hole.number)
+    .filter((number) => number >= bet.startHole && number <= bet.endHole && inSegment(bet, number))
+    .sort((left, right) => left - right);
+}
+
+function outcomeDelta(match: NassauMatchResult, holeNumber: number): number | null {
+  const hole = match.holes.find((entry) => entry.number === holeNumber);
+  if (hole?.status !== 'complete') return null;
+  if (hole.outcome === 'side-a') return 1;
+  if (hole.outcome === 'side-b') return -1;
+  if (hole.outcome === 'halved') return 0;
+  return null;
+}
+
+/**
+ * The running side A lead after each of a bet's holes, or null when it cannot be shown: a stale or unavailable
+ * bet, or saved outcomes that do not add up to the server's position for the bet.
+ */
+export function betRunningPositions(match: NassauMatchResult, bet: NassauBetResult): readonly BetHolePosition[] | null {
+  if (bet.status === 'stale' || bet.status === 'unavailable' || bet.currentPosition === null) return null;
+  let position = 0;
+  const holes: BetHolePosition[] = [];
+  for (const number of betHoleNumbers(match, bet)) {
+    const delta = outcomeDelta(match, number);
+    if (delta === null) {
+      holes.push({ number, position: null });
+      continue;
+    }
+    position += delta;
+    holes.push({ number, position });
+  }
+  if (position !== bet.currentPosition) return null;
+  return holes;
+}
+
+/** The playing-order index of the match's latest decided hole, or -1 before any hole is decided. */
+export function latestDecidedIndex(match: NassauMatchResult): number {
+  for (let index = match.holes.length - 1; index >= 0; index -= 1) {
+    if (outcomeDelta(match, match.holes[index]?.number ?? 0) !== null) return index;
+  }
+  return -1;
+}
+
+/** Main bets first, each followed by its presses (and their presses), in the order the server listed them. */
+export function betTree(bets: readonly NassauBetResult[]): readonly BetTreeEntry[] {
+  const entries: BetTreeEntry[] = [];
+  const placed = new Set<string>();
+  function place(bet: NassauBetResult, depth: number) {
+    if (placed.has(bet.id)) return;
+    placed.add(bet.id);
+    entries.push({ bet, depth });
+    for (const child of bets.filter((entry) => entry.parentBetId === bet.id)) place(child, depth + 1);
+  }
+  for (const bet of bets.filter((entry) => entry.parentBetId === null)) place(bet, 0);
+  // A press whose parent is missing still shows, at the top level, so nothing saved is hidden.
+  for (const bet of bets) place(bet, 0);
+  return entries;
+}
+
+/** The bet's short name: its nine or the single match for a main bet, Press or Auto press for the others. */
+export function betName(bet: NassauBetResult, singleMatch: boolean): string {
+  if (bet.origin === 'automatic') return 'Auto press';
+  if (bet.origin === 'manual') return 'Press';
+  if (singleMatch) return 'Match';
+  return segmentTitles[bet.segment];
+}
+
+export function betHolesText(bet: NassauBetResult): string {
+  if (bet.startHole === bet.endHole) return `hole ${String(bet.startHole)}`;
+  return `holes ${String(bet.startHole)}–${String(bet.endHole)}`;
+}
+
+/** The holes a bet covers, compact for a list row: "9–18", or "18" for a one-hole press. */
+export function betHolesRange(bet: NassauBetResult): string {
+  if (bet.startHole === bet.endHole) return String(bet.startHole);
+  return `${String(bet.startHole)}–${String(bet.endHole)}`;
+}
+
+export function segmentTitle(bet: NassauBetResult, singleMatch: boolean): string {
+  if (singleMatch) return 'Match';
+  return segmentTitles[bet.segment];
+}
+
+/** Says who leads by how much, such as "Robin 2 up", or "All square". */
+export function positionText(position: number, names: MatchNames): string {
+  if (position > 0) return `${names.a} ${String(position)} up`;
+  if (position < 0) return `${names.b} ${String(-position)} up`;
+  return 'All square';
+}
+
+/** One-letter marks for the two sides; A and B when the names start with the same letter. */
+export function sideMarks(names: MatchNames): MatchNames {
+  const a = names.a.trim().charAt(0).toUpperCase();
+  const b = names.b.trim().charAt(0).toUpperCase();
+  if (a === '' || b === '' || a === b) return { a: 'A', b: 'B' };
+  return { a, b };
+}
+
+/** A compact position for a grid cell, such as "A2" or "AS" for all square. */
+export function positionMark(position: number, marks: MatchNames): string {
+  if (position > 0) return `${marks.a}${String(position)}`;
+  if (position < 0) return `${marks.b}${String(-position)}`;
+  return 'AS';
+}
+
+function winnerName(winner: NassauSideKey | null, names: MatchNames): string {
+  if (winner === 'a') return names.a;
+  if (winner === 'b') return names.b;
+  return 'Unknown side';
+}
+
+function liveText(position: number, holesLeft: number, names: MatchNames): string {
+  const lead = positionText(position, names);
+  if (holesLeft === 0) return lead;
+  const dormie = Math.abs(position) === holesLeft ? ' · dormie' : '';
+  return `${lead} · ${String(holesLeft)} to play${dormie}`;
+}
+
+/**
+ * A bet's state after the hole at playing index `through`. At the latest decided hole this is the server's own
+ * result; for an earlier hole it is replayed from the saved outcomes, and a finished bet keeps its saved result.
+ */
+export function betStatusThrough(match: NassauMatchResult, bet: NassauBetResult, through: number,
+  names: MatchNames): BetStatus {
+  if (bet.status === 'stale') return { text: 'Review required', tone: 'review' };
+  if (bet.status === 'unavailable') return { text: 'Unavailable', tone: 'review' };
+  const holes = betHoleNumbers(match, bet);
+  const started = holes.some((number) => playIndex(match, number) <= through);
+  if (!started) return { text: `Starts hole ${String(bet.startHole)}`, tone: 'upcoming' };
+  const played = holes.filter((number) => playIndex(match, number) <= through);
+  const unknown = holes.filter((number) => playIndex(match, number) > through || outcomeDelta(match, number) === null);
+  if (unknown.length === 0) return settledStatus(bet, names);
+  const positions = betRunningPositions(match, bet);
+  if (positions === null) return { text: 'Unavailable', tone: 'review' };
+  let position = 0;
+  for (const number of played) position += outcomeDelta(match, number) ?? 0;
+  return { text: liveText(position, unknown.length, names), tone: 'live' };
+}
+
+function settledStatus(bet: NassauBetResult, names: MatchNames): BetStatus {
+  if (bet.status === 'won') return { text: `${winnerName(bet.winner, names)} won`, tone: 'settled' };
+  if (bet.status === 'push') return { text: 'Push', tone: 'settled' };
+  return { text: liveText(bet.currentPosition ?? 0, bet.remainingHoles, names), tone: 'live' };
+}
+
+/** How many bets each side won, and how many pushed. Pending and stale bets count for neither. */
+export function betRecord(bets: readonly NassauBetResult[]): BetRecord {
+  let a = 0;
+  let b = 0;
+  let pushed = 0;
+  for (const bet of bets) {
+    if (bet.status === 'push') pushed += 1;
+    if (bet.status !== 'won') continue;
+    if (bet.winner === 'a') a += 1;
+    if (bet.winner === 'b') b += 1;
+  }
+  return { a, b, pushed };
+}
+
+/** A side's planned net across bets: the saved per-player amounts added up, or null while any is unknown. */
+export function sideNetMinor(bets: readonly NassauBetResult[], side: NassauSide): number | null {
+  let total = 0;
+  for (const bet of bets) {
+    for (const playerId of side.playerIds) {
+      const player = bet.settlement.players.find((entry) => entry.playerId === playerId);
+      if (player?.netMinor === null || player?.netMinor === undefined) return null;
+      total += player.netMinor;
+    }
+  }
+  return total;
+}
+
+/** Bets won, lost and pushed by each golfer, across every match they play in. */
+export function playerBetRecord(result: NassauResults, playerId: string):
+{ won: number; lost: number; pushed: number } {
+  let won = 0;
+  let lost = 0;
+  let pushed = 0;
+  for (const match of result.matches) {
+    const side = sideOf(match, playerId);
+    if (side === null) continue;
+    for (const bet of match.bets) {
+      if (bet.status === 'push') pushed += 1;
+      if (bet.status !== 'won') continue;
+      if (bet.winner === side) won += 1;
+      else lost += 1;
+    }
+  }
+  return { won, lost, pushed };
+}
+
+function sideOf(match: NassauMatchResult, playerId: string): NassauSideKey | null {
+  if (match.sideA.playerIds.includes(playerId)) return 'a';
+  if (match.sideB.playerIds.includes(playerId)) return 'b';
+  return null;
+}
+
+/**
+ * Golfers ordered by saved planned net, most first. Equal amounts share a position with no tie-break; golfers
+ * whose amount is not known yet come last, unranked.
+ */
+export function rankedSettlement(players: readonly NassauPlayerSettlement[]):
+readonly { readonly player: NassauPlayerSettlement; readonly position: number | null }[] {
+  const known = players.filter((player) => player.netMinor !== null)
+    .sort((left, right) => (right.netMinor ?? 0) - (left.netMinor ?? 0));
+  const unknown = players.filter((player) => player.netMinor === null);
+  const ranked = known.map((player) => ({
+    player,
+    position: known.findIndex((entry) => entry.netMinor === player.netMinor) + 1,
+  }));
+  return [...ranked, ...unknown.map((player) => ({ player, position: null }))];
+}

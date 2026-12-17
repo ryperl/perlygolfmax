@@ -6,7 +6,7 @@ import { linkedNinesGame, linkedSixesGame } from '../../domain/linked-dots';
 import { sixesGameName } from '../../domain/sixes';
 import { gameResultDirection, gameResultTotal, gameResultUnit, isTeamGameDefinition, visibleGames } from '../../domain/games';
 import { ChurchieResults } from '../churchie';
-import { NassauResults } from '../nassau';
+import { NassauStandings } from '../nassau';
 import type { RoundScores } from '../../domain/scoring';
 import { scorePermissions } from '../../domain/scoring';
 import { scorecardTee } from '../../domain/tees';
@@ -175,7 +175,8 @@ export function RoundLeaderboard({ round, busy, onManageGames }: {
         }))} />
         : game && <>
       <p className="leaderboard-format">{gameScoringLabel(game)}</p>
-      {game.kind === 'nassau' || game.kind === 'match-play' ? <NassauResults game={game} result={result?.nassau} players={round.cards} />
+      {game.kind === 'nassau' || game.kind === 'match-play' ? <NassauStandings game={game} result={result?.nassau} players={round.cards}
+        onOpenGames={onManageGames} />
         : game.kind === 'churchy' ? <ChurchieResults game={game} result={result} /> : teamGame && result?.teamSetupRequired ? <>
         <p>Update team assignments. Team standings are unavailable until the teams match this round&apos;s golfers.</p>
         {canManage && <button type="button" disabled={busy} onClick={onManageGames}>Update team assignments</button>}

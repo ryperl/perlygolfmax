@@ -1,74 +1,67 @@
-import type { NassauBetResult, PressMatchGameDefinition, NassauResults as Results } from '../../domain/nassau';
+import type { PressMatchGameDefinition, NassauResults as Results } from '../../domain/nassau';
+import { formatMoney } from '../../domain/money';
 import { matchSideName } from './match-side-name';
-import { moneyDirection, signedMoney } from '../../domain/money';
 import { blockingStalePressCount, earlierSidesReview } from './earlier-sides-review';
+import { NassauMatchBoard } from './NassauMatchBoard';
+import { NassauSettlement } from './NassauSettlement';
+import './nassau.css';
 
-function money(value: number | null, pending = false): string {
-  if (value === null) return pending ? 'Pending' : 'Unavailable';
-  const magnitude = BigInt(value < 0 ? -value : value);
-  return `${value < 0 ? '−' : ''}$${String(magnitude / 100n)}.${String(magnitude % 100n).padStart(2, '0')}`;
+type Players = readonly { readonly playerId: string; readonly displayName: string }[];
+
+function handicapText(game: PressMatchGameDefinition): string {
+  if (game.basis !== 'net') return 'Gross';
+  if (game.handicapRule === 'full-course-v1') return 'Net · Full captured CH';
+  if (game.handicapRule === 'group-low-v1') return 'Net · SO off lowest in saved group';
+  return 'Net · 100% captured CH off the lowest within each match';
 }
 
-function betLabel(bet: NassauBetResult, single: boolean): string {
-  return `${single ? 'Match' : bet.segment === 'front' ? 'Front' : bet.segment === 'back' ? 'Back' : 'Overall'}${bet.origin === 'primary' ? '' : ` · ${bet.origin} press`}`;
+function stakesText(game: PressMatchGameDefinition): string {
+  const { frontMinor, backMinor, overallMinor } = game.stakes;
+  if (game.kind === 'match-play') return `${formatMoney(overallMinor, 'USD')} match`;
+  if (frontMinor === backMinor && backMinor === overallMinor) return `${formatMoney(overallMinor, 'USD')} a bet`;
+  const front = formatMoney(frontMinor, 'USD');
+  const back = formatMoney(backMinor, 'USD');
+  return `Front ${front} · Back ${back} · Overall ${formatMoney(overallMinor, 'USD')}`;
 }
 
-export function NassauResults({ game, result, players = [] }: {
+/** The game's rules in one line: score basis, stakes per side and presses. */
+function nassauRulesLine(game: PressMatchGameDefinition): string {
+  const parts = [handicapText(game), `${stakesText(game)} per side`, 'Ties push'];
+  if (game.automaticPresses) parts.push('Auto press at 2 down');
+  return parts.join(' · ');
+}
+
+/** The full Nassau or Match Play matchboard for the Games tab: settlement, then each match's bets and presses. */
+export function NassauResults({ game, result, players = [], holePars = [] }: {
   readonly game: PressMatchGameDefinition;
   readonly result: Results | undefined;
-  readonly players?: readonly { readonly playerId: string; readonly displayName: string }[];
+  readonly players?: Players;
+  /** Hole pars, so the hole-by-hole view and the next-hole line can show them. */
+  readonly holePars?: readonly { readonly number: number; readonly par: number }[];
 }) {
+  const label = game.kind === 'match-play' ? 'Match Play' : 'Nassau';
   function playerName(id: string): string {
+    const known = players.find((entry) => entry.playerId === id)?.displayName;
+    if (known !== undefined) return known;
     const side = game.sides.find((entry) => entry.playerIds.includes(id));
-    return players.find((entry) => entry.playerId === id)?.displayName
-      ?? (side ? `${side.name} · golfer ${String(side.playerIds.indexOf(id) + 1)}` : 'Golfer unavailable');
+    if (!side) return 'Golfer unavailable';
+    return `${side.name} · golfer ${String(side.playerIds.indexOf(id) + 1)}`;
   }
-  function netMoney(value: number | null, pending: boolean): string {
-    if (value === null) return pending ? 'Pending' : 'Unavailable';
-    return signedMoney(value);
-  }
-  return <section className="game-results" aria-label={`${game.name} matchboard`}>
+  const staleCount = result ? blockingStalePressCount(result) : 0;
+  const review = result ? earlierSidesReview(result) : null;
+  return <section className="game-results nassau-board" aria-label={`${game.name} matchboard`}>
     <h3>{game.name}</h3>
-    <p>{game.basis !== 'net' ? 'Gross' : game.handicapRule === 'full-course-v1' ? 'Net · Full captured CH'
-      : game.handicapRule === 'group-low-v1' ? 'Net · SO off lowest in saved group'
-        : 'Net · 100% captured CH off the lowest within each match'} · Match play · Ties push</p>
+    <p className="nassau-rules">{nassauRulesLine(game)}</p>
     {!result ? <p>Saved match results unavailable. Refresh to retry.</p> : <>
-      <p>Saved matches · {result.status}</p>
-      <section aria-label={`${game.kind === 'match-play' ? 'Match Play' : 'Nassau'} planned settlement`}>
-        <h4>Planned net settlement</h4>
-        <p>{result.settlement.status} · {result.settlement.resolvedBetCount} resolved bets · {result.settlement.pendingBetCount} pending bets</p>
-        {result.settlement.status === 'partial' && <p>Partial amounts include resolved bets only, not a final settlement.</p>}
-        <ul className="game-net-list">{result.settlement.players.map((player) => <li key={player.playerId}>
-          <span>{playerName(player.playerId)}</span><strong data-money={moneyDirection(player.netMinor)}>{netMoney(player.netMinor, result.settlement.status === 'pending')}</strong>
-        </li>)}</ul>
-        {(result.settlement.unallocatedMinor !== 0 || result.settlement.status !== 'complete') && <p>
-          Unallocated {money(result.settlement.unallocatedMinor, result.settlement.status === 'pending')}. Pending bets are not settled.
-        </p>}
-        <p className="game-hint">Planned only · Not paid</p>
-      </section>
-      {result.matches.map((match) => {
-        const a = matchSideName(match.sideA, players), b = matchSideName(match.sideB, players);
-        return <section key={match.id} aria-label={`${a} vs ${b}`}>
-        <h4>{a} vs {b}</h4>
-        <ul>{match.bets.map((bet) => {
-          const parent = match.bets.find((entry) => entry.id === bet.parentBetId);
-          return <li key={bet.id} className="nassau-bet"><details><summary>
-            <strong>{betLabel(bet, game.kind === 'match-play')}</strong> · {bet.status === 'won'
-              ? `${bet.winner === 'a' ? a : b} won` : bet.status === 'push' ? 'Push' : bet.status}
-            {bet.currentPosition !== null && <> · {bet.currentPosition === 0 ? 'All square'
-              : `${bet.currentPosition > 0 ? a : b} ${String(Math.abs(bet.currentPosition))} up`}</>}
-            {bet.status === 'stale' && <strong> · Review required</strong>}
-            </summary>
-            <p>{game.kind === 'match-play' ? `Starts hole ${String(bet.startHole)} · Ends hole ${String(bet.endHole)}`
-              : `Holes ${String(bet.startHole)}–${String(bet.endHole)}`} · {bet.holesResolved} resolved / {bet.remainingHoles} remaining · Stake per side {money(bet.stakeMinor)}</p>
-            {parent && <small> · Press of {betLabel(parent, game.kind === 'match-play')} (holes {parent.startHole}–{parent.endHole})</small>}
-            {bet.status === 'stale' && <strong> · Stale declaration; settlement unavailable</strong>}
-            <small> · Unallocated {money(bet.settlement.unallocatedMinor, bet.settlement.status === 'pending')}</small>
-          </details></li>;
-        })}</ul>
-      </section>; })}
-      {blockingStalePressCount(result) > 0 && <p role="status">{blockingStalePressCount(result)} stale press declaration(s). Saved declarations remain read-only; refresh and review match inputs.</p>}
-      {earlierSidesReview(result) !== null && <p role="status">{earlierSidesReview(result)}</p>}
+      {result.status === 'unavailable' && <p role="status">Match results are unavailable. Review the match setup.</p>}
+      <NassauSettlement result={result} label={label} playerName={playerName} />
+      {result.matches.map((match) => <NassauMatchBoard key={match.id} match={match}
+        names={{ a: matchSideName(match.sideA, players), b: matchSideName(match.sideB, players) }}
+        singleMatch={game.kind === 'match-play'} holePars={holePars} basis={game.basis} />)}
+      {staleCount > 0 && <p role="status">
+        {staleCount} stale press declaration(s). Saved declarations remain read-only; refresh and review match inputs.
+      </p>}
+      {review !== null && <p role="status">{review}</p>}
     </>}
   </section>;
 }
