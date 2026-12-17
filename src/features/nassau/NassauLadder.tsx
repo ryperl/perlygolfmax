@@ -66,6 +66,13 @@ function scoreText(score: number | null): string {
   return String(score);
 }
 
+/** A hole with no saved outcome: unavailable when the server says so, otherwise still pending. */
+function undecidedCell(view: BoardView, holeNumber: number): Cell {
+  const hole = view.match.holes.find((entry) => entry.number === holeNumber);
+  if (hole?.status === 'unavailable') return { text: '—', label: 'unavailable' };
+  return { text: '·', label: 'not decided', kind: 'pending' };
+}
+
 function betCell(view: BoardView, bet: NassauBetResult, holeNumber: number, marks: MatchNames): Cell {
   const covered = betHoleNumbers(view.match, bet);
   if (!covered.includes(holeNumber)) return { text: '', label: 'not in this bet' };
@@ -73,7 +80,7 @@ function betCell(view: BoardView, bet: NassauBetResult, holeNumber: number, mark
   if (index > view.through) return { text: '', label: 'not played yet' };
   const position = betRunningPositions(view.match, bet)?.find((entry) => entry.number === holeNumber)?.position;
   if (position === undefined) return { text: '—', label: 'unavailable' };
-  if (position === null) return { text: '·', label: 'not decided', kind: 'pending' };
+  if (position === null) return undecidedCell(view, holeNumber);
   const isLast = covered[covered.length - 1] === holeNumber;
   const label = positionText(position, view.names);
   if (isLast) return { text: positionMark(position, marks), label: `${label}, final`, kind: 'final' };

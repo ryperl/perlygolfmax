@@ -116,6 +116,24 @@ describe('Nassau matchboard', () => {
     expect(within(board).getByLabelText('Hole 18: unavailable')).toHaveTextContent('18—');
   });
 
+  it('shows an unavailable hole as unavailable in bet rows too, not as pending', async () => {
+    const user = setupUser();
+    const { game, cards, result } = pressingNassau(18, { skipped: [6] });
+    // Hole 6 has no outcome, and the server marks it unavailable, as for a pickup against a numeric score.
+    const marked = {
+      ...result,
+      matches: result.matches.map((match) => ({ ...match, holes: match.holes.map((hole) => hole.number === 6
+        ? { ...hole, status: 'unavailable' as const, outcome: null } : hole) })),
+    };
+    render(<NassauResults game={game} result={marked} players={cards} holePars={pars} />);
+    const board = screen.getByRole('region', { name: 'Fictional Nassau matchboard' });
+    await user.click(within(board).getByRole('button', { name: 'Hole by hole' }));
+    const front = within(board).getByRole('table', { name: 'Holes 1–9' });
+    const frontRow = within(front).getByRole('rowheader', { name: 'Front' }).closest('tr');
+    expect(frontRow).toHaveTextContent('FrontA1A2A2A2A2—A3A4A5');
+    expect(within(front).getAllByLabelText('unavailable').length).toBeGreaterThan(0);
+  });
+
   it('labels each score row with its side mark, so golfers sharing a first name stay apart', async () => {
     const user = setupUser();
     const board = renderBoard();
