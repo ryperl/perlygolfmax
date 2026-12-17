@@ -309,8 +309,13 @@ for (const theme of ['light', 'dark']) {
         return !!scores && (element.compareDocumentPosition(scores) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
       })).toBe(true);
       // One-tap declaration chips are taller than the old dropdown. At 320px with 125% text the partner chips
-      // wrap to two columns, so the card gets about 475px; the budget still catches a card that grows further.
-      expect((await wolfControls.boundingBox())?.height).toBeLessThanOrEqual(480);
+      // wrap to two columns, so the card gets about 490px; the budget still catches a card that grows further.
+      expect((await wolfControls.boundingBox())?.height).toBeLessThanOrEqual(500);
+      // Partner names wrap instead of ending in "…", so golfers whose names share a long start stay distinct.
+      const clippedNames = await wolfControls.locator('.wolf-declaration-label').evaluateAll((labels) =>
+        labels.filter((label) => label.scrollHeight > label.clientHeight + 1 || label.scrollWidth > label.clientWidth + 1)
+          .map((label) => label.textContent));
+      expect(clippedNames).toEqual([]);
       // Wolf choices come before the scores; Nassau presses wait for the game choices step.
       await expect(nassauControls).toHaveCount(0);
       await narrowControls(page, controls);
