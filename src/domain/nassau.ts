@@ -18,6 +18,12 @@ export interface NassauSide {
   readonly playerIds: readonly string[];
 }
 
+/**
+ * The turn-press rule: the side exactly 1 down after the group's first nine may double its second nine.
+ * Versioned so a later rule change never rescores games saved under this one.
+ */
+export type NassauTurnPressRule = 'one-down-v1';
+
 interface MatchGameDefinition extends GameHandicapSettings {
   readonly playOrder?: 'shared-group-v1';
   /**
@@ -40,6 +46,12 @@ interface MatchGameDefinition extends GameHandicapSettings {
     readonly currency: 'USD';
   };
   readonly automaticPresses: boolean;
+  /**
+   * Opt-in Nassau turn press. With it, Front and Back are the group's first and second nine from its starting
+   * hole. Without it (every game saved before the rule existed), the nines stay printed holes 1–9 and 10–18.
+   * Match Play has no Front or Back bet, so a value there is an invalid definition.
+   */
+  readonly turnPress?: NassauTurnPressRule;
   readonly format?: never;
   readonly teams?: never;
   readonly preset?: never;
@@ -67,6 +79,24 @@ export interface NassauManualPress {
   readonly proof: string;
 }
 
+/**
+ * A receipt that the side 1 down after the first nine pressed the second nine, doubling its stake.
+ * Its proof records the first-nine result; stakes are compared without their values, as for manual presses.
+ */
+export interface NassauTurnPress {
+  readonly id: string;
+  readonly matchId: string;
+  /** The second-nine bet it doubles. */
+  readonly betId: string;
+  readonly startHole: number;
+  readonly declaredAfterHole: number;
+  readonly pressingSide: NassauSideKey;
+  readonly proof: string;
+}
+
+/** A turn press score entry may offer: the receipt without its ID. */
+export type NassauTurnPressOption = Omit<NassauTurnPress, 'id'>;
+
 export interface NassauHoleRecord {
   /** Press declarations live on their starting hole's canonical card. */
   readonly number: number;
@@ -74,6 +104,8 @@ export interface NassauHoleRecord {
   readonly gameEtag: string;
   readonly outcomes: readonly { readonly matchId: string; readonly outcome: NassauOutcome }[];
   readonly presses: readonly NassauManualPress[];
+  /** Turn presses live on the second nine's first hole. Absent on records saved before the rule existed. */
+  readonly turnPresses?: readonly NassauTurnPress[];
 }
 
 /** Public projections may supply full captured CH without reconstructing private HI observations. */
@@ -133,6 +165,8 @@ export interface NassauBetResult {
   readonly status: 'won' | 'push' | 'pending' | 'unavailable' | 'stale';
   readonly winner: NassauSideKey | null;
   readonly settlement: NassauBetSettlement;
+  /** Present only on a second-nine bet doubled by a counted turn press. */
+  readonly turnPress?: NassauTurnPress;
 }
 
 export interface NassauPressOption {
@@ -154,11 +188,14 @@ export interface NassauMatchResult {
 
 export interface NassauIssue {
   /**
-   * `superseded-outcome` and `superseded-press` mark a hole decision or press saved for sides that have since
-   * changed. They need review but are not counted, so unlike the other codes they leave the game available.
+   * `superseded-outcome`, `superseded-press` and `superseded-turn-press` mark a hole decision or press saved for
+   * sides that have since changed. They need review but are not counted, so unlike the other codes they leave
+   * the game available. `stale-turn-press` is a turn press that no longer fits the first nine: like a stale
+   * press, it is kept, not counted, and blocks the settlement until reviewed.
    */
   readonly code: 'invalid-definition' | 'invalid-layout' | 'invalid-group' | 'invalid-record'
-    | 'unknown-match' | 'stale-press' | 'arithmetic-range' | 'superseded-outcome' | 'superseded-press';
+    | 'unknown-match' | 'stale-press' | 'arithmetic-range' | 'superseded-outcome' | 'superseded-press'
+    | 'stale-turn-press' | 'superseded-turn-press';
   readonly number?: number;
   readonly pressId?: string;
 }
@@ -172,6 +209,10 @@ export interface NassauResults {
   /** Invalid/orphaned declarations stay visible even when their match no longer exists. */
   readonly stalePresses: readonly NassauManualPress[];
   readonly pressOptions: readonly NassauPressOption[];
+  /** Present only for games with the turn-press rule, or rounds holding a turn-press receipt. */
+  readonly turnPressOptions?: readonly NassauTurnPressOption[];
+  /** Turn presses kept for review and not counted; present alongside `turnPressOptions`. */
+  readonly staleTurnPresses?: readonly NassauTurnPress[];
   readonly issues: readonly NassauIssue[];
   readonly settlement: {
     readonly currency: 'USD';
@@ -187,10 +228,36 @@ export type NassauPressValidation =
   | { readonly valid: true }
   | { readonly valid: false; readonly reason: 'duplicate-id' | 'ineligible-or-stale' };
 
-const segments: readonly { readonly segment: NassauSegment; readonly start: number; readonly end: number }[] = [
-  { segment: 'front', start: 1, end: 9 }, { segment: 'back', start: 10, end: 18 },
-  { segment: 'overall', start: 1, end: 18 },
-];
+export type NassauTurnPressValidation =
+  | { readonly valid: true }
+  | { readonly valid: false; readonly reason: 'duplicate-id' | 'already-pressed' | 'ineligible-or-stale' };
+
+/**
+ * How a Nassau splits its holes into Front and Back. `printed`: holes 1–9 and 10–18, each walked in played
+ * order. `played`: the group's first nine holes from its starting hole, then the rest (turn-press games only).
+ */
+type NineOrder = 'printed' | 'played';
+
+const holesPerNine = 9;
+const turnPressStakeMultiplier = 2n;
+const turnPressProofLabel = 'nassau-turn-v1';
+const knownTurnPressRules: readonly string[] = ['one-down-v1'];
+
+function nineOrder(game: PressMatchGameDefinition): NineOrder {
+  if (game.kind === 'nassau' && game.turnPress !== undefined) return 'played';
+  return 'printed';
+}
+
+/** The holes of one segment, in played order. */
+function segmentHoles(holes: readonly NassauHoleResult[], segment: NassauSegment, nines: NineOrder): readonly NassauHoleResult[] {
+  if (segment === 'overall') return holes;
+  if (nines === 'played') {
+    if (segment === 'front') return holes.slice(0, holesPerNine);
+    return holes.slice(holesPerNine);
+  }
+  if (segment === 'front') return holes.filter((hole) => hole.number <= holesPerNine);
+  return holes.filter((hole) => hole.number > holesPerNine);
+}
 
 /**
  * The ID of the match between two sides. Sides changed after scoring (`sidesVersion`) get new match IDs, so
@@ -262,14 +329,23 @@ export function withNassauSidesVersion(previous: PressMatchGameDefinition, next:
 }
 
 /** True when a saved hole record holds a manual press on one of the game's current matches. */
+/**
+ * True when a saved hole record holds a manual or turn press on one of the game's current matches. Both
+ * proofs record the match position under the saved handicap rule.
+ */
 export function hasCurrentNassauPress(game: PressMatchGameDefinition, records: readonly NassauHoleRecord[]): boolean {
   const current = nassauMatchIds(game);
-  return records.some((record) => record.gameId === game.id && record.presses.some((press) => current.includes(press.matchId)));
+  return records.some((record) => {
+    if (record.gameId !== game.id) return false;
+    const presses = [...record.presses, ...(record.turnPresses ?? [])];
+    return presses.some((press) => current.includes(press.matchId));
+  });
 }
 
 /** True for issues that need review but leave the rest of the game counted. */
 function reviewOnly(issue: NassauIssue): boolean {
-  return issue.code === 'superseded-outcome' || issue.code === 'superseded-press';
+  return issue.code === 'superseded-outcome' || issue.code === 'superseded-press'
+    || issue.code === 'superseded-turn-press';
 }
 
 export function nassauManualBetId(gameId: string, pressId: string): string {
@@ -303,18 +379,31 @@ export function nassauConfigurationIssues(game: PressMatchGameDefinition, round:
     || tee.holeCount !== count || new Set(tee.holes.map((hole) => hole.number)).size !== count
     || tee.holes.some((hole) => !Number.isInteger(hole.number) || hole.number < 1 || hole.number > 18)
     || count === 9 && !tee.holes.every((hole) => hole.number <= 9) && !tee.holes.every((hole) => hole.number >= 10)
-    || (game.kind === 'match-play' || game.playOrder !== undefined) && !tee.holes.some((hole) => hole.number === start)
+    || followsStartingHole(game) && !tee.holes.some((hole) => hole.number === start)
     || ids.some((id) => !compatibleTeeLayouts(tee, selectedTee(round, id))
       || (round.playerTees?.filter((entry) => entry.playerId === id).length ?? 0) > 1)) issues.push({ code: 'invalid-layout' });
   if (game.kind === 'match-play' && (game.stakes.frontMinor !== 0 || game.stakes.backMinor !== 0)) {
     issues.push({ code: 'invalid-definition' });
   }
+  if (hasUnknownTurnPressRule(game)) issues.push({ code: 'invalid-definition' });
   return issues;
+}
+
+/** Saved definitions are decoded elsewhere; an unknown rule value, or one on Match Play, fails closed. */
+function hasUnknownTurnPressRule(game: PressMatchGameDefinition): boolean {
+  if (game.turnPress === undefined) return false;
+  return game.kind !== 'nassau' || !knownTurnPressRules.includes(game.turnPress);
+}
+
+/** True when holes are walked from the group's starting hole rather than in printed order. */
+function followsStartingHole(game: PressMatchGameDefinition): boolean {
+  if (game.kind === 'match-play') return true;
+  return game.playOrder !== undefined || game.turnPress !== undefined;
 }
 
 function playingNumbers(game: PressMatchGameDefinition, round: NassauRoundContext): readonly number[] {
   const numbers = [...round.teeProfile.holes].sort((a, b) => a.number - b.number).map((hole) => hole.number);
-  if (game.kind === 'nassau' && game.playOrder === undefined) return Array.from({ length: 18 }, (_, index) => index + 1);
+  if (!followsStartingHole(game)) return Array.from({ length: 18 }, (_, index) => index + 1);
   const start = round.groups.find((group) => group.number === game.groupNumber)?.startingHole ?? round.teeProfile.holes[0]?.number;
   const index = numbers.indexOf(start ?? 0);
   return index < 0 ? numbers : [...numbers.slice(index), ...numbers.slice(0, index)];
@@ -429,19 +518,23 @@ function delta(hole: NassauHoleResult): number {
 }
 
 type BetInput = Pick<NassauBetResult,
-  'id' | 'matchId' | 'segment' | 'origin' | 'parentBetId' | 'manualPress' | 'startHole' | 'endHole' | 'stakeMinor'>;
+  'id' | 'matchId' | 'segment' | 'origin' | 'parentBetId' | 'manualPress' | 'startHole' | 'endHole' | 'stakeMinor'
+  | 'turnPress'>;
 
-function betHoles(holes: readonly NassauHoleResult[], bet: Pick<BetInput, 'startHole' | 'endHole' | 'segment'>): readonly NassauHoleResult[] {
-  const segment = holes.filter((hole) => bet.segment === 'front' ? hole.number <= 9 : bet.segment === 'back' ? hole.number > 9 : true);
+function betHoles(
+  holes: readonly NassauHoleResult[], bet: Pick<BetInput, 'startHole' | 'endHole' | 'segment'>, nines: NineOrder,
+): readonly NassauHoleResult[] {
+  const segment = segmentHoles(holes, bet.segment, nines);
   const first = segment.findIndex((hole) => hole.number === bet.startHole);
   const last = segment.findIndex((hole) => hole.number === bet.endHole);
   return first < 0 || last < first ? [] : segment.slice(first, last + 1);
 }
 
 function betResult(
-  input: BetInput, holes: readonly NassauHoleResult[], sides: readonly NassauSide[], stale = false, blocked = false,
+  input: BetInput, holes: readonly NassauHoleResult[], nines: NineOrder, sides: readonly NassauSide[], stale = false,
+  blocked = false,
 ): NassauBetResult {
-  const window = betHoles(holes, input);
+  const window = betHoles(holes, input, nines);
   const known = window.filter((hole) => hole.status === 'complete');
   const remainingHoles = window.length - known.length;
   const lead = known.reduce((position, hole) => position + delta(hole), 0);
@@ -454,8 +547,8 @@ function betResult(
     remainingHoles, status, winner, settlement: settleBet(sides, input.stakeMinor, winner, status) };
 }
 
-function prefixAt(holes: readonly NassauHoleResult[], bet: NassauBetResult, after: number): number | null {
-  const window = betHoles(holes, bet);
+function prefixAt(holes: readonly NassauHoleResult[], bet: NassauBetResult, after: number, nines: NineOrder): number | null {
+  const window = betHoles(holes, bet, nines);
   const index = window.findIndex((hole) => hole.number === after);
   if (index < 0 || index === window.length - 1) return null;
   const prefix = window.slice(0, index + 1);
@@ -463,17 +556,43 @@ function prefixAt(holes: readonly NassauHoleResult[], bet: NassauBetResult, afte
     ? null : prefix.reduce((position, hole) => position + delta(hole), 0);
 }
 
+type ProofBet = Pick<NassauBetResult, 'id' | 'parentBetId' | 'segment' | 'startHole' | 'endHole' | 'stakeMinor'>;
+
+function pressProofLabel(game: PressMatchGameDefinition): string {
+  if (game.kind === 'match-play') return 'match-play-v1';
+  return 'nassau-v1';
+}
+
+/**
+ * The selected rules a proof binds, beyond the original ones. Games without any of them keep their original
+ * proof shape, so their saved presses still match.
+ */
+function proofRules(game: PressMatchGameDefinition, round: NassauRoundContext, published: NassauHandicapInputs): unknown[] {
+  if (!game.handicapRule && !game.playOrder && !game.turnPress) return [];
+  const group = round.groups.find((entry) => entry.number === game.groupNumber);
+  const groupHandicaps = game.handicapRule === 'group-low-v1'
+    ? group?.playerIds.map((id) => {
+      const handicap = published.courseHandicaps.find((entry) => entry.playerId === id);
+      return [id, handicap?.courseHandicap ?? null, handicap?.unavailableReason ?? null];
+    }) ?? []
+    : [];
+  const rules: unknown[] = [game.handicapRule ?? null, game.playOrder ?? null,
+    group?.startingHole ?? round.teeProfile.holes[0]?.number, groupHandicaps];
+  if (game.turnPress) rules.push(game.turnPress);
+  return [rules];
+}
+
 function proofFor(
-  game: PressMatchGameDefinition, round: NassauRoundContext, match: NassauMatchResult, bet: NassauBetResult, after: number, lead: number,
-  published: NassauHandicapInputs,
+  game: PressMatchGameDefinition, round: NassauRoundContext, match: NassauMatchResult, bet: ProofBet, after: number,
+  lead: number, published: NassauHandicapInputs, label = pressProofLabel(game),
 ): string {
   const publicHandicaps = published.courseHandicaps;
+  const nines = nineOrder(game);
   const ids = [...match.sideA.playerIds, ...match.sideB.playerIds];
   // Lossless semantic receipt, not a credential/hash. No HI observations, actor IDs or shared config etags.
-  const window = game.playOrder === 'shared-group-v1' ? betHoles(match.holes, bet) : match.holes;
+  const window = game.playOrder === 'shared-group-v1' ? betHoles(match.holes, bet, nines) : match.holes;
   const next = window[window.findIndex((hole) => hole.number === after) + 1]?.number;
-  const group = round.groups.find((entry) => entry.number === game.groupNumber);
-  return `${game.kind === 'match-play' ? 'match-play-v1' : 'nassau-v1'}:${JSON.stringify([
+  return `${label}:${JSON.stringify([
     [game.id, game.basis, game.variant, game.groupNumber, game.sides.map((side) => [side.id, side.playerIds]),
       game.stakes.frontMinor, game.stakes.backMinor, game.stakes.overallMinor, game.automaticPresses],
     [round.id, round.inputRevision ?? null, round.courseVersionId, ids.map((id) => {
@@ -483,14 +602,9 @@ function proofFor(
         tee.strokeAllocation, [...tee.holes].sort((a, b) => a.number - b.number).map((hole) => [hole.number, hole.allocation])];
     })],
     [match.id, bet.id, bet.parentBetId, bet.startHole, bet.endHole, bet.stakeMinor, lead, next],
-    betHoles(match.holes, { startHole: bet.startHole, endHole: after, segment: bet.segment })
+    betHoles(match.holes, { startHole: bet.startHole, endHole: after, segment: bet.segment }, nines)
       .map((hole) => [hole.number, hole.outcome, hole.source]),
-    ...(game.handicapRule || game.playOrder ? [[game.handicapRule ?? null, game.playOrder ?? null,
-      group?.startingHole ?? round.teeProfile.holes[0]?.number,
-      game.handicapRule === 'group-low-v1' ? group?.playerIds.map((id) => {
-        const handicap = publicHandicaps.find((entry) => entry.playerId === id);
-        return [id, handicap?.courseHandicap ?? null, handicap?.unavailableReason ?? null];
-      }) ?? [] : []]] : []),
+    ...proofRules(game, round, published),
   ])}`;
 }
 
@@ -499,9 +613,10 @@ function optionAt(
   published: NassauHandicapInputs,
 ): NassauPressOption | null {
   if (bet.status === 'stale' || bet.stakeMinor === null) return null;
-  const lead = prefixAt(match.holes, bet, after);
+  const nines = nineOrder(game);
+  const lead = prefixAt(match.holes, bet, after, nines);
   if (lead === null || Math.abs(lead) < 2) return null;
-  const window = betHoles(match.holes, bet);
+  const window = betHoles(match.holes, bet, nines);
   const next = window[window.findIndex((hole) => hole.number === after) + 1]?.number;
   if (next === undefined) return null;
   return { parentBetId: bet.id, matchId: match.id, declaredAfterHole: after, startHole: next,
@@ -538,7 +653,114 @@ function sameOption(press: NassauManualPress, option: NassauPressOption | null):
   return option !== null && press.parentBetId === option.parentBetId && press.matchId === option.matchId
     && press.startHole === option.startHole && press.declaredAfterHole === option.declaredAfterHole
     && press.pressingSide === option.pressingSide
-    && (press.proof === option.proof || proofWithoutStakes(press.proof) === proofWithoutStakes(option.proof));
+    && sameProof(press.proof, option.proof);
+}
+
+/** Proofs match exactly, or apart from their stake values, which may be edited after scoring. */
+function sameProof(saved: string, current: string): boolean {
+  return saved === current || proofWithoutStakes(saved) === proofWithoutStakes(current);
+}
+
+/** The side that trails, given a lead where positive means side A is up. */
+function sideBehind(lead: number): NassauSideKey {
+  if (lead > 0) return 'b';
+  return 'a';
+}
+
+/**
+ * The turn press this match's first nine allows, whether or not the second nine has started: only when every
+ * first-nine hole is decided and one side is exactly 1 down. Saved receipts are checked against it.
+ */
+function turnPressAt(
+  game: PressMatchGameDefinition, round: NassauRoundContext, match: NassauMatchResult, published: NassauHandicapInputs,
+): NassauTurnPressOption | null {
+  if (game.kind !== 'nassau' || game.turnPress === undefined) return null;
+  const firstNine = segmentHoles(match.holes, 'front', 'played');
+  const firstHole = firstNine[0];
+  const turn = firstNine.at(-1);
+  const secondNineStart = segmentHoles(match.holes, 'back', 'played')[0];
+  if (firstHole === undefined || turn === undefined || secondNineStart === undefined) return null;
+  if (firstNine.some((hole) => hole.status !== 'complete')) return null;
+  const lead = firstNine.reduce((position, hole) => position + delta(hole), 0);
+  if (Math.abs(lead) !== 1) return null;
+  const frontBet: ProofBet = { id: `${match.id}:front`, parentBetId: null, segment: 'front',
+    startHole: firstHole.number, endHole: turn.number, stakeMinor: game.stakes.frontMinor };
+  return {
+    matchId: match.id, betId: `${match.id}:back`, startHole: secondNineStart.number,
+    declaredAfterHole: turn.number, pressingSide: sideBehind(lead),
+    proof: proofFor(game, round, match, frontBet, turn.number, lead, published, turnPressProofLabel),
+  };
+}
+
+/**
+ * True while no golfer in the match has a saved score, pickup or decision on any second-nine hole, so a new
+ * turn press is called before anyone sees a second-nine result, even one scored out of order. Saved receipts
+ * are replayed against the first nine alone and do not depend on this.
+ */
+function secondNineUntouched(match: NassauMatchResult, cards: readonly Scorecard[]): boolean {
+  const secondNine = segmentHoles(match.holes, 'back', 'played');
+  // A pending hole has no concession or halve; a decided one is complete or unavailable.
+  if (secondNine.some((hole) => hole.status !== 'pending')) return false;
+  const numbers = new Set(secondNine.map((hole) => hole.number));
+  const golfers = new Set([...match.sideA.playerIds, ...match.sideB.playerIds]);
+  return cards.every((card) => {
+    if (!golfers.has(card.playerId)) return true;
+    return card.holes.every((hole) => !numbers.has(hole.number) || hole.score.kind === 'unplayed');
+  });
+}
+
+function sameTurnPress(press: NassauTurnPressOption, option: NassauTurnPressOption | null): boolean {
+  if (option === null) return false;
+  return press.matchId === option.matchId && press.betId === option.betId
+    && press.startHole === option.startHole && press.declaredAfterHole === option.declaredAfterHole
+    && press.pressingSide === option.pressingSide && sameProof(press.proof, option.proof);
+}
+
+/** A primary bet's stake: the configured one, with the second nine doubled by a counted turn press. */
+function primaryStake(game: PressMatchGameDefinition, segment: NassauSegment, turnPressed: boolean): number | null {
+  if (segment === 'front') return game.stakes.frontMinor;
+  if (segment === 'overall') return game.stakes.overallMinor;
+  if (!turnPressed) return game.stakes.backMinor;
+  // An invalid stake already makes the game unavailable; BigInt would throw on it.
+  if (!Number.isSafeInteger(game.stakes.backMinor)) return null;
+  return exact(BigInt(game.stakes.backMinor) * turnPressStakeMultiplier);
+}
+
+/** The primary bets' segments and hole ranges, in the order they are listed. */
+function primarySegments(
+  game: PressMatchGameDefinition, holes: readonly NassauHoleResult[], nines: NineOrder,
+): readonly { readonly segment: NassauSegment; readonly start: number; readonly end: number }[] {
+  const names: readonly NassauSegment[] = game.kind === 'match-play' ? ['overall'] : ['front', 'back', 'overall'];
+  return names.flatMap((segment) => {
+    const window = segmentHoles(holes, segment, nines);
+    const start = window[0]?.number;
+    const end = window.at(-1)?.number;
+    if (start === undefined || end === undefined) return [];
+    return [{ segment, start, end }];
+  });
+}
+
+interface SavedTurnPress {
+  readonly press: NassauTurnPress;
+  readonly number: number;
+}
+
+/**
+ * Sorts a match's saved turn presses into the one that counts, if any, and those kept for review. A match
+ * presses at the turn once, so two receipts for one match both fail closed.
+ */
+function judgeTurnPresses(
+  saved: readonly SavedTurnPress[], all: readonly SavedTurnPress[], option: NassauTurnPressOption | null,
+): { readonly counted: NassauTurnPress | null; readonly stale: readonly NassauTurnPress[] } {
+  let counted: NassauTurnPress | null = null;
+  const stale: NassauTurnPress[] = [];
+  for (const { press, number } of saved) {
+    const uniqueId = all.filter((entry) => entry.press.id === press.id).length === 1;
+    const valid = saved.length === 1 && uniqueId && number === press.startHole && sameTurnPress(press, option);
+    if (valid) counted = press;
+    else stale.push(press);
+  }
+  return { counted, stale };
 }
 
 export function calculateNassau(
@@ -582,6 +804,11 @@ export function calculateNassauFromHandicaps(
   const manual = ownRecords.flatMap((record) => record.presses.map((press) => ({ press, number: record.number })));
   const stalePresses: NassauManualPress[] = [];
   const pressOptions: NassauPressOption[] = [];
+  const turnPresses: SavedTurnPress[] = ownRecords.flatMap((record) =>
+    (record.turnPresses ?? []).map((press) => ({ press, number: record.number })));
+  const staleTurnPresses: NassauTurnPress[] = [];
+  const turnPressOptions: NassauTurnPressOption[] = [];
+  const nines = nineOrder(game);
   const allBets: NassauBetResult[] = [];
   const recordInvalid = issues.some((issue) => issue.code === 'invalid-record' || issue.code === 'unknown-match');
   for (const match of matches) {
@@ -590,14 +817,14 @@ export function calculateNassauFromHandicaps(
     const add = (input: BetInput, stale = false) => {
       let next: BetInput | null = input;
       while (next !== null) {
-        const bet = betResult(next, match.holes, sides, stale, invalidConfiguration || recordInvalid);
+        const bet = betResult(next, match.holes, nines, sides, stale, invalidConfiguration || recordInvalid);
         bets.push(bet);
         next = null;
         if (!game.automaticPresses || bet.status === 'stale' || invalidConfiguration || recordInvalid) continue;
-        const window = betHoles(match.holes, bet);
+        const window = betHoles(match.holes, bet, nines);
         for (const [index, hole] of window.slice(0, -1).entries()) {
           const after = hole.number;
-          const lead = prefixAt(match.holes, bet, after);
+          const lead = prefixAt(match.holes, bet, after, nines);
           if (lead === null) break;
           if (Math.abs(lead) >= 2) {
             const startHole = window[index + 1]?.number;
@@ -610,19 +837,24 @@ export function calculateNassauFromHandicaps(
         }
       }
     };
-    const first = match.holes[0]?.number, last = match.holes.at(-1)?.number;
-    const primary = game.kind === 'match-play'
-      ? first === undefined || last === undefined ? [] : [{ segment: 'overall' as const, start: first, end: last }]
-      : game.playOrder === 'shared-group-v1' ? segments.flatMap(({ segment }) => {
-        const holes = match.holes.filter((hole) => segment === 'front' ? hole.number <= 9 : segment === 'back' ? hole.number > 9 : true);
-        const start = holes[0]?.number, end = holes.at(-1)?.number;
-        return start === undefined || end === undefined ? [] : [{ segment, start, end }];
-      }) : segments;
-    for (const { segment, start, end } of primary) add({
-      id: `${match.id}:${segment}`, matchId: match.id, segment, origin: 'primary', parentBetId: null,
-      manualPress: null, startHole: start, endHole: end,
-      stakeMinor: segment === 'front' ? game.stakes.frontMinor : segment === 'back' ? game.stakes.backMinor : game.stakes.overallMinor,
-    });
+    const turnOption = turnPressAt(game, round, match, published);
+    const savedTurnPresses = turnPresses.filter((entry) => entry.press.matchId === match.id);
+    const turnPress = judgeTurnPresses(savedTurnPresses, turnPresses, turnOption);
+    for (const press of turnPress.stale) {
+      staleTurnPresses.push(press);
+      issues.push({ code: 'stale-turn-press', pressId: press.id });
+    }
+    if (turnOption && savedTurnPresses.length === 0 && secondNineUntouched(match, cards)) {
+      turnPressOptions.push(turnOption);
+    }
+    for (const { segment, start, end } of primarySegments(game, match.holes, nines)) {
+      const doubledBy = segment === 'back' ? turnPress.counted : null;
+      add({
+        id: `${match.id}:${segment}`, matchId: match.id, segment, origin: 'primary', parentBetId: null,
+        manualPress: null, startHole: start, endHole: end, stakeMinor: primaryStake(game, segment, doubledBy !== null),
+        ...(doubledBy ? { turnPress: doubledBy } : {}),
+      });
+    }
     for (const { press, number } of [...manual].sort((a, b) =>
       match.holes.findIndex((hole) => hole.number === a.press.startHole) - match.holes.findIndex((hole) => hole.number === b.press.startHole)
       || (a.press.id < b.press.id ? -1 : a.press.id > b.press.id ? 1 : 0))) {
@@ -640,7 +872,7 @@ export function calculateNassauFromHandicaps(
     for (const bet of bets) {
       if (bet.status === 'stale') continue;
       let after = bet.startHole - 1;
-      for (const hole of betHoles(match.holes, bet)) {
+      for (const hole of betHoles(match.holes, bet, nines)) {
         if (hole.status !== 'complete') break;
         after = hole.number;
       }
@@ -656,6 +888,11 @@ export function calculateNassauFromHandicaps(
     const code = isSupersededNassauMatch(game, press.matchId) ? 'superseded-press' : 'stale-press';
     issues.push({ code, pressId: press.id });
   }
+  for (const { press } of turnPresses.filter((entry) => !matchIds.has(entry.press.matchId))) {
+    staleTurnPresses.push(press);
+    const code = isSupersededNassauMatch(game, press.matchId) ? 'superseded-turn-press' : 'stale-turn-press';
+    issues.push({ code, pressId: press.id });
+  }
   const resolved = allBets.filter((bet) => bet.settlement.status === 'complete');
   const pending = allBets.filter((bet) => bet.status === 'pending').length;
   const ids = [...new Set(game.sides.flatMap((side) => side.playerIds))];
@@ -668,8 +905,13 @@ export function calculateNassauFromHandicaps(
   const unavailable = blockingIssues.length > 0 || allBets.some((bet) => bet.status === 'unavailable' || bet.status === 'stale');
   const status = unavailable ? 'unavailable' : pending > 0 ? 'in-progress' : 'complete';
   const settlementStatus = unavailable ? 'unavailable' : pending > 0 ? resolved.length ? 'partial' : 'pending' : 'complete';
+  // Games without the rule keep their original result shape.
+  const reportsTurnPresses = nines === 'played' || turnPresses.length > 0;
+  const turnPressFields = reportsTurnPresses
+    ? { turnPressOptions: blockingIssues.length ? [] : turnPressOptions, staleTurnPresses }
+    : {};
   return { gameId: game.id, kind: game.kind, version: 1, status, matches, stalePresses, issues,
-    pressOptions: blockingIssues.length ? [] : pressOptions,
+    pressOptions: blockingIssues.length ? [] : pressOptions, ...turnPressFields,
     settlement: { currency: 'USD', status: settlementStatus, resolvedBetCount: resolved.length, pendingBetCount: pending,
       players: ids.map((id, index) => playerSettlement(id, unavailable || !resolved.length ? null : exact(rawBalances[index] ?? 0n))),
       unallocatedMinor: unavailable || !resolved.length ? null : exact(remainder) } };
@@ -685,6 +927,24 @@ export function validateNassauManualPress(
   }
   return calculateNassau(game, round, cards, records, published).pressOptions.some((option) => sameOption(press, option))
     ? { valid: true } : { valid: false, reason: 'ineligible-or-stale' };
+}
+
+/**
+ * Validates a new turn press against the saved first nine, not a client-authored position: the match has no
+ * turn press yet, and the side exactly 1 down calls it before the second nine's first hole is scored.
+ */
+export function validateNassauTurnPress(
+  game: PressMatchGameDefinition, round: RoundSnapshot, cards: readonly Scorecard[],
+  records: readonly NassauHoleRecord[], press: NassauTurnPress, published?: NassauHandicapInputs,
+): NassauTurnPressValidation {
+  const saved = records
+    .filter((record) => record.gameId === game.id)
+    .flatMap((record) => record.turnPresses ?? []);
+  if (saved.some((entry) => entry.id === press.id)) return { valid: false, reason: 'duplicate-id' };
+  if (saved.some((entry) => entry.matchId === press.matchId)) return { valid: false, reason: 'already-pressed' };
+  const options = calculateNassau(game, round, cards, records, published).turnPressOptions ?? [];
+  if (options.some((option) => sameTurnPress(press, option))) return { valid: true };
+  return { valid: false, reason: 'ineligible-or-stale' };
 }
 
 /** Replay an existing receipt at its historical declaration hole, including already-played child holes. */
