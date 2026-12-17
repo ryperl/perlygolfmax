@@ -11,7 +11,9 @@
 import { isRecord } from './events.js';
 import { nassauTurnPressProofPrefix } from './nassau.js';
 
-export const nassauTurnPressQuery = 'nassauTurnPress=1';
+export const nassauTurnPressMarker = 'nassauTurnPress';
+export const nassauTurnPressVersion = '1';
+export const nassauTurnPressQuery = `${nassauTurnPressMarker}=${nassauTurnPressVersion}`;
 
 export const nassauTurnPressClientUpdateCode = 'NASSAU_TURN_PRESS_CLIENT_UPDATE_REQUIRED';
 

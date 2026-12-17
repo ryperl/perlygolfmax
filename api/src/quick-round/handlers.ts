@@ -8,7 +8,7 @@ import { privateReadResponse } from '../private-transport.js';
 import type { RequestLimiter } from '../limits.js';
 import type { TableQuickRoundStore } from './store.js';
 import type { TableGameTemplateStore } from '../game-templates/store.js';
-import { requireMarker } from '../game-templates/handlers.js';
+import { requireMarker, requireTemplateTurnPressSupport } from '../game-templates/handlers.js';
 import { supportsDotsHighLow, supportsDotsRulesV3, supportsWolfOrders } from '../scoring/murphy-transport.js';
 import { clientSupportsAllNegotiatedGames } from '../game-negotiation.js';
 
@@ -25,7 +25,9 @@ async function sharedTemplates(api: QuickRoundApi, request: HttpRequest): Promis
   if (request.method !== 'GET') return response(405, { code: 'METHOD_NOT_ALLOWED' });
   if (!api.gameTemplates) throw new ApiError(503, 'SERVICE_NOT_CONFIGURED');
   await api.limiter.check({ kind: 'public-browse' }, 'setup-read');
-  return response(200, await api.gameTemplates.quickRoundList());
+  const list = await api.gameTemplates.quickRoundList();
+  requireTemplateTurnPressSupport(request, list);
+  return response(200, list);
 }
 
 /** An API error, or a game-rule 426 telling an older client to update, keeps its status; anything else is a 503. */

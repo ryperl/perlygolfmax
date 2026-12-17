@@ -36,7 +36,7 @@ describe('game template client', () => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(json({ templates: [template] }));
     expect(await client(send).list(signal())).toEqual([template]);
     expect(requestUrl(send.mock.calls[0]?.[0])).toBe(
-      'https://fictional.example.test/api/organizer/game-templates?gameTemplates=1');
+      'https://fictional.example.test/api/organizer/game-templates?gameTemplates=1&nassauTurnPress=1');
   });
 
   it('names the event on writes and sends its retry ID and revision', async () => {
@@ -45,7 +45,7 @@ describe('game template client', () => {
     await client(send).create(input, eventId, id(3), signal());
     await client(send).remove(template, eventId, id(4), signal());
     const [createUrl, createInit] = send.mock.calls[0] ?? [];
-    expect(requestUrl(createUrl)).toContain(`gameTemplates=1&event=${eventId}`);
+    expect(requestUrl(createUrl)).toContain(`gameTemplates=1&nassauTurnPress=1&event=${eventId}`);
     expect(new Headers(createInit?.headers).get('Idempotency-Key')).toBe(id(3));
     const [deleteUrl, deleteInit] = send.mock.calls[1] ?? [];
     expect(requestUrl(deleteUrl)).toContain(`organizer/game-templates/${template.id}?`);

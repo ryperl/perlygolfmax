@@ -9,7 +9,8 @@ import { gameSidesQuery } from '../contracts/game-sides-negotiation';
 import { wolfOrderChangesQuery } from '../contracts/wolf-order-changes-negotiation';
 import { sixesOrderChangesQuery } from '../contracts/sixes-order-changes-negotiation';
 import { rotationOrderChangesQuery } from '../contracts/rotation-order-changes-negotiation';
-import { nassauTurnPressQuery } from '../contracts/nassau-turn-press-negotiation';
+import { nassauTurnPressMarker, nassauTurnPressQuery, nassauTurnPressVersion }
+  from '../contracts/nassau-turn-press-negotiation';
 import { isCourseId, isVersionId } from '../contracts/catalog';
 import { isEventSetupInput, isEventWorkspace } from '../contracts/setup';
 import {
@@ -141,7 +142,9 @@ export function createQuickRoundClient(apiUrl: string, send: typeof fetch = fetc
     create: (eventId, input, signal) => write(eventId, null, eventId, input, signal),
     save: (eventId, etag, requestId, input, signal) => write(eventId, etag, requestId, input, signal),
     async sharedTemplates(signal) {
-      const query = new URLSearchParams({ [gameTemplatesMarker]: gameTemplatesVersion });
+      const query = new URLSearchParams({
+        [gameTemplatesMarker]: gameTemplatesVersion, [nassauTurnPressMarker]: nassauTurnPressVersion,
+      });
       const value = await request(`game-templates?${query.toString()}`, signal);
       if (!isQuickRoundGameTemplateList(value)) throw new Error('Shared templates could not be read.');
       return value.templates;

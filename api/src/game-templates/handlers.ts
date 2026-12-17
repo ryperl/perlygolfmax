@@ -4,6 +4,9 @@ import {
   gameTemplatesClientUpdateCode, gameTemplatesMarker, gameTemplatesVersion, isGameTemplateInput,
 } from '../../../src/contracts/game-templates.js';
 import { maximumGameTemplateBytes } from '../../../src/domain/game-templates.js';
+import {
+  containsNassauTurnPress, nassauTurnPressClientUpdateCode, nassauTurnPressMarker, nassauTurnPressVersion,
+} from '../../../src/contracts/nassau-turn-press-negotiation.js';
 import { failureDiagnostics } from '../diagnostics.js';
 import { ApiError, errorBody } from '../errors.js';
 import { readJson, response } from '../http.js';
@@ -30,6 +33,21 @@ const methods: Readonly<Record<GameTemplateAction, readonly string[]>> = {
 export function requireMarker(request: HttpRequest): void {
   const versions = request.query.getAll(gameTemplatesMarker);
   if (versions.length !== 1 || versions[0] !== gameTemplatesVersion) throw new ApiError(426, gameTemplatesClientUpdateCode);
+}
+
+function supportsTurnPress(request: HttpRequest): boolean {
+  const versions = request.query.getAll(nassauTurnPressMarker);
+  return versions.length === 1 && versions[0] === nassauTurnPressVersion;
+}
+
+/**
+ * Template routes run outside the round game negotiation, so they check the Nassau turn press themselves: an
+ * older browser decodes Nassau settings with fixed keys and would reject a whole template list holding one.
+ * It gets 426 for a template list or write with a turn-press Nassau; other template lists read as before.
+ */
+export function requireTemplateTurnPressSupport(request: HttpRequest, value: unknown): void {
+  if (supportsTurnPress(request) || !containsNassauTurnPress(value)) return;
+  throw new ApiError(426, nassauTurnPressClientUpdateCode);
 }
 
 function requestId(request: HttpRequest): string {
@@ -62,6 +80,7 @@ function templateId(request: HttpRequest): string {
 async function templateInput(request: HttpRequest) {
   const body = await readJson(request, maximumGameTemplateBytes);
   if (!isGameTemplateInput(body)) throw new ApiError(400, 'INVALID_GAME_TEMPLATE');
+  requireTemplateTurnPressSupport(request, body);
   return body;
 }
 
@@ -71,7 +90,11 @@ async function handle(api: GameTemplateApi, request: HttpRequest, action: GameTe
   await api.limiter.check(identity, write ? 'catalog-write' : 'catalog-read');
   if (!methods[action].includes(request.method)) return response(405, { code: 'METHOD_NOT_ALLOWED' });
   if (action === 'templates') {
-    if (!write) return response(200, await api.gameTemplates.list(identity));
+    if (!write) {
+      const list = await api.gameTemplates.list(identity);
+      requireTemplateTurnPressSupport(request, list);
+      return response(200, list);
+    }
     const id = requestId(request);
     const input = await templateInput(request);
     return response(200, await api.gameTemplates.create(identity, sourceEvent(request), id, input));

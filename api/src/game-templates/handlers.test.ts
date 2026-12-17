@@ -18,6 +18,14 @@ const template = {
   usableInQuickRounds: false,
 };
 
+const turnPressTemplate = {
+  name: 'Fictional Turn Press Nassau',
+  content: { kind: 'game', game: { kind: 'nassau', version: 1, basis: 'gross', variant: 'singles',
+    stakes: { currency: 'USD', frontMinor: 500, backMinor: 500, overallMinor: 1000 }, automaticPresses: false,
+    playOrder: 'shared-group-v1', turnPress: 'one-down-v1' } },
+  usableInQuickRounds: true,
+};
+
 interface Call {
   readonly action: GameTemplateAction;
   readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -84,6 +92,22 @@ describe('game template handlers', () => {
       expect(f.api.verify).not.toHaveBeenCalled();
       expect(f.submit).not.toHaveBeenCalled();
     }
+  });
+
+  it('sends a turn-press Nassau template only to browsers that ask with nassauTurnPress=1', async () => {
+    const f = fixture();
+    const current = `gameTemplates=1&nassauTurnPress=1&event=${event.id}`;
+    const older = `gameTemplates=1&event=${event.id}`;
+    const headers = { 'Idempotency-Key': identifier(4) };
+    // An older browser cannot save one, and nothing is written.
+    const refused = await f.call({ action: 'templates', method: 'POST', query: older, headers, body: turnPressTemplate });
+    expect(refused).toMatchObject({ status: 426, jsonBody: { code: 'NASSAU_TURN_PRESS_CLIENT_UPDATE_REQUIRED' } });
+    expect((await f.call({ action: 'templates', method: 'GET', query: older })).status).toBe(200);
+    const created = await f.call({ action: 'templates', method: 'POST', query: current, headers, body: turnPressTemplate });
+    expect(created).toMatchObject({ status: 200, jsonBody: { content: { game: { turnPress: 'one-down-v1' } } } });
+    expect((await f.call({ action: 'templates', method: 'GET', query: current })).status).toBe(200);
+    expect(await f.call({ action: 'templates', method: 'GET', query: older })).toMatchObject({
+      status: 426, jsonBody: { code: 'NASSAU_TURN_PRESS_CLIENT_UPDATE_REQUIRED' } });
   });
 
   it('sends 426 for a missing marker even when the API itself is not configured', async () => {

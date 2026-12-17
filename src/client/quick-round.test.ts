@@ -125,7 +125,7 @@ describe('anonymous Quick round transport', () => {
     if (!read) throw new Error('Expected the shared template read');
     expect(await read(new AbortController().signal)).toEqual([template]);
     const [url, init] = send.mock.calls[0] ?? [];
-    expect(url).toBe('https://fictional.example.test/api/public/quick-rounds/game-templates?gameTemplates=1');
+    expect(url).toBe('https://fictional.example.test/api/public/quick-rounds/game-templates?gameTemplates=1&nassauTurnPress=1');
     expect(new Headers(init?.headers).get('Authorization')).toBeNull();
     await expect(read(new AbortController().signal)).rejects.toThrow('Shared templates could not be read.');
   });
