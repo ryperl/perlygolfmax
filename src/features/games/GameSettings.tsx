@@ -25,7 +25,8 @@ import { ChurchieOrderControls } from '../churchie';
 import { NinesSettings } from './NinesSettings';
 import { SixesSettings } from './SixesSettings';
 import { savedGameKindChangeAllowed } from '../../domain/internal-game-management';
-import { leftOutNote } from '../dots';
+import { leftOutNote, nassauLinkGroups } from '../dots';
+import type { NassauGameDefinition } from '../../domain/nassau';
 import { dotsNetHint } from './dots-net-hint';
 import { AdvancedGameSettings } from './AdvancedGameSettings';
 import { GameTemplatePicker } from './GameTemplatePicker';
@@ -141,9 +142,15 @@ interface GameSettingsProps {
   readonly ballDropThreeNetSupported?: boolean;
   /** The API accepts the Nassau turn press (`nassauTurnPress` on the round). */
   readonly nassauTurnPressSupported?: boolean;
+  /** The API accepts Dots linked to a Nassau (`nassauDots` on the round). */
+  readonly nassauDotsSupported?: boolean;
   /** Save feedback, shown beside the Save button so it is seen where the scorer acted. */
   readonly notice?: string;
 }
+
+/** Why a Nassau with linked Dots keeps its golfers; the API refuses a change with 400 INVALID_DOTS_LINK. */
+const nassauDotsGolfersNote = 'Dots is linked to this Nassau, so it keeps these golfers. You can move them between '
+  + 'sides; to play other golfers, delete the Dots game first.';
 
 /** "1 golfer" or "8 golfers". */
 function golferCount(count: number): string {
@@ -255,7 +262,7 @@ export function GameSettings({
   churchieCustomNamesSupported = false, holeNumbers = [], defaultGroupNumber,
   wolfHighLowSweepSupported = false, wolfOrderSupported = false, dotsManualSweepSupported = false, dotsHighLowSupported = false,
   dotsV3Supported = false, courseHandicaps = [],
-  gameHandicapsSupported = false, ninesLinkedDotsSupported = false, sixesLinkedDotsSupported = false, ballDropThreeNetSupported = false, nassauTurnPressSupported = false, notice = '',
+  gameHandicapsSupported = false, ninesLinkedDotsSupported = false, sixesLinkedDotsSupported = false, ballDropThreeNetSupported = false, nassauTurnPressSupported = false, nassauDotsSupported = false, notice = '',
 }: GameSettingsProps) {
   const noticeRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -299,6 +306,10 @@ export function GameSettings({
   const legacyWolfSweep = games.some((game) => game.kind === 'dots' && game.mode === 'linked'
     && game.linkedGameId === draft.id && game.sweepRule === undefined
     && game.specials.some((special) => special.kind === 'sweep'));
+  const nassaus = games.filter((game): game is NassauGameDefinition => game.kind === 'nassau');
+  // While Dots is linked to this Nassau, it plays the Nassau's golfers, so the Nassau keeps them.
+  const nassauWithDots = draft.kind === 'nassau' && games.some((game) => game.kind === 'dots'
+    && game.mode === 'linked' && game.linkedGameId === draft.id);
   const teamFeedback = teamDraftFeedback(draft, rosterIds);
   const assigned = (draft.teams ?? []).flatMap((team) => team.playerIds).filter(Boolean);
   const teams = (draft.teams ?? []).map((team, index) => ({ team, index })).filter(({ team }) =>
@@ -388,6 +399,7 @@ export function GameSettings({
       </select></label>}
       {draft.kind === 'dots' && <DotsPlayingGroupSelect draft={draft} groups={groups}
         individualPlayerCounts={dotsIndividualPlayerCounts} ninesLinkSupported={ninesLinkedDotsSupported}
+        nassauLinkGroups={nassauLinkGroups(nassaus, nassauDotsSupported)}
         onChange={(patch) => { onChange({ ...draft, ...patch }); }} />}
       {draft.kind === 'churchy' && <label>Churchie playing group<select value={draft.churchieGroup ?? ''} disabled={churchieLocked} onChange={(event) => {
         const group = groups.find((entry) => entry.number === Number(event.target.value));
@@ -431,6 +443,7 @@ export function GameSettings({
             roster.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable').join(' + ')).join(' vs ')}
         </p>}
         <NassauSideSettings draft={draft} roster={roster} groups={groups} onChange={onChange} />
+        {nassauWithDots && <small>{nassauDotsGolfersNote}</small>}
       </>}
       {draft.format && <section className="game-teams" aria-label="Team assignments">
         <h4>Team assignments · this round and game only</h4>
@@ -616,6 +629,7 @@ export function GameSettings({
           wolves={games.filter((game) => game.kind === 'wolf')}
           nines={games.filter((game) => game.kind === 'nines')} ninesLinkSupported={ninesLinkedDotsSupported}
           sixes={games.filter((game) => game.kind === 'sixes')} sixesLinkSupported={sixesLinkedDotsSupported}
+          nassaus={nassaus} nassauLinkSupported={nassauDotsSupported}
           advancedElsewhere stakeElsewhere firstStep={1} stepsBeforeReview={afterDotsCards}
           onChange={(patch) => { onChange(withDotsModeName({ ...draft, ...patch }, existing)); }} />}
         {draft.kind === 'churchy' && <section aria-label="Churchie setup">
@@ -741,11 +755,13 @@ export function GameSettings({
           wolves={games.filter((game) => game.kind === 'wolf')}
           nines={games.filter((game) => game.kind === 'nines')} ninesLinkSupported={ninesLinkedDotsSupported}
           sixes={games.filter((game) => game.kind === 'sixes')} sixesLinkSupported={sixesLinkedDotsSupported}
+          nassaus={nassaus} nassauLinkSupported={nassauDotsSupported}
           onChange={(patch) => { onChange({ ...draft, ...patch }); }} />
       </fieldset>}
       {scoredSides && <fieldset disabled={disabled} className="locked-stake-settings">
         <legend>Sides</legend>
         <NassauSideSettings draft={draft} roster={roster} groups={groups} onChange={onChange} />
+        {nassauWithDots && <small>{nassauDotsGolfersNote}</small>}
       </fieldset>}
       {scoredOrder !== null && <fieldset disabled={disabled || orderPending} className="locked-stake-settings">
         <legend>{partnerOrderLegend(scoredOrder)}</legend>

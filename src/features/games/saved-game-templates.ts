@@ -54,7 +54,7 @@ const settingFields = [
   'worse', 'carryovers', 'stake', 'allowPig', 'wolfVersion', 'wolfHighLowSweep', 'wolfOrderMode', 'nassauStakes',
   'automaticPresses', 'turnPress', 'amountPerDotMinor', 'churchieVersion', 'churchieOrderMode', 'churchieSpecialSelections',
   'dotsVersion', 'dotsMode', 'dotsRotationHoles', 'dotsOrderMode', 'dotsHighLow', 'dotsHighLowHandicapRule',
-  'dotsSpecials', 'dotsSweepRule', 'dotsLegacySweep', 'sixesOrderMode', 'sixesHighLowSweep',
+  'dotsSpecials', 'dotsSweepRule', 'dotsLegacySweep', 'sixesOrderMode', 'sixesHighLowSweep', 'nassauDotPrice',
 ] as const satisfies readonly (keyof GameDraft)[];
 
 function withField(target: GameDraft, source: GameDraft, field: (typeof settingFields)[number]): GameDraft {
@@ -74,14 +74,14 @@ function withoutOptionalSettings(draft: GameDraft): GameDraft {
     wolfHighLowSweep, wolfOrderMode, nassauStakes, automaticPresses, turnPress, amountPerDotMinor, churchieVersion,
     churchieOrderMode, churchieSpecialSelections, dotsVersion, dotsMode, dotsRotationHoles, dotsOrderMode,
     dotsHighLow, dotsHighLowHandicapRule, dotsSpecials, dotsSweepRule, dotsLegacySweep, sixesOrderMode,
-    sixesHighLowSweep, ...rest
+    sixesHighLowSweep, nassauDotPrice, ...rest
   } = draft;
   const cleared = [
     handicapRule, carryOrder, playOrder, allowanceConfigured, carryovers, stake, allowPig, wolfVersion,
     wolfHighLowSweep, wolfOrderMode, nassauStakes, automaticPresses, turnPress, amountPerDotMinor, churchieVersion,
     churchieOrderMode, churchieSpecialSelections, dotsVersion, dotsMode, dotsRotationHoles, dotsOrderMode,
     dotsHighLow, dotsHighLowHandicapRule, dotsSpecials, dotsSweepRule, dotsLegacySweep, sixesOrderMode,
-    sixesHighLowSweep,
+    sixesHighLowSweep, nassauDotPrice,
   ];
   void cleared;
   return rest;

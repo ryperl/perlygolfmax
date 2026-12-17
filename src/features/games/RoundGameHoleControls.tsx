@@ -9,6 +9,7 @@ import { WolfHoleControls } from '../wolf';
 import type { DotsGameDefinition, DotsHoleRecord } from '../../domain/dots';
 import type { DotHoleContext } from '../../domain/dot-context';
 import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts } from '../../domain/linked-dots';
+import { linkedNassauGame, nassauDotsContexts } from '../../domain/nassau-dots';
 import { dotsFirstPlayedHole, dotsRotationContext } from '../../domain/dots';
 import { DotsEntryButton, DotsHoleControls, DotsRotationControls, DotsHighLowPreview } from '../dots';
 import { groupStartingHole } from '../../domain/round-navigation';
@@ -64,13 +65,16 @@ interface LinkedDotsSides {
 
 /**
  * Sides for linked Dots on one hole: Nines golfers each play alone; Sixes partners come from the
- * saved (or just staged) P1-P4 order; Wolf sides come from saved Wolf results.
+ * saved (or just staged) P1-P4 order; a Nassau's come from its current sides; Wolf sides come from saved
+ * Wolf results.
  */
 function linkedDotsSides(round: RoundScores, game: DotsGameDefinition, holeNumber: number,
   stagedSixes: readonly SixesHoleRecord[]): LinkedDotsSides {
   const games = round.games?.configuration.games ?? [];
   const nines = linkedNinesGame(game, games, round.groups);
   if (nines) return { context: ninesDotsContexts(nines, [holeNumber])[0], preview: false };
+  const nassau = linkedNassauGame(game, games, round.groups);
+  if (nassau) return { context: nassauDotsContexts(nassau, [holeNumber])[0], preview: false };
   const sixes = linkedSixesGame(game, games, round.groups);
   if (sixes) {
     const cards = cardsWithStagedOrder(round, sixes, holeNumber, stagedSixes);
@@ -89,6 +93,7 @@ function linkedBaseLabel(round: RoundScores, game: DotsGameDefinition): string {
   const base = round.games?.configuration.games.find((entry) => entry.id === game.linkedGameId);
   if (base?.kind === 'nines') return 'Nines';
   if (base?.kind === 'sixes') return sixesGameName(base.rotationHoles);
+  if (base?.kind === 'nassau') return 'Nassau';
   return 'Wolf';
 }
 
@@ -190,12 +195,13 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
       const ninesLinkUnsupported = linkedToNines && round.ninesLinkedDots !== true;
       const linkedBase = game.mode === 'linked' ? round.games?.configuration.games.find((entry) => entry.id === game.linkedGameId) : undefined;
       const sixesLinkUnsupported = linkedBase?.kind === 'sixes' && round.sixesLinkedDots !== true;
+      const nassauLinkUnsupported = linkedBase?.kind === 'nassau' && round.nassauDots !== true;
       const linkedSides = game.mode === 'linked' ? linkedDotsSides(round, game, holeNumber, draft?.sixes ?? []) : undefined;
       const individualUnsupported = game.mode === 'individual' && !supportsIndividualDotsPlayerCount(round, game.playerIds.length);
       const dotsLocked = locked || !onSpecialDotsChange || individualUnsupported || !supportsDotsSpecials(round, game.specials)
         || !supportsDotsGameRules(round, game)
         || game.sweepRule === 'manual-v1' && round.dotsManualSweep !== true
-        || ninesLinkUnsupported || sixesLinkUnsupported;
+        || ninesLinkUnsupported || sixesLinkUnsupported || nassauLinkUnsupported;
       if (placement === 'before' && game.mode === 'rotating' && rotation) {
         const record = staged ?? saved.dots?.find((record) => record.gameId === game.id && record.number === holeNumber)
           ?? { number: holeNumber, gameId: game.id, gameEtag: etag ?? '', players: [], contests: [] };
@@ -242,7 +248,8 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
         {!supportsDotsGameRules(round, game) && <p>Rotating Dots edits are temporarily unavailable in this app version.</p>}
         {game.sweepRule === 'manual-v1' && round.dotsManualSweep !== true && <p>Manual Sweep edits are temporarily unavailable in this app version.</p>}
         {ninesLinkUnsupported && <p>Dots linked to Nines edits are temporarily unavailable in this app version.</p>}
-        {sixesLinkUnsupported && <p>Dots linked to {linkedBaseLabel(round, game)} edits are temporarily unavailable in this app version.</p>}
+        {(sixesLinkUnsupported || nassauLinkUnsupported)
+          && <p>Dots linked to {linkedBaseLabel(round, game)} edits are temporarily unavailable in this app version.</p>}
         {controls}
       </Fragment>;
     }

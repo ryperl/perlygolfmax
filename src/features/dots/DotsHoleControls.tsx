@@ -12,9 +12,9 @@ import './dots-entry.css';
 
 type NameOf = (playerId: string) => string;
 
-/** Linked sides where nobody has a partner: every Nines golfer plays alone on every hole. */
+/** Linked sides where nobody has a partner: every Nines golfer, and every golfer in a singles or three-way Nassau. */
 function everyoneAlone(context: DotHoleContext): boolean {
-  return context.sides.length > 2 && context.sides.every((side) => side.length === 1);
+  return context.sides.length >= 2 && context.sides.every((side) => side.length === 1);
 }
 
 /** The selected golfer's linked side for this hole, as one line of score-entry text. */
@@ -22,6 +22,8 @@ function linkedPartnerText(context: DotHoleContext | undefined, teammates: reado
   contextLabel: string, contextPreview: boolean): string {
   if (context?.status !== 'ready') return `Partners pending saved ${contextLabel} choice`;
   if (everyoneAlone(context)) return `Plays alone · ${contextLabel}`;
+  // A 1v2 Nassau: the pair are on one side, but each keeps their own dots.
+  if (context.awards === 'golfer') return `Keeps own dots · ${contextLabel}`;
   const multiplier = `×${String(context.multiplier)}`;
   if (teammates.length === 0) return `Solo · ${multiplier}`;
   const label = teammates.length === 1 ? 'Partner' : 'Teammates';
@@ -38,6 +40,7 @@ function linkedSidesText(context: DotHoleContext | undefined, name: NameOf, cont
   if (everyoneAlone(context)) return `Each golfer plays alone · ${context.sides.flat().map(name).join(' · ')}`;
   const preview = contextPreview ? ' · Unsaved partner preview' : '';
   const sides = context.sides.map((side) => side.map(name).join(' + ')).join(' vs ');
+  if (context.awards === 'golfer') return `${sides} · Each golfer keeps their own dots`;
   return `${sides} · ×${String(context.multiplier)}${preview}`;
 }
 

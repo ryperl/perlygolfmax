@@ -54,6 +54,19 @@ describe('private catalog/setup transport', () => {
     expect(send.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ groups: [] }));
     expect(new Headers(send.mock.calls[0]?.[1]?.headers).get('Idempotency-Key')).toBe('fictional-operation');
   });
+  it.each([
+    ['INVALID_DOTS_LINK', 'keeps its golfers'],
+    ['INCOMPATIBLE_SWEEP_RULES', 'Use manual Sweep'],
+  ])('explains the linked Dots refusal %s and keeps the draft', async (code, expected) => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ code }),
+      { status: 400, headers: { 'Content-Type': 'application/json' } }));
+    const request = createPrivateRequest('https://fictional.example.test/api', () => Promise.resolve('fictional'), send);
+    const write = { method: 'PUT' as const, body: {}, requestId: 'fictional-operation' };
+    const result = request('events/fictional/games', new AbortController().signal, write);
+    await expect(result).rejects.toMatchObject({ status: 400 });
+    await expect(result).rejects.toThrow(expected);
+    await expect(result).rejects.toThrow('Your draft is retained.');
+  });
   it('surfaces an update-required response without parsing arbitrary error content or retrying the write', async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(new Response('not JSON', { status: 426 }));
     const request = createPrivateRequest('https://fictional.example.test/api', () => Promise.resolve('fictional'), send);

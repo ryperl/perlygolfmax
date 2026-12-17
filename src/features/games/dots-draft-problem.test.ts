@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoundGameDefinition } from '../../domain/games';
+import type { NassauGameDefinition } from '../../domain/nassau';
 import type { GameDraft } from './game-draft';
 import { buildGame, dotsDraftProblem, newGameDraft, setGameKind } from './game-draft';
 
@@ -40,7 +41,7 @@ describe('dotsDraftProblem', () => {
     ['individual Assassin', { dotsSpecials: [{ kind: 'assassin', units: 1 }] }, 'Assassin needs partners'],
     ['standalone legacy Sweep', { dotsMode: 'fixed', dotsSpecials: [{ kind: 'sweep', units: 1 }] }, 'needs a linked Wolf game'],
     ['v2 six-hole High/Low', { dotsMode: 'rotating', dotsVersion: 2, dotsRotationHoles: 6, dotsHighLow: true }, 'only for 3s'],
-    ['unlinked', { dotsMode: 'linked' }, 'Choose the Wolf, Nines, Sixes or 3s game to link.'],
+    ['unlinked', { dotsMode: 'linked' }, 'Choose the Wolf, Nines, Sixes, 3s or Nassau game to link.'],
     ['bad rate', { stake: '1.234' }, 'dollars and cents'],
     ['solo with rate', { dotsPlayers: [ids[0] ?? ''], dotsPlayerIds: [ids[0] ?? ''], stake: '1' }, 'Solo Dots is stats only'],
     ['incomplete fixed teams', { dotsMode: 'fixed', dotsPlayers: [ids[0] ?? '', ids[0] ?? '', ids[2] ?? '', ids[3] ?? ''] }, 'two fixed teams'],
@@ -78,6 +79,51 @@ describe('dotsDraftProblem', () => {
     it('still needs a foursome for fixed partners', () => {
       const draft = linkedTrio({ dotsMode: 'fixed' });
       expect(dotsDraftProblem(draft, ids, [nines])).toContain('need a saved foursome');
+    });
+  });
+
+  describe('linked to a Nassau', () => {
+    const pair = ids.slice(0, 2);
+    const nassauId = '00000000-0000-4000-8000-000000000051';
+    const nassau: NassauGameDefinition = { id: nassauId, name: 'Fictional Nassau', kind: 'nassau', version: 1,
+      basis: 'gross', groupNumber: 1, variant: 'singles', automaticPresses: false,
+      stakes: { currency: 'USD', frontMinor: 500, backMinor: 500, overallMinor: 500 },
+      sides: pair.map((id, index) => ({ id: `fictional-side-${String(index)}`, name: `Side ${String(index)}`,
+        playerIds: [id] })) };
+    // Singles in a foursome: Dots plays only the two Nassau golfers.
+    const linkedPair = (patch: Partial<GameDraft> = {}) => dots({ dotsMode: 'linked', linkedGameId: nassauId,
+      dotsPlayers: pair, dotsPlayerIds: pair, nassauDotPrice: { kind: 'half-front' }, ...patch });
+
+    it('accepts the two Nassau golfers and builds the price into the game', () => {
+      expect(dotsDraftProblem(linkedPair(), ids, [nassau])).toBeNull();
+      expect(buildGame(linkedPair({ nassauDotPrice: { kind: 'set', amount: '.50' } }), ids)).toMatchObject({
+        mode: 'linked', linkedGameId: nassauId, playerIds: pair, nassauDotPrice: { kind: 'set', amountMinor: 50 },
+      });
+    });
+
+    it('asks for a valid price per dot', () => {
+      expect(dotsDraftProblem(linkedPair({ nassauDotPrice: undefined }), ids, [nassau]))
+        .toBe('Choose the price per dot.');
+      const invalid = linkedPair({ nassauDotPrice: { kind: 'set', amount: '1.234' } });
+      expect(dotsDraftProblem(invalid, ids, [nassau])).toContain('price per dot as dollars and cents');
+      expect(buildGame(invalid, ids)).toBeNull();
+    });
+
+    it('asks to link again when the Nassau golfers no longer match', () => {
+      const draft = linkedPair({ dotsPlayers: ids.slice(1, 3), dotsPlayerIds: ids.slice(1, 3) });
+      expect(dotsDraftProblem(draft, ids, [nassau])).toContain('golfers have changed');
+    });
+
+    it('refuses Assassin and automatic Sweep when every golfer plays alone', () => {
+      const assassin = linkedPair({ dotsSpecials: [{ kind: 'assassin', units: 1 }] });
+      expect(dotsDraftProblem(assassin, ids, [nassau])).toContain('Remove Assassin');
+      const sweep = linkedPair({ dotsSpecials: [{ kind: 'sweep', units: 1 }] });
+      expect(dotsDraftProblem(sweep, ids, [nassau])).toContain('Sweep can only be manual');
+      expect(dotsDraftProblem({ ...sweep, dotsSweepRule: 'manual-v1' }, ids, [nassau])).toBeNull();
+    });
+
+    it('says when the linked Nassau is no longer saved', () => {
+      expect(dotsDraftProblem(linkedPair(), ids, [])).toContain('linked Nassau is no longer saved');
     });
   });
 

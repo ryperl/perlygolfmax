@@ -4,7 +4,7 @@ import { isWolfDefinition } from '../../contracts/wolf';
 import type { GameTeam, RoundGameDefinition, StablefordPreset, CompetitionTeamFormat } from '../../domain/games';
 import { defaultHandicapAllowancePercent, defaultTeamHandicapAllowancePercent, gameTeamsMatchRoster, isStablefordGame, isTeamGameDefinition, maximumPointsRows, teamSize } from '../../domain/games';
 import { stablefordPoints } from '../../domain/stableford';
-import type { NassauSide, NassauTurnPressRule, NassauVariant } from '../../domain/nassau';
+import type { NassauGameDefinition, NassauSide, NassauTurnPressRule, NassauVariant } from '../../domain/nassau';
 import type { DotsGameDefinition, DotsSpecialSelection } from '../../domain/dots';
 import { isDotsDefinition } from '../../contracts/dots';
 import { moneyText, parseMoney } from '../../domain/money';
@@ -18,6 +18,8 @@ import type { SixesGameDefinition } from '../../domain/sixes';
 import { sixesGameName, sixesPlayerCount } from '../../domain/sixes';
 import { isSixesDefinition } from '../../contracts/sixes';
 import { isDefaultDotsName } from './dots-game-name';
+import type { NassauDotPriceDraft } from '../dots';
+import { nassauDotPriceDraft, nassauDotPriceFromDraft, nassauHasPartners } from '../dots';
 
 /** Re-exported for setup screens that name the game; it lives with the Sixes rules. */
 export { sixesGameName };
@@ -51,6 +53,8 @@ export interface GameDraft {
   readonly dotsLegacySweep?: boolean;
   readonly wolfHighLowSweep?: boolean;
   readonly linkedGameId?: string;
+  /** Dots linked to a Nassau: what one dot is worth. Undefined clears it when the link moves elsewhere. */
+  readonly nassauDotPrice?: NassauDotPriceDraft | undefined;
   readonly groupNumber?: number;
   readonly wolfPlayers?: readonly string[];
   readonly wolfOrderMode?: 'first-tee-v1';
@@ -101,7 +105,7 @@ function draftFromDefinition(game: RoundGameDefinition): GameDraft {
     groupNumber: game.groupNumber, dotsMode: game.mode, dotsPlayers: game.mode === 'fixed' ? game.partnerIds : game.playerIds, dotsPlayerIds: game.playerIds,
     dotsSpecials: game.specials, ...(game.sweepRule ? { dotsSweepRule: game.sweepRule } : {}),
     dotsLegacySweep: game.sweepRule === undefined && game.specials.some((special) => special.kind === 'sweep'),
-    ...(game.mode === 'linked' ? { linkedGameId: game.linkedGameId }
+    ...(game.mode === 'linked' ? linkedDotsDraft(game)
       : { stake: game.stakeMinor === null ? '' : moneyText(game.stakeMinor) }) };
   if (game.kind === 'wolf') return { ...newGameDraft(), id: game.id, name: game.name, kind: game.kind,
     basis: game.basis, groupNumber: game.groupNumber, wolfPlayers: game.playerIds, allowPig: game.allowPig,
@@ -130,6 +134,21 @@ function draftFromDefinition(game: RoundGameDefinition): GameDraft {
     allowanceConfigured: true,
     ...(isTeamGameDefinition(game) ? { format: game.format, teams: game.teams } : {}),
   };
+}
+
+/** The link of a linked Dots game, with its price per dot when it is linked to a Nassau. */
+function linkedDotsDraft(game: DotsGameDefinition & { readonly mode: 'linked' }): Partial<GameDraft> {
+  if (game.nassauDotPrice === undefined) return { linkedGameId: game.linkedGameId };
+  return { linkedGameId: game.linkedGameId, nassauDotPrice: nassauDotPriceDraft(game.nassauDotPrice) };
+}
+
+/** A linked Dots game, carrying the Nassau price when the draft has one; null while a set price is not valid. */
+function linkedDotsFields(draft: GameDraft): Record<string, unknown> | null {
+  const link = { mode: 'linked', linkedGameId: draft.linkedGameId };
+  if (draft.nassauDotPrice === undefined) return link;
+  const nassauDotPrice = nassauDotPriceFromDraft(draft.nassauDotPrice);
+  if (nassauDotPrice === null) return null;
+  return { ...link, nassauDotPrice };
 }
 
 function ninesDraft(game: NinesGameDefinition): GameDraft {
@@ -331,10 +350,12 @@ export function buildGame(draft: GameDraft, playerIds: readonly string[] = []): 
       ...(draft.dotsSweepRule === 'manual-v1' && draft.dotsSpecials?.some((special) => special.kind === 'sweep')
         ? { sweepRule: 'manual-v1' } : {}) };
     if (draft.dotsHighLow && (draft.dotsMode !== 'rotating' || version !== 3 && (draft.dotsRotationHoles ?? 3) !== 3)) return null;
+    const link = draft.dotsMode === 'linked' ? linkedDotsFields(draft) : undefined;
+    if (link === null) return null;
     const game = draft.dotsMode === 'rotating' ? { ...common, mode: 'rotating', rotationHoles: draft.dotsRotationHoles ?? 3, stakeMinor: stake,
       ...(version === 3 ? { orderMode: draft.dotsOrderMode ?? 'tee-flip' } : {}),
       ...(draft.dotsHighLow ? { highLow: { version: version === 3 ? 2 : 1, handicapRule: draft.dotsHighLowHandicapRule ?? 'full-course-v1' } } : {}) }
-      : draft.dotsMode === 'linked' ? { ...common, mode: 'linked', linkedGameId: draft.linkedGameId }
+      : draft.dotsMode === 'linked' ? { ...common, ...link }
       : draft.dotsMode === 'fixed' ? { ...common, mode: 'fixed', partnerIds: draft.dotsPlayers, stakeMinor: stake }
         : { ...common, mode: 'individual', stakeMinor: stake };
     return isDotsDefinition(game) && game.playerIds.every((id) => playerIds.includes(id)) ? game : null;
@@ -496,8 +517,30 @@ function ninesLinkProblem(draft: GameDraft): string | null {
 }
 
 /**
+ * Why a Dots draft linked to a Nassau cannot save, or null. It plays the Nassau's golfers at a valid price; a
+ * Nassau plays no High/Low, so Sweep is manual, and Assassin needs the partners only 2v2 has.
+ */
+function nassauLinkProblem(draft: GameDraft, nassau: NassauGameDefinition, members: readonly string[]): string | null {
+  const golfers = nassau.sides.flatMap((side) => side.playerIds);
+  const sameGolfers = golfers.length === members.length && golfers.every((id) => members.includes(id));
+  if (!sameGolfers) return 'The Nassau\'s golfers have changed. Choose the linked Nassau again.';
+  if (draft.nassauDotPrice === undefined) return 'Choose the price per dot.';
+  if (nassauDotPriceFromDraft(draft.nassauDotPrice) === null) {
+    return 'Enter the price per dot as dollars and cents, like 1 or .50.';
+  }
+  const specials = draft.dotsSpecials ?? [];
+  if (!nassauHasPartners(nassau.variant) && specials.some((special) => special.kind === 'assassin')) {
+    return 'Assassin needs partners, and in this Nassau every golfer plays alone. Remove Assassin.';
+  }
+  if (specials.some((special) => special.kind === 'sweep') && draft.dotsSweepRule !== 'manual-v1') {
+    return 'A Nassau has no High/Low, so Sweep can only be manual. Use manual Sweep, or remove it.';
+  }
+  return null;
+}
+
+/**
  * Why a Dots draft cannot save, or null. `games` are the round's other games, used to tell
- * whether a linked draft points at Wolf or Nines.
+ * whether a linked draft points at Wolf, Nines, Sixes or a Nassau.
  */
 export function dotsDraftProblem(draft: GameDraft, playerIds: readonly string[],
   games: readonly RoundGameDefinition[] = []): string | null {
@@ -512,8 +555,14 @@ export function dotsDraftProblem(draft: GameDraft, playerIds: readonly string[],
     return 'This playing group no longer matches the round. Choose the saved playing group again.';
   }
   const linkedTarget = mode === 'linked' ? games.find((game) => game.id === draft.linkedGameId) : undefined;
-  const ninesTrio = mode === 'linked' && members.length === ninesPlayerCount;
-  if (mode !== 'individual' && members.length !== 4 && !ninesTrio) {
+  if (linkedTarget?.kind === 'nassau') {
+    const problem = nassauLinkProblem(draft, linkedTarget, members);
+    if (problem) return problem;
+  } else if (mode === 'linked' && draft.nassauDotPrice !== undefined && draft.linkedGameId) {
+    return 'The linked Nassau is no longer saved. Choose the linked game again.';
+  }
+  const ninesTrio = mode === 'linked' && members.length === ninesPlayerCount && linkedTarget?.kind !== 'nassau';
+  if (mode !== 'individual' && members.length !== 4 && !ninesTrio && linkedTarget?.kind !== 'nassau') {
     return 'Partner and rotating Dots need a saved foursome. Choose Individual for smaller groups.';
   }
   if (linkedTarget?.kind === 'nines' || ninesTrio) {
@@ -541,7 +590,7 @@ export function dotsDraftProblem(draft: GameDraft, playerIds: readonly string[],
   if (draft.dotsHighLow && mode === 'rotating' && draft.dotsVersion !== 3 && (draft.dotsRotationHoles ?? 3) !== 3) {
     return 'Under these saved rules, Net High/Low is available only for 3s (three-hole partners).';
   }
-  if (mode === 'linked') return draft.linkedGameId ? null : 'Choose the Wolf, Nines, Sixes or 3s game to link.';
+  if (mode === 'linked') return draft.linkedGameId ? null : 'Choose the Wolf, Nines, Sixes, 3s or Nassau game to link.';
   const stake = draft.stake?.trim() ?? '';
   const rate = stake ? parseMoney(stake) : null;
   if (stake && rate === null) return 'Enter the dollar rate as dollars and cents, like 1 or .50, or leave it blank for points only.';
