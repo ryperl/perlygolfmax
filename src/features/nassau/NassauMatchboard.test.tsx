@@ -102,6 +102,29 @@ describe('Nassau matchboard', () => {
     expect(front.querySelectorAll('.nassau-chart-gap')).toHaveLength(1);
   });
 
+  it('steps to a saved hole the server marks unavailable and shows its scores', () => {
+    const { game, cards, result } = pressingNassau();
+    // Hole 18 saved as a pickup against a numeric score: no outcome, one side score.
+    const unavailable = {
+      ...result,
+      matches: result.matches.map((match) => ({ ...match, holes: match.holes.map((hole) => hole.number === 18
+        ? { ...hole, status: 'unavailable' as const, outcome: null, sideAScore: null, sideBScore: 6 } : hole) })),
+    };
+    render(<NassauResults game={game} result={unavailable} players={cards} holePars={pars} />);
+    const board = screen.getByRole('region', { name: 'Fictional Nassau matchboard' });
+    expect(within(board).getByText('Latest · After hole 18')).toBeVisible();
+    expect(within(board).getByLabelText('Hole 18: unavailable')).toHaveTextContent('18—');
+  });
+
+  it('labels each score row with its side mark, so golfers sharing a first name stay apart', async () => {
+    const user = setupUser();
+    const board = renderBoard();
+    await user.click(within(board).getByRole('button', { name: 'Hole by hole' }));
+    const front = within(board).getByRole('table', { name: 'Holes 1–9' });
+    expect(within(front).getByRole('rowheader', { name: winner })).toHaveTextContent(/^A Fictional/);
+    expect(within(front).getByRole('rowheader', { name: 'Fictional golfer 2' })).toHaveTextContent(/^B Fictional/);
+  });
+
   it('colors side B’s winnings as money due', () => {
     const board = renderBoard(18, { reverseSides: true });
     const front = within(board).getByRole('region', { name: 'Front bets' });
@@ -134,6 +157,15 @@ describe('Nassau leaderboard standings', () => {
     ]);
     await user.click(within(standings).getByRole('button', { name: 'Every bet and press' }));
     expect(onOpenGames).toHaveBeenCalledTimes(1);
+  });
+
+  it('says when ranked amounts count resolved bets only', () => {
+    const { game, cards, result } = pressingNassau(12);
+    render(<NassauStandings game={game} result={result} players={cards} />);
+    const { resolvedBetCount, pendingBetCount } = result.settlement;
+    expect(result.settlement.status).toBe('partial');
+    expect(screen.getByText(new RegExp(
+      `Resolved bets only · ${String(resolvedBetCount)} settled · ${String(pendingBetCount)} pending`))).toBeVisible();
   });
 
   it('keeps the stale-press and earlier-sides review notices', () => {

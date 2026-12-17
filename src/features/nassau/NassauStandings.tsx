@@ -4,7 +4,7 @@ import { matchSideName } from './match-side-name';
 import { blockingStalePressCount, earlierSidesReview } from './earlier-sides-review';
 import type { MatchNames } from './nassau-board';
 import {
-  betRecord, betStatusThrough, latestDecidedIndex, playerBetRecord, rankedSettlement, segmentTitle,
+  betRecord, betStatusThrough, latestSavedIndex, playerBetRecord, rankedSettlement, segmentTitle,
 } from './nassau-board';
 import './nassau.css';
 
@@ -22,6 +22,17 @@ function recordText(record: { won: number; lost: number; pushed: number }): stri
   return `${base}–${String(record.pushed)}`;
 }
 
+/** Says how complete the ranked amounts are; partial totals count resolved bets only. */
+function settlementNote(settlement: NassauResults['settlement']): string {
+  const pending = `${String(settlement.pendingBetCount)} pending`;
+  if (settlement.status === 'partial') {
+    return `Resolved bets only · ${String(settlement.resolvedBetCount)} settled · ${pending}`;
+  }
+  if (settlement.status === 'pending') return `No bets settled yet · ${pending}`;
+  if (settlement.status === 'unavailable') return 'Settlement unavailable';
+  return `${String(settlement.resolvedBetCount)} bets settled`;
+}
+
 function moneyText(value: number | null, status: NassauResults['settlement']['status']): string {
   if (value !== null) return signedMoney(value);
   if (status === 'pending') return 'Pending';
@@ -37,7 +48,7 @@ function SegmentTile({ match, primary, names, singleMatch }: {
   const bets = match.bets.filter((bet) => bet.segment === primary.segment);
   const presses = bets.length - 1;
   const record = betRecord(bets);
-  const status = betStatusThrough(match, primary, latestDecidedIndex(match), names);
+  const status = betStatusThrough(match, primary, latestSavedIndex(match), names);
   return <li className="nassau-tile">
     <span className="nassau-tile-title">{segmentTitle(primary, singleMatch)}</span>
     <strong>{status.text}</strong>
@@ -88,7 +99,7 @@ export function NassauStandings({ game, result, players = [], onOpenGames }: {
       </section>;
     })}
     <p className="game-hint">
-      Tiles show each main bet · {settlement.resolvedBetCount} bets settled · Planned only · Not paid
+      Tiles show each main bet · {settlementNote(settlement)} · Planned only · Not paid
     </p>
     {staleCount > 0 && <p role="status">
       {staleCount} stale press declaration(s). Saved declarations remain read-only; refresh and review match inputs.

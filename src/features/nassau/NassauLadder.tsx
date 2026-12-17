@@ -42,17 +42,21 @@ function LadderBetLabel({ bet, singleMatch }: { readonly bet: NassauBetResult; r
 }
 
 function winnerCell(hole: NassauHoleResult, marks: MatchNames, names: MatchNames): Cell {
+  if (hole.status === 'unavailable') return { text: '—', label: 'unavailable' };
   if (hole.status !== 'complete' || hole.outcome === null) return { text: '·', label: 'not decided', kind: 'pending' };
   if (hole.outcome === 'side-a') return { text: marks.a, label: `${names.a} won`, side: 'a' };
   if (hole.outcome === 'side-b') return { text: marks.b, label: `${names.b} won`, side: 'b' };
   return { text: '–', label: 'halved' };
 }
 
-/** A side's first word, so the narrow label column stays readable; the full name stays for screen readers. */
-function SideLabel({ name }: { readonly name: string }) {
+/**
+ * A side's mark and first word, so the narrow label column stays readable and two golfers with the same first
+ * name stay apart. The full name stays for screen readers.
+ */
+function SideLabel({ name, mark }: { readonly name: string; readonly mark: string }) {
   const short = name.split(' ')[0] ?? name;
   return <>
-    <span aria-hidden="true">{short}</span>
+    <span aria-hidden="true">{mark} {short}</span>
     <span className="nassau-hidden">{name}</span>
   </>;
 }
@@ -96,9 +100,9 @@ function LadderGrid({ view, holes, pars }: {
     <tbody>
       {pars.size > 0 && <tr className="nassau-ladder-par"><th scope="row">Par</th>
         {holes.map((hole) => <td key={hole.number}>{pars.get(hole.number) ?? '—'}</td>)}</tr>}
-      <tr className="nassau-ladder-score"><th scope="row"><SideLabel name={view.names.a} /></th>
+      <tr className="nassau-ladder-score"><th scope="row"><SideLabel name={view.names.a} mark={marks.a} /></th>
         {holes.map((hole) => <td key={hole.number}>{decided(hole) ? scoreText(hole.sideAScore) : ''}</td>)}</tr>
-      <tr className="nassau-ladder-score"><th scope="row"><SideLabel name={view.names.b} /></th>
+      <tr className="nassau-ladder-score"><th scope="row"><SideLabel name={view.names.b} mark={marks.b} /></th>
         {holes.map((hole) => <td key={hole.number}>{decided(hole) ? scoreText(hole.sideBScore) : ''}</td>)}</tr>
       <tr className="nassau-ladder-won"><th scope="row">Won</th>
         {holes.map((hole) => {

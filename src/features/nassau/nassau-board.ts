@@ -133,10 +133,13 @@ export function betRunningPositions(match: NassauMatchResult, bet: NassauBetResu
   return holes;
 }
 
-/** The playing-order index of the match's latest decided hole, or -1 before any hole is decided. */
-export function latestDecidedIndex(match: NassauMatchResult): number {
+/**
+ * The playing-order index of the match's latest saved hole, or -1 before any. A hole the server marks unavailable
+ * (such as a pickup against a numeric score) was saved too, so the board can step to it and show its scores.
+ */
+export function latestSavedIndex(match: NassauMatchResult): number {
   for (let index = match.holes.length - 1; index >= 0; index -= 1) {
-    if (outcomeDelta(match, match.holes[index]?.number ?? 0) !== null) return index;
+    if (match.holes[index]?.status !== 'pending') return index;
   }
   return -1;
 }

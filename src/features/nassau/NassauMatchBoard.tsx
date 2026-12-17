@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { NassauMatchResult } from '../../domain/nassau';
 import type { BoardView, MatchNames } from './nassau-board';
-import { latestDecidedIndex, sideMarks } from './nassau-board';
+import { latestSavedIndex, sideMarks } from './nassau-board';
 import { NassauLadder } from './NassauLadder';
 import { NassauSummaryCards } from './NassauSummaryCards';
 
@@ -10,6 +10,7 @@ type HolePars = readonly { readonly number: number; readonly par: number }[];
 function stripMark(match: NassauMatchResult, index: number, through: number, marks: MatchNames): string {
   const hole = match.holes[index];
   if (!hole || index > through) return '';
+  if (hole.status === 'unavailable') return '—';
   if (hole.status !== 'complete' || hole.outcome === null) return '·';
   if (hole.outcome === 'side-a') return marks.a;
   if (hole.outcome === 'side-b') return marks.b;
@@ -29,6 +30,7 @@ function stripLabel(match: NassauMatchResult, index: number, through: number, na
   if (!hole) return '';
   const number = `Hole ${String(hole.number)}`;
   if (index > through) return `${number}: still to come`;
+  if (hole.status === 'unavailable') return `${number}: unavailable`;
   if (hole.status !== 'complete' || hole.outcome === null) return `${number}: not decided`;
   if (hole.outcome === 'side-a') return `${number}: ${names.a} won`;
   if (hole.outcome === 'side-b') return `${number}: ${names.b} won`;
@@ -91,7 +93,7 @@ export function NassauMatchBoard({ match, names, singleMatch, holePars, basis }:
 }) {
   const [stepped, setStepped] = useState<number | null>(null);
   const [mode, setMode] = useState<'summary' | 'holes'>('summary');
-  const latest = latestDecidedIndex(match);
+  const latest = latestSavedIndex(match);
   const through = stepped === null ? latest : Math.min(stepped, latest);
   const view: BoardView = { match, names, through, latest: through === latest, singleMatch };
   function step(index: number) {

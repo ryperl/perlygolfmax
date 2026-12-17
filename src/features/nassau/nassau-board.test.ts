@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NassauMatchResult } from '../../domain/nassau';
 import {
-  betHoleNumbers, betRecord, betRunningPositions, betStatusThrough, betTree, betVisibleThrough, latestDecidedIndex,
+  betHoleNumbers, betRecord, betRunningPositions, betStatusThrough, betTree, betVisibleThrough, latestSavedIndex,
   playerBetRecord, positionMark, rankedSettlement, sideMarks, sideNetMinor,
 } from './nassau-board';
 import { pressingNassau } from './nassau-board.test-support';
@@ -21,6 +21,14 @@ function bet(match: NassauMatchResult, id: string) {
 }
 
 describe('Nassau board helpers', () => {
+  it('counts a hole the server marks unavailable as saved, but a pending one as not', () => {
+    const match = onlyMatch();
+    const withHole = (status: 'pending' | 'unavailable') => ({ ...match, holes: match.holes.map((hole) =>
+      hole.number === 18 ? { ...hole, status, outcome: null } : hole) });
+    expect(latestSavedIndex(withHole('unavailable'))).toBe(17);
+    expect(latestSavedIndex(withHole('pending'))).toBe(16);
+  });
+
   it('nests each automatic press under the bet it pressed', () => {
     const match = onlyMatch();
     const tree = betTree(match.bets).map((entry) => [entry.bet.id.slice(match.id.length + 1), entry.depth]);
@@ -67,7 +75,7 @@ describe('Nassau board helpers', () => {
 
   it('uses the saved result at the latest hole and flags stale bets for review', () => {
     const match = onlyMatch();
-    expect(latestDecidedIndex(match)).toBe(17);
+    expect(latestSavedIndex(match)).toBe(17);
     expect(betStatusThrough(match, bet(match, 'overall'), 17, names).text).toBe('Fictional Red won');
     expect(betStatusThrough(match, { ...bet(match, 'overall'), status: 'stale' }, 17, names))
       .toEqual({ text: 'Review required', tone: 'review' });
@@ -76,7 +84,7 @@ describe('Nassau board helpers', () => {
   it('shows live positions from the saved result in an unfinished round', () => {
     const match = pressingNassau(12).result.matches[0];
     if (!match) throw new Error('Missing fictional match');
-    expect(latestDecidedIndex(match)).toBe(11);
+    expect(latestSavedIndex(match)).toBe(11);
     expect(betStatusThrough(match, bet(match, 'overall'), 11, names).text).toBe('Fictional Red 5 up · 6 to play');
     expect(betStatusThrough(match, bet(match, 'back'), 11, names).text).toBe('All square · 6 to play');
   });
