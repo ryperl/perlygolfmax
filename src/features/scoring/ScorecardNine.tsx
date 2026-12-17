@@ -2,7 +2,7 @@ import { scoreEntryText } from '../../contracts/scoring';
 import type { CourseHole } from '../../domain/catalog';
 import type { HoleScore, PlayerCourseHandicap, Scorecard } from '../../domain/scoring';
 import type { PlayerTeeProfile } from '../../domain/tees';
-import { ballDropContribution, ballDropScoreText, cardTotalText, dotsRoundBonusNote, pointsTotalText, scorecardBallDropTeams, scorecardGamePlayer, scorecardHandicapStrokes, scorecardStrokeHandicap } from './scorecard-presentation';
+import { ballDropContribution, ballDropScoreText, cardTotalText, dotsRoundBonusNote, pointsTotalText, scorecardBallDropTeams, scorecardGamePlayer, scorecardHandicapStrokes, scorecardPlayerInGame, scorecardStrokeHandicap } from './scorecard-presentation';
 import type { RoundGroup } from '../../domain/setup';
 import type { ScorecardGame } from './scorecard-presentation';
 import { gameDisplayName, gameUnavailableMessage } from '../games';
@@ -95,12 +95,14 @@ export function ScorecardNine({ label, subtotal, layout, fullLayout, cards, game
             const completeNine = layout.every((hole) => typeof holePoints.get(hole.number) === 'number');
             const hasMatch = game?.definition.kind === 'match-play'
               && game.definition.sides.some((side) => side.playerIds.includes(card.playerId));
+            // Golfers outside a part-group Dots game keep their gross row only.
+            const gameRow = game !== undefined && !ballDrop && !matchPlay && scorecardPlayerInGame(game, card.playerId);
             return <Fragment key={card.playerId}>
               {mixed && <tr><th colSpan={layout.length + (showTotal ? 3 : 2)} scope="rowgroup">
                 <PlayerName name={card.displayName} initials={initials.get(card.playerId)} /> · {tee ? `${tee.name} / ${tee.category} · personal tee` : `${defaultTeeLabel ?? 'Common tee'} · default tee`}
               </th></tr>}
               {mixed && <CourseRows layout={playerLayout} fullLayout={playerFullLayout} showTotal={showTotal} prefix={`${card.displayName} · `} />}
-              <tr className={`recap-score-row${game && !ballDrop && (!matchPlay || hasMatch) ? ' recap-has-game' : ''}`}>
+              <tr className={`recap-score-row${gameRow || matchPlay && hasMatch ? ' recap-has-game' : ''}`}>
               <th scope="row">{onPlayerSelect ? <button type="button" className="scorecard-player-link"
                 aria-label={`Open scorecard for ${card.displayName}`} onClick={() => { onPlayerSelect(card.playerId); }}>
                   <PlayerName name={card.displayName} initials={initials.get(card.playerId)} /></button>
@@ -133,7 +135,7 @@ export function ScorecardNine({ label, subtotal, layout, fullLayout, cards, game
               <td className="recap-subtotal">{cardTotalText(card, layout)}</td>{showTotal && <td className="recap-subtotal">{cardTotalText(card, fullLayout)}</td>}
             </tr>
             {game && matchPlay && <MatchPlayRows game={game} card={card} players={matchPlayers} layout={layout} showTotal={showTotal} />}
-            {game && !ballDrop && !matchPlay && <tr className="recap-game-row" aria-label={`${card.displayName} · ${gameDisplayName(game.definition)} ${unit}`}>
+            {game && gameRow && <tr className="recap-game-row" aria-label={`${card.displayName} · ${gameDisplayName(game.definition)} ${unit}`}>
               <th scope="row" aria-label={`${card.displayName} game ${unit}`}
                 title={!available ? gameUnavailableMessage(player?.strokeGame?.unavailableReason ?? player?.unavailableReason) : undefined}>
                 {game.definition.kind === 'wolf' && game.definition.version === 1 ? 'DOT BALANCE' : unit === 'dots' ? 'Earned dots' : unit === 'points' ? 'Points' : unit === 'strokes' ? `${game.definition.basis === 'net' ? 'Net' : 'Gross'} strokes` : unit === 'skins' ? 'Skins' : 'Team to par'}

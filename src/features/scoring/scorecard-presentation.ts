@@ -196,9 +196,21 @@ export function ballDropScoreText(value: number | null | undefined, complete = t
   return value == null ? '—' : `${value > 0 ? '+' : ''}${String(value)}${complete ? '' : '*'}`;
 }
 
+/**
+ * Whether a golfer on the card plays the shown game. Dots linked to a singles or three-way Nassau shows on the
+ * whole group's card, but golfers outside it keep only their gross scores: no game row and no unavailable warning.
+ */
+export function scorecardPlayerInGame(game: ScorecardGame | undefined, playerId: string): boolean {
+  if (game === undefined) return false;
+  const definition = game.definition;
+  if (definition.kind !== 'dots' || !playsPartOfGroup(definition)) return true;
+  return definition.playerIds.includes(playerId);
+}
+
 export function scorecardGameWarnings(game: ScorecardGame | undefined, cards: readonly Scorecard[]): readonly string[] {
   const unavailable = new Map<string, string[]>();
   if (game && game.definition.kind !== 'match-play' && game.definition.kind !== 'nassau') for (const card of cards) {
+    if (!scorecardPlayerInGame(game, card.playerId)) continue;
     const player = scorecardGamePlayer(game, card.playerId);
     if (!player || player.status === 'unavailable') {
       const reason = game.result?.teamSetupRequired ? 'Update team assignments before relying on team scores.'

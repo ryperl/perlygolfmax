@@ -10,6 +10,7 @@ import { teamLeaderboardRound } from '../../client/leaderboard.test-support';
 import { gameScoringLabel } from '../games';
 import { strokeGameCards, strokeGameFixture, strokeGamesRound } from '../../domain/stroke-games.test-support';
 import { calculateRoundDifferentials } from '../../domain/round-differential';
+import { nassauLinkedRound } from '../../domain/nassau-dots.test-support';
 
 function props() {
   return { round: fictionalRoundScores, groupNumber: 1, busy: false, onGroupChange: vi.fn(), onEnterScores: vi.fn() };
@@ -258,5 +259,16 @@ describe('golfer-facing round scorecards', () => {
     rerender(<SavedScorecards {...input} />);
     expect(screen.getAllByRole('table')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Back 9' })).not.toBeInTheDocument();
+  });
+  it('shows Dots on a singles Nassau only for its two golfers; the others keep plain gross rows', async () => {
+    const { round, dots } = nassauLinkedRound();
+    render(<SavedScorecards {...props()} round={round} />);
+    await setupUser().selectOptions(screen.getByLabelText('Game'), dots.id);
+    const front = within(screen.getByRole('table', { name: 'Front nine scorecard' }));
+    expect(front.getByRole('row', { name: /Fictional golfer 1 · Fictional Nassau Dots dots/u })).toBeVisible();
+    expect(front.getByRole('row', { name: /Fictional golfer 2 · Fictional Nassau Dots dots/u })).toBeVisible();
+    expect(front.queryByRole('row', { name: /Fictional golfer 3 · Fictional Nassau Dots/u })).toBeNull();
+    expect(front.queryByRole('row', { name: /Fictional golfer 4 · Fictional Nassau Dots/u })).toBeNull();
+    expect(screen.queryByText(/Game results are unavailable/u)).toBeNull();
   });
 });
