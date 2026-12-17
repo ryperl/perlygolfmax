@@ -5,7 +5,7 @@ import type { GameTemplateSummary, TemplateGameSettings } from '../../domain/gam
 import { fitPresetSpecials } from '../dots';
 import type { LeftOutSpecial } from '../dots';
 import type { GameDraft } from './game-draft';
-import { draftFromGame, setFormat, setNassauVariant, setSixesRotation } from './game-draft';
+import { draftFromGame, setFormat, setNassauVariant, setSixesRotation, setTurnPress } from './game-draft';
 import type { GameTemplate, TemplateAvailability, TemplateContext, TemplateGameKind } from './game-templates';
 import { draftOfKind, templateAvailable } from './game-templates';
 
@@ -52,7 +52,7 @@ export function savedTemplateAvailable(template: SavedGameSettingsTemplate, avai
 const settingFields = [
   'basis', 'handicapRule', 'carryOrder', 'playOrder', 'preset', 'allowance', 'allowanceConfigured', 'rows', 'better',
   'worse', 'carryovers', 'stake', 'allowPig', 'wolfVersion', 'wolfHighLowSweep', 'wolfOrderMode', 'nassauStakes',
-  'automaticPresses', 'amountPerDotMinor', 'churchieVersion', 'churchieOrderMode', 'churchieSpecialSelections',
+  'automaticPresses', 'turnPress', 'amountPerDotMinor', 'churchieVersion', 'churchieOrderMode', 'churchieSpecialSelections',
   'dotsVersion', 'dotsMode', 'dotsRotationHoles', 'dotsOrderMode', 'dotsHighLow', 'dotsHighLowHandicapRule',
   'dotsSpecials', 'dotsSweepRule', 'dotsLegacySweep', 'sixesOrderMode', 'sixesHighLowSweep',
 ] as const satisfies readonly (keyof GameDraft)[];
@@ -71,14 +71,14 @@ function withField(target: GameDraft, source: GameDraft, field: (typeof settingF
 function withoutOptionalSettings(draft: GameDraft): GameDraft {
   const {
     handicapRule, carryOrder, playOrder, allowanceConfigured, carryovers, stake, allowPig, wolfVersion,
-    wolfHighLowSweep, wolfOrderMode, nassauStakes, automaticPresses, amountPerDotMinor, churchieVersion,
+    wolfHighLowSweep, wolfOrderMode, nassauStakes, automaticPresses, turnPress, amountPerDotMinor, churchieVersion,
     churchieOrderMode, churchieSpecialSelections, dotsVersion, dotsMode, dotsRotationHoles, dotsOrderMode,
     dotsHighLow, dotsHighLowHandicapRule, dotsSpecials, dotsSweepRule, dotsLegacySweep, sixesOrderMode,
     sixesHighLowSweep, ...rest
   } = draft;
   const cleared = [
     handicapRule, carryOrder, playOrder, allowanceConfigured, carryovers, stake, allowPig, wolfVersion,
-    wolfHighLowSweep, wolfOrderMode, nassauStakes, automaticPresses, amountPerDotMinor, churchieVersion,
+    wolfHighLowSweep, wolfOrderMode, nassauStakes, automaticPresses, turnPress, amountPerDotMinor, churchieVersion,
     churchieOrderMode, churchieSpecialSelections, dotsVersion, dotsMode, dotsRotationHoles, dotsOrderMode,
     dotsHighLow, dotsHighLowHandicapRule, dotsSpecials, dotsSweepRule, dotsLegacySweep, sixesOrderMode,
     sixesHighLowSweep,
@@ -145,6 +145,8 @@ export function applySavedGameTemplate(draft: GameDraft, template: SavedGameSett
     void handicapRule;
     filled = legacy;
   }
+  // An API that does not advertise the turn press would refuse the save, so the template's Nassau starts without it.
+  if (context.nassauTurnPressSupported !== true) filled = setTurnPress(filled, false);
   const fit = fittedSpecials(game, context);
   if (fit !== undefined) filled = { ...filled, dotsSpecials: fit.specials };
   return {

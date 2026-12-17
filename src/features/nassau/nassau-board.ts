@@ -1,6 +1,7 @@
 import type {
   NassauBetResult, NassauMatchResult, NassauPlayerSettlement, NassauResults, NassauSide, NassauSideKey,
 } from '../../domain/nassau';
+import { formatMoney } from '../../domain/money';
 
 /**
  * Presentation helpers for the Nassau and Match Play matchboard. They only arrange what the server sent: hole
@@ -46,6 +47,8 @@ export interface BoardView {
   /** True when `through` is the latest decided hole, so saved money applies. */
   readonly latest: boolean;
   readonly singleMatch: boolean;
+  /** A saved turn press on this match no longer fits its first nine: kept, not counted, money held for review. */
+  readonly turnPressHeld?: boolean;
 }
 
 /**
@@ -87,6 +90,20 @@ function inSegment(bet: NassauBetResult, holeNumber: number): boolean {
   return true;
 }
 
+const holesPerNine = 9;
+
+/**
+ * True when the match's Front and Back are its first and second nine in playing order (turn-press games), rather
+ * than printed holes 1–9 and 10–18. The server sent the main Front bet over exactly the first nine played holes.
+ * A group starting on hole 1 gets the same holes either way.
+ */
+export function followsPlayedNines(match: NassauMatchResult): boolean {
+  const front = match.bets.find((bet) => bet.origin === 'primary' && bet.segment === 'front');
+  if (!front || match.holes.length !== holesPerNine * 2) return false;
+  const firstNine = match.holes.slice(0, holesPerNine);
+  return front.startHole === firstNine[0]?.number && front.endHole === firstNine.at(-1)?.number;
+}
+
 /**
  * The hole numbers a bet covers, in playing order. Shared-group bets run from their start to their end hole along
  * the circuit. Older printed-order bets can end before they start on that circuit; those cover printed numbers.
@@ -96,7 +113,10 @@ export function betHoleNumbers(match: NassauMatchResult, bet: NassauBetResult): 
   const end = playIndex(match, bet.endHole);
   if (start < 0 || end < 0) return [];
   if (start <= end) {
-    return match.holes.slice(start, end + 1).map((hole) => hole.number).filter((number) => inSegment(bet, number));
+    const window = match.holes.slice(start, end + 1).map((hole) => hole.number);
+    // Played nines are whole runs of the circuit; a printed nine on a shared circuit skips the other nine's holes.
+    if (followsPlayedNines(match)) return window;
+    return window.filter((number) => inSegment(bet, number));
   }
   return match.holes.map((hole) => hole.number)
     .filter((number) => number >= bet.startHole && number <= bet.endHole && inSegment(bet, number))
@@ -182,6 +202,17 @@ export function betHolesRange(bet: NassauBetResult): string {
 export function segmentTitle(bet: NassauBetResult, singleMatch: boolean): string {
   if (singleMatch) return 'Match';
   return segmentTitles[bet.segment];
+}
+
+/**
+ * The words for a second-nine bet doubled at the turn, such as "Pressed at the turn by Sam · $10 a side", or null
+ * for any other bet. Every press of that nine inherits the doubled stake from it.
+ */
+export function turnPressText(bet: NassauBetResult, names: MatchNames): string | null {
+  if (!bet.turnPress) return null;
+  const side = bet.turnPress.pressingSide === 'a' ? names.a : names.b;
+  if (bet.stakeMinor === null) return `Pressed at the turn by ${side}`;
+  return `Pressed at the turn by ${side} · ${formatMoney(bet.stakeMinor, 'USD')} a side`;
 }
 
 /** Says who leads by how much, such as "Robin 2 up", or "All square". */

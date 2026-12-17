@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { NassauMatchResult } from '../../domain/nassau';
 import {
-  betHoleNumbers, betRecord, betRunningPositions, betStatusThrough, betTree, betVisibleThrough, latestSavedIndex,
-  playerBetRecord, positionMark, rankedSettlement, sideMarks, sideNetMinor,
+  betHoleNumbers, betRecord, betRunningPositions, betStatusThrough, betTree, betVisibleThrough, followsPlayedNines,
+  latestSavedIndex, playerBetRecord, positionMark, rankedSettlement, sideMarks, sideNetMinor, turnPressText,
 } from './nassau-board';
 import { pressingNassau } from './nassau-board.test-support';
+import { turnPressNassau } from './turn-press.test-support';
 
 const names = { a: 'Fictional Red', b: 'Fictional Blue' };
 
@@ -155,5 +156,41 @@ describe('Nassau board helpers', () => {
     const view = (through: number) => ({ match, names, through, latest: false, singleMatch: false });
     expect(betVisibleThrough(view(0), press)).toBe(false);
     expect(betVisibleThrough(view(1), press)).toBe(true);
+  });
+});
+
+describe('Nassau board with the turn press', () => {
+  function turnMatch(startingHole: number, pressed = false): NassauMatchResult {
+    const match = turnPressNassau({ startingHole, pressed, playedThrough: 18 }).result.matches[0];
+    if (!match) throw new Error('Missing fictional turn-press match');
+    return match;
+  }
+
+  it('walks Front and Back as the first and second nine played from hole 10', () => {
+    const match = turnMatch(10);
+    expect(followsPlayedNines(match)).toBe(true);
+    expect(betHoleNumbers(match, bet(match, 'front'))).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    expect(betHoleNumbers(match, bet(match, 'back'))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(betRunningPositions(match, bet(match, 'front'))?.at(-1)).toEqual({ number: 18, position: 1 });
+  });
+
+  it('walks a mid-circuit start without dropping holes from either nine', () => {
+    const match = turnMatch(5);
+    expect(betHoleNumbers(match, bet(match, 'front'))).toEqual([5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    expect(betHoleNumbers(match, bet(match, 'back'))).toEqual([14, 15, 16, 17, 18, 1, 2, 3, 4]);
+  });
+
+  it('keeps printed nines on a shared circuit without the turn press', () => {
+    const match = pressingNassau(18, { startingHole: 10 }).result.matches[0];
+    if (!match) throw new Error('Missing fictional match');
+    expect(followsPlayedNines(match)).toBe(false);
+    expect(betHoleNumbers(match, bet(match, 'front'))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it('names the turn press and the doubled stake only on the pressed second nine', () => {
+    const match = turnMatch(1, true);
+    expect(turnPressText(bet(match, 'back'), names)).toBe('Pressed at the turn by Fictional Blue · $10.00 a side');
+    expect(turnPressText(bet(match, 'front'), names)).toBeNull();
+    expect(turnPressText(bet(turnMatch(1), 'back'), names)).toBeNull();
   });
 });

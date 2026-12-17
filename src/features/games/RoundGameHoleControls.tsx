@@ -127,6 +127,7 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
       {!supportsRoundGame(round, game.kind) && <p>{game.kind === 'match-play' ? 'Match Play' : 'Nassau'} choices are temporarily unavailable in this app version.</p>}
       <NassauHoleControls game={game} result={round.games?.results.find((result) => result.gameId === game.id)?.nassau}
         players={round.cards} holeNumber={holeNumber} etag={etag ?? ''} disabled={locked}
+        turnPressSupported={round.nassauTurnPress === true}
         saved={saved.nassau?.find((record) => record.gameId === game.id && record.number === holeNumber)}
         draft={draft?.nassau?.find((record) => record.gameId === game.id && record.number === holeNumber)}
         onChange={(record) => { onNassauChange([...(draft?.nassau ?? []).filter((entry) => entry.gameId !== game.id), record]); }} />

@@ -20,6 +20,22 @@ describe('private catalog/setup transport', () => {
     expect(refused.describe(() => 'Fictional Archived Golfer')).toMatch(/^Fictional Archived Golfer was archived by the organizer/);
     await expect(request('events/fictional/workspace', new AbortController().signal, write)).rejects.toBeInstanceOf(EventChangedError);
   });
+  it.each([
+    ['NASSAU_TURN_PRESS_CHANGED', 'no longer fits the saved first nine'],
+    ['NASSAU_TURN_PRESS_CONFLICT', 'already pressed the back at the turn'],
+  ])('keeps the draft for review on %s, with words a player can act on', async (code, words) => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ code }),
+      { status: 409, headers: { 'Content-Type': 'application/json' } }));
+    const request = createPrivateRequest('https://fictional.example.test/api', () => Promise.resolve('fictional'), send);
+    const write = { method: 'PUT' as const, body: {}, requestId: 'fictional-operation' };
+    const refused = await request('events/fictional/scores', new AbortController().signal, write)
+      .catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(EventChangedError);
+    if (!(refused instanceof Error)) throw new Error('Expected a turn-press refusal');
+    expect(refused.message).toContain(words);
+    expect(refused.message).toContain('Your entries are kept.');
+    expect(refused.message).not.toMatch(/API|409|retry ID/);
+  });
   it('reports a COURSE_INACTIVE refusal as a definite inactive-course refusal', async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ code: 'COURSE_INACTIVE' }),
       { status: 409, headers: { 'Content-Type': 'application/json' } }));

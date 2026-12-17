@@ -119,6 +119,8 @@ export interface TemplateContext {
   readonly dotsSpecialKinds: readonly DotsSpecialKind[];
   /** The API takes a scorer-declared manual Sweep in standalone Dots. */
   readonly dotsManualSweepSupported: boolean;
+  /** The API takes the Nassau turn press (`nassauTurnPress`); without it a template's turn press is left out. */
+  readonly nassauTurnPressSupported?: boolean;
 }
 
 /** What the API takes for Dots specials. */

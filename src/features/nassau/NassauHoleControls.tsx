@@ -2,8 +2,11 @@ import type { PressMatchGameDefinition, NassauHoleRecord, NassauOutcome, NassauR
 import type { Scorecard } from '../../domain/scoring';
 import { matchSideName } from './match-side-name';
 import { blockingStalePressCount } from './earlier-sides-review';
+import { NassauTurnPressChoice } from './NassauTurnPressChoice';
 
-export function NassauHoleControls({ game, result, players = [], holeNumber, etag, saved, draft, disabled, onChange }: {
+export function NassauHoleControls({
+  game, result, players = [], holeNumber, etag, saved, draft, disabled, turnPressSupported = false, onChange,
+}: {
   readonly game: PressMatchGameDefinition;
   readonly result: NassauResults | undefined;
   readonly players?: readonly Pick<Scorecard, 'playerId' | 'displayName'>[];
@@ -12,12 +15,16 @@ export function NassauHoleControls({ game, result, players = [], holeNumber, eta
   readonly saved: NassauHoleRecord | undefined;
   readonly draft: NassauHoleRecord | undefined;
   readonly disabled: boolean;
+  /** The API advertises the Nassau turn press (`nassauTurnPress`). */
+  readonly turnPressSupported?: boolean;
   readonly onChange: (record: NassauHoleRecord) => void;
 }) {
   const record: NassauHoleRecord = { ...(draft ?? { number: holeNumber, gameId: game.id, outcomes: [], presses: [] }), gameEtag: etag };
   const options = result?.pressOptions.filter((option) => option.startHole === holeNumber) ?? [];
   return <fieldset disabled={disabled}><legend>{game.name} · Match actions</legend>
     {!result && <p>Saved match results unavailable. Refresh before declaring a press.</p>}
+    {result && game.kind === 'nassau' && <NassauTurnPressChoice game={game} result={result} players={players}
+      holeNumber={holeNumber} record={record} saved={saved} supported={turnPressSupported} onChange={onChange} />}
     {result?.matches.map((match) => {
       const current = record.outcomes.find((entry) => entry.matchId === match.id)
         ?? saved?.outcomes.find((entry) => entry.matchId === match.id);

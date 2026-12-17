@@ -4,7 +4,7 @@ import { isWolfDefinition } from '../../contracts/wolf';
 import type { GameTeam, RoundGameDefinition, StablefordPreset, CompetitionTeamFormat } from '../../domain/games';
 import { defaultHandicapAllowancePercent, defaultTeamHandicapAllowancePercent, gameTeamsMatchRoster, isStablefordGame, isTeamGameDefinition, maximumPointsRows, teamSize } from '../../domain/games';
 import { stablefordPoints } from '../../domain/stableford';
-import type { NassauSide, NassauVariant } from '../../domain/nassau';
+import type { NassauSide, NassauTurnPressRule, NassauVariant } from '../../domain/nassau';
 import type { DotsGameDefinition, DotsSpecialSelection } from '../../domain/dots';
 import { isDotsDefinition } from '../../contracts/dots';
 import { moneyText, parseMoney } from '../../domain/money';
@@ -59,6 +59,8 @@ export interface GameDraft {
   readonly nassauSides?: readonly NassauSide[];
   readonly nassauStakes?: readonly string[];
   readonly automaticPresses?: boolean;
+  /** Nassau only: the side 1 down after the first nine may double the second nine. Absent means off. */
+  readonly turnPress?: NassauTurnPressRule;
   readonly churchieGroup?: number;
   readonly churchiePlayers?: readonly string[];
   /** Always 3: Churchie versions 1 and 2 were retired. Kept so saved game templates read unchanged. */
@@ -109,7 +111,8 @@ function draftFromDefinition(game: RoundGameDefinition): GameDraft {
   if (game.kind === 'nassau' || game.kind === 'match-play') return { ...newGameDraft(), id: game.id, name: game.name, kind: game.kind,
     basis: game.basis, groupNumber: game.groupNumber, nassauVariant: game.variant, nassauSides: game.sides,
     nassauStakes: [moneyText(game.stakes.frontMinor), moneyText(game.stakes.backMinor), moneyText(game.stakes.overallMinor)],
-    automaticPresses: game.automaticPresses };
+    automaticPresses: game.automaticPresses,
+    ...(game.kind === 'nassau' && game.turnPress ? { turnPress: game.turnPress } : {}) };
   if (game.kind === 'churchy') return { ...newGameDraft(), id: game.id, name: game.name, kind: 'churchy', basis: 'net',
     churchieGroup: game.groupNumber, churchiePlayers: game.playerIds, amountPerDotMinor: moneyText(game.amountPerDotMinor),
     churchieVersion: game.version, churchieOrderMode: game.orderMode,
@@ -192,6 +195,18 @@ export function setFormat(draft: GameDraft, format: CompetitionTeamFormat | unde
   };
 }
 
+function withoutTurnPress(draft: GameDraft): GameDraft {
+  const { turnPress, ...rest } = draft;
+  void turnPress;
+  return rest;
+}
+
+/** Switches the Nassau turn press on (the current rule) or off. */
+export function setTurnPress(draft: GameDraft, on: boolean): GameDraft {
+  if (!on) return withoutTurnPress(draft);
+  return { ...draft, turnPress: 'one-down-v1' };
+}
+
 export function setGameKind(draft: GameDraft, kind: NonNullable<GameDraft['kind']>, rosterCount: number): GameDraft {
   if ((draft.kind ?? 'stableford') === kind) return draft;
   const names = { stableford: 'Stableford', 'ball-drop': 'Ball Drop', skins: 'Skins', 'stroke-play': 'Stroke Play',
@@ -200,7 +215,8 @@ export function setGameKind(draft: GameDraft, kind: NonNullable<GameDraft['kind'
   // A generated Dots name ("Dots · 3s") is still a default, so a new kind replaces it.
   const defaultName = draft.kind === 'dots' ? isDefaultDotsName(draft.name) : draft.name === names[draft.kind ?? 'stableford'];
   const name = draft.preserveName || !defaultName ? draft.name : names[kind];
-  const reset = { ...setFormat(draft, undefined, rosterCount), name };
+  // A new game type starts with the turn press off, so Match Play never inherits it from a Nassau draft.
+  const reset = { ...withoutTurnPress(setFormat(draft, undefined, rosterCount)), name };
   if (kind === 'wolf') return { ...reset, kind, basis: 'net', wolfPlayers: [], allowPig: false, wolfVersion: 2, wolfHighLowSweep: false, wolfOrderMode: 'first-tee-v1', stake: '' };
   if (kind === 'nines') return { ...reset, kind, basis: 'gross', ninesPlayers: [], stake: '' };
   if (kind === 'sixes') {
@@ -337,7 +353,8 @@ export function buildGame(draft: GameDraft, playerIds: readonly string[] = []): 
         groupNumber: draft.groupNumber, variant: draft.nassauVariant, sides: draft.nassauSides,
         stakes: { currency: 'USD', frontMinor: parseMoney(draft.nassauStakes?.[0] ?? ''),
           backMinor: parseMoney(draft.nassauStakes?.[1] ?? ''), overallMinor: parseMoney(draft.nassauStakes?.[2] ?? '') },
-        automaticPresses: draft.automaticPresses ?? false };
+        automaticPresses: draft.automaticPresses ?? false,
+        ...(draft.kind === 'nassau' && draft.turnPress ? { turnPress: draft.turnPress } : {}) };
     if (game.kind === 'wolf') return isWolfDefinition(game) && game.playerIds.every((id) => playerIds.includes(id)) ? game : null;
     return isPressMatchDefinition(game) && game.sides.flatMap((side) => side.playerIds).every((id) => playerIds.includes(id)) ? game : null;
   }

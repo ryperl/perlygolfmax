@@ -69,6 +69,22 @@ const namedConflictMessages: Readonly<Record<string, string>> = {
     'This golfer\'s HI was already changed. Refresh to see it before fixing it again. Nothing was changed.',
 };
 
+/**
+ * Turn-press refusals on a score save. The saved data moved on (a corrected first nine, or another phone's turn
+ * press), so they stay changed-data conflicts that keep the draft for review, with words a player can act on.
+ */
+const turnPressConflictMessages: Readonly<Record<string, string>> = {
+  NASSAU_TURN_PRESS_CHANGED: 'The turn press no longer fits the saved first nine. Refresh, remove the turn press '
+    + 'if it is no longer offered, then save the hole again. Your entries are kept.',
+  NASSAU_TURN_PRESS_CONFLICT: 'This match already pressed the back at the turn, maybe from another phone. Refresh '
+    + 'to see it, then save the hole again. Your entries are kept.',
+};
+
+function turnPressConflictMessage(failure: unknown): string | undefined {
+  if (!isRecord(failure) || typeof failure.code !== 'string') return undefined;
+  return turnPressConflictMessages[failure.code];
+}
+
 function namedConflictMessage(failure: unknown): string | undefined {
   if (!isRecord(failure) || typeof failure.code !== 'string') return undefined;
   return namedConflictMessages[failure.code];
@@ -152,6 +168,8 @@ export function createPrivateRequest(apiUrl: string, getToken: () => Promise<str
       if (isRecord(failure) && failure.code === 'COURSE_INACTIVE') throw new InactiveCourseError();
       const namedMessage = namedConflictMessage(failure);
       if (namedMessage !== undefined) throw new PrivateRequestError(409, namedMessage);
+      const turnPressMessage = turnPressConflictMessage(failure);
+      if (turnPressMessage !== undefined) throw new EventChangedError(turnPressMessage);
       throw new EventChangedError('This data changed. Refresh before approving and retrying. Your draft was preserved.');
     }
     if (!response.ok) throw new PrivateRequestError(response.status, response.status === 403

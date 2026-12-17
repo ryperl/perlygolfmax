@@ -448,3 +448,22 @@
   justify-self: start;
   min-height: 44px;
 }
+
+/* Score entry: the turn-press choice on the second nine's first hole. */
+.nassau-turn-press { display: grid; gap: .5rem; }
+.nassau-turn-choice { display: grid; gap: .35rem; }
+.nassau-turn-choice p, .nassau-turn-saved { margin: 0; }
+.nassau-turn-saved { font-weight: 700; }
+.nassau-turn-choice small { color: var(--cp-text-muted); }
+.nassau-turn-chip {
+  justify-self: start; min-height: 44px; padding: .5rem 1rem; border: 1px solid var(--cp-round-line, var(--cp-border-strong));
+  border-radius: 999px; font-weight: 750;
+}
+.nassau-turn-chip[aria-pressed="true"] {
+  background: var(--cp-round-surface, var(--cp-accent-soft)); border-color: var(--cp-round-line, var(--cp-accent));
+  box-shadow: inset 0 0 0 1px var(--cp-round-line, var(--cp-accent));
+}
+
+/* Results: the second nine doubled at the turn, or a turn press held for review. Always in words. */
+.nassau-turn-note { margin: 0; font-size: .85rem; font-weight: 700; }
+.nassau-turn-note[data-tone="review"] { padding-inline-start: .5rem; border-inline-start: 3px solid var(--cp-warning); font-weight: 600; }

@@ -84,8 +84,10 @@ function HoleStepper({ match, names, through, latest, onStep, holePars }: {
 }
 
 /** One match: the hole stepper, then its bets as summary cards or hole by hole. */
-export function NassauMatchBoard({ match, names, singleMatch, holePars, basis }: {
+export function NassauMatchBoard({ match, names, singleMatch, holePars, basis, turnPressHeld = false }: {
   readonly match: NassauMatchResult;
+  /** A saved turn press on this match is held for review. */
+  readonly turnPressHeld?: boolean;
   readonly names: MatchNames;
   readonly singleMatch: boolean;
   readonly holePars: HolePars;
@@ -95,7 +97,7 @@ export function NassauMatchBoard({ match, names, singleMatch, holePars, basis }:
   const [mode, setMode] = useState<'summary' | 'holes'>('summary');
   const latest = latestSavedIndex(match);
   const through = stepped === null ? latest : Math.min(stepped, latest);
-  const view: BoardView = { match, names, through, latest: through === latest, singleMatch };
+  const view: BoardView = { match, names, through, latest: through === latest, singleMatch, turnPressHeld };
   function step(index: number) {
     const bounded = Math.max(0, Math.min(index, latest));
     setStepped(bounded === latest ? null : bounded);

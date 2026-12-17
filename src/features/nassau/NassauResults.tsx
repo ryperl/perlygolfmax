@@ -1,7 +1,9 @@
 import type { PressMatchGameDefinition, NassauResults as Results } from '../../domain/nassau';
 import { formatMoney } from '../../domain/money';
 import { matchSideName } from './match-side-name';
-import { blockingStalePressCount, earlierSidesReview } from './earlier-sides-review';
+import {
+  blockingStalePressCount, earlierSidesReview, heldTurnPressMatchIds, heldTurnPressReview,
+} from './earlier-sides-review';
 import { NassauMatchBoard } from './NassauMatchBoard';
 import { NassauSettlement } from './NassauSettlement';
 import './nassau.css';
@@ -28,6 +30,7 @@ function stakesText(game: PressMatchGameDefinition): string {
 function nassauRulesLine(game: PressMatchGameDefinition): string {
   const parts = [handicapText(game), `${stakesText(game)} per side`, 'Ties push'];
   if (game.automaticPresses) parts.push('Auto press at 2 down');
+  if (game.kind === 'nassau' && game.turnPress !== undefined) parts.push('1 down at the turn may double the back');
   return parts.join(' · ');
 }
 
@@ -49,6 +52,8 @@ export function NassauResults({ game, result, players = [], holePars = [] }: {
   }
   const staleCount = result ? blockingStalePressCount(result) : 0;
   const review = result ? earlierSidesReview(result) : null;
+  const heldReview = result ? heldTurnPressReview(result) : null;
+  const heldMatches = result ? heldTurnPressMatchIds(result) : new Set<string>();
   return <section className="game-results nassau-board" aria-label={`${game.name} matchboard`}>
     <h3>{game.name}</h3>
     <p className="nassau-rules">{nassauRulesLine(game)}</p>
@@ -57,10 +62,12 @@ export function NassauResults({ game, result, players = [], holePars = [] }: {
       <NassauSettlement result={result} label={label} playerName={playerName} />
       {result.matches.map((match) => <NassauMatchBoard key={match.id} match={match}
         names={{ a: matchSideName(match.sideA, players), b: matchSideName(match.sideB, players) }}
-        singleMatch={game.kind === 'match-play'} holePars={holePars} basis={game.basis} />)}
+        singleMatch={game.kind === 'match-play'} holePars={holePars} basis={game.basis}
+        turnPressHeld={heldMatches.has(match.id)} />)}
       {staleCount > 0 && <p role="status">
         {staleCount} stale press declaration(s). Saved declarations remain read-only; refresh and review match inputs.
       </p>}
+      {heldReview !== null && <p role="status">{heldReview}</p>}
       {review !== null && <p role="status">{review}</p>}
     </>}
   </section>;

@@ -2,6 +2,7 @@ import type { NassauBetResult, NassauHoleResult } from '../../domain/nassau';
 import type { BoardView } from './nassau-board';
 import {
   betHoleNumbers, betRunningPositions, betTree, betVisibleThrough, positionMark, positionText, segmentTitle, sideMarks,
+  turnPressText,
 } from './nassau-board';
 import type { MatchNames } from './nassau-board';
 
@@ -144,6 +145,8 @@ export function NassauLadder({ view, holePars, basis }: {
       {basis === 'net' ? 'Net' : 'Gross'} side scores · {marks.a} = {view.names.a} · {marks.b} = {view.names.b}
       {' '}· {marks.a}2 = {view.names.a} 2 up · AS = all square
     </p>
+    {view.match.bets.map((bet) => turnPressText(bet, view.names)).filter((text) => text !== null)
+      .map((text) => <p key={text} className="nassau-turn-note">Back: {text}</p>)}
     {chunks(view.match.holes).map((holes) => <LadderGrid key={holes[0]?.number} view={view} holes={holes}
       pars={pars} />)}
   </div>;

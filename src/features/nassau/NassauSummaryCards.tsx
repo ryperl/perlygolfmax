@@ -4,7 +4,7 @@ import type { BoardView } from './nassau-board';
 import {
   betHoleNumbers, betHolesRange, betHolesText, betName, betRecord, betRunningPositions, betStatusThrough,
   betVisibleThrough,
-  segmentTitle, sideNetMinor,
+  segmentTitle, sideNetMinor, turnPressText,
 } from './nassau-board';
 
 const segmentOrder: readonly NassauSegment[] = ['front', 'back', 'overall'];
@@ -88,6 +88,20 @@ function BetBranch({ view, bet }: { readonly view: BoardView; readonly bet: Nass
   </li>;
 }
 
+/**
+ * The second nine's turn press in words, not colour alone: the doubled stake once counted, or a hold while a saved
+ * turn press that no longer fits the first nine waits for review.
+ */
+function TurnPressNote({ view, primary }: { readonly view: BoardView; readonly primary: NassauBetResult }) {
+  if (primary.segment !== 'back') return null;
+  const pressed = turnPressText(primary, view.names);
+  if (pressed !== null) return <p className="nassau-turn-note">{pressed}</p>;
+  if (view.turnPressHeld !== true) return null;
+  return <p className="nassau-turn-note" data-tone="review">
+    Turn press held for review · not counted until the first nine is checked
+  </p>;
+}
+
 function SegmentCard({ view, primary }: { readonly view: BoardView; readonly primary: NassauBetResult }) {
   const title = segmentTitle(primary, view.singleMatch);
   const bets = view.match.bets.filter((bet) => bet.segment === primary.segment);
@@ -101,6 +115,7 @@ function SegmentCard({ view, primary }: { readonly view: BoardView; readonly pri
         {net > 0 ? view.names.a : view.names.b} {signedMoney(Math.abs(net))}
       </strong>}
     </div>
+    <TurnPressNote view={view} primary={primary} />
     {view.latest && <p className="nassau-card-record">
       Bets won: {view.names.a} {record.a} · {view.names.b} {record.b}{pushed}
     </p>}

@@ -86,3 +86,31 @@ export function matchWorkspace(round: RoundScores): EventWorkspace {
       players: round.cards.map(({ playerId, displayName }) => ({ playerId, displayName, handicapIndexValue: '0' })) }],
   };
 }
+
+const [golferOne, golferTwo] = matchFixture.cards.map((card) => card.playerId);
+
+/** The $5 / $5 / $10 singles Nassau with the turn press that the turn-press smoke test sets up and then scores. */
+export const turnPressNassau: NassauGameDefinition = {
+  id: strokeGameId(971), name: 'Nassau', kind: 'nassau', version: 1, basis: 'gross', groupNumber: 1,
+  variant: 'singles', automaticPresses: false, turnPress: 'one-down-v1',
+  sides: [{ id: strokeGameId(972), name: 'Side A', playerIds: [golferOne ?? ''] },
+    { id: strokeGameId(973), name: 'Side B', playerIds: [golferTwo ?? ''] }],
+  stakes: { currency: 'USD', frontMinor: 500, backMinor: 500, overallMinor: 1000 },
+};
+
+/**
+ * A round whose API advertises the turn press. With `atTheTurn`, the turn-press Nassau is saved and the foursome
+ * has scored the first nine: golfer 1 won hole 1 and every other hole was halved, so golfer 2 is 1 down.
+ */
+export function turnPressRound(atTheTurn: boolean): RoundScores {
+  const base = { ...matchRound(false), nassauTurnPress: true as const };
+  if (!atTheTurn) return base;
+  const recordedAt = '2026-01-01T00:00:00Z';
+  const cards = base.cards.map((card) => ({ ...card, etag: 'fictional-card-v1', updatedAt: recordedAt,
+    holes: card.holes.map((hole) => {
+      if (hole.number > 9) return hole;
+      const strokes = hole.number === 1 && card.playerId === golferTwo ? 5 : 4;
+      return { ...hole, score: { kind: 'strokes' as const, strokes } };
+    }) }));
+  return withMatchResults({ ...base, setupLocked: true, lastUpdatedAt: recordedAt, cards }, [turnPressNassau]);
+}
