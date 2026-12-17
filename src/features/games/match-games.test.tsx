@@ -13,6 +13,7 @@ import { buildGame, draftFromGame, newGameDraft, setGameKind, setNassauVariant }
 import { GameSettings } from './GameSettings';
 import { RoundGamesPanel } from './RoundGamesPanel';
 import { RoundGameHoleControls } from './RoundGameHoleControls';
+import { declarationChip } from '../../test/wolf-declaration';
 
 function fixture() {
   const f = strokeGameFixture(18);
@@ -120,6 +121,10 @@ describe('shared match game setup and presentation', () => {
     const { round, wolf, nassau } = fixture();
     const onSave = vi.fn().mockResolvedValue(null), onDirtyChange = vi.fn();
     render(<RoundGamesPanel round={round} busy={false} onDirtyChange={onDirtyChange} onSave={onSave} onRefresh={vi.fn()} />);
+    // The Wolf card on the Games view shows the rotation, so score entry need not repeat it on every hole.
+    const rotation = wolf.playerIds.map((id) => round.cards.find((card) => card.playerId === id)?.displayName).join(' → ');
+    expect(within(screen.getByRole('region', { name: 'Fictional Wolf results' })).getByText(`Wolf order: ${rotation}`))
+      .toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Fictional Wolf' }));
     expect(screen.queryByLabelText('Wolf P1')).not.toBeInTheDocument();
     expect(screen.getByText(/Saved Wolf order:/)).toBeVisible();
@@ -260,7 +265,7 @@ describe('shared match game setup and presentation', () => {
     render(<RoundGameHoleControls round={round} groupNumber={1} holeNumber={1} saved={{ kind: 'unplayed' }}
       draft={{ wolf: [sibling] }} disabled={false} onWolfChange={onWolfChange} onNassauChange={onNassauChange} />);
     expect(screen.getByText('Wolf: Fictional golfer 4 · Tees last')).toBeVisible();
-    fireEvent.change(screen.getByLabelText('Wolf declaration'), { target: { value: 'pig' } });
+    fireEvent.click(declarationChip('PIG ×3'));
     expect(onWolfChange).toHaveBeenCalledWith([sibling, { number: 1,
       choice: { gameId: wolf.id, gameEtag: 'fictional-game-v1', mode: 'pig' } }]);
     expect(onNassauChange).not.toHaveBeenCalled();

@@ -2,6 +2,7 @@ import type { RoundGameDefinition } from '../../domain/games';
 import { changeAllowedAfterScoring, changesEarnedWolfOrder, changesHandicap, changesMatchSides, changesSixesOrder,
   identicalGameDefinitions, withMoneyFrom } from '../../domain/game-money';
 import { withWolfRotation, wolfOrder } from '../../domain/wolf';
+import type { WolfGameDefinition, WolfOrderReceipt } from '../../domain/wolf';
 import { currentSixesOrder, withSixesOrder } from '../../domain/sixes';
 import type { SixesRoundInput } from '../../domain/sixes';
 import { changesRotationOrder, currentRotationOrder, hasRotationOrder, withRotationOrder } from '../../domain/rotation-order';
@@ -94,6 +95,15 @@ export function scoredGamesHint(round: ScoredCapabilities): string {
 
 /** The round details a partner order is read from. */
 type OrderRoundDetails = Pick<RoundScores, 'layout' | 'groups' | 'cards' | 'playerTees'>;
+
+/**
+ * The Wolf rotation in use now, with the server's late-recovery mark: the saved player order, or the order chosen
+ * on the group's first tee. Null while a first-tee order is still to be chosen.
+ */
+export function currentWolfOrder(game: WolfGameDefinition, round: OrderRoundDetails): WolfOrderReceipt | null {
+  const records = wolfRecordsFor(game, round.groups, round.cards);
+  return wolfOrder(game, { layout: round.layout, groups: round.groups }, records);
+}
 
 /**
  * The partner order an earned Wolf or Sixes game uses now: its saved order, or the one chosen on the group's

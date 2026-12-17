@@ -12,6 +12,7 @@ import { contrastRatio } from './contrast';
 import { backToScores, openSpecialsStep } from './specials-support';
 import { matchFixture, matchRound, matchWorkspace, setupNassau, setupWolf, withMatchResults, wolf } from './match-games-fixture-data';
 import { namesOf, tapGolfers } from './tap-order-support';
+import { declarationChip, pickedDeclarationChip } from './wolf-declaration-support';
 
 /** With setupGames, the round starts with the Wolf and Nassau the setup test saves, and no scores. */
 async function openFixture(page: Page, testInfo: TestInfo, late = false, count: 9 | 18 = 18, setupGames = false) {
@@ -307,21 +308,25 @@ for (const theme of ['light', 'dark']) {
         const scores = element.closest('form')?.querySelector('.group-entry-rows');
         return !!scores && (element.compareDocumentPosition(scores) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
       })).toBe(true);
-      expect((await wolfControls.boundingBox())?.height).toBeLessThanOrEqual(350);
+      // One-tap declaration chips are taller than the old dropdown. At 320px with 125% text the partner chips
+      // wrap to two columns, so the card gets about 475px; the budget still catches a card that grows further.
+      expect((await wolfControls.boundingBox())?.height).toBeLessThanOrEqual(480);
       // Wolf choices come before the scores; Nassau presses wait for the game choices step.
       await expect(nassauControls).toHaveCount(0);
       await narrowControls(page, controls);
       if (testInfo.project.name === 'iphone-16-pro-webkit') {
-        await form.getByRole('combobox', { name: 'Wolf declaration', exact: true })
-          .evaluate((element) => { element.scrollIntoView({ block: 'center' }); });
-        await expect.poll(() => form.getByRole('combobox', { name: 'Wolf declaration', exact: true }).evaluate((element) => {
+        const pig = declarationChip(form, 'PIG ×3');
+        await pig.evaluate((element) => { element.scrollIntoView({ block: 'center' }); });
+        await expect.poll(() => pig.evaluate((element) => {
           const box = element.getBoundingClientRect();
-          return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element;
+          // The center can land on the chip's label span, which still belongs to the chip.
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return hit !== null && element.contains(hit);
         })).toBe(true);
         await wolfControls.screenshot({ path: `coverage/wolf-declaration-${theme}-phone.png` });
       }
       await expect(form.locator('button[type="submit"], button:not([type])')).toHaveCount(1);
-      await form.getByRole('combobox', { name: 'Wolf declaration', exact: true }).selectOption('pig');
+      await declarationChip(form, 'PIG ×3').click();
       await openSpecialsStep(form, 'game choices');
       await narrowControls(page, controls);
       await expect(nassauControls.getByRole('combobox')).toHaveCount(0);
@@ -345,7 +350,7 @@ for (const theme of ['light', 'dark']) {
       await tapGolfers(form, namesOf(matchFixture.cards, wolf.playerIds.slice(0, 3)));
       const wolfControls = form.getByRole('group', { name: 'Wolf · Hole 1', exact: true });
       const nassauControls = form.getByRole('group', { name: 'Nassau · Match actions', exact: true });
-      await form.getByRole('combobox', { name: 'Wolf declaration', exact: true }).selectOption('pig');
+      await declarationChip(form, 'PIG ×3').click();
       await openSpecialsStep(form, 'game choices');
       await nassauControls.locator('summary').click();
       await nassauControls.getByRole('button', { name: 'Concede to Fictional golfer 4 + Fictional golfer 3', exact: true }).click();
@@ -369,7 +374,7 @@ for (const theme of ['light', 'dark']) {
       await expect(wolfResults.getByRole('columnheader', { name: 'Lost', exact: true })).toHaveCount(0);
       expect(fixture.counters().writes).toBe(0);
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
-      await expect(form.getByRole('combobox', { name: 'Wolf declaration', exact: true })).toHaveValue('pig');
+      await expect(pickedDeclarationChip(form)).toHaveAccessibleName('PIG ×3, before drives');
       const scores = form.locator('input[inputmode="numeric"]');
       await expect(scores).toHaveCount(4);
       for (const input of await scores.all()) await input.fill('4');
@@ -378,7 +383,7 @@ for (const theme of ['light', 'dark']) {
       expect(fixture.counters().writes).toBe(4);
       expect(fixture.counters().targets.filter((path) => path.endsWith('/games'))).toHaveLength(1);
       await page.getByRole('button', { name: 'Previous hole', exact: true }).click();
-      await expect(form.getByRole('combobox', { name: 'Wolf declaration', exact: true })).toBeDisabled();
+      await expect(declarationChip(form, 'Blind ×2')).toBeDisabled();
       await expect(form.getByRole('combobox', { name: 'Wolf match outcome', exact: true })).toHaveCount(0);
       await page.getByRole('button', { name: 'Games', exact: true }).click();
       await openWolf();
@@ -409,7 +414,7 @@ for (const theme of ['light', 'dark']) {
       await backToScoring(page);
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
       await expect(wolfControls.getByText(/made for a different Wolf before the order/)).toBeVisible();
-      await form.getByRole('combobox', { name: 'Wolf declaration', exact: true }).selectOption('blind');
+      await declarationChip(form, 'Blind ×2').click();
       await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Hole 2', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Games', exact: true }).click();
@@ -424,8 +429,8 @@ test('saved late Wolf decisions stay read-only, corrections use peer revision, a
   const fixture = await openFixture(page, testInfo, true);
   try {
     const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
-    await expect(form.getByRole('combobox', { name: 'Wolf declaration', exact: true })).toHaveValue('pig');
-    await expect(form.getByRole('combobox', { name: 'Wolf declaration', exact: true })).toBeDisabled();
+    await expect(pickedDeclarationChip(form)).toHaveAccessibleName('PIG ×3, before drives');
+    await expect(declarationChip(form, 'Blind ×2')).toBeDisabled();
     await expect(form.getByText('Choice recorded after scores were saved. Tee-shot timing was not verified.')).toBeVisible();
     fixture.peerRevision();
     await page.getByRole('button', { name: 'Refresh saved round', exact: true }).first().click();
@@ -435,7 +440,7 @@ test('saved late Wolf decisions stay read-only, corrections use peer revision, a
     await expect(page.getByRole('heading', { name: 'Hole 2', exact: true })).toBeVisible();
     expect(fixture.counters().writes).toBe(1);
     await page.getByRole('button', { name: 'Previous hole', exact: true }).click();
-    await expect(form.getByRole('combobox', { name: 'Wolf declaration', exact: true })).toBeDisabled();
+    await expect(declarationChip(form, 'Blind ×2')).toBeDisabled();
     await expect(form.getByText('Choice recorded after scores were saved. Tee-shot timing was not verified.')).toBeVisible();
     await page.getByRole('button', { name: 'Games', exact: true }).click();
     const results = page.getByRole('region', { name: 'Fictional Wolf results', exact: true });

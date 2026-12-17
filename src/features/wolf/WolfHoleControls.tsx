@@ -1,8 +1,17 @@
-import type { WolfComebackState, WolfGameDefinition, WolfHoleRecord, WolfHoleResult, WolfOrderReceipt } from '../../domain/wolf';
+import type { WolfComebackState, WolfGameDefinition, WolfHoleChoice, WolfHoleRecord, WolfHoleResult, WolfOrderReceipt } from '../../domain/wolf';
 import { slotsInPositionOrder, wolfPositionLabels } from '../games/partner-order';
 import { TapOrderPicker } from '../games/TapOrderPicker';
 import { wolfOrderVersion } from '../../domain/wolf';
 import { WolfSoloProgress } from './WolfSoloProgress';
+import { WolfDeclarationPicker, type WolfDeclarationPick } from './WolfDeclarationPicker';
+
+/** The chips show a partner, Blind or PIG choice; an order-only draft has no declaration yet. */
+function pickedDeclaration(choice: WolfHoleChoice | undefined): WolfDeclarationPick | undefined {
+  if (!choice) return undefined;
+  if (choice.mode === 'partner') return { mode: 'partner', partnerId: choice.partnerId };
+  if (choice.mode === 'order') return undefined;
+  return { mode: choice.mode };
+}
 
 export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft, players, disabled, comeback, onChange, holes, reviewMessages = [],
   firstHole, savedOrder, orderSupported = false, onClearOrder }: {
@@ -40,42 +49,53 @@ export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft,
   // Once the order changed after scoring it lives in the game settings, so a declaration never carries one.
   const commonOrder = record?.order && orderVersion === 0 ? { order: record.order } : {};
   const receipt = game.version === 2 && comeback?.status === 'available' && comeback.receipt ? { comeback: comeback.receipt } : {};
+  const partners = game.playerIds.filter((id) => id !== wolfId).map((id) => ({ playerId: id, displayName: name(id) }));
+
+  /** Stages the hole's declaration, keeping a drafted outcome and the receipts this hole carries. */
+  function declare(pick: WolfDeclarationPick) {
+    if (pick.mode === 'partner' && !partners.some((golfer) => golfer.playerId === pick.partnerId)) return;
+    if (pick.mode === 'pig' && !game.allowPig) return;
+    const common = { gameId: game.id, gameEtag: etag, ...(orderVersion > 0 ? { orderVersion } : {}) };
+    const outcome = record?.outcome ? { outcome: record.outcome } : {};
+    onChange({ number: holeNumber, ...receipt, ...commonOrder, choice: { ...common, ...pick }, ...outcome });
+  }
+  /**
+   * The first-tee order is chosen in score entry on the group's first hole, so the picker stays there. Once the
+   * order is saved it shows on the Games view instead of on every hole; before then, other holes get one line
+   * saying where to choose it.
+   */
+  function orderStep() {
+    if (!game.orderMode || savedOrder) return null;
+    const unsupported = !orderSupported && <p>First-tee Wolf order is temporarily unavailable.</p>;
+    if (firstHole !== holeNumber) {
+      return <>
+        <p className="game-hint">Wolf order: choose it on hole {firstHole}. Raw scores can still be saved.</p>
+        {unsupported}
+      </>;
+    }
+    return <fieldset disabled={disabled || !orderSupported}><legend>{game.name} · Wolf order</legend>
+      <TapOrderPicker label={`Golfers in ${game.name} Wolf order`} slots={slotsInPositionOrder(wolfPositionLabels)}
+        players={game.playerIds.map((id) => ({ playerId: id, displayName: name(id) }))}
+        value={order?.playerIds ?? []} onChange={chooseOrder} {...(onClearOrder ? { onClear: onClearOrder } : {})} />
+      <small>Save &amp; Next locks this order with the hole. Raw scores can be saved without an order.</small>
+      {unsupported}
+    </fieldset>;
+  }
+
+  /** Stages the tapped order, keeping a declaration already drafted for this hole. */
+  function chooseOrder(playerIds: readonly string[]) {
+    const keptChoice = choice && choice.mode !== 'order' ? choice : undefined;
+    const orderOnly: WolfHoleChoice = { gameId: game.id, gameEtag: etag, mode: 'order' };
+    onChange({ number: holeNumber, choice: keptChoice ?? orderOnly, order: { playerIds } });
+  }
+
   return <>
-    {game.orderMode && <fieldset disabled={disabled || !orderSupported}><legend>{game.name} · Wolf order</legend>
-      {savedOrder ? <p>Saved Wolf rotation: {savedOrder.playerIds.map(name).join(' → ')}
-        {savedOrder.recordedLate && <small> · Order recovered after scoring</small>}</p>
-        : firstHole === holeNumber ? <>
-          <TapOrderPicker label={`Golfers in ${game.name} Wolf order`} slots={slotsInPositionOrder(wolfPositionLabels)}
-            players={game.playerIds.map((id) => ({ playerId: id, displayName: name(id) }))}
-            value={order?.playerIds ?? []} onChange={(playerIds) => {
-              onChange({ number: holeNumber,
-                choice: choice && choice.mode !== 'order' ? choice : { gameId: game.id, gameEtag: etag, mode: 'order' },
-                order: { playerIds } });
-            }} {...(onClearOrder ? { onClear: onClearOrder } : {})} />
-          <small>Save &amp; Next locks this order with the hole. Raw scores can be saved without an order.</small>
-        </> : <p>Wolf is pending. Choose the order at this group&apos;s first hole ({firstHole}). Raw scoring remains available.</p>}
-      {!orderSupported && <p>First-tee Wolf order is temporarily unavailable.</p>}
-    </fieldset>}
+    {orderStep()}
     <fieldset disabled={disabled || wolfId === null}><legend>{game.name} · Hole {holeNumber}</legend>
     <p>Wolf: {wolfId ? name(wolfId) : comeback?.status === 'pending' ? 'Pending earlier entries' : 'Unavailable'} · Tees last</p>
-    <label>Wolf declaration<select disabled={declarationLocked} value={choice?.mode === 'partner' ? `partner:${choice.partnerId}` : choice?.mode === 'order' ? '' : choice?.mode ?? ''}
-      onChange={(event) => {
-        const value = event.target.value;
-        const common = { gameId: game.id, gameEtag: etag, ...(orderVersion > 0 ? { orderVersion } : {}) };
-        if (value === 'blind' || value === 'pig' && game.allowPig) onChange({ number: holeNumber, ...receipt, ...commonOrder, choice: { ...common, mode: value },
-          ...(record?.outcome ? { outcome: record.outcome } : {}) });
-        else if (value.startsWith('partner:')) {
-          const partnerId = value.slice('partner:'.length);
-          if (game.playerIds.includes(partnerId) && partnerId !== wolfId) onChange({ number: holeNumber, ...receipt, ...commonOrder,
-            choice: { ...common, mode: 'partner', partnerId }, ...(record?.outcome ? { outcome: record.outcome } : {}) });
-        }
-      }}>
-      <option value="">Record declaration</option>
-      {game.playerIds.filter((id) => id !== wolfId).map((id) => <option key={id} value={`partner:${id}`}>
-        {name(id)}</option>)}
-      <option value="blind">Blind Wolf · ×2</option>
-      {game.allowPig && <option value="pig">PIG · before drives · ×3</option>}
-    </select></label>
+    <WolfDeclarationPicker wolf={wolfId ? { playerId: wolfId, displayName: name(wolfId) } : null}
+      partners={partners} allowPig={game.allowPig} value={pickedDeclaration(choice)}
+      locked={declarationLocked} onPick={declare} />
     {earlierOrderChoice && !draft && <p role="status">The saved declaration was made for a different Wolf before the order
       changed. It is kept but no longer counts; record this hole&apos;s declaration again.</p>}
     {declarationLocked && <p>Saved mode and partner are locked.{game.version === 1 && ' Explicit match outcomes may still be corrected.'}</p>}
@@ -94,13 +114,6 @@ export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft,
     {comeback?.status === 'available' && <p>Comeback Wolf: {comeback.receipt ? name(comeback.receipt.wolfId) : 'Pending'} · Lowest saved combined dots.
       Selection freezes with the first final-two-hole declaration.</p>}
     {comeback?.changed && <p role="status">Earlier saved results changed after comeback selection. The chosen Wolf remains unchanged.</p>}
-    <details><summary>Timing &amp; rules</summary>
-      <p>Choose a partner immediately after their drive and before the next drive, or pass all. PIG must be declared before anyone tees off.
-        Timing is honor-system.</p>
-      {game.version === 2 && <p>Earned dots use actual saved strokes: partnered High and Low separately; Blind Wolf ×2 and PIG ×3.
-        No conceded single-match outcome.</p>}
-      <small>Declarations and match outcomes save with Save &amp; Next, never as separate writes. Actual strokes remain unchanged.</small>
-    </details>
     {saved?.recordedLate && <p>Choice recorded after scores were saved. Tee-shot timing was not verified.</p>}
   </fieldset></>;
 }

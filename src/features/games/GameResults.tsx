@@ -1,3 +1,4 @@
+import type { WolfOrderReceipt } from '../../domain/wolf';
 import { useRef, useState } from 'react';
 import type { GamePlayerResult, GameTeamResult, RoundGameDefinition, RoundGameResult } from '../../domain/games';
 import { gameResultTotal, gameResultUnit, isTeamGameDefinition } from '../../domain/games';
@@ -21,7 +22,8 @@ function handicap(value: number): string {
   return value < 0 ? `+${String(Math.abs(value))}` : String(value);
 }
 
-export function GameResults({ game, result, holeNumbers, players, stringRulesVersion, dotsCategorySweepsVersion, holePars, playedHoles }: {
+export function GameResults({ game, result, holeNumbers, players, stringRulesVersion, dotsCategorySweepsVersion, holePars, playedHoles,
+  wolfOrder }: {
   readonly game: RoundGameDefinition;
   readonly result: RoundGameResult | undefined;
   readonly holeNumbers: readonly number[];
@@ -33,6 +35,8 @@ export function GameResults({ game, result, holeNumbers, players, stringRulesVer
   readonly holePars?: readonly { readonly number: number; readonly par: number }[] | undefined;
   /** Holes with any saved entry, so pending Dots notes skip holes not yet reached. */
   readonly playedHoles?: ReadonlySet<number> | undefined;
+  /** A Wolf game's current rotation; null while its first-tee order is still to be chosen. */
+  readonly wolfOrder?: WolfOrderReceipt | null | undefined;
 }) {
   const [nine, setNine] = useState<'front' | 'back'>('front');
   const [query, setQuery] = useState('');
@@ -70,7 +74,8 @@ export function GameResults({ game, result, holeNumbers, players, stringRulesVer
     return <NassauResults game={game} result={result?.nassau} {...(players ? { players } : {})}
       {...(holePars ? { holePars } : {})} />;
   }
-  if (game.kind === 'wolf') return <WolfResults game={game} result={result?.wolf} />;
+  if (game.kind === 'wolf') return <WolfResults game={game} result={result?.wolf} order={wolfOrder}
+    {...(players ? { players } : {})} />;
   if (game.kind === 'dots') {
     return <DotsResults game={game} result={result?.dots} highLow={result?.dotsHighLow} players={result?.players}
       stringRulesVersion={stringRulesVersion} dotsCategorySweepsVersion={dotsCategorySweepsVersion} layout={holePars} playedHoles={playedHoles} />;
