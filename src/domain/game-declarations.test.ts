@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NassauHoleRecord, NassauManualPress } from './nassau.js';
+import type { NassauHoleRecord, NassauManualPress, NassauTurnPress } from './nassau.js';
 import { nassauMatchId } from './nassau.js';
 import type { HoleScore } from './scoring.js';
 import { preserveScoreExtras, sameHoleScore, supportsRoundGame } from './scoring.js';
@@ -54,6 +54,40 @@ describe('saved game declaration merging', () => {
     expect(mergeNassauRecords([{ ...record, outcomes: [], presses: [] }])).toEqual([]);
     expect(mergeNassauRecords([{ ...record, outcomes: [{ matchId, outcome: 'scores' }], presses: [] }],
       [{ ...record, presses: [] }])).toEqual([]);
+  });
+
+  describe('turn-press receipts', () => {
+    const turnPress: NassauTurnPress = { id: strokeGameId(982), matchId, betId: `${matchId}:back`, startHole: 10,
+      declaredAfterHole: 9, pressingSide: 'b', proof: 'nassau-turn-v1:[]' };
+    const turnRecord: NassauHoleRecord = { number: 10, gameId: f.nassau.id, gameEtag: 'fictional-game-revision',
+      outcomes: [], presses: [], turnPresses: [turnPress] };
+
+    it('keeps a saved turn press through raw-only saves, clears and resends', () => {
+      const cleared = { ...turnRecord, outcomes: [{ matchId, outcome: 'scores' as const }], presses: [] };
+      const { turnPresses: _omitted, ...withoutReceipt } = cleared;
+      void _omitted;
+      expect(mergeNassauRecords([withoutReceipt], [turnRecord])).toEqual([turnRecord]);
+      expect(mergeNassauRecords([turnRecord], [turnRecord])).toEqual([turnRecord]);
+      const raw: HoleScore = { kind: 'strokes', strokes: 4 };
+      const saved: HoleScore = { kind: 'unplayed', nassau: [turnRecord] };
+      expect(preserveScoreExtras(raw, saved)).toEqual({ ...raw, nassau: [turnRecord] });
+      expect(scoreDeclarationIntent({ ...raw, nassau: [turnRecord] }, saved)).toEqual(raw);
+    });
+
+    it('leaves records without a turn press in their original shape', () => {
+      const merged = mergeNassauRecords([{ ...record, presses: [] }]);
+      expect(merged[0]).not.toHaveProperty('turnPresses');
+    });
+
+    it('refuses a different receipt under a saved turn-press ID', () => {
+      const changed = { ...turnRecord, turnPresses: [{ ...turnPress, pressingSide: 'a' as const }] };
+      expect(() => mergeNassauRecords([changed], [turnRecord])).toThrow(GameDeclarationConflictError);
+      try { mergeNassauRecords([changed], [turnRecord]); } catch (error) {
+        expect(error).toMatchObject({ code: 'NASSAU_TURN_PRESS_CONFLICT' });
+      }
+      const saved: HoleScore = { kind: 'unplayed', nassau: [turnRecord] };
+      expect(scoreMatchesIntent(saved, { kind: 'unplayed', nassau: [changed] })).toBe(false);
+    });
   });
 
   it('rejects reusing a press identity for different content instead of silently replacing a saved receipt', () => {

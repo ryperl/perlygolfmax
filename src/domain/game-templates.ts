@@ -106,6 +106,10 @@ export function gameTemplateBlockReason(game: RoundGameDefinition): string | nul
   if (game.kind === 'nassau' && game.playOrder !== 'shared-group-v1') {
     return 'This Nassau game presses in printed hole order, which new games no longer use.';
   }
+  // Template routes do not negotiate the turn press yet, so older browsers would reject a whole template list.
+  if (game.kind === 'nassau' && game.turnPress !== undefined) {
+    return 'This Nassau game uses the turn press, which templates cannot save yet.';
+  }
   // New Skins carries need an explicit carry order; the API refuses printed-order carries in new games.
   if (game.kind === 'skins' && game.carryovers && game.carryOrder === undefined) {
     return 'This Skins game carries in printed hole order, which new games no longer use.';

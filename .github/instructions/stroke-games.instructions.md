@@ -49,7 +49,9 @@ How these games score is in `docs/game-rules.md` ("How each game scores").
 
 - Round Stroke Play ranks actual strokes against personal par, gross or net with
   100% captured CH. Pickup, X7 and DNF never get invented stroke totals.
-- Nassau is separate 18-hole match play. Ties push.
+- Nassau is separate 18-hole match play. Ties push. Without the turn press,
+  Front and Back are printed holes 1–9 and 10–18; with `turnPress`, they are
+  the group's first and second nine from its starting hole.
 - Explicit per-side USD stakes split equally; indivisible cents stay
   unallocated. Each bet's money is independent, not a place-purse metric.
 - Manual presses use acknowledged two-down positions. Automatic presses fire
@@ -58,8 +60,24 @@ How these games score is in `docs/game-rules.md` ("How each game scores").
   their stake values, so a stake edit never makes a press stale. Older browsers
   compare proofs in full, so a round with a repriced press needs
   `nassauStakes=1`; others get 426 `NASSAU_STAKES_CLIENT_UPDATE_REQUIRED`.
+- The turn press (`turnPress: 'one-down-v1'`) is a Nassau opt-in, off by
+  default and locked once scoring starts. Match Play never has it; an unknown
+  rule fails closed. Only the side exactly 1 down after the first nine may call
+  it, once per match, before any golfer in the match scores a second-nine hole.
+  It doubles that match's second-nine stake and so every press on that nine.
+- A turn press is an immutable receipt on the canonical group-first card, at
+  the second nine's first hole. The API replays it with
+  `validateNassauTurnPress`, never a client flag: 409
+  `NASSAU_TURN_PRESS_CHANGED` when it no longer fits, 409
+  `NASSAU_TURN_PRESS_CONFLICT` for a second one or a changed receipt. A saved
+  one that stops fitting after a correction is kept, not counted, and holds the
+  game's money until reviewed.
+- Older browsers need `nassauTurnPress=1` and the advertised `nassauTurnPress`
+  capability; others get 426 `NASSAU_TURN_PRESS_CLIENT_UPDATE_REQUIRED` before
+  any write for a round with the setting or a saved turn press (cards are
+  scanned too, since a deleted game can leave receipts).
 - Score basis and handicap rule stay editable after the first score, unless the
-  game has a manual press on its current sides: its proof records the match
+  game has a manual or turn press on its current sides: its proof records the match
   position under the saved rule, so the API refuses with 409
   `NASSAU_PRESS_HANDICAP_LOCKED`.
 - Sides (Nassau and Match Play) stay editable after the first score, with

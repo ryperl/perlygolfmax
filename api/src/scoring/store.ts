@@ -5,7 +5,7 @@ import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupp
   clientSupportsNassauStakes, clientSupportsNines, clientSupportsSixes, requireGameRemovalClient, requireGameSettingsSupport,
   requireGameSidesSupport, requireGameSupport, clientSupportsWolfOrderChanges, requireWolfOrderChangesSupport,
   clientSupportsSixesOrderChanges, requireSixesOrderChangesSupport, clientSupportsRotationOrderChanges,
-  requireRotationOrderChangesSupport }
+  requireRotationOrderChangesSupport, clientSupportsNassauTurnPress, requireNassauTurnPressSupport }
   from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
@@ -49,9 +49,9 @@ import { isKpSelection } from '../../../src/contracts/kp.js';
 import { configuredKpRounds, readKpPot } from './kp.js';
 import { GameDeclarationConflictError, dotsRecordsFor, gameAnchorPlayerId, nassauRecordsFor, sameDotsRecords, sameNassauRecords,
   sameWolfRecords, scoreMatchesIntent, wolfRecordsFor } from '../../../src/domain/game-declarations.js';
-import { expectedNassauSidesVersion, hasCurrentNassauPress, nassauConfigurationIssues, validateNassauManualPress }
-  from '../../../src/domain/nassau.js';
-import type { PressMatchGameDefinition } from '../../../src/domain/nassau.js';
+import { expectedNassauSidesVersion, hasCurrentNassauPress, nassauConfigurationIssues, validateNassauManualPress,
+  validateNassauTurnPress } from '../../../src/domain/nassau.js';
+import type { NassauHoleRecord, NassauTurnPress, PressMatchGameDefinition } from '../../../src/domain/nassau.js';
 import { nassauRecordsMatchGame } from '../../../src/contracts/nassau.js';
 import { isEarlierOrderChoice, wolfForHole, wolfGroupMatchesRound, wolfOrder, wolfOrderProblem, wolfOrderVersion }
   from '../../../src/domain/wolf.js';
@@ -176,6 +176,24 @@ function madeUnderCurrentOrder(game: WolfGameDefinition, record: WolfHoleRecord)
   if (version > 0 && (record.order !== undefined || record.choice.mode === 'order')) return false;
   if (record.choice.mode === 'order') return true;
   return (record.choice.orderVersion ?? 0) === version;
+}
+
+/**
+ * Checks a turn press sent with a hole write. A receipt already saved is kept as it is, so a resend or retry
+ * passes; a new one must fit the saved first nine, which the server replays instead of trusting the client.
+ */
+function requireNewTurnPressValid(game: PressMatchGameDefinition, round: RoundSnapshot, cards: readonly Scorecard[],
+  records: readonly NassauHoleRecord[], press: NassauTurnPress): void {
+  const saved = records.flatMap((record) => record.turnPresses ?? []).find((entry) => entry.id === press.id);
+  if (saved) {
+    if (canonical(saved) !== canonical(press)) throw new ApiError(409, 'NASSAU_TURN_PRESS_CONFLICT');
+    return;
+  }
+  const validation = validateNassauTurnPress(game, round, cards, records, press);
+  if (validation.valid) return;
+  // A match presses at the turn once; anything else no longer fits the saved scores.
+  if (validation.reason === 'ineligible-or-stale') throw new ApiError(409, 'NASSAU_TURN_PRESS_CHANGED');
+  throw new ApiError(409, 'NASSAU_TURN_PRESS_CONFLICT');
 }
 
 /** A game whose partner order may change after scoring: earned Wolf, Sixes, rotating Dots or Churchie version 3. */
@@ -411,6 +429,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
       requireGameSidesSupport(games);
       requireWolfOrderChangesSupport(games);
       requireSixesOrderChangesSupport(games);
+      requireNassauTurnPressSupport(games);
     }
     // Testers may see Churchie, so a changed Dots or Churchie order is checked for every client.
     requireRotationOrderChangesSupport(games);
@@ -423,11 +442,14 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     const removalScan = !clientSupportsGameRemoval() && !state.testerLink;
     // A deleted Wolf game can leave choices made under a changed order on the cards.
     const orderScan = !clientSupportsWolfOrderChanges() && !state.testerLink;
-    if (!pressScan && !claimScan && !removalScan && !orderScan) return;
+    // A deleted turn-press Nassau can leave its receipts on the cards.
+    const turnPressScan = !clientSupportsNassauTurnPress() && !state.testerLink;
+    if (!pressScan && !claimScan && !removalScan && !orderScan && !turnPressScan) return;
     const value = { games, cards: cards ?? await this.cards(eventId, state.round, state.lock) };
     if (pressScan) requireGameSupport(value);
     if (claimScan) requireGameSettingsSupport(value);
     if (orderScan) requireWolfOrderChangesSupport(value);
+    if (turnPressScan) requireNassauTurnPressSupport(value);
     // The saved configuration goes in whole, so an emptied one (no games, a revision) is caught too.
     if (removalScan) requireGameSupport({ ...value, saved: { etag: state.games?.etag ?? null, games: state.games?.games ?? [] } });
   }
@@ -620,6 +642,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
         gameRemoval: true as const,
         scoredGameSettings: true as const,
         scoredGameSides: true as const,
+        nassauTurnPress: true as const,
         scoredWolfOrder: true as const,
         scoredSixesOrder: true as const,
         scoredRotationOrder: true as const,
@@ -956,9 +979,10 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
       requireGameSupport(current?.games ?? []);
       requireDotsHighLow(current?.games ?? [], dotsHighLow);
     }
-    // A deleted Wolf game can leave versioned choices on the cards, so a client without changed Wolf orders is scanned too.
+    // A deleted Wolf game can leave versioned choices on the cards, and a deleted turn-press Nassau its receipts,
+    // so a client without changed Wolf orders or the turn press is scanned too.
     if ((!clientSupportsNassauStakes() || !clientSupportsGameSettings() || !clientSupportsGameRemoval()
-      || !clientSupportsWolfOrderChanges()) && head) {
+      || !clientSupportsWolfOrderChanges() || !clientSupportsNassauTurnPress()) && head) {
       const proposed = isRecord(body) && isRoundGameDefinitions(body.games) ? body.games : [];
       await this.requireScoredEditSupport(eventId, await this.snapshot(identity, eventId, roundId), undefined, proposed);
     }
@@ -1107,6 +1131,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
         }
         if (!validateNassauManualPress(game, state.round, cards, records, press).valid) throw new ApiError(409, 'NASSAU_PRESS_CHANGED');
       }
+      for (const press of record.turnPresses ?? []) requireNewTurnPressValid(game, state.round, cards, records, press);
     }
     if (wolfChanged) {
       const wolf = [...(savedScore.wolf ?? [])];

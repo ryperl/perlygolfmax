@@ -145,6 +145,15 @@ describe('game template settings', () => {
     expect(gameTemplateBlockReason(linkedDots)).toBe('Linked Dots belongs to its base game.');
     expect(isTemplateGameSettings(withoutRoundBoundFields(legacyWolf))).toBe(false);
   });
+
+  it('keeps the Nassau turn press out of templates until template routes negotiate it', () => {
+    const turnPressNassau = { ...savedGames.nassau, turnPress: 'one-down-v1' as const };
+    expect(gameTemplateBlockReason(turnPressNassau)).toBe(
+      'This Nassau game uses the turn press, which templates cannot save yet.');
+    expect(templateGameSettings(turnPressNassau)).toBeNull();
+    expect(isTemplateGameSettings(withoutRoundBoundFields(turnPressNassau))).toBe(false);
+    expect(gameTemplateBlockReason(savedGames.nassau)).toBeNull();
+  });
 });
 
 describe('game template transport', () => {

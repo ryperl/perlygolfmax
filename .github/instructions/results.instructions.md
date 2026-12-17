@@ -31,9 +31,10 @@ paths:
 - Explicit game handicap rules leave unmarked legacy results unchanged. New UI
   net games default to full CH. A selected SO subtracts the lowest full CH in
   the entire saved playing group, never a match pair or competition team.
-- Starting holes are shared round setup, not per-game writes. New Nassau keeps
-  printed Front and Back membership, in actual circuit order. Details are in
-  `docs/game-rules.md`.
+- Starting holes are shared round setup, not per-game writes. A Nassau without
+  the turn press keeps printed Front and Back membership, in actual circuit
+  order; with `turnPress`, Front and Back are the group's first and second nine
+  from its starting hole. Details are in `docs/game-rules.md`.
 
 ## Leaderboards
 
