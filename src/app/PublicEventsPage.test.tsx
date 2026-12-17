@@ -48,13 +48,10 @@ describe('public directory date order', () => {
     expect(screen.queryByRole('link', { name: 'Edit Quick round · Fictional ordinary event' })).not.toBeInTheDocument();
     expect(source.client.load).not.toHaveBeenCalled();
     expect(services.setup.load).not.toHaveBeenCalled();
-    // Creation is secondary: it follows the event list, and Refresh follows it.
+    // Creation sits beside the title, ahead of the list, so a long list never pushes it below the fold.
     const list = screen.getByRole('list', { name: 'Active events' });
-    expect(list.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const user = setupUser();
-    create.focus();
-    await user.tab();
-    expect(screen.getByRole('button', { name: 'Refresh events' })).toHaveFocus();
+    expect(create.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Events' }).parentElement).toContainElement(create);
   });
   it('opens Quick setup before ordinary event details and keeps older services explicit', async () => {
     window.history.replaceState(null, '', '#events?quick=1');
@@ -65,6 +62,15 @@ describe('public directory date order', () => {
     view.rerender(<PublicEventsPage services={{ ...services, quickRounds: source.client }} />);
     expect(await screen.findByRole('heading', { name: 'Play a Quick round' })).toBeVisible();
     expect(services.setup.load).not.toHaveBeenCalled();
+  });
+  it('offers a new Quick round while the event list is still loading, and only when Quick rounds are available', () => {
+    const base = fakePublicServices();
+    // The list never answers, so only what renders before it arrives is on screen.
+    vi.mocked(base.events.list).mockReturnValue(new Promise(() => undefined));
+    const view = render(<PublicEventsPage services={base} />);
+    expect(screen.queryByRole('link', { name: 'New Quick round' })).not.toBeInTheDocument();
+    view.rerender(<PublicEventsPage services={{ ...base, quickRounds: quickSource().client }} />);
+    expect(screen.getByRole('link', { name: 'New Quick round' })).toHaveAttribute('href', '#events?quick=1');
   });
   it('withholds partial cards until every page arrives, then shows saved calendar dates in global order', async () => {
     const services = fakePublicServices();

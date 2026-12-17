@@ -126,18 +126,15 @@ for (const theme of ['light', 'dark']) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.style.fontSize = '125%'; }, theme);
       for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 900 });
-        const bounds = await create.boundingBox(), secondary = await refresh.boundingBox();
-        // The event list leads; creation and Refresh are secondary actions below it.
+        const bounds = await create.boundingBox();
+        const secondary = await refresh.boundingBox();
         const list = await page.getByRole('list', { name: 'Active events' }).boundingBox();
         if (!bounds || !secondary || !list) throw new Error('Missing directory action layout');
         expect(bounds.height).toBeGreaterThanOrEqual(44);
         expect(secondary.height).toBeGreaterThanOrEqual(44);
-        expect(bounds.y - list.y - list.height).toBeGreaterThanOrEqual(15);
-        if (secondary.y >= bounds.y + bounds.height) expect(secondary.y - bounds.y - bounds.height).toBeGreaterThanOrEqual(11);
-        else {
-          expect(secondary.x - bounds.x - bounds.width).toBeGreaterThanOrEqual(19);
-          expect(Math.abs(bounds.height - secondary.height)).toBeLessThanOrEqual(1);
-        }
+        // Creation sits with the title above the list, so a long list never hides it; Refresh stays below.
+        expect(list.y - bounds.y - bounds.height).toBeGreaterThanOrEqual(15);
+        expect(secondary.y - list.y - list.height).toBeGreaterThanOrEqual(15);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         if (width === 390 && !process.env.CI) await page.screenshot({ path: `coverage/quick-round-actions-${theme}.png`, fullPage: true });
       }

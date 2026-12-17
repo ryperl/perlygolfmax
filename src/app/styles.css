@@ -272,10 +272,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .event-row-tools a { min-width: 0; overflow-wrap: anywhere; }
 .event-directory-actions { display: grid; gap: 12px; }
 .event-directory-actions > * { width: 100%; margin: 0; }
-/* Secondary here: a returning golfer's next step is the lists above, not a new round. */
-.event-directory-actions > .button-link { border-color: var(--cp-card-border); background: var(--cp-surface); color: var(--cp-text);
-  box-shadow: var(--cp-pill-shadow); }
-.event-directory-actions > .button-link:hover { border-color: var(--cp-border-strong); background: var(--cp-surface); color: var(--cp-text); }
+/* Title and Quick round share a row so creation stays above the fold however many events pile up. */
+.event-directory-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.event-directory-header h1 { min-width: 0; }
+/* Neutral, not lime: the resume card's Score action stays the page's one strong action. */
+.event-directory-new { flex: none; min-height: 44px; padding: 8px 14px; border-color: var(--cp-card-border);
+  background: var(--cp-surface); color: var(--cp-text); box-shadow: var(--cp-pill-shadow); font-size: 0.9rem; }
+.event-directory-new:hover { border-color: var(--cp-border-strong); background: var(--cp-surface); color: var(--cp-text); }
 /* "Pick up where you left off" card: a tinted card with a stripe on its start edge and one strong action. */
 .resume-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--cp-resume-border);
   border-inline-start: 4px solid var(--cp-resume-stripe); border-radius: 24px; background: var(--cp-resume-bg);
