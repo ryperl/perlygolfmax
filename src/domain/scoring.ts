@@ -80,6 +80,8 @@ export interface RoundScores {
   readonly scoredGameSides?: true;
   /** The API can save and score the Nassau turn press (`turnPress` on a Nassau, and its receipts). */
   readonly nassauTurnPress?: true;
+  /** The API can save and score Dots linked to a Nassau (`nassauDotPrice` on a linked Dots game). */
+  readonly nassauDots?: true;
   /** The API lets an earned Wolf game change its Wolf order after scoring starts. */
   readonly scoredWolfOrder?: true;
   /** The API lets a Sixes or 3s game change its P1-P4 order after scoring starts. */

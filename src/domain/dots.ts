@@ -64,6 +64,15 @@ export function dotsSpecialSavedName(kind: string): string {
   return dotsSpecialCatalog.find((entry) => entry.kind === kind)?.label ?? kind;
 }
 
+/**
+ * What one dot is worth in Dots linked to a Nassau, chosen in setup. `half-front`: half the Nassau's Front
+ * stake, the same all round (a back nine doubled by the turn press does not change it). `set`: a fixed amount.
+ * Amounts are exact integer cents.
+ */
+export type NassauDotPrice =
+  | { readonly kind: 'half-front' }
+  | { readonly kind: 'set'; readonly amountMinor: number };
+
 export interface DotsSpecialSelection { readonly kind: DotsSpecialKind; readonly units: number }
 export interface DotsHighLowSettings {
   readonly version: 1;
@@ -100,7 +109,9 @@ export type DotsGameDefinition = CommonDotsDefinition & (
       readonly earlierOrders?: never } & (
   | { readonly mode: 'individual'; readonly stakeMinor: number | null; readonly partnerIds?: never; readonly linkedGameId?: never }
   | { readonly mode: 'fixed'; readonly partnerIds: readonly string[]; readonly stakeMinor: number | null; readonly linkedGameId?: never }
-  | { readonly mode: 'linked'; readonly linkedGameId: string; readonly stakeMinor?: never; readonly partnerIds?: never })));
+  | { readonly mode: 'linked'; readonly linkedGameId: string; readonly stakeMinor?: never; readonly partnerIds?: never;
+      /** Present only, and always, on Dots linked to a Nassau: what one dot is worth. */
+      readonly nassauDotPrice?: NassauDotPrice })));
 export interface DotsRotationStart {
   readonly playerIds: readonly string[];
   readonly recordedLate?: true;
@@ -355,8 +366,22 @@ function dotsAutomaticWriteAwards(game: DotsGameDefinition | ChurchieGameDefinit
       .filter((award) => award.source === 'automatic');
   }
   return calculateDots({ id: game.id, name: game.name, groupNumber: game.groupNumber, playerIds: game.playerIds,
-    specials: automatic, kind: 'dots', version: 1, mode: 'individual', stakeMinor: null }, round, []).awards
-    .filter((award) => award.source === 'automatic');
+    specials: automatic, kind: 'dots', version: 1, mode: 'individual', stakeMinor: null },
+  automaticAwardRound(game, round), []).awards.filter((award) => award.source === 'automatic');
+}
+
+/**
+ * The round the automatic-award projection reads. It plays the game as individual Dots, which covers its whole
+ * group, so Dots linked to a Nassau (only the Nassau's golfers, perhaps part of a foursome) sees its group
+ * narrowed to those golfers. Otherwise the projection would be invalid and find no automatic awards at all.
+ */
+function automaticAwardRound(game: DotsGameDefinition | ChurchieGameDefinitionV3, round: DotRoundInput): DotRoundInput {
+  if (game.kind !== 'dots' || !isNassauLinkedDots(game)) return round;
+  const groups = round.groups.map((group) => {
+    if (group.number !== game.groupNumber) return group;
+    return { ...group, playerIds: group.playerIds.filter((id) => game.playerIds.includes(id)) };
+  });
+  return { ...round, groups };
 }
 
 /** Reject newly earned automatic conflicts, including streaks affected by an earlier score edit. */
@@ -546,15 +571,42 @@ const sameMembers = (left: readonly string[], right: readonly string[]) =>
   left.length === right.length && unique(left) && left.every((id) => right.includes(id));
 type DotsRulesProfile = 'dots' | 'churcie-v3';
 
+/** The price per dot of Dots linked to a Nassau; undefined for every other Dots game. */
+export function nassauDotPriceSetting(game: DotsGameDefinition): NassauDotPrice | undefined {
+  if (game.mode !== 'linked') return undefined;
+  return game.nassauDotPrice;
+}
+
+/** True when a Dots game is linked to a Nassau, which its price marks. */
+export function isNassauLinkedDots(game: DotsGameDefinition): boolean {
+  return nassauDotPriceSetting(game) !== undefined;
+}
+
+/** Dots linked to a Nassau has the Nassau's two to four golfers; other links have three (Nines) or four. */
+function linkedPlayerCountValid(game: DotsGameDefinition): boolean {
+  const count = game.playerIds.length;
+  if (isNassauLinkedDots(game)) return count >= 2 && count <= 4;
+  return count === 3 || count === 4;
+}
+
+/**
+ * Dots linked to a Nassau plays the Nassau's golfers, who may be only part of their playing group (singles in a
+ * foursome). Every other Dots game covers its whole group.
+ */
+function coversGroup(game: DotsGameDefinition, groupPlayerIds: readonly string[]): boolean {
+  if (isNassauLinkedDots(game)) return game.playerIds.every((id) => groupPlayerIds.includes(id));
+  return sameMembers(groupPlayerIds, game.playerIds);
+}
+
 export function dotsDefinitionMatchesRound(game: DotsGameDefinition, round: DotRoundInput): boolean {
   const groups = round.groups.filter((group) => group.number === game.groupNumber);
   const group = groups[0];
   return groups.length === 1 && group !== undefined
     && (game.mode === 'individual' ? game.playerIds.length >= 1 && game.playerIds.length <= 4
       && (game.playerIds.length !== 1 || game.stakeMinor === null || game.stakeMinor === 0)
-      : game.mode === 'linked' ? game.playerIds.length === 3 || game.playerIds.length === 4
+      : game.mode === 'linked' ? linkedPlayerCountValid(game)
         : game.playerIds.length === 4) && unique(game.playerIds)
-    && sameMembers(group.playerIds, game.playerIds)
+    && coversGroup(game, group.playerIds)
     && game.playerIds.every((id) => round.cards.filter((card) => card.playerId === id).length === 1
       && round.groups.filter((candidate) => candidate.playerIds.includes(id)).length === 1)
     && round.layout.length > 0 && unique(round.layout.map((hole) => hole.number))
@@ -564,8 +616,8 @@ export function dotsDefinitionMatchesRound(game: DotsGameDefinition, round: DotR
 }
 
 /**
- * Linked Dots takes its sides from the base game: two pairs from Wolf, or, for Nines, one side per
- * golfer (three golfers, each alone).
+ * Linked Dots takes its sides from the base game: two sides (Wolf and Sixes pairs, or a Nassau's two sides), or,
+ * for Nines and a three-way Nassau, one side per golfer (three golfers, each alone).
  */
 function isLinkedSideShape(sides: readonly (readonly string[])[], playerCount: number): boolean {
   const twoPairs = sides.length === 2 && sides.every((side) => side.length >= 1);
@@ -753,8 +805,12 @@ function calculateCountedDots(
         multiplier, dots, sourceHoles: [...sourceHoles], scores: evidence(sourceHoles), reason };
       hole.awards.push(award); awards.push(award);
     };
-    const own = (playerId: string) => context.sides.find((side) => side.includes(playerId)) ?? [];
-    const opponents = (playerId: string) => game.playerIds.filter((id) => !own(playerId).includes(id));
+    const side = (playerId: string) => context.sides.find((entry) => entry.includes(playerId)) ?? [];
+    const own = (playerId: string) => {
+      if (context.awards === 'golfer') return side(playerId).includes(playerId) ? [playerId] : [];
+      return side(playerId);
+    };
+    const opponents = (playerId: string) => game.playerIds.filter((id) => !side(playerId).includes(id));
     for (const playerId of game.playerIds) {
       const card = round.cards.find((entry) => entry.playerId === playerId);
       const scores = card?.holes.filter((entry) => entry.number === hole.number) ?? [];

@@ -23,6 +23,9 @@ paths:
   explicitly linked combination or group, with separate sources and the actual
   participant count. N stays four for partnered games. Solo never settles; a
   blank or zero rate is points-only.
+- Dots linked to a Nassau settles alone at its price per dot. In 1v2 only
+  opponents settle (`nassauDotsSettlementPairs`); other formats settle
+  everyone, N = 4 in 2v2.
 - Dot units stay whole points. Keep all legacy Churchie math and saved values.
 - "Total to settle" sums positive net balances, never absolute balances or dots.
 - Private score and correction receipts keep changed-award snapshots bound to

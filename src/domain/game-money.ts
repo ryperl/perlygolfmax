@@ -1,5 +1,6 @@
 import type { RoundGameDefinition } from './games.js';
 import type { DotsGameDefinition } from './dots.js';
+import { isNassauLinkedDots, nassauDotPriceSetting } from './dots.js';
 import type { GameHandicapRule } from './game-handicaps.js';
 import type { PressMatchGameDefinition } from './nassau.js';
 import { sameNassauSides } from './nassau.js';
@@ -30,8 +31,8 @@ export function hasEditableMoney(game: RoundGameDefinition): boolean {
     case 'wolf':
       return game.version === 2;
     case 'dots':
-      // Linked Dots settle at the rate of the game they are linked to.
-      return game.mode !== 'linked';
+      // Linked Dots settle at the rate of the game they are linked to, except on a Nassau, which has its own price.
+      return game.mode !== 'linked' || isNassauLinkedDots(game);
     default:
       return false;
   }
@@ -61,6 +62,13 @@ export function hasEditableSettingsAfterScoring(game: RoundGameDefinition): bool
   return hasEditableMoney(game) || hasEditableHandicapAfterScoring(game) || game.kind === 'dots';
 }
 
+/** A Nassau-linked Dots game with its price per dot copied from another; any other linked Dots is unchanged. */
+function withNassauDotPriceFrom(game: DotsGameDefinition, source: DotsGameDefinition): DotsGameDefinition {
+  const price = nassauDotPriceSetting(source);
+  if (game.mode !== 'linked' || price === undefined || !isNassauLinkedDots(game)) return game;
+  return { ...game, nassauDotPrice: price };
+}
+
 /** Returns `game` with its money settings copied from `source`, when both are the same kind of game. */
 export function withMoneyFrom(game: RoundGameDefinition, source: RoundGameDefinition): RoundGameDefinition {
   if ((game.kind === 'nassau' || game.kind === 'match-play') && source.kind === game.kind) {
@@ -77,6 +85,9 @@ export function withMoneyFrom(game: RoundGameDefinition, source: RoundGameDefini
   }
   if (game.kind === 'dots' && source.kind === 'dots' && game.mode !== 'linked' && source.mode !== 'linked') {
     return { ...game, stakeMinor: source.stakeMinor };
+  }
+  if (game.kind === 'dots' && source.kind === 'dots' && game.mode === 'linked' && source.mode === 'linked') {
+    return withNassauDotPriceFrom(game, source);
   }
   if (game.kind === 'nines' && source.kind === 'nines') return { ...game, stakeMinor: source.stakeMinor };
   if (game.kind === 'sixes' && source.kind === 'sixes') return { ...game, stakeMinor: source.stakeMinor };

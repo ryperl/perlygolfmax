@@ -3,9 +3,10 @@ import type { DotHoleContext } from './dot-context.js';
 import { linkedNinesGame, linkedSixesGame, ninesDotsContexts, sixesDotsContexts, unavailableLinkedContexts }
   from './linked-dots.js';
 import { calculateNinesSettlement } from './nines.js';
+import { calculateNassauDotsSettlement, linkedNassauGame, nassauDotsContexts } from './nassau-dots.js';
 import { calculateSixesSettlement } from './sixes.js';
 import type { DotsGameDefinition, DotsResults } from './dots.js';
-import { calculateDots } from './dots.js';
+import { calculateDots, isNassauLinkedDots } from './dots.js';
 import { calculateWolf } from './wolf.js';
 import { dotsInputFromScores, dotsRecordsFor, wolfInputFromScores, wolfRecordsFor, wolfResultPlayers } from './game-declarations.js';
 import type { RoundGameScoringContext } from './game-declarations.js';
@@ -76,11 +77,13 @@ export function calculateInternalGameResults(
     const holeNumbers = context.layout.map((hole) => hole.number);
     const nines = linkedNinesGame(game, games, context.groups);
     const sixes = linkedSixesGame(game, games, context.groups);
+    const nassau = linkedNassauGame(game, games, context.groups);
     let contexts: readonly DotHoleContext[] | undefined;
     if (game.mode !== 'linked') contexts = undefined;
     else if (compatible) contexts = output.get(linked.id)?.wolf?.contexts;
     else if (nines) contexts = ninesDotsContexts(nines, holeNumbers);
     else if (sixes) contexts = sixesDotsContexts(sixes, { layoutNumbers: holeNumbers, groups: context.groups, cards: context.cards });
+    else if (nassau) contexts = nassauDotsContexts(nassau, holeNumbers);
     else contexts = unavailableLinkedContexts(holeNumbers);
     const dots = calculateDots(game, round, dotsRecordsFor(game, context.groups, context.cards), contexts);
     const highLow = game.highLow ? calculateDotsHighLow(game, context, dotsRecordsFor(game, context.groups, context.cards)) : undefined;
@@ -115,6 +118,15 @@ export function calculateInternalSettlements(
       const linked = dots ? { game: dots, result: results.find((entry) => entry.gameId === dots.id),
         valid: linkedSixesGame(dots, games, context.groups) !== undefined } : undefined;
       settlements.push(calculateSixesSettlement(game, result, name, linked, links.length > 1));
+      continue;
+    }
+    if (game.kind === 'dots' && isNassauLinkedDots(game)) {
+      // Dots linked to a Nassau settles on its own line, never inside the Nassau bets.
+      const name = (playerId: string) => context.cards.find((card) => card.playerId === playerId)?.displayName
+        ?? 'Golfer unavailable';
+      const linked = { game, result: results.find((entry) => entry.gameId === game.id),
+        nassau: linkedNassauGame(game, games, context.groups) };
+      settlements.push(calculateNassauDotsSettlement(linked, name));
       continue;
     }
     if (game.kind !== 'wolf' && game.kind !== 'dots' || game.kind === 'wolf' && game.version !== 2
