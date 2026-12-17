@@ -1,6 +1,7 @@
 import type {
   NassauGameDefinition, NassauHoleRecord, NassauResults, NassauTurnPress, NassauTurnPressOption,
 } from '../../domain/nassau';
+import { sameNassauProof } from '../../domain/nassau';
 import type { Scorecard } from '../../domain/scoring';
 import { formatMoney } from '../../domain/money';
 import { matchSideName } from './match-side-name';
@@ -14,9 +15,11 @@ function turnPressChipText(game: Pick<NassauGameDefinition, 'stakes'>): string {
   return `Press the back: ${formatMoney(back, 'USD')} → ${formatMoney(back * 2, 'USD')}`;
 }
 
+/** The same turn press as the server judges it: a stake edit after staging leaves the receipt valid. */
 function sameOption(press: NassauTurnPress, option: NassauTurnPressOption): boolean {
   return press.matchId === option.matchId && press.betId === option.betId && press.startHole === option.startHole
-    && press.pressingSide === option.pressingSide && press.proof === option.proof;
+    && press.declaredAfterHole === option.declaredAfterHole && press.pressingSide === option.pressingSide
+    && sameNassauProof(press.proof, option.proof);
 }
 
 /** The record with its turn presses replaced; an empty list is left off, as on records saved without any. */

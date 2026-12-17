@@ -653,11 +653,14 @@ function sameOption(press: NassauManualPress, option: NassauPressOption | null):
   return option !== null && press.parentBetId === option.parentBetId && press.matchId === option.matchId
     && press.startHole === option.startHole && press.declaredAfterHole === option.declaredAfterHole
     && press.pressingSide === option.pressingSide
-    && sameProof(press.proof, option.proof);
+    && sameNassauProof(press.proof, option.proof);
 }
 
-/** Proofs match exactly, or apart from their stake values, which may be edited after scoring. */
-function sameProof(saved: string, current: string): boolean {
+/**
+ * Proofs match exactly, or apart from their stake values, which may be edited after scoring. Score entry uses it
+ * too, so a staged press stays chosen after a stake-only edit.
+ */
+export function sameNassauProof(saved: string, current: string): boolean {
   return saved === current || proofWithoutStakes(saved) === proofWithoutStakes(current);
 }
 
@@ -713,7 +716,7 @@ function sameTurnPress(press: NassauTurnPressOption, option: NassauTurnPressOpti
   if (option === null) return false;
   return press.matchId === option.matchId && press.betId === option.betId
     && press.startHole === option.startHole && press.declaredAfterHole === option.declaredAfterHole
-    && press.pressingSide === option.pressingSide && sameProof(press.proof, option.proof);
+    && press.pressingSide === option.pressingSide && sameNassauProof(press.proof, option.proof);
 }
 
 /** A primary bet's stake: the configured one, with the second nine doubled by a counted turn press. */

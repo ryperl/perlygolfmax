@@ -115,6 +115,16 @@ describe('Nassau turn press in score entry', () => {
     expect(replaced[0]?.proof).toBe(f.press.proof);
   });
 
+  it('keeps a staged turn press chosen after a stake-only edit, as the server does', () => {
+    const f = turnPressNassau();
+    if (!f.press) throw new Error('Missing fictional turn press');
+    const staged: NassauHoleRecord = { number: 10, gameId: f.game.id, gameEtag: 'fictional-games-v1',
+      outcomes: [], presses: [], turnPresses: [{ ...f.press, id: 'fictional-turn-press', proof: repricedProof(f.press.proof) }] };
+    renderHole(f, 10, { draft: staged });
+    expect(screen.getByRole('button', { name: 'Press the back: $5.00 → $10.00' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(/no longer fits/)).not.toBeInTheDocument();
+  });
+
   it('shows a receipt the server already saved as saved, even while its retry draft is kept', () => {
     const f = turnPressNassau({ pressed: true, playedThrough: 10 });
     const saved = f.records[0];
@@ -161,3 +171,13 @@ describe('Nassau turn press in results', () => {
     expect(within(board).getByRole('region', { name: 'Back bets' })).toHaveTextContent('Back holes 1–9');
   });
 });
+
+/** The same proof as it was before a stake edit: the game's and the bet's stake values changed. */
+function repricedProof(proof: string): string {
+  const separator = proof.indexOf(':');
+  const parts = JSON.parse(proof.slice(separator + 1)) as unknown[][];
+  const [game = [], round, bet = [], ...rest] = parts;
+  const repricedGame = game.map((value, index) => [5, 6, 7].includes(index) ? 100 : value);
+  const repricedBet = bet.map((value, index) => index === 5 ? 100 : value);
+  return `${proof.slice(0, separator)}:${JSON.stringify([repricedGame, round, repricedBet, ...rest])}`;
+}
