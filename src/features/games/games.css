@@ -170,3 +170,14 @@
 .save-template-prompt h3 { margin: 0; font-size: 1rem; }
 .save-template-prompt p { margin: 0; color: var(--cp-text-muted); }
 .save-template-prompt > button { justify-self: start; min-height: 44px; margin: 0; }
+/* An on/off setting with its explanation beside it, sized for a thumb. */
+.game-settings label.game-switch {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 56px;
+  padding: .5rem .75rem; border: 1px solid var(--cp-border-strong); border-radius: 16px; cursor: pointer;
+}
+.game-switch > span { display: grid; gap: .15rem; min-width: 0; }
+.game-switch small { color: var(--cp-text-muted); font-size: .8rem; }
+.game-settings label.game-switch > input[role="switch"] {
+  flex: none; width: 52px; height: 32px; min-width: 52px; min-height: 32px; margin: 0;
+}
+.game-switch:has(input:disabled) { cursor: not-allowed; }

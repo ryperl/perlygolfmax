@@ -50,7 +50,7 @@ function SegmentTile({ match, primary, names, singleMatch }: {
   const record = betRecord(bets);
   const status = betStatusThrough(match, primary, latestSavedIndex(match), names);
   return <li className="nassau-tile">
-    <span className="nassau-tile-title">{segmentTitle(primary, singleMatch)}</span>
+    <span className="nassau-tile-title">{segmentTitle(primary, singleMatch, match)}</span>
     <strong>{status.text}</strong>
     <span>{pressCountText(presses)}</span>
     <span className="nassau-tile-record">Bets {record.a}–{record.b}</span>

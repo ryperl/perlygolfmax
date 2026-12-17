@@ -47,8 +47,19 @@ import { HandicapBasisChoice } from './HandicapBasisChoice';
 import type { GameTemplate } from './game-templates';
 import { applyGameTemplate, gameTemplates, startingDots, templateAvailable } from './game-templates';
 import type { QuickRoundGameTemplate } from '../../domain/game-templates';
+import { TurnPressSwitch } from './TurnPressSwitch';
 
 type DraftKind = NonNullable<GameDraft['kind']>;
+
+/** How the match bets split the holes. With the turn press, a Nassau's nines follow the group's starting hole. */
+function matchBetsText(draft: GameDraft): string {
+  if (draft.kind === 'match-play') return 'One match and stake over the saved 9- or 18-hole playing circuit. Ties push; no carry.';
+  if (draft.turnPress !== undefined) {
+    return '18 holes only. Nines follow the group\'s starting hole: Front and Back from hole 1, First nine and '
+      + 'Second nine from any other start. With overall they are independent match bets. Ties push; no carry.';
+  }
+  return '18 holes only. Front 1–9, back 10–18 and overall are independent match bets. Ties push; no carry.';
+}
 
 /** Sixes and 3s are one game kind, so the Game type list tells them apart by rotation length. */
 const sixesChoices = { 'sixes-6': 6, 'sixes-3': 3 } as const;
@@ -128,6 +139,8 @@ interface GameSettingsProps {
   readonly sixesLinkedDotsSupported?: boolean;
   /** The API accepts the Ball Drop 3 Net format (`ballDropThreeNet` on the round). */
   readonly ballDropThreeNetSupported?: boolean;
+  /** The API accepts the Nassau turn press (`nassauTurnPress` on the round). */
+  readonly nassauTurnPressSupported?: boolean;
   /** Save feedback, shown beside the Save button so it is seen where the scorer acted. */
   readonly notice?: string;
 }
@@ -242,7 +255,7 @@ export function GameSettings({
   churchieCustomNamesSupported = false, holeNumbers = [], defaultGroupNumber,
   wolfHighLowSweepSupported = false, wolfOrderSupported = false, dotsManualSweepSupported = false, dotsHighLowSupported = false,
   dotsV3Supported = false, courseHandicaps = [],
-  gameHandicapsSupported = false, ninesLinkedDotsSupported = false, sixesLinkedDotsSupported = false, ballDropThreeNetSupported = false, notice = '',
+  gameHandicapsSupported = false, ninesLinkedDotsSupported = false, sixesLinkedDotsSupported = false, ballDropThreeNetSupported = false, nassauTurnPressSupported = false, notice = '',
 }: GameSettingsProps) {
   const noticeRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -312,7 +325,7 @@ export function GameSettings({
   const templateContext = { rosterCount: roster.length, groups,
     preferredGroupNumber: gameGroup ?? defaultGroupNumber, explicitHandicapRules: gameHandicapsSupported,
     dotsIndividualPlayerCounts, dotsSpecialKinds: dotsSpecialKinds ?? legacyDotsSpecialKinds,
-    dotsManualSweepSupported };
+    dotsManualSweepSupported, nassauTurnPressSupported };
   const savedTemplates = useSavedTemplates(templateLibrary);
   const accountSpecials = useAccountSpecials(savedTemplates, templateLibrary);
   const [templateNote, setTemplateNote] = useState<string | null>(null);
@@ -584,11 +597,12 @@ export function GameSettings({
             {draft.wolfVersion !== 2 && <p>Legacy Wolf · This game will not convert to earned-dot rules.</p>}
             <label>Allow PIG<input type="checkbox" checked={draft.allowPig ?? false} onChange={(event) => { onChange({ ...draft, allowPig: event.target.checked }); }} /></label>
           </> : <>
-            <p>{draft.kind === 'match-play' ? 'One match and stake over the saved 9- or 18-hole playing circuit. Ties push; no carry.'
-              : '18 holes only. Front 1–9, back 10–18 and overall are independent match bets. Ties push; no carry.'}</p>
+            <p>{matchBetsText(draft)}</p>
             <label>Automatic two-down presses<input type="checkbox" checked={draft.automaticPresses ?? false}
               onChange={(event) => { onChange({ ...draft, automaticPresses: event.target.checked }); }} /></label>
             <p>Manual presses are available from saved results. Each bet may automatically press once; nested presses may do the same, starting next hole.</p>
+            {draft.kind === 'nassau' && <TurnPressSwitch draft={draft} supported={nassauTurnPressSupported}
+              onChange={onChange} />}
           </>}
         </section>}
         {dotsFirst && <DotsSettings key={templatePicks} draft={draft} groups={groups} players={roster} hidePlayingGroup
@@ -701,7 +715,10 @@ export function GameSettings({
             {!draft.playOrder && <option value="legacy">Saved printed order · unchanged</option>}
             <option value="shared-group-v1">Shared group circuit</option>
           </select></label>
-          <small id={startHint}>Front remains holes 1–9, Back remains 10–18; each bet follows actual played order.</small>
+          <small id={startHint}>{draft.turnPress !== undefined
+            ? 'With the turn press, nines follow the group\'s starting hole: Front and Back from hole 1, otherwise '
+              + 'First nine and Second nine.'
+            : 'Front remains holes 1–9, Back remains 10–18; each bet follows actual played order.'}</small>
         </div>}
           {draft.kind === 'skins' && draft.carryovers && <div><label>Skins carry order
           <select value={draft.carryOrder ?? 'legacy'} aria-describedby={carryHint} disabled={setupLocked || !gameHandicapsSupported}

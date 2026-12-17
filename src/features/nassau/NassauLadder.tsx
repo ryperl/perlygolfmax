@@ -1,7 +1,8 @@
-import type { NassauBetResult, NassauHoleResult } from '../../domain/nassau';
+import type { NassauBetResult, NassauHoleResult, NassauMatchResult } from '../../domain/nassau';
 import type { BoardView } from './nassau-board';
 import {
   betHoleNumbers, betRunningPositions, betTree, betVisibleThrough, positionMark, positionText, segmentTitle, sideMarks,
+  turnPressText,
 } from './nassau-board';
 import type { MatchNames } from './nassau-board';
 
@@ -23,21 +24,25 @@ function chunks(holes: readonly NassauHoleResult[]): readonly (readonly NassauHo
   return result;
 }
 
-function ladderBetName(bet: NassauBetResult, singleMatch: boolean): string {
+function ladderBetName(bet: NassauBetResult, singleMatch: boolean, match: NassauMatchResult): string {
   if (bet.origin === 'automatic') return `Auto ${String(bet.startHole)}`;
   if (bet.origin === 'manual') return `Press ${String(bet.startHole)}`;
-  return segmentTitle(bet, singleMatch);
+  return segmentTitle(bet, singleMatch, match);
 }
 
 /**
  * A press row names its bet for screen readers, since Front and Overall can both press from the same hole.
  * Sighted players see the press indented under its main bet instead.
  */
-function LadderBetLabel({ bet, singleMatch }: { readonly bet: NassauBetResult; readonly singleMatch: boolean }) {
-  if (bet.origin === 'primary') return <>{ladderBetName(bet, singleMatch)}</>;
+function LadderBetLabel({ bet, singleMatch, match }: {
+  readonly bet: NassauBetResult;
+  readonly singleMatch: boolean;
+  readonly match: NassauMatchResult;
+}) {
+  if (bet.origin === 'primary') return <>{ladderBetName(bet, singleMatch, match)}</>;
   return <>
-    <span className="nassau-hidden">{segmentTitle(bet, singleMatch)}</span>{' '}
-    <span aria-hidden="true">↳</span> {ladderBetName(bet, singleMatch)}
+    <span className="nassau-hidden">{segmentTitle(bet, singleMatch, match)}</span>{' '}
+    <span aria-hidden="true">↳</span> {ladderBetName(bet, singleMatch, match)}
   </>;
 }
 
@@ -119,7 +124,7 @@ function LadderGrid({ view, holes, pars }: {
             aria-label={`Hole ${String(hole.number)}: ${cell.label}`}>{cell.text}</td>;
         })}</tr>
       {bets.map((bet) => <tr key={bet.id} className="nassau-ladder-bet">
-        <th scope="row"><LadderBetLabel bet={bet} singleMatch={view.singleMatch} /></th>
+        <th scope="row"><LadderBetLabel bet={bet} singleMatch={view.singleMatch} match={view.match} /></th>
         {holes.map((hole) => {
           const cell = betCell(view, bet, hole.number, marks);
           const label = cell.text === '' ? undefined : cell.label;
@@ -144,6 +149,8 @@ export function NassauLadder({ view, holePars, basis }: {
       {basis === 'net' ? 'Net' : 'Gross'} side scores · {marks.a} = {view.names.a} · {marks.b} = {view.names.b}
       {' '}· {marks.a}2 = {view.names.a} 2 up · AS = all square
     </p>
+    {view.match.bets.filter((bet) => turnPressText(bet, view.names) !== null).map((bet) => <p key={bet.id}
+      className="nassau-turn-note">{segmentTitle(bet, false, view.match)}: {turnPressText(bet, view.names)}</p>)}
     {chunks(view.match.holes).map((holes) => <LadderGrid key={holes[0]?.number} view={view} holes={holes}
       pars={pars} />)}
   </div>;

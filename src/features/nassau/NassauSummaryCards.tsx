@@ -4,7 +4,7 @@ import type { BoardView } from './nassau-board';
 import {
   betHoleNumbers, betHolesRange, betHolesText, betName, betRecord, betRunningPositions, betStatusThrough,
   betVisibleThrough,
-  segmentTitle, sideNetMinor,
+  segmentTitle, sideNetMinor, turnPressText,
 } from './nassau-board';
 
 const segmentOrder: readonly NassauSegment[] = ['front', 'back', 'overall'];
@@ -79,20 +79,40 @@ function BetBranch({ view, bet }: { readonly view: BoardView; readonly bet: Nass
   const presses = view.match.bets.filter((entry) => entry.parentBetId === bet.id && betVisibleThrough(view, entry));
   return <li>
     <div className="nassau-bet-line">
-      <span className="nassau-bet-name"><strong>{betName(bet, view.singleMatch)}</strong> {betHolesRange(bet)}</span>
+      <span className="nassau-bet-name"><strong>{betName(bet, view.singleMatch, view.match)}</strong> {betHolesRange(bet)}</span>
       <span className="nassau-pill" data-tone={status.tone}>{status.text}</span>
     </div>
-    {presses.length > 0 && <ul aria-label={`Presses of ${betName(bet, view.singleMatch)}, ${betHolesText(bet)}`}>
+    {presses.length > 0 && <ul aria-label={`Presses of ${betName(bet, view.singleMatch, view.match)}, ${betHolesText(bet)}`}>
       {presses.map((press) => <BetBranch key={press.id} view={view} bet={press} />)}
     </ul>}
   </li>;
 }
 
+/**
+ * The second nine's turn press in words, not colour alone: the doubled stake once counted, or a hold while a saved
+ * turn press that no longer fits the first nine waits for review.
+ */
+function TurnPressNote({ view, primary }: { readonly view: BoardView; readonly primary: NassauBetResult }) {
+  if (primary.segment !== 'back') return null;
+  const pressed = turnPressText(primary, view.names);
+  if (pressed !== null) return <p className="nassau-turn-note">{pressed}</p>;
+  if (view.turnPressHeld !== true) return null;
+  return <p className="nassau-turn-note" data-tone="review">
+    Turn press held for review · not counted until the first nine is checked
+  </p>;
+}
+
+/** Saved money shows on the latest hole only, and never while the game's settlement is held. */
+function showsMoney(view: BoardView): boolean {
+  if (view.moneyHeld === true) return false;
+  return view.latest;
+}
+
 function SegmentCard({ view, primary }: { readonly view: BoardView; readonly primary: NassauBetResult }) {
-  const title = segmentTitle(primary, view.singleMatch);
+  const title = segmentTitle(primary, view.singleMatch, view.match);
   const bets = view.match.bets.filter((bet) => bet.segment === primary.segment);
   const record = betRecord(bets);
-  const net = view.latest ? sideNetMinor(bets, view.match.sideA) : null;
+  const net = showsMoney(view) ? sideNetMinor(bets, view.match.sideA) : null;
   const pushed = record.pushed > 0 ? ` · ${String(record.pushed)} pushed` : '';
   return <section className="nassau-card" aria-label={`${title} bets`}>
     <div className="nassau-card-head">
@@ -101,6 +121,7 @@ function SegmentCard({ view, primary }: { readonly view: BoardView; readonly pri
         {net > 0 ? view.names.a : view.names.b} {signedMoney(Math.abs(net))}
       </strong>}
     </div>
+    <TurnPressNote view={view} primary={primary} />
     {view.latest && <p className="nassau-card-record">
       Bets won: {view.names.a} {record.a} · {view.names.b} {record.b}{pushed}
     </p>}

@@ -6,23 +6,30 @@ import { isRecord } from '../../src/contracts/events';
 import { isRoundGameDefinitions } from '../../src/contracts/games';
 import { isEventWorkspace } from '../../src/contracts/setup';
 import type { RoundGameDefinition } from '../../src/domain/games';
-import type { GameWriteResult, HoleScore, ScoreWriteResult } from '../../src/domain/scoring';
+import type { GameWriteResult, HoleScore, RoundScores, ScoreWriteResult } from '../../src/domain/scoring';
 import { mergeNassauRecords, mergeWolfRecords } from '../../src/domain/game-declarations';
 import { contrastRatio } from './contrast';
 import { backToScores, openSpecialsStep } from './specials-support';
-import { matchFixture, matchRound, matchWorkspace, setupNassau, setupWolf, withMatchResults, wolf } from './match-games-fixture-data';
+import {
+  matchFixture, matchRound, matchWorkspace, setupNassau, setupWolf, turnPressNassau, turnPressRound, withMatchResults, wolf,
+} from './match-games-fixture-data';
 import { namesOf, tapGolfers } from './tap-order-support';
 import { declarationChip, pickedDeclarationChip } from './wolf-declaration-support';
 
-/** With setupGames, the round starts with the Wolf and Nassau the setup test saves, and no scores. */
-async function openFixture(page: Page, testInfo: TestInfo, late = false, count: 9 | 18 = 18, setupGames = false) {
+/**
+ * With setupGames, the round starts with the Wolf and Nassau the setup test saves, and no scores. `initial` replaces
+ * the starting round altogether.
+ */
+async function openFixture(page: Page, testInfo: TestInfo, late = false, count: 9 | 18 = 18, setupGames = false,
+  initial?: RoundScores) {
   const server = await createServer({
     configFile: false, cacheDir: testInfo.outputPath('vite-cache'),
     server: { host: '127.0.0.1', port: 0, hmr: false }, esbuild: { jsx: 'automatic' },
     optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] },
     logLevel: 'error',
   });
-  let stored = setupGames ? withMatchResults(matchRound(false, count), [setupWolf, setupNassau]) : matchRound(late, count);
+  let stored = initial ?? (setupGames ? withMatchResults(matchRound(false, count), [setupWolf, setupNassau])
+    : matchRound(late, count));
   let writes = 0, reads = 0, configWrites = 0;
   const targets: string[] = [];
   expect(isRoundScores(stored)).toBe(true);
@@ -92,6 +99,9 @@ async function openFixture(page: Page, testInfo: TestInfo, late = false, count: 
     return {
       close: () => server.close(),
       counters: () => ({ writes, reads, configWrites, targets }),
+      /** The saved hole score the fictional server holds now. */
+      savedHole: (playerId: string, holeNumber: number) => stored.cards.find((card) => card.playerId === playerId)
+        ?.holes.find((hole) => hole.number === holeNumber)?.score,
       /** The game definitions the fictional server holds now. */
       games: () => stored.games?.configuration.games ?? [],
       peerRevision() {
@@ -468,3 +478,89 @@ test('saved late Wolf decisions stay read-only, corrections use peer revision, a
     expect(fixture.counters().writes).toBe(1);
   } finally { await fixture.close(); }
 });
+
+for (const theme of ['light', 'dark']) {
+  const [golferOne, golferTwo] = matchFixture.cards.map((card) => card.playerId);
+  /** A 320px phone in this theme, at 125% text size. */
+  const narrow = async (page: Page) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.style.fontSize = '125%'; }, theme);
+  };
+  test(`Nassau turn press setup switch at narrow ${theme}`, async ({ page }, testInfo) => {
+    const setup = await openFixture(page, testInfo, false, 18, false, turnPressRound(false));
+    try {
+      await narrow(page);
+      await openGamesStep(page);
+      await addGame(page);
+      const editor = page.getByRole('form', { name: 'Game settings', exact: true });
+      await editor.getByRole('combobox', { name: 'Game type', exact: true }).selectOption('nassau');
+      await editor.getByRole('combobox', { name: 'Playing group', exact: true }).selectOption('1');
+      await editor.getByRole('radio', { name: 'Gross', exact: true }).check();
+      await editor.getByRole('combobox', { name: 'Golfer', exact: true }).selectOption(golferOne ?? '');
+      await editor.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption(golferTwo ?? '');
+      await editor.getByLabel('Front stake per side · $', { exact: true }).fill('5');
+      await editor.getByLabel('Back stake per side · $', { exact: true }).fill('5');
+      await editor.getByLabel('Overall stake per side · $', { exact: true }).fill('10');
+      const toggle = editor.getByRole('switch', { name: /Press the back at the turn/ });
+      await expect(toggle).not.toBeChecked();
+      await toggle.focus();
+      await page.keyboard.press('Space');
+      await expect(toggle).toBeChecked();
+      const row = editor.locator('label.game-switch');
+      const look = await row.evaluate((element) => {
+        const hint = element.querySelector('small');
+        const hintStyle = hint ? getComputedStyle(hint) : null;
+        let background = 'rgba(0, 0, 0, 0)';
+        for (let node: Element | null = element; node && background === 'rgba(0, 0, 0, 0)'; node = node.parentElement) {
+          background = getComputedStyle(node).backgroundColor;
+        }
+        return { height: element.getBoundingClientRect().height, fits: element.scrollWidth <= element.clientWidth,
+          hint: hintStyle?.color ?? '', background };
+      });
+      expect(look.height).toBeGreaterThanOrEqual(44);
+      expect(look.fits).toBe(true);
+      expect(contrastRatio(look.hint, look.background)).toBeGreaterThanOrEqual(4.5);
+      await row.screenshot({ path: `coverage/nassau-turn-press-switch-${theme}-phone.png` });
+      await editor.getByRole('button', { name: 'Save game', exact: true }).click();
+      await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
+      const withoutIds = (games: readonly RoundGameDefinition[]) => JSON.parse(JSON.stringify(games,
+        (key, value: unknown) => key === 'id' ? undefined : value)) as unknown;
+      expect(withoutIds(setup.games())).toEqual(withoutIds([turnPressNassau]));
+    } finally { await setup.close(); }
+  });
+
+  test(`Nassau turn press chip saves with the hole and doubles the back at narrow ${theme}`, async ({ page }, testInfo) => {
+    const fixture = await openFixture(page, testInfo, false, 18, false, turnPressRound(true));
+    try {
+      await narrow(page);
+      await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
+      await page.getByLabel('Jump to hole').selectOption('10');
+      const form = page.getByRole('form', { name: 'Group 1 hole 10 entry', exact: true });
+      for (const input of await form.locator('input[inputmode="numeric"]').all()) await input.fill('4');
+      await openSpecialsStep(form, 'game choices');
+      const actions = form.getByRole('group', { name: 'Nassau · Match actions', exact: true });
+      await expect(actions.getByText('Fictional golfer 2 is 1 down at the turn.', { exact: true })).toBeVisible();
+      const chip = actions.getByRole('button', { name: 'Press the back: $5.00 → $10.00', exact: true });
+      expect((await chip.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await chip.click();
+      await expect(chip).toHaveAttribute('aria-pressed', 'true');
+      await expect(actions.getByText(/Not saved yet/)).toBeVisible();
+      expect(fixture.counters().writes).toBe(0);
+      await actions.screenshot({ path: `coverage/nassau-turn-press-chip-${theme}-phone.png` });
+      await backToScores(form);
+      await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
+      await expect(page.getByRole('form', { name: 'Group 1 hole 11 entry', exact: true })).toBeVisible();
+      // One write per golfer; only the group-first card carries the receipt.
+      await expect.poll(() => fixture.counters().writes).toBe(4);
+      expect(fixture.savedHole(golferOne ?? '', 10)?.nassau?.[0]?.turnPresses).toHaveLength(1);
+      expect(fixture.savedHole(golferTwo ?? '', 10)?.nassau).toBeUndefined();
+      await page.getByRole('button', { name: 'Games', exact: true }).click();
+      const board = page.getByRole('region', { name: 'Nassau matchboard', exact: true });
+      const back = board.getByRole('region', { name: 'Back bets', exact: true });
+      await expect(back.getByText('Pressed at the turn by Fictional golfer 2 · $10.00 a side', { exact: true })).toBeVisible();
+      await expect(board.getByRole('region', { name: 'Front bets', exact: true }).getByText(/Pressed at the turn/)).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await board.screenshot({ path: `coverage/nassau-turn-press-results-${theme}-phone.png` });
+    } finally { await fixture.close(); }
+  });
+}

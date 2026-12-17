@@ -23,7 +23,7 @@ const elsewhere = [other(1), other(2), other(3), other(4)];
 function context(overrides: Partial<TemplateContext> = {}): TemplateContext {
   return { rosterCount: roster.length, groups, preferredGroupNumber: undefined, explicitHandicapRules: true,
     dotsIndividualPlayerCounts: [1, 2, 3, 4], dotsSpecialKinds: dotsSpecialCatalog.map((special) => special.kind),
-    dotsManualSweepSupported: true, ...overrides };
+    dotsManualSweepSupported: true, nassauTurnPressSupported: true, ...overrides };
 }
 
 function saved(game: RoundGameDefinition, name = 'Fictional Template'): SavedGameSettingsTemplate {
@@ -68,6 +68,10 @@ const savedGames = {
     sides: [{ id: other(71), name: 'Side A', playerIds: elsewhere.slice(0, 2) },
       { id: other(72), name: 'Side B', playerIds: elsewhere.slice(2) }],
     stakes: { frontMinor: 200, backMinor: 300, overallMinor: 500, currency: 'USD' }, automaticPresses: true },
+  'turn-press nassau': { id: gameId, name: 'Old', kind: 'nassau', version: 1, basis: 'net', groupNumber: 3,
+    variant: 'singles', handicapRule: 'full-course-v1', playOrder: 'shared-group-v1', turnPress: 'one-down-v1',
+    sides: [{ id: other(71), name: 'Side A', playerIds: [other(1)] }, { id: other(72), name: 'Side B', playerIds: [other(2)] }],
+    stakes: { frontMinor: 500, backMinor: 500, overallMinor: 1000, currency: 'USD' }, automaticPresses: false },
   'match play': { id: gameId, name: 'Old', kind: 'match-play', version: 1, basis: 'gross', groupNumber: 3,
     variant: 'singles', sides: [{ id: other(71), name: 'Side A', playerIds: [other(1)] },
       { id: other(72), name: 'Side B', playerIds: [other(2)] }],
@@ -146,6 +150,20 @@ describe('applying a saved game template', () => {
       context({ dotsSpecialKinds: ['birdie'], dotsManualSweepSupported: false }));
     expect(applied.draft.churchieSpecialSelections).toEqual([{ kind: 'other', units: 1 }]);
     expect(applied.leftOut).toEqual([]);
+  });
+
+  it('keeps a turn-press template\'s turn press, and leaves it out where the API does not advertise it', () => {
+    const template = saved(savedGames['turn-press nassau']);
+    expect(applySavedGameTemplate(newGameDraft(true), template, context()).draft.turnPress).toBe('one-down-v1');
+    const unsupported = applySavedGameTemplate(newGameDraft(true), template, context({ nassauTurnPressSupported: false }));
+    expect(unsupported.draft.kind).toBe('nassau');
+    expect(unsupported.draft).not.toHaveProperty('turnPress');
+  });
+
+  it('turns the turn press off when a plain Nassau template replaces a turn-press form', () => {
+    const form = applySavedGameTemplate(newGameDraft(true), saved(savedGames['turn-press nassau']), context()).draft;
+    const plain = applySavedGameTemplate(form, saved(savedGames.nassau), context()).draft;
+    expect(plain).not.toHaveProperty('turnPress');
   });
 
   it('drops the explicit handicap rule for an API that saves only the legacy rule', () => {

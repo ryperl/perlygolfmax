@@ -677,6 +677,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           ninesLinkedDotsSupported={round.ninesLinkedDots === true && editingRound.ninesLinkedDots === true}
           sixesLinkedDotsSupported={round.sixesLinkedDots === true && editingRound.sixesLinkedDots === true}
           ballDropThreeNetSupported={round.ballDropThreeNet === true && editingRound.ballDropThreeNet === true}
+          nassauTurnPressSupported={round.nassauTurnPress === true && editingRound.nassauTurnPress === true}
           setupLocked={round.setupLocked || editingRound.setupLocked}
           scoredSettingsSupported={scoredSettingsSupported(round, editingRound)}
           scoredSidesSupported={scoredEditSupport(round, editingRound).sides}

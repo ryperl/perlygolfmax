@@ -84,7 +84,8 @@ export function advancedOptionsInUse(draft: GameDraft, support: AdvancedSupport 
   const kind = draft.kind ?? 'stableford';
   if (kind === 'stableford') used.push(...stablefordInUse(draft));
   if (kind === 'dots') used.push(...dotsInUse(draft, support));
-  if (kind === 'nassau' && draft.playOrder === undefined) used.push('Printed hole order');
+  // The turn press already walks the nines from the starting hole, so printed order is not in use.
+  if (kind === 'nassau' && draft.playOrder === undefined && draft.turnPress === undefined) used.push('Printed hole order');
   if (kind === 'skins' && draft.carryovers === true && draft.carryOrder === undefined) used.push('Printed carry order');
   return used;
 }

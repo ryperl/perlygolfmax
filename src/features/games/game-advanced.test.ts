@@ -64,6 +64,12 @@ describe('Advanced game settings', () => {
     expect(advancedOptionsInUse(skins)).toEqual([]);
     expect(advancedOptionsInUse({ ...skins, carryovers: true })).toEqual(['Printed carry order']);
   });
+
+  it('does not call a turn-press Nassau printed order, since its nines follow the starting hole', () => {
+    const { playOrder, ...nassau } = setGameKind(newGameDraft(true), 'nassau', 4);
+    void playOrder;
+    expect(advancedOptionsInUse({ ...nassau, turnPress: 'one-down-v1' })).toEqual([]);
+  });
 });
 
 describe('Advanced settings for Dots and Churchie', () => {
