@@ -278,6 +278,10 @@
   min-width: 0;
   overflow-x: auto;
 }
+.nassau-ladder-wrap:focus-visible {
+  outline: 3px solid var(--cp-accent);
+  outline-offset: 3px;
+}
 .nassau-ladder-wrap > p {
   margin: 0;
 }

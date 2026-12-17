@@ -138,7 +138,8 @@ export function NassauLadder({ view, holePars, basis }: {
 }) {
   const marks = sideMarks(view.names);
   const pars = new Map(holePars.map((hole) => [hole.number, hole.par]));
-  return <div className="nassau-ladder-wrap">
+  // The tables scroll sideways on very narrow screens; focus lets keyboard users scroll them too.
+  return <div className="nassau-ladder-wrap" role="region" aria-label="Hole by hole" tabIndex={0}>
     <p className="game-hint">
       {basis === 'net' ? 'Net' : 'Gross'} side scores · {marks.a} = {view.names.a} · {marks.b} = {view.names.b}
       {' '}· {marks.a}2 = {view.names.a} 2 up · AS = all square

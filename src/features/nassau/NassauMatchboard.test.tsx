@@ -138,7 +138,9 @@ describe('Nassau matchboard', () => {
     const user = setupUser();
     const board = renderBoard();
     await user.click(within(board).getByRole('button', { name: 'Hole by hole' }));
-    const front = within(board).getByRole('table', { name: 'Holes 1–9' });
+    const ladder = within(board).getByRole('region', { name: 'Hole by hole' });
+    expect(ladder).toHaveAttribute('tabindex', '0');
+    const front = within(ladder).getByRole('table', { name: 'Holes 1–9' });
     expect(within(front).getByRole('rowheader', { name: winner })).toHaveTextContent(/^A Fictional/);
     expect(within(front).getByRole('rowheader', { name: 'Fictional golfer 2' })).toHaveTextContent(/^B Fictional/);
   });
