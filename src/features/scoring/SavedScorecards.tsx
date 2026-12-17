@@ -9,7 +9,7 @@ import { gameDisplayName, gameScoringLabel } from '../games';
 import { PlayerScorecardRecap } from './PlayerScorecardRecap';
 import { ScorecardNine } from './ScorecardNine';
 import { cardFor } from './entry-state';
-import { ballDropCountingLegend, scorecardGame, scorecardGameWarnings, scorecardUsesStrokesOff, summarizeCard } from './scorecard-presentation';
+import { ballDropCountingLegend, playsPartOfGroup, scorecardGame, scorecardGameWarnings, scorecardUsesStrokesOff, summarizeCard } from './scorecard-presentation';
 import { MatchPlaySummary } from './MatchPlayScorecard';
 import { dotsPlayedHoles } from '../dots/dots-pending-notes';
 
@@ -27,7 +27,7 @@ export function SavedScorecards({ round, groupNumber, busy, onGroupChange, onEnt
   if (!group) throw new Error('Saved round has no groups.');
   const game = scorecardGame(round, gameId, group.playerIds);
   const games = visibleGames(round.games?.configuration.games ?? [], round.churchyEnabled).filter((game) =>
-    (game.kind === 'nassau' || game.kind === 'match-play' ? game.groupNumber === group.number
+    (playsPartOfGroup(game) ? 'groupNumber' in game && game.groupNumber === group.number
       : (game.kind !== 'churchy' && game.kind !== 'wolf' && game.kind !== 'dots' && game.kind !== 'nines'
         && game.kind !== 'sixes') || group.playerIds.every((id) => game.playerIds.includes(id))));
   const cards = group.playerIds.map((id) => cardFor(round, id));

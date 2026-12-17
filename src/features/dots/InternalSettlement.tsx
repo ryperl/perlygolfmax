@@ -62,6 +62,8 @@ export function InternalSettlement({ settlement, gameNames = [], ranked = false,
   const singular = unit === 'dots' ? 'dot' : 'point';
   const name = (id: string) => settlement.players.find((player) => player.playerId === id)?.displayName ?? 'Golfer unavailable';
   const pointsOnly = settlement.status === 'points-only';
+  // A Nassau price can round to zero (a 1¢ Front stake), so its method still explains the price and leftover cent.
+  const showMethod = !pointsOnly || nassauLink !== undefined;
   const sources = gameNames.join(' + ');
   const players = ranked ? [...settlement.players].sort((a, b) => a.totalDots === null ? b.totalDots === null ? 0 : 1
     : b.totalDots === null ? -1 : b.totalDots - a.totalDots) : settlement.players;
@@ -118,13 +120,13 @@ export function InternalSettlement({ settlement, gameNames = [], ranked = false,
         })}
       </ol>
     </div>
-    {!pointsOnly && <details className="internal-settlement-method"><summary>Rate and settlement method</summary>
+    {showMethod && <details className="internal-settlement-method"><summary>Rate and settlement method</summary>
       <p>{gameNames.length > 1 ? 'One combined settlement for these explicitly linked games.'
         : 'Independent game settlement; other unlinked games settle separately.'}</p>
       {nassauLink ? <NassauDotsMethod settlement={settlement} link={nassauLink} name={name} />
         : <p>{settlement.stakeMinor === null ? 'Rate unavailable.' : `${formatMoney(settlement.stakeMinor, 'USD')} per ${singular} difference against each other golfer.`}</p>}
-      <p>Total to settle: {settlement.totalToSettleMinor === null ? 'Unavailable' : formatMoney(settlement.totalToSettleMinor, 'USD')}
-        {settlement.status !== 'complete' && ' · Provisional'}</p>
+      {!pointsOnly && <p>Total to settle: {settlement.totalToSettleMinor === null ? 'Unavailable'
+        : formatMoney(settlement.totalToSettleMinor, 'USD')}{settlement.status !== 'complete' && ' · Provisional'}</p>}
     </details>}
   </section>;
 }

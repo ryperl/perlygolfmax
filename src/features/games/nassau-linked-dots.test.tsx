@@ -204,6 +204,15 @@ describe('Dots linked to a Nassau: results', () => {
       .toBeInTheDocument();
     expect(within(settlement).getByText('$0.01 of the Front stake stays unallocated.')).toBeInTheDocument();
   });
+
+  it('still explains a 1¢ Front stake, which leaves a zero price and only points, and its leftover cent', () => {
+    const { round } = nassauLinkedRound({ frontMinor: 1 });
+    renderPanel(round);
+    const settlement = screen.getByRole('region', { name: /Fictional Nassau Dots internal settlement/u });
+    expect(within(settlement).getByText(/No money configured · Points-only/u)).toBeInTheDocument();
+    expect(within(settlement).getByText('$0.01 of the Front stake stays unallocated.')).toBeInTheDocument();
+    expect(within(settlement).queryByText(/Total to settle/u)).toBeNull();
+  });
 });
 
 describe('Dots linked to a Nassau: score entry', () => {

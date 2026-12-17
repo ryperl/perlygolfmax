@@ -5,7 +5,7 @@ import type { WolfGameDefinition } from '../../domain/wolf';
 import type { DotsGameDefinition } from '../../domain/dots';
 import type { ChurchieAward } from '../../domain/churchie';
 import type { ScorecardGame } from './scorecard-presentation';
-import { dotsSpecialCatalog } from '../../domain/dots';
+import { dotsSpecialCatalog, isNassauLinkedDots } from '../../domain/dots';
 import { churchieSpecialLabel, isLongDriveAssassin, longDriveAssassinLabel } from '../../domain/dot-award-labels';
 import { sixesGameName } from '../../domain/sixes';
 
@@ -176,6 +176,11 @@ function addDots(draft: Draft, target: HoleTarget, game: ScorecardGame, definiti
   if (pointBase) {
     // Nines and Sixes points are settled with these dots, but the cell and this breakdown show the Dots specials only.
     draft.context = `${definition.name} · Specials only; ${pointBase} points are in the ${pointBase} game`;
+    return;
+  }
+  if (isNassauLinkedDots(definition)) {
+    // Dots on a Nassau has no base dots: the Nassau bets settle in the Nassau game, apart from these specials.
+    draft.context = `${definition.name} · Specials only; the Nassau bets are in the Nassau game`;
     return;
   }
   if (definition.mode === 'linked') {
