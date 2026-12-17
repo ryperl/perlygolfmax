@@ -366,8 +366,22 @@ function dotsAutomaticWriteAwards(game: DotsGameDefinition | ChurchieGameDefinit
       .filter((award) => award.source === 'automatic');
   }
   return calculateDots({ id: game.id, name: game.name, groupNumber: game.groupNumber, playerIds: game.playerIds,
-    specials: automatic, kind: 'dots', version: 1, mode: 'individual', stakeMinor: null }, round, []).awards
-    .filter((award) => award.source === 'automatic');
+    specials: automatic, kind: 'dots', version: 1, mode: 'individual', stakeMinor: null },
+  automaticAwardRound(game, round), []).awards.filter((award) => award.source === 'automatic');
+}
+
+/**
+ * The round the automatic-award projection reads. It plays the game as individual Dots, which covers its whole
+ * group, so Dots linked to a Nassau (only the Nassau's golfers, perhaps part of a foursome) sees its group
+ * narrowed to those golfers. Otherwise the projection would be invalid and find no automatic awards at all.
+ */
+function automaticAwardRound(game: DotsGameDefinition | ChurchieGameDefinitionV3, round: DotRoundInput): DotRoundInput {
+  if (game.kind !== 'dots' || !isNassauLinkedDots(game)) return round;
+  const groups = round.groups.map((group) => {
+    if (group.number !== game.groupNumber) return group;
+    return { ...group, playerIds: group.playerIds.filter((id) => game.playerIds.includes(id)) };
+  });
+  return { ...round, groups };
 }
 
 /** Reject newly earned automatic conflicts, including streaks affected by an earlier score edit. */

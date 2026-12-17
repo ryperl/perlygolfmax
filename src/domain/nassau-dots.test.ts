@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DotsGameDefinition, NassauDotPrice } from './dots.js';
-import { dotsDefinitionMatchesRound } from './dots.js';
+import { dotsAutomaticWriteConflicts, dotsDefinitionMatchesRound } from './dots.js';
 import type { RoundGameDefinition } from './games.js';
 import { sameGameDefinitions } from './games.js';
 import { changeAllowedAfterScoring, hasEditableMoney } from './game-money.js';
@@ -213,6 +213,23 @@ describe('Dots linked to a Nassau: specials and validity', () => {
     const { nassauDotPrice: price, ...unpriced } = f.dots;
     void price;
     expect(dotsDefinitionMatchesRound(unpriced, round)).toBe(false);
+  });
+});
+
+describe('Dots linked to a Nassau: score writes', () => {
+  it('sees a birdie earned against a failed Paree in singles inside a foursome', () => {
+    const f = fixture('singles', { specials: [{ kind: 'paree', units: 1 }, { kind: 'birdie', units: 1 }] });
+    const par = f.snapshot.teeProfile.holes.find((hole) => hole.number === 1)?.par ?? 4;
+    const failedParee = { number: 1, gameId: f.dots.id, gameEtag: 'fictional-game-revision', contests: [],
+      players: [{ playerId: f.a, counts: {}, calls: [{ id: 'fictional-call', kind: 'paree' as const,
+        result: 'failure' as const }] }] };
+    /** Golfer A's hole 1 set to `score`; the other golfers keep their saved par. */
+    const withHoleOne = (score: HoleScore) => ({ layout: f.snapshot.teeProfile.holes, groups: f.snapshot.groups,
+      cards: f.cards.map((card) => card.playerId !== f.a ? card : { ...card, holes: card.holes.map((hole) =>
+        hole.number === 1 ? { ...hole, score } : hole) }) });
+    const before = withHoleOne({ kind: 'unplayed' });
+    const after = withHoleOne({ kind: 'strokes', strokes: par - 1 });
+    expect(dotsAutomaticWriteConflicts(f.dots, before, after, [failedParee], [failedParee])).toEqual([f.a]);
   });
 });
 

@@ -148,6 +148,11 @@ describe('Dots network contracts', () => {
     expect(isDotsDefinition({ ...linked, playerIds: [A, B] })).toBe(false);
     expect(isDotsDefinition({ ...linked, playerIds: [A], nassauDotPrice: { kind: 'half-front' } })).toBe(false);
     expect(isDotsDefinition({ ...game, nassauDotPrice: { kind: 'half-front' } })).toBe(false);
+    const rotating = { ...game, version: 3, mode: 'rotating', rotationHoles: 6, orderMode: 'tee-flip' };
+    expect(isDotsDefinition(rotating)).toBe(true);
+    for (const price of [{ kind: 'half-front' }, null, { kind: 'set', amountMinor: -1 }]) {
+      expect(isDotsDefinition({ ...rotating, nassauDotPrice: price })).toBe(false);
+    }
     for (const price of [{ kind: 'set', amountMinor: -1 }, { kind: 'set', amountMinor: 1.5 }, { kind: 'set' },
       { kind: 'half-front', amountMinor: 100 }, { kind: 'half-back' }, null]) {
       expect(isDotsDefinition({ ...linked, nassauDotPrice: price })).toBe(false);

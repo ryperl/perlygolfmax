@@ -66,13 +66,14 @@ export function isDotsDefinition(value: unknown): value is DotsGameDefinition {
   if (Object.hasOwn(value, 'sweepRule') && (value.sweepRule !== 'manual-v1' || !kinds.includes('sweep'))) return false;
   if (value.mode === 'individual' && kinds.includes('assassin')
     || value.mode !== 'linked' && kinds.includes('sweep') && value.sweepRule !== 'manual-v1') return false;
+  // Only a linked game carries a Nassau price; checked before the rotating versions return early.
+  if (Object.hasOwn(value, 'nassauDotPrice') && (value.mode !== 'linked' || !isNassauDotPrice(value.nassauDotPrice))) {
+    return false;
+  }
   if (value.version === 2 || value.version === 3) return value.mode === 'rotating' && (value.rotationHoles === 3 || value.rotationHoles === 6)
     && Object.hasOwn(value, 'stakeMinor') && (value.stakeMinor === null || integer(value.stakeMinor))
     && !Object.hasOwn(value, 'partnerIds') && !Object.hasOwn(value, 'linkedGameId');
   if (Object.hasOwn(value, 'rotationHoles')) return false;
-  if (Object.hasOwn(value, 'nassauDotPrice') && (value.mode !== 'linked' || !isNassauDotPrice(value.nassauDotPrice))) {
-    return false;
-  }
   if (value.mode === 'linked') return isUuid(value.linkedGameId) && value.linkedGameId !== value.id
     && !Object.hasOwn(value, 'stakeMinor') && !Object.hasOwn(value, 'partnerIds');
   if (value.mode !== 'individual' && value.mode !== 'fixed'
