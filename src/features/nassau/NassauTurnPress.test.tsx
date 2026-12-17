@@ -176,6 +176,20 @@ describe('Nassau turn press in results', () => {
     expect(back).not.toHaveTextContent('Pressed at the turn by');
   });
 
+  it('shows no bet amounts on the cards while a held turn press keeps the game\'s money unavailable', () => {
+    const f = turnPressNassau({ pressed: true, corrected: true, playedThrough: 18, secondNineWin: true });
+    expect(f.result.settlement.status).toBe('unavailable');
+    // The second nine's own settlement still holds money; the cards must not show it.
+    const back = f.result.matches[0]?.bets.find((bet) => bet.segment === 'back' && bet.origin === 'primary');
+    expect(back?.settlement.players.some((player) => (player.netMinor ?? 0) !== 0)).toBe(true);
+    const { container } = render(<NassauResults game={f.game} result={f.result} players={f.cards} />);
+    for (const name of ['Front bets', 'Back bets', 'Overall bets']) {
+      const card = screen.getByRole('region', { name });
+      expect(card.querySelector('.nassau-card-head [data-money]')).toBeNull();
+    }
+    expect(container).toHaveTextContent('Turn press held for review');
+  });
+
   it('names the nines First and Second, with their holes, for a group starting on 10', () => {
     const f = turnPressNassau({ startingHole: 10, playedThrough: 12, pressed: true });
     render(<NassauResults game={f.game} result={f.result} players={f.cards} />);

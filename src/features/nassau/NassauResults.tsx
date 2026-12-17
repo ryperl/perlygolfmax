@@ -71,7 +71,7 @@ export function NassauResults({ game, result, players = [], holePars = [] }: {
       {result.matches.map((match) => <NassauMatchBoard key={match.id} match={match}
         names={{ a: matchSideName(match.sideA, players), b: matchSideName(match.sideB, players) }}
         singleMatch={game.kind === 'match-play'} holePars={holePars} basis={game.basis}
-        turnPressHeld={heldMatches.has(match.id)} />)}
+        turnPressHeld={heldMatches.has(match.id)} moneyHeld={result.settlement.status === 'unavailable'} />)}
       {staleCount > 0 && <p role="status">
         {staleCount} stale press declaration(s). Saved declarations remain read-only; refresh and review match inputs.
       </p>}

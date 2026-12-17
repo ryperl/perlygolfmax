@@ -102,11 +102,17 @@ function TurnPressNote({ view, primary }: { readonly view: BoardView; readonly p
   </p>;
 }
 
+/** Saved money shows on the latest hole only, and never while the game's settlement is held. */
+function showsMoney(view: BoardView): boolean {
+  if (view.moneyHeld === true) return false;
+  return view.latest;
+}
+
 function SegmentCard({ view, primary }: { readonly view: BoardView; readonly primary: NassauBetResult }) {
   const title = segmentTitle(primary, view.singleMatch, view.match);
   const bets = view.match.bets.filter((bet) => bet.segment === primary.segment);
   const record = betRecord(bets);
-  const net = view.latest ? sideNetMinor(bets, view.match.sideA) : null;
+  const net = showsMoney(view) ? sideNetMinor(bets, view.match.sideA) : null;
   const pushed = record.pushed > 0 ? ` · ${String(record.pushed)} pushed` : '';
   return <section className="nassau-card" aria-label={`${title} bets`}>
     <div className="nassau-card-head">

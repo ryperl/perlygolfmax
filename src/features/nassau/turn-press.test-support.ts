@@ -13,6 +13,8 @@ export interface TurnPressOptions {
   readonly corrected?: boolean;
   /** Golfer 1 also wins the first nine's second hole, so golfer 2 is 2 down and cannot turn-press. */
   readonly twoDown?: boolean;
+  /** Golfer 2 wins the second nine's first hole, so the second nine has a winner and money to show. */
+  readonly secondNineWin?: boolean;
 }
 
 /** The hole numbers in playing order for a group teeing off on `startingHole`. */
@@ -39,11 +41,13 @@ export function turnPressNassau(options: TurnPressOptions = {}) {
     stakes: { currency: 'USD', frontMinor: 500, backMinor: 500, overallMinor: 1000 },
   };
   const golferOneWins = options.twoDown === true ? order.slice(0, 2) : order.slice(0, 1);
+  const golferTwoWins = options.secondNineWin === true ? order.slice(9, 10) : [];
   function scored(wins: readonly number[], playedThrough: number): readonly Scorecard[] {
     const played = order.slice(0, playedThrough);
     return base.cards.map((card, index) => ({ ...card, holes: card.holes.map((hole) => {
       if (!played.includes(hole.number)) return { ...hole, score: { kind: 'unplayed' as const } };
-      const loses = index === 1 && wins.includes(hole.number);
+      const golferOneLoses = index === 0 && golferTwoWins.includes(hole.number);
+      const loses = golferOneLoses || (index === 1 && wins.includes(hole.number));
       return { ...hole, score: { kind: 'strokes' as const, strokes: loses ? 5 : 4 } };
     }) }));
   }

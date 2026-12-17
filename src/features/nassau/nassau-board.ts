@@ -49,6 +49,11 @@ export interface BoardView {
   readonly singleMatch: boolean;
   /** A saved turn press on this match no longer fits its first nine: kept, not counted, money held for review. */
   readonly turnPressHeld?: boolean;
+  /**
+   * The game's settlement is unavailable (such as a held turn press or a stale press), so no card shows an amount:
+   * the bets' own settlements would show money the game is not paying yet.
+   */
+  readonly moneyHeld?: boolean;
 }
 
 /**
