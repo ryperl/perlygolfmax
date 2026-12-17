@@ -598,6 +598,19 @@ describe('Nassau turn press', () => {
     expect(betOf(saved, `${f.matchId}:back`)?.stakeMinor).toBe(400);
   });
 
+  it('closes as soon as any golfer in the match has scored any second-nine hole, even out of order', () => {
+    const f = turnPressFixture();
+    const turn = holesWonBy(f.cards, 9, oneDownAtTheTurn);
+    const press = turnDeclaration(f, turn);
+    const oneGolferOnTen = strokeGameCards(turn, 10, [{ kind: 'strokes', strokes: 4 }]);
+    const pickupOnFourteen = strokeGameCards(turn, 14, [{ kind: 'unplayed' }, { kind: 'picked-up' }]);
+    const concededTwelve = [record(f.game.id, f.matchId, 12, 'side-a')];
+    for (const [cards, records] of [[oneGolferOnTen, []], [pickupOnFourteen, []], [turn, concededTwelve]] as const) {
+      expect(calculateNassau(f.game, f.snapshot, cards, records).turnPressOptions).toEqual([]);
+      expect(validateNassauTurnPress(f.game, f.snapshot, cards, records, press).valid).toBe(false);
+    }
+  });
+
   it('doubles every second-nine press, automatic or manual, because presses copy their parent stake', () => {
     const base = turnPressFixture();
     const f = { ...base, game: { ...base.game, automaticPresses: true } };

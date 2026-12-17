@@ -692,6 +692,23 @@ function turnPressAt(
   };
 }
 
+/**
+ * True while no golfer in the match has a saved score, pickup or decision on any second-nine hole, so a new
+ * turn press is called before anyone sees a second-nine result, even one scored out of order. Saved receipts
+ * are replayed against the first nine alone and do not depend on this.
+ */
+function secondNineUntouched(match: NassauMatchResult, cards: readonly Scorecard[]): boolean {
+  const secondNine = segmentHoles(match.holes, 'back', 'played');
+  // A pending hole has no concession or halve; a decided one is complete or unavailable.
+  if (secondNine.some((hole) => hole.status !== 'pending')) return false;
+  const numbers = new Set(secondNine.map((hole) => hole.number));
+  const golfers = new Set([...match.sideA.playerIds, ...match.sideB.playerIds]);
+  return cards.every((card) => {
+    if (!golfers.has(card.playerId)) return true;
+    return card.holes.every((hole) => !numbers.has(hole.number) || hole.score.kind === 'unplayed');
+  });
+}
+
 function sameTurnPress(press: NassauTurnPressOption, option: NassauTurnPressOption | null): boolean {
   if (option === null) return false;
   return press.matchId === option.matchId && press.betId === option.betId
@@ -827,8 +844,7 @@ export function calculateNassauFromHandicaps(
       staleTurnPresses.push(press);
       issues.push({ code: 'stale-turn-press', pressId: press.id });
     }
-    const secondNineStart = turnOption ? match.holes.find((hole) => hole.number === turnOption.startHole) : undefined;
-    if (turnOption && savedTurnPresses.length === 0 && secondNineStart?.status === 'pending') {
+    if (turnOption && savedTurnPresses.length === 0 && secondNineUntouched(match, cards)) {
       turnPressOptions.push(turnOption);
     }
     for (const { segment, start, end } of primarySegments(game, match.holes, nines)) {
