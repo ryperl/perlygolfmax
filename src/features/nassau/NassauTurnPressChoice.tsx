@@ -67,14 +67,18 @@ export function NassauTurnPressChoice({ game, result, players, holeNumber, recor
   const savedPresses = saved?.turnPresses ?? [];
   const staged = record.turnPresses ?? [];
   const open = options.filter((option) => !savedPresses.some((press) => press.matchId === option.matchId));
-  const noLongerFits = staged.filter((press) => !options.some((option) => sameOption(press, option)));
+  // A staged receipt the server already holds (a save whose answer was lost) is saved, not stale; it is immutable.
+  const unsaved = staged.filter((press) => !savedPresses.some((saved) => saved.id === press.id));
+  const noLongerFits = unsaved.filter((press) => !options.some((option) => sameOption(press, option)));
   if (open.length === 0 && savedPresses.length === 0 && noLongerFits.length === 0) return null;
   if (!supported) {
     if (open.length === 0) return null;
     return <p role="status">Pressing the back at the turn is temporarily unavailable in this app version.</p>;
   }
+  // A match presses at the turn once, so choosing a refreshed option replaces any receipt staged for that match.
   function stage(option: NassauTurnPressOption) {
-    onChange(withTurnPresses(record, [...staged, { ...option, id: crypto.randomUUID() }]));
+    const others = staged.filter((press) => press.matchId !== option.matchId);
+    onChange(withTurnPresses(record, [...others, { ...option, id: crypto.randomUUID() }]));
   }
   function unstage(matchId: string) {
     onChange(withTurnPresses(record, staged.filter((press) => press.matchId !== matchId)));

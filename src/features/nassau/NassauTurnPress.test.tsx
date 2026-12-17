@@ -101,6 +101,29 @@ describe('Nassau turn press in score entry', () => {
     await user.click(screen.getByRole('button', { name: 'Remove turn press' }));
     expect(stagedRecord(onChange)).not.toHaveProperty('turnPresses');
   });
+
+  it('replaces a stale staged receipt when the refreshed chip for that match is chosen', async () => {
+    const user = setupUser();
+    const f = turnPressNassau();
+    if (!f.press) throw new Error('Missing fictional turn press');
+    const stale: NassauHoleRecord = { number: 10, gameId: f.game.id, gameEtag: 'fictional-games-v1',
+      outcomes: [], presses: [], turnPresses: [{ ...f.press, proof: `${f.press.proof}-old` }] };
+    const { onChange } = renderHole(f, 10, { draft: stale });
+    await user.click(screen.getByRole('button', { name: 'Press the back: $5.00 → $10.00' }));
+    const replaced = stagedRecord(onChange).turnPresses ?? [];
+    expect(replaced).toHaveLength(1);
+    expect(replaced[0]?.proof).toBe(f.press.proof);
+  });
+
+  it('shows a receipt the server already saved as saved, even while its retry draft is kept', () => {
+    const f = turnPressNassau({ pressed: true, playedThrough: 10 });
+    const saved = f.records[0];
+    if (!saved) throw new Error('Missing fictional saved record');
+    renderHole(f, 10, { saved, draft: saved });
+    expect(screen.getByText('Fictional golfer 2 pressed the back at the turn · Saved')).toBeInTheDocument();
+    expect(screen.queryByText(/no longer fits/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove turn press' })).not.toBeInTheDocument();
+  });
 });
 
 describe('Nassau turn press in results', () => {

@@ -480,16 +480,16 @@ test('saved late Wolf decisions stay read-only, corrections use peer revision, a
 });
 
 for (const theme of ['light', 'dark']) {
-  test(`Nassau turn press: setup switch, score-entry chip and doubled back at narrow ${theme}`, async ({ page }, testInfo) => {
-    test.setTimeout(45000);
-    const [golferOne, golferTwo] = matchFixture.cards.map((card) => card.playerId);
-    const narrow = async () => {
-      await page.setViewportSize({ width: 320, height: 900 });
-      await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.style.fontSize = '125%'; }, theme);
-    };
+  const [golferOne, golferTwo] = matchFixture.cards.map((card) => card.playerId);
+  /** A 320px phone in this theme, at 125% text size. */
+  const narrow = async (page: Page) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.style.fontSize = '125%'; }, theme);
+  };
+  test(`Nassau turn press setup switch at narrow ${theme}`, async ({ page }, testInfo) => {
     const setup = await openFixture(page, testInfo, false, 18, false, turnPressRound(false));
     try {
-      await narrow();
+      await narrow(page);
       await openGamesStep(page);
       await addGame(page);
       const editor = page.getByRole('form', { name: 'Game settings', exact: true });
@@ -527,10 +527,12 @@ for (const theme of ['light', 'dark']) {
         (key, value: unknown) => key === 'id' ? undefined : value)) as unknown;
       expect(withoutIds(setup.games())).toEqual(withoutIds([turnPressNassau]));
     } finally { await setup.close(); }
+  });
 
+  test(`Nassau turn press chip saves with the hole and doubles the back at narrow ${theme}`, async ({ page }, testInfo) => {
     const fixture = await openFixture(page, testInfo, false, 18, false, turnPressRound(true));
     try {
-      await narrow();
+      await narrow(page);
       await page.getByRole('button', { name: 'Enter scores', exact: true }).click();
       await page.getByLabel('Jump to hole').selectOption('10');
       const form = page.getByRole('form', { name: 'Group 1 hole 10 entry', exact: true });
@@ -549,7 +551,7 @@ for (const theme of ['light', 'dark']) {
       await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
       await expect(page.getByRole('form', { name: 'Group 1 hole 11 entry', exact: true })).toBeVisible();
       // One write per golfer; only the group-first card carries the receipt.
-      expect(fixture.counters().writes).toBe(4);
+      await expect.poll(() => fixture.counters().writes).toBe(4);
       expect(fixture.savedHole(golferOne ?? '', 10)?.nassau?.[0]?.turnPresses).toHaveLength(1);
       expect(fixture.savedHole(golferTwo ?? '', 10)?.nassau).toBeUndefined();
       await page.getByRole('button', { name: 'Games', exact: true }).click();
