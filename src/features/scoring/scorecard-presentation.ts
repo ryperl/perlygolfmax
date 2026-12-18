@@ -12,6 +12,7 @@ import type { RoundGroup } from '../../domain/setup';
 import type { WolfGameDefinition } from '../../domain/wolf';
 import type { NinesGameDefinition } from '../../domain/nines';
 import { linkedNinesGame, linkedSixesGame } from '../../domain/linked-dots';
+import { isNassauLinkedDots } from '../../domain/dots';
 import type { SixesGameDefinition } from '../../domain/sixes';
 import { dotsSpecialCatalog } from '../../domain/dots';
 
@@ -100,14 +101,36 @@ export function scorecardStrokeHandicap(
   return { value: typeof value === 'number' ? value : null, basis: 'SO' };
 }
 
+/**
+ * Games whose golfers may be only part of their saved group: match games, and Dots linked to a Nassau, which plays
+ * the Nassau's golfers. A scorecard shows them when any of its golfers plays, rather than requiring all of them.
+ */
+export function playsPartOfGroup(game: RoundGameDefinition): boolean {
+  if (game.kind === 'nassau' || game.kind === 'match-play') return true;
+  return game.kind === 'dots' && isNassauLinkedDots(game);
+}
+
+function gameGolfers(game: RoundGameDefinition): readonly string[] {
+  if (game.kind === 'nassau' || game.kind === 'match-play') return game.sides.flatMap((side) => side.playerIds);
+  if ('playerIds' in game) return game.playerIds;
+  return [];
+}
+
+/** Whether the scorecard for these golfers offers a game: every golfer must play it, or any for a part-group game. */
+function scorecardShowsGame(game: RoundGameDefinition, playerIds: readonly string[] | undefined): boolean {
+  if (playerIds === undefined) return true;
+  const golfers = gameGolfers(game);
+  if (playsPartOfGroup(game)) return playerIds.some((id) => golfers.includes(id));
+  const golferGame = game.kind === 'churchy' || game.kind === 'wolf' || game.kind === 'dots' || game.kind === 'nines'
+    || game.kind === 'sixes';
+  if (!golferGame) return true;
+  return playerIds.length > 0 && playerIds.every((id) => golfers.includes(id));
+}
+
 export function scorecardGame(round: RoundScores, gameId?: string | null, playerIds?: readonly string[]): ScorecardGame | undefined {
   if (gameId === null) return undefined;
-  const games = visibleGames(round.games?.configuration.games ?? [], round.churchyEnabled).filter((game) =>
-    (game.kind === 'nassau' || game.kind === 'match-play' ? playerIds === undefined
-      || playerIds.some((id) => game.sides.some((side) => side.playerIds.includes(id)))
-      : (game.kind !== 'churchy' && game.kind !== 'wolf' && game.kind !== 'dots' && game.kind !== 'nines'
-        && game.kind !== 'sixes') || playerIds === undefined
-        || playerIds.length > 0 && playerIds.every((id) => game.playerIds.includes(id))));
+  const games = visibleGames(round.games?.configuration.games ?? [], round.churchyEnabled)
+    .filter((game) => scorecardShowsGame(game, playerIds));
   const definition = games.find((game) => game.id === gameId) ?? games.find((game) => game.kind !== 'nassau') ?? games[0];
   if (!definition) return undefined;
   const linked = definition.kind === 'dots' && definition.mode === 'linked'
@@ -173,9 +196,21 @@ export function ballDropScoreText(value: number | null | undefined, complete = t
   return value == null ? '—' : `${value > 0 ? '+' : ''}${String(value)}${complete ? '' : '*'}`;
 }
 
+/**
+ * Whether a golfer on the card plays the shown game. Dots linked to a singles or three-way Nassau shows on the
+ * whole group's card, but golfers outside it keep only their gross scores: no game row and no unavailable warning.
+ */
+export function scorecardPlayerInGame(game: ScorecardGame | undefined, playerId: string): boolean {
+  if (game === undefined) return false;
+  const definition = game.definition;
+  if (definition.kind !== 'dots' || !playsPartOfGroup(definition)) return true;
+  return definition.playerIds.includes(playerId);
+}
+
 export function scorecardGameWarnings(game: ScorecardGame | undefined, cards: readonly Scorecard[]): readonly string[] {
   const unavailable = new Map<string, string[]>();
   if (game && game.definition.kind !== 'match-play' && game.definition.kind !== 'nassau') for (const card of cards) {
+    if (!scorecardPlayerInGame(game, card.playerId)) continue;
     const player = scorecardGamePlayer(game, card.playerId);
     if (!player || player.status === 'unavailable') {
       const reason = game.result?.teamSetupRequired ? 'Update team assignments before relying on team scores.'

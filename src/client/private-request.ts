@@ -80,6 +80,24 @@ const turnPressConflictMessages: Readonly<Record<string, string>> = {
     + 'to see it, then save the hole again. Your entries are kept.',
 };
 
+/**
+ * Game saves the API refuses because a linked Dots game no longer fits its base game. The checks run on the server
+ * with the saved games, so the draft is kept and the player is told what to change.
+ */
+const linkedGameRefusalMessages: Readonly<Record<string, string>> = {
+  INVALID_DOTS_LINK: 'This linked Dots game no longer fits the game it is linked to. Dots plays that game\'s golfers '
+    + 'in the same group, and a Nassau with linked Dots keeps its golfers. Check the link and golfers, then save '
+    + 'again. Your draft is retained.',
+  INCOMPATIBLE_SWEEP_RULES: 'This Sweep can\'t be scored here: the linked game either awards its own High/Low Sweep '
+    + 'or, like a Nassau, has no High/Low. Use manual Sweep, or remove it, then save again. Your draft is retained.',
+};
+
+function linkedGameRefusalMessage(failure: unknown): string | undefined {
+  if (!isRecord(failure) || typeof failure.code !== 'string') return undefined;
+  if (!Object.hasOwn(linkedGameRefusalMessages, failure.code)) return undefined;
+  return linkedGameRefusalMessages[failure.code];
+}
+
 function turnPressConflictMessage(failure: unknown): string | undefined {
   if (!isRecord(failure) || typeof failure.code !== 'string') return undefined;
   return turnPressConflictMessages[failure.code];
@@ -160,6 +178,8 @@ export function createPrivateRequest(apiUrl: string, getToken: () => Promise<str
       const failure: unknown = await response.json();
       if (isRecord(failure) && failure.code === 'SKINS_FOURSOME_REQUIRED') throw new PrivateRequestError(400,
         'Skins carryovers require the entire round to be one saved foursome. Turn carryovers off or change round setup. Your draft is retained.');
+      const linkMessage = linkedGameRefusalMessage(failure);
+      if (linkMessage !== undefined) throw new PrivateRequestError(400, linkMessage);
     }
     if (response.status === 409) {
       const failure = await conflictBody(response);

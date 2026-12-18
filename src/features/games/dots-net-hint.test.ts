@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { NinesGameDefinition } from '../../domain/nines';
 import type { SixesGameDefinition } from '../../domain/sixes';
 import { strokeGameFixture, strokeGameId } from '../../domain/stroke-games.test-support';
+import { matchGamesFixture } from '../../domain/match-games.test-support';
 import { dotsNetHint } from './dots-net-hint';
 import { newGameDraft, setGameKind } from './game-draft';
 
@@ -37,6 +38,11 @@ describe('dotsNetHint', () => {
     expect(dotsNetHint(linkedDots(threes.id), games)).toContain('explicitly linked 3s game’s saved handicap rule');
     expect(dotsNetHint(linkedDots(six.id), games)).toContain('explicitly linked Sixes game’s saved handicap rule');
     expect(dotsNetHint(linkedDots(nines.id), games)).toContain('explicitly linked Nines game’s saved handicap rule');
+  });
+
+  it('says Dots on a Nassau compares nothing net', () => {
+    const { nassau } = matchGamesFixture();
+    expect(dotsNetHint(linkedDots(nassau.id), [nassau])).toContain('No net ball comparison in Dots on a Nassau');
   });
 
   it('stays generic until a linked game is chosen', () => {

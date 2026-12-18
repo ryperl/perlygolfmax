@@ -9,6 +9,7 @@ import type { Scorecard } from '../../domain/scoring';
 import { scorecardGame } from './scorecard-presentation';
 import { dotHoleBreakdown } from './dot-hole-breakdown';
 import { sixesLinkedRound } from '../../domain/sixes-linked.test-support';
+import { nassauLinkedRound } from '../../domain/nassau-dots.test-support';
 
 function requireIds(ids: readonly string[]) {
   const [a, b] = ids;
@@ -81,6 +82,15 @@ describe('saved per-hole dot breakdown', () => {
     const detail = dotHoleBreakdown(linked, b, 1, round.cards);
     expect(detail).toMatchObject({ status: 'complete', base: 0, specials: 2, total: 2,
       context: 'Fictional Dots · Specials only; 3s points are in the 3s game' });
+  });
+
+  it('shows Dots on a 2v2 Nassau as specials only, without needing a Wolf base', () => {
+    const { round, dots, b } = nassauLinkedRound({ variant: 'two-v-two-best-ball' });
+    const linked = scorecardGame(round, dots.id);
+    if (!linked) throw new Error('Missing fictional Nassau Dots game');
+    // Golfer A's Sandy on hole 1 is shared with partner B.
+    expect(dotHoleBreakdown(linked, b, 1, round.cards)).toMatchObject({ status: 'complete', base: 0, specials: 1,
+      total: 1, context: 'Fictional Nassau Dots · Specials only; the Nassau bets are in the Nassau game' });
   });
 
   it('counts rotating net High/Low and its Sweep as base so the breakdown matches the combined cell', () => {

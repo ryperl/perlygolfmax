@@ -58,12 +58,22 @@ function highLowSweepText(highLowVersion: 1 | 2): string {
   return ' This saved High/Low version has no automatic High/Low Sweep.';
 }
 
-function categorySweepRecipients(playsAlone: boolean): string {
+function categorySweepRecipients(playsAlone: boolean, linkedToNassau: boolean): string {
   if (playsAlone) return 'one extra dot for that golfer.';
+  // Only a 2 vs 2 Nassau has partners who share dots; in 1 vs 2 each golfer keeps their own.
+  if (linkedToNassau) return 'one extra dot for that golfer, and in a 2 vs 2 Nassau for their partner too.';
   return 'one extra dot for that golfer and each current teammate.';
 }
 
-function sharingText(mode: DotsGameDefinition['mode'], linkedToNines: boolean, linkedSixesName?: string): string {
+/** Dots linked to a Nassau: sharing follows the Nassau's format, and the money has its own line. */
+const nassauSharingText = 'Enter each earned special once, under the golfer who earned it. '
+  + 'In a 2 vs 2 Nassau the app credits the partner in full; in other formats each golfer keeps their own dots. '
+  + 'Walk, selected Pickup and failed calls award opponents. '
+  + 'Settlement compares dots at the price per dot, on its own line, separate from the Nassau bets; it is not a payment.';
+
+function sharingText(mode: DotsGameDefinition['mode'], linkedToNines: boolean, linkedSixesName?: string,
+  linkedToNassau = false): string {
+  if (linkedToNassau) return nassauSharingText;
   if (linkedToNines) {
     return 'Each golfer plays alone, so awards go to the earning golfer. '
       + 'Walk, selected Pickup and failed calls award both opponents. '
@@ -88,7 +98,8 @@ function sharingText(mode: DotsGameDefinition['mode'], linkedToNines: boolean, l
  * enter from what the app calculates, so automatic bonuses are not entered twice. It changes nothing.
  */
 export function DotsGameDescription({
-  specials, mode, manualSweep = false, highLowVersion, linkedToNines = false, linkedSixesName, legacyString = false,
+  specials, mode, manualSweep = false, highLowVersion, linkedToNines = false, linkedSixesName, linkedToNassau = false,
+  legacyString = false,
   categorySweeps = true,
 }: {
   readonly specials: readonly DotsSpecialSelection[];
@@ -99,6 +110,8 @@ export function DotsGameDescription({
   readonly linkedToNines?: boolean;
   /** Sixes or 3s, when linked to that game: teammates are its current partners and it owns the money. */
   readonly linkedSixesName?: string;
+  /** Linked to a Nassau: sides follow its format and the Dots money settles alone at its price per dot. */
+  readonly linkedToNassau?: boolean;
   /** The saved round predates String rules version 2: exact par only, no Birdie String replacement. */
   readonly legacyString?: boolean;
   /** False when the saved round predates automatic Category Sweep, so none is awarded. */
@@ -134,7 +147,7 @@ export function DotsGameDescription({
       </li>)}</ul>}
       {categorySweep && <p>
         <strong>Automatic Category Sweep: </strong>The same golfer wins Long Drive and Blue Plate
-        on the same par-5 hole: {categorySweepRecipients(playsAlone)}
+        on the same par-5 hole: {categorySweepRecipients(playsAlone, linkedToNassau)}
         {' '}Different winners do not qualify. Carried dots and second qualifiers do not increase this bonus.
       </p>}
       {highLowVersion !== undefined && <p>
@@ -144,7 +157,7 @@ export function DotsGameDescription({
       </p>}
       {noAutomaticAwards && <p>No automatic awards selected.</p>}
       <h4>Sharing and settlement</h4>
-      <p>{sharingText(mode, linkedToNines, linkedSixesName)} King of the Hill is an individual round bonus, never shared.</p>
+      <p>{sharingText(mode, linkedToNines, linkedSixesName, linkedToNassau)} King of the Hill is an individual round bonus, never shared.</p>
       <p>Saved legacy games retain their original rules. This description does not change a game.</p>
     </section>
   </details>;

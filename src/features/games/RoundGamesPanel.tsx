@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ninesGroupMatches, ninesPlayerCount } from '../../domain/nines';
 import { sixesGroupMatches } from '../../domain/sixes';
 import { linkedNinesGame, linkedSixesGame } from '../../domain/linked-dots';
+import { linkedNassauGame } from '../../domain/nassau-dots';
 import type { DotsGameDefinition } from '../../domain/dots';
 import type { InternalGameSettlement } from '../../domain/dot-settlement';
 import { needsUpdatedGameCalculations } from '../../contracts/game-calculations';
@@ -28,6 +29,7 @@ import { allowedAfterScoring, identicalGameLists, lockedAfterScoringMessage, sco
 import { gamesAfterDeleting, linkedDotsGames } from './game-deletion';
 import type { WolfOrderReceipt } from '../../domain/wolf';
 import { InternalSettlement } from '../dots';
+import type { NassauDotsLink } from '../dots';
 import { gameDisplayName } from './game-presentation';
 import { dotsSpecialCatalog } from '../../domain/dots';
 import { hasCustomChurchieName } from '../../contracts/churchie-names';
@@ -81,6 +83,24 @@ interface Editor {
   readonly context: RoundScores;
 }
 
+/**
+ * Dots plays the golfers of one saved group: all of them, or, when linked to a Nassau, the Nassau's golfers, who
+ * may be only part of it (singles in a foursome).
+ */
+function dotsGolfersAllowed(game: DotsGameDefinition, groupPlayerIds: readonly string[]): boolean {
+  if (game.mode === 'linked' && game.nassauDotPrice !== undefined) {
+    return game.playerIds.length >= 2 && game.playerIds.every((id) => groupPlayerIds.includes(id));
+  }
+  return game.playerIds.length === groupPlayerIds.length && dotsGroupSizeAllowed(game, groupPlayerIds.length);
+}
+
+/** True when a Nassau save plays other golfers than the saved Nassau, not only new sides for the same ones. */
+function changesNassauGolfers(previous: RoundGameDefinition | undefined, next: RoundGameDefinition): boolean {
+  if (previous?.kind !== 'nassau' || next.kind !== 'nassau') return false;
+  const golfers = (game: typeof previous) => game.sides.flatMap((side) => side.playerIds).sort().join('|');
+  return golfers(previous) !== golfers(next);
+}
+
 /** Dots needs its whole saved group: 1–4 alone, a foursome with partners, or a Nines trio when linked. */
 function dotsGroupSizeAllowed(game: DotsGameDefinition, groupSize: number): boolean {
   if (game.mode === 'individual') return groupSize >= 1 && groupSize <= 4;
@@ -102,6 +122,15 @@ function settlementSourceLabels(settlement: InternalGameSettlement,
   if (base?.kind === 'nines') return ['Nines', 'Dots'];
   if (base?.kind === 'sixes') return [sixesGameName(base.rotationHoles), 'Dots'];
   return ['Wolf', 'Dots'];
+}
+
+/** The Nassau behind a Nassau-linked Dots settlement (undefined Nassau while the link is invalid), else undefined. */
+function nassauDotsLink(settlement: InternalGameSettlement, games: readonly RoundGameDefinition[],
+  round: RoundScores): NassauDotsLink | undefined {
+  if (settlement.gameIds.length !== 1) return undefined;
+  const dots = games.find((game) => game.id === settlement.gameIds[0]);
+  if (dots?.kind !== 'dots' || dots.mode !== 'linked' || dots.nassauDotPrice === undefined) return undefined;
+  return { nassau: linkedNassauGame(dots, games, round.groups) };
 }
 
 /** Nines and Sixes settle points; Wolf and Dots settle dots. */
@@ -390,12 +419,18 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       const ids = game.kind === 'nassau' || game.kind === 'match-play' ? game.sides.flatMap((side) => side.playerIds) : game.playerIds;
       if (!group || ids.some((id) => !group.playerIds.includes(id))
         || game.kind === 'wolf' && group.playerIds.length !== 4
-        || game.kind === 'dots' && (ids.length !== group.playerIds.length || !dotsGroupSizeAllowed(game, group.playerIds.length))
+        || game.kind === 'dots' && !dotsGolfersAllowed(game, group.playerIds)
         || game.kind === 'nassau' && (editingRound.layout.length !== 18 || editingRound.layout.some((hole) => hole.number < 1 || hole.number > 18))) {
         setMessage('Choose participants from one saved playing group. Individual Dots supports 1–4 players; partner modes '
           + 'and Wolf require four; Dots linked to Nines uses its three. Nassau requires 18 holes.');
         return;
       }
+    }
+    if (game?.kind === 'nassau' && changesNassauGolfers(previousGame, game)
+      && editor.base.some((entry) => entry.kind === 'dots' && entry.mode === 'linked' && entry.linkedGameId === game.id)) {
+      setMessage('Dots is linked to this Nassau, so it keeps its golfers. Move the same golfers between sides, or delete '
+        + 'the Dots game first. Your draft is retained.');
+      return;
     }
     if (game?.kind === 'sixes' && !sixesGroupMatches(game, editingRound.groups)) {
       setMessage(`${sixesGameName(game.rotationHoles)} needs the four golfers of one saved playing group. `
@@ -416,10 +451,16 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       }
       const linkedNines = game.kind === 'dots' ? linkedNinesGame(game, [...peers, game], editingRound.groups) : undefined;
       const linkedSixes = game.kind === 'dots' ? linkedSixesGame(game, [...peers, game], editingRound.groups) : undefined;
-      if (game.kind === 'dots' && game.mode === 'linked' && !linksToEarnedWolf(game, peers) && !linkedNines && !linkedSixes) {
+      const linkedNassau = game.kind === 'dots' ? linkedNassauGame(game, [...peers, game], editingRound.groups) : undefined;
+      if (game.kind === 'dots' && game.mode === 'linked' && !linksToEarnedWolf(game, peers) && !linkedNines && !linkedSixes
+        && !linkedNassau) {
         const problem = dotsDraftProblem(editor.draft, editor.roster.map((card) => card.playerId), editor.base);
-        setMessage(problem ?? 'Link Dots to an earned Wolf, Sixes or 3s game in this saved foursome or to the Nines game '
-          + 'in this group of three, or choose standalone individual or fixed partners.');
+        setMessage(problem ?? 'Link Dots to an earned Wolf, Sixes or 3s game in this saved foursome, to the Nines game '
+          + 'in this group of three or to a Nassau in this group, or choose standalone individual or fixed partners.');
+        return;
+      }
+      if (linkedNassau && (round.nassauDots !== true || editingRound.nassauDots !== true)) {
+        setMessage('Linking Dots to a Nassau is temporarily unavailable in this app version. Your draft is retained.');
         return;
       }
       if (linkedNines && (round.ninesLinkedDots !== true || editingRound.ninesLinkedDots !== true)) {
@@ -594,7 +635,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
       {games.length === 0 && <p>No games configured for this round.</p>}
       {round.internalSettlements?.map((settlement) => <InternalSettlement key={`${String(settlement.groupNumber)}:${settlement.gameIds.join(':')}`}
         settlement={settlement} sourceLabels={settlementSourceLabels(settlement, games)}
-        unit={settlementUnit(settlement, games)}
+        unit={settlementUnit(settlement, games)} nassauLink={nassauDotsLink(settlement, games, round)}
         provisional={settlement.gameIds.some((id) => !round.games?.results.find((entry) => entry.gameId === id)
           ?.players.every((player) => player.status === 'complete'))}
         gameNames={settlement.gameIds.map((id) => {
@@ -678,6 +719,7 @@ function RoundGamesController({ round, busy, onDirtyChange, onSave, onRefresh, p
           sixesLinkedDotsSupported={round.sixesLinkedDots === true && editingRound.sixesLinkedDots === true}
           ballDropThreeNetSupported={round.ballDropThreeNet === true && editingRound.ballDropThreeNet === true}
           nassauTurnPressSupported={round.nassauTurnPress === true && editingRound.nassauTurnPress === true}
+          nassauDotsSupported={round.nassauDots === true && editingRound.nassauDots === true}
           setupLocked={round.setupLocked || editingRound.setupLocked}
           scoredSettingsSupported={scoredSettingsSupported(round, editingRound)}
           scoredSidesSupported={scoredEditSupport(round, editingRound).sides}

@@ -4,6 +4,7 @@ import { ballDropContribution, ballDropCountingLegend, ballDropScoreText, cardTo
 import { scorecardGamesFixture } from './scorecard-games.test-support';
 import { ballDropFormat, strokeGameCards, strokeGameFixture, strokeGamesRound } from '../../domain/stroke-games.test-support';
 import { ninesLinkedRound } from '../../domain/nines-linked.test-support';
+import { nassauLinkedRound } from '../../domain/nassau-dots.test-support';
 
 const card = fictionalRoundScores.cards[0];
 if (!card) throw new Error('Missing fictional card.');
@@ -112,6 +113,13 @@ describe('scorecard displayed totals', () => {
     expect(scorecardGame(round, null)).toBeUndefined();
     expect(scorecardGame(fictionalRoundScores)).toBeUndefined();
     expect(scorecardGame(round, 'missing-view-id')?.definition).toBe(games[0]);
+  });
+  it('offers Dots on a singles Nassau to the whole group card and to its golfers, but not to others alone', () => {
+    const { round, dots, a, c } = nassauLinkedRound();
+    const group = round.cards.map((entry) => entry.playerId);
+    expect(scorecardGame(round, dots.id, group)?.definition).toBe(dots);
+    expect(scorecardGame(round, dots.id, [a])?.definition).toBe(dots);
+    expect(scorecardGame(round, dots.id, [c])?.definition).not.toBe(dots);
   });
   it('preserves zero/negative points and identifies partial totals without filling pending points', () => {
     expect(pointsTotalText(0, true)).toBe('0');

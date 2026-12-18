@@ -7,6 +7,7 @@ import type { NinesGameDefinition } from '../../domain/nines';
 import { ninesPlayerCount } from '../../domain/nines';
 import type { SixesGameDefinition } from '../../domain/sixes';
 import { sixesGameName } from '../../domain/sixes';
+import type { NassauGameDefinition } from '../../domain/nassau';
 import type { GameHandicapRule } from '../../domain/game-handicaps';
 import { gameHandicap } from '../../domain/game-handicaps';
 import type { PlayerCourseHandicap } from '../../domain/scoring';
@@ -22,6 +23,9 @@ import { hasLegacySweep } from './dots-advanced';
 import { FirstTeamsChoice } from './FirstTeamsChoice';
 import './dots-settings.css';
 import type { AccountSpecialsPresets } from './account-presets';
+import type { NassauDotPriceDraft } from './nassau-dot-price';
+import { NassauDotPriceField } from './NassauDotPriceField';
+import { linkableNassaus, nassauGolferIds, nassauHasPartners, nassauLinkGroups, nassauLinkHint } from './nassau-link';
 
 export interface DotsSetupDraft {
   readonly groupNumber?: number;
@@ -38,6 +42,8 @@ export interface DotsSetupDraft {
   readonly dotsLegacySweep?: boolean;
   readonly linkedGameId?: string;
   readonly stake?: string;
+  /** Only on Dots linked to a Nassau; undefined clears it when the link moves elsewhere. */
+  readonly nassauDotPrice?: NassauDotPriceDraft | undefined;
 }
 
 interface DotsPlayingGroupProps {
@@ -47,35 +53,45 @@ interface DotsPlayingGroupProps {
   readonly individualPlayerCounts?: readonly number[];
   /** The API accepts Dots linked to a Nines group of three. */
   readonly ninesLinkSupported?: boolean;
+  /** Groups with a Nassau linked Dots may join: there a group of two or three may link too. */
+  readonly nassauLinkGroups?: readonly number[];
+}
+
+interface GroupLinks {
+  readonly ninesLinkSupported: boolean;
+  /** The group has a Nassau that linked Dots may join. */
+  readonly nassauLink: boolean;
 }
 
 function supportsGroup(mode: DotsGameDefinition['mode'], size: number, individualPlayerCounts: readonly number[],
-  ninesLinkSupported = false) {
+  links: GroupLinks = { ninesLinkSupported: false, nassauLink: false }) {
   if (mode === 'individual') return size >= 1 && size <= 4 && individualPlayerCounts.includes(size);
-  if (mode === 'linked' && ninesLinkSupported && size === ninesPlayerCount) return true;
+  if (mode === 'linked' && links.ninesLinkSupported && size === ninesPlayerCount) return true;
+  // A Nassau may be singles or three-way in a group of two or three; its Dots plays the Nassau's golfers.
+  if (mode === 'linked' && links.nassauLink && size >= 2) return true;
   return size === 4;
 }
 
 export function DotsPlayingGroupSelect({ draft, groups, onChange, individualPlayerCounts = [4],
-  ninesLinkSupported = false }: DotsPlayingGroupProps) {
-  const eligible = (size: number) => supportsGroup(draft.dotsMode ?? 'individual', size, individualPlayerCounts,
-    ninesLinkSupported);
+  ninesLinkSupported = false, nassauLinkGroups = [] }: DotsPlayingGroupProps) {
+  const eligibleGroup = (entry: RoundGroup) => supportsGroup(draft.dotsMode ?? 'individual', entry.playerIds.length,
+    individualPlayerCounts, { ninesLinkSupported, nassauLink: nassauLinkGroups.includes(entry.number) });
   const partnerMode = (draft.dotsMode ?? 'individual') !== 'individual';
-  const smallerGroupClosed = partnerMode && groups.some((entry) => !eligible(entry.playerIds.length));
+  const smallerGroupClosed = partnerMode && groups.some((entry) => !eligibleGroup(entry));
   return <><label>Dots playing group<select value={draft.groupNumber ?? ''} onChange={(event) => {
     const selected = groups.find((entry) => entry.number === Number(event.target.value));
-    if (selected && eligible(selected.playerIds.length)) onChange({ groupNumber: selected.number,
-      dotsPlayers: selected.playerIds, dotsPlayerIds: selected.playerIds, linkedGameId: '',
+    if (selected && eligibleGroup(selected)) onChange({ groupNumber: selected.number,
+      dotsPlayers: selected.playerIds, dotsPlayerIds: selected.playerIds, linkedGameId: '', nassauDotPrice: undefined,
       ...(selected.playerIds.length === 1 ? { stake: '' } : {}) });
   }}><option value="">Choose saved playing group</option>{groups.filter((entry) =>
-    eligible(entry.playerIds.length) || entry.number === draft.groupNumber).map((entry) =>
-    <option key={entry.number} value={entry.number} disabled={!eligible(entry.playerIds.length)}>
+    eligibleGroup(entry) || entry.number === draft.groupNumber).map((entry) =>
+    <option key={entry.number} value={entry.number} disabled={!eligibleGroup(entry)}>
       Group {entry.number}{entry.playerIds.length === 4 ? '' : ` · ${String(entry.playerIds.length)} ${entry.playerIds.length === 1 ? 'player' : 'players'}`}</option>)}</select></label>
     {smallerGroupClosed && <small>This way of playing Dots needs a foursome. For a smaller group, choose Individual first.</small>}
   </>;
 }
 
-/** The shared money line shown under the linked game picker. */
+/** The shared money line shown under the linked game picker; a Nassau link has its own price instead. */
 function linkedRateText(wolf: WolfGameDefinition | undefined, nines: NinesGameDefinition | undefined,
   sixes: SixesGameDefinition | undefined): string {
   if (nines) {
@@ -96,17 +112,25 @@ function modeValue(draft: DotsSetupDraft): string {
   return mode === 'rotating' ? `rotating-${String(draft.dotsRotationHoles ?? 3)}` : mode;
 }
 
+/** What the linked mode is called: named after the only game it can join, or "Link to a game". */
+function linkChoiceLabel(ninesTrio: boolean, otherLinksSupported: boolean, groupHasNassau: boolean): string {
+  if (ninesTrio && !groupHasNassau) return 'Link to Nines';
+  if (otherLinksSupported || groupHasNassau) return 'Link to a game';
+  return 'Link to Wolf';
+}
+
 /** The Dots modes as one row of equal choices, in the order the group plays them most. */
-function dotsModeChoices(ninesTrio: boolean, sixesLinkSupported: boolean): readonly { value: string; label: string }[] {
+function dotsModeChoices(linkLabel: string): readonly { value: string; label: string }[] {
   return [{ value: 'rotating-3', label: '3s' }, { value: 'rotating-6', label: '6s' },
     { value: 'individual', label: 'Individual' }, { value: 'fixed', label: 'Fixed partners' },
-    { value: 'linked', label: ninesTrio ? 'Link to Nines' : sixesLinkSupported ? 'Link to a game' : 'Link to Wolf' }];
+    { value: 'linked', label: linkLabel }];
 }
 
 interface ModeLimits {
   readonly locked: boolean;
   readonly smallGroup: boolean;
-  readonly ninesTrio: boolean;
+  /** A group of two or three that may still link: to its Nines game, or to a Nassau of its golfers. */
+  readonly smallGroupLink: boolean;
   readonly v2Supported: boolean;
   readonly existing: boolean;
   readonly version: 1 | 2 | 3 | undefined;
@@ -114,20 +138,22 @@ interface ModeLimits {
 
 /** A saved game keeps its rules family, and partner modes need a foursome. */
 function dotsModeChoiceDisabled(value: string, limits: ModeLimits): boolean {
-  const { locked, smallGroup, ninesTrio, v2Supported, existing, version } = limits;
+  const { locked, smallGroup, smallGroupLink, v2Supported, existing, version } = limits;
   if (locked) return true;
   const newerRules = existing && (version === 2 || version === 3);
   if (value === 'rotating-3' || value === 'rotating-6') return smallGroup || !v2Supported || existing && version === 1;
   if (value === 'individual') return newerRules;
   if (value === 'fixed') return smallGroup || newerRules;
-  return smallGroup && !ninesTrio || newerRules;
+  return smallGroup && !smallGroupLink || newerRules;
 }
 
 /** One line on what the chosen mode means for whose dots count together. */
-function dotsModeHint(mode: DotsGameDefinition['mode'], rotationHoles: 3 | 6, linkedToNines: boolean): string {
+function dotsModeHint(mode: DotsGameDefinition['mode'], rotationHoles: 3 | 6, linkedToNines: boolean,
+  linkedNassau: NassauGameDefinition | undefined): string {
   if (mode === 'rotating') return `Partners change every ${String(rotationHoles)} holes, and you share dots with your partner.`;
   if (mode === 'fixed') return 'The same partners all round, and you share dots with your partner.';
   if (mode === 'linked' && linkedToNines) return 'Linked to Nines: every golfer is their own side, and nothing is shared.';
+  if (mode === 'linked' && linkedNassau) return nassauLinkHint(linkedNassau.variant);
   if (mode === 'linked') return 'Sides come from the linked game, and dots follow them.';
   return 'Every golfer for themselves: each keeps their own dots, and nothing is shared.';
 }
@@ -162,7 +188,8 @@ function DotsStep({ cards, numbered, number, title, label, children }: DotsStepP
 }
 
 /** The empty choice in the linked game picker, naming the games this group can link to. */
-function linkPlaceholder(hasNines: boolean, hasSixes: boolean): string {
+function linkPlaceholder(hasNines: boolean, hasSixes: boolean, hasNassau: boolean): string {
+  if (hasNassau) return 'Choose the game to link';
   if (hasNines) return 'Choose compatible Wolf or Nines game';
   if (hasSixes) return 'Choose compatible Wolf, Sixes or 3s game';
   return 'Choose compatible Wolf game';
@@ -193,7 +220,7 @@ function describedHighLowVersion(draft: DotsSetupDraft): 1 | 2 | undefined {
 }
 
 export function DotsSettings({ draft, groups, players, wolves, nines = [], ninesLinkSupported = false,
-  sixes = [], sixesLinkSupported = false, onChange,
+  sixes = [], sixesLinkSupported = false, nassaus = [], nassauLinkSupported = false, onChange,
   v2Supported = false, individualPlayerCounts = [4],
   supportedKinds, presetStore, accountPresets, hidePlayingGroup = false, manualSweepSupported = false, highLowSupported = false,
   v3Supported = false, locked = false, handicaps = [], defaultStartingHole, existing = true, advancedElsewhere = false,
@@ -208,6 +235,10 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   /** Sixes games (Sixes or 3s) in the round; a foursome may link Dots to its Sixes game. */
   readonly sixes?: readonly SixesGameDefinition[];
   readonly sixesLinkSupported?: boolean;
+  /** Nassau games in the round; Dots may link to one in its group, playing the Nassau's golfers. */
+  readonly nassaus?: readonly NassauGameDefinition[];
+  /** The API accepts Dots linked to a Nassau (`nassauDots` on the round). */
+  readonly nassauLinkSupported?: boolean;
   readonly onChange: (patch: DotsSetupDraft) => void;
   readonly v2Supported?: boolean;
   readonly individualPlayerCounts?: readonly number[];
@@ -250,6 +281,7 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   const linkedWolf = wolves.find((game) => game.id === draft.linkedGameId);
   const linkedNines = nines.find((game) => game.id === draft.linkedGameId);
   const linkedSixes = sixes.find((game) => game.id === draft.linkedGameId);
+  const linkedNassau = nassaus.find((game) => game.id === draft.linkedGameId);
   const specials = draft.dotsSpecials ?? [];
   const mode = draft.dotsMode ?? 'individual';
   const solo = mode === 'individual' && group?.playerIds.length === 1;
@@ -257,11 +289,13 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   const groupNines = ninesLinkSupported ? nines.filter((game) => game.groupNumber === draft.groupNumber) : [];
   const ninesTrio = group?.playerIds.length === ninesPlayerCount && groupNines.length > 0;
   const groupSixes = sixesLinkSupported ? sixes.filter((game) => game.groupNumber === draft.groupNumber) : [];
+  const groupNassaus = nassauLinkSupported ? linkableNassaus(nassaus, draft.groupNumber) : [];
+  const smallGroupLink = ninesTrio || smallGroup && groupNassaus.length > 0;
   const linkTargets = [...wolves.filter((game) => game.version === 2 && game.groupNumber === draft.groupNumber),
-    ...groupNines, ...groupSixes];
+    ...groupNines, ...groupSixes, ...groupNassaus];
   // Nines golfers each play alone, so a Nines link follows individual Dots rules for specials.
-  const linkedToNines = mode === 'linked' && (linkedNines !== undefined || ninesTrio);
-  const specialsMode = linkedToNines ? 'individual' : mode;
+  const linkedToNines = mode === 'linked' && (linkedNines !== undefined || ninesTrio && linkedNassau === undefined);
+  const specialsMode = linkSpecialsMode(draft);
   const legacySweep = hasLegacySweep(draft);
   const manualSweep = draft.dotsSweepRule === 'manual-v1' || manualSweepSupported && !legacySweep;
   const compatible = (kind: DotsSpecialKind, mode: DotsGameDefinition['mode']) => dotSpecialModeCompatible(kind, mode, manualSweep);
@@ -280,11 +314,21 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
   const reviewNumber = afterDots + (stepsBeforeReview?.count ?? 0);
   const cards = firstStep !== undefined;
   const stepProps = { cards, numbered: !stakeElsewhere };
+  /**
+   * The mode whose special rules a draft follows. Nines golfers, and Nassau golfers without a partner (singles,
+   * three-way, 1v2), each play alone, so those links follow individual Dots rules: no Assassin.
+   */
+  function linkSpecialsMode(next: DotsSetupDraft): DotsGameDefinition['mode'] {
+    const nextMode = next.dotsMode ?? 'individual';
+    if (nextMode !== 'linked') return nextMode;
+    const nassau = nassaus.find((game) => game.id === next.linkedGameId);
+    if (nassau) return nassauHasPartners(nassau.variant) ? 'linked' : 'individual';
+    if (nines.some((game) => game.id === next.linkedGameId) || ninesTrio) return 'individual';
+    return 'linked';
+  }
   /** What the specials must fit for a draft: presets are matched and fitted against the same rules as the grid. */
   function specialRules(next: DotsSetupDraft): PresetFitRules {
-    const nextMode = next.dotsMode ?? 'individual';
-    const playsNines = nextMode === 'linked' && (nines.some((game) => game.id === next.linkedGameId) || ninesTrio);
-    return { mode: playsNines ? 'individual' : nextMode, supportedKinds: supportedKinds ?? legacyDotsSpecialKinds,
+    return { mode: linkSpecialsMode(next), supportedKinds: supportedKinds ?? legacyDotsSpecialKinds,
       manualSweep: next.dotsSweepRule === 'manual-v1' || manualSweepSupported && !hasLegacySweep(next),
       highLowSweep: describedHighLowVersion(next) === 2 };
   }
@@ -307,49 +351,82 @@ export function DotsSettings({ draft, groups, players, wolves, nines = [], nines
     const manualSweepOn = rules.manualSweep && refitted.some((special) => special.kind === 'sweep');
     onChange({ ...patch, dotsSpecials: refitted, ...(manualSweepOn ? { dotsSweepRule: 'manual-v1' } : {}) });
   }
-  const modeLocked = (value: string) => dotsModeChoiceDisabled(value, { locked, smallGroup, ninesTrio, v2Supported, existing,
-    version: draft.dotsVersion });
+  const modeLocked = (value: string) => dotsModeChoiceDisabled(value, { locked, smallGroup, smallGroupLink, v2Supported,
+    existing, version: draft.dotsVersion });
+  const groupPlayers = group?.playerIds ?? [];
+  /** Leaving a Nassau link: the price goes, and Dots plays the whole group again. */
+  const leaveNassau: DotsSetupDraft = draft.nassauDotPrice === undefined ? {}
+    : { nassauDotPrice: undefined, dotsPlayers: groupPlayers, dotsPlayerIds: groupPlayers };
+  /**
+   * Changing mode away from a Nassau link also clears the link itself. Otherwise switching back to "Link to a game"
+   * would show the Nassau still chosen but without its price or golfers, and the save would be refused.
+   */
+  const leaveNassauMode: DotsSetupDraft = draft.nassauDotPrice === undefined ? {}
+    : { ...leaveNassau, linkedGameId: '' };
+  /**
+   * Links Dots to a game. A Nassau brings its price and golfers, keeps only the specials its format allows, and
+   * makes a Sweep manual, because a Nassau plays no High/Low. Sixes owns the automatic High/Low Sweep, so a
+   * Sweep linked to it is manual too.
+   */
+  function changeLink(linkedGameId: string) {
+    const sweepEntered = specials.some((special) => special.kind === 'sweep');
+    const nassau = nassaus.find((game) => game.id === linkedGameId);
+    if (nassau) {
+      const golfers = nassauGolferIds(nassau);
+      const allowed: DotsGameDefinition['mode'] = nassauHasPartners(nassau.variant) ? 'linked' : 'individual';
+      changePlay({ linkedGameId, nassauDotPrice: draft.nassauDotPrice ?? { kind: 'half-front' },
+        dotsPlayers: golfers, dotsPlayerIds: golfers,
+        dotsSpecials: specials.filter((special) => compatible(special.kind, allowed)),
+        ...(sweepEntered ? { dotsSweepRule: 'manual-v1' as const, dotsLegacySweep: false } : {}) });
+      return;
+    }
+    if (nines.some((game) => game.id === linkedGameId)) {
+      changePlay({ ...leaveNassau, linkedGameId,
+        dotsSpecials: specials.filter((special) => compatible(special.kind, 'individual')) });
+      return;
+    }
+    if (sixes.some((game) => game.id === linkedGameId) && sweepEntered) {
+      changePlay({ ...leaveNassau, linkedGameId, dotsSweepRule: 'manual-v1', dotsLegacySweep: false });
+      return;
+    }
+    changePlay({ ...leaveNassau, linkedGameId });
+  }
   return <section className="dots-settings" aria-label="Dots setup">
     <DotsStep {...stepProps} number={base} title="How are you playing Dots?">
     <div className="dots-setup-fields">
     {!hidePlayingGroup && <DotsPlayingGroupSelect draft={draft} groups={groups} onChange={onChange}
-      individualPlayerCounts={individualPlayerCounts} ninesLinkSupported={ninesLinkSupported} />}
+      individualPlayerCounts={individualPlayerCounts} ninesLinkSupported={ninesLinkSupported}
+      nassauLinkGroups={nassauLinkGroups(nassaus, nassauLinkSupported)} />}
     </div>
     <div className="game-basis dots-mode-choice" role="radiogroup" aria-label="Dots mode" aria-describedby={modeHintId}>
-      {dotsModeChoices(ninesTrio, sixesLinkSupported).map((choice) => <label key={choice.value} className="game-basis-option">
+      {dotsModeChoices(linkChoiceLabel(ninesTrio, sixesLinkSupported || nassauLinkSupported, groupNassaus.length > 0))
+        .map((choice) => <label key={choice.value} className="game-basis-option">
         <input type="radio" name={modeName} value={choice.value} checked={choice.value === modeValue(draft)}
           disabled={modeLocked(choice.value)} onChange={() => {
             const patch = dotsModeChange(draft, choice.value,
-              { existing, smallGroup, ninesLink: ninesTrio, v2Supported, v3Supported, compatible });
-            if (patch) changePlay(patch);
+              { existing, smallGroup, ninesLink: smallGroupLink, v2Supported, v3Supported, compatible });
+            if (patch) changePlay({ ...leaveNassauMode, ...patch });
           }} />
         <span>{choice.label}</span>
       </label>)}
     </div>
-    <small id={modeHintId}>{dotsModeHint(mode, rotationHoles, linkedToNines)} Changing mode clears specials that don&apos;t fit it.</small>
+    <small id={modeHintId}>{dotsModeHint(mode, rotationHoles, linkedToNines, linkedNassau)} Changing mode clears specials that don&apos;t fit it.</small>
     {mode === 'individual' && smallGroup && !supportsGroup(mode, group.playerIds.length, individualPlayerCounts)
       && <p role="alert">Individual Dots for this group size is temporarily unavailable in this app version. Your draft is retained.</p>}
-    {smallGroup && <small>Partner modes require four players.{ninesTrio && ' A group of three may link to its Nines game.'}</small>}
+    {smallGroup && <small>Partner modes require four players.{ninesTrio && ' A group of three may link to its Nines game.'}
+      {groupNassaus.length > 0 && ' This group may link to its Nassau.'}</small>}
     {existing && draft.dotsVersion === 1 && <small>Saved version-1 rules stay unchanged. Create a separate rotating Dots game before scoring to use 3s or Sixes.</small>}
     {!v2Supported && <small>Rotating Dots is temporarily unavailable in this app version.</small>}
     {draft.dotsMode === 'linked' ? <>
-      <label>Linked game<select value={draft.linkedGameId ?? ''} disabled={locked} onChange={(event) => {
-        const linkedGameId = event.target.value;
-        if (nines.some((game) => game.id === linkedGameId)) {
-          changePlay({ linkedGameId, dotsSpecials: specials.filter((special) => compatible(special.kind, 'individual')) });
-          return;
-        }
-        // Sixes owns the automatic High/Low Sweep, so a Sweep special linked to it is entered by hand.
-        const sweepEntered = specials.some((special) => special.kind === 'sweep');
-        if (sixes.some((game) => game.id === linkedGameId) && sweepEntered) {
-          changePlay({ linkedGameId, dotsSweepRule: 'manual-v1', dotsLegacySweep: false });
-          return;
-        }
-        changePlay({ linkedGameId });
-      }}>
-        <option value="">{linkPlaceholder(groupNines.length > 0, groupSixes.length > 0)}</option>
+      <label>Linked game<select value={draft.linkedGameId ?? ''} disabled={locked}
+        onChange={(event) => { changeLink(event.target.value); }}>
+        <option value="">{linkPlaceholder(groupNines.length > 0, groupSixes.length > 0, groupNassaus.length > 0)}</option>
         {linkTargets.map((game) => <option key={game.id} value={game.id}>{game.name}</option>)}</select></label>
-      {(linkedWolf || linkedNines || linkedSixes || !ninesTrio) && <p className="dots-linked-rate">
+      {linkedNassau ? <>
+        <p className="dots-linked-rate">{nassauGolferIds(linkedNassau).map(name).join(' · ')}</p>
+        <NassauDotPriceField price={draft.nassauDotPrice ?? { kind: 'half-front' }}
+          frontMinor={linkedNassau.stakes.frontMinor} onChange={(price) => { onChange({ nassauDotPrice: price }); }} />
+      </> : (linkedWolf || linkedNines || linkedSixes || !ninesTrio) && <p className="dots-linked-rate">
         {linkedRateText(linkedWolf, linkedNines, linkedSixes)}</p>}
     </> : solo ? <>
       <p>Solo stats only · No money or opponent payments.</p>

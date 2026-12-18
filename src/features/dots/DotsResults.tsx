@@ -1,5 +1,5 @@
 import type { DotSpecialReview, DotsGameDefinition, DotsResults as Results } from '../../domain/dots';
-import { dotsSpecialCatalog } from '../../domain/dots';
+import { dotsSpecialCatalog, isNassauLinkedDots } from '../../domain/dots';
 import type { DotsHighLowResults } from '../../domain/dots-high-low';
 import type { GamePlayerResult } from '../../domain/games';
 import { ninesPlayerCount } from '../../domain/nines';
@@ -23,10 +23,16 @@ export function DotSpecialReviewNotice({ reviews, players }: {
   </div>;
 }
 
-// Results do not receive the round's other games. Linked Wolf needs four golfers,
-// so a linked three-golfer Dots game can only be linked to Nines.
+// Results do not receive the round's other games. Linked Wolf needs four golfers, and a Nassau link carries its
+// price, so any other linked three-golfer Dots game can only be linked to Nines.
 function isLinkedToNines(game: DotsGameDefinition): boolean {
-  return game.mode === 'linked' && game.playerIds.length === ninesPlayerCount;
+  return game.mode === 'linked' && game.playerIds.length === ninesPlayerCount && !isNassauLinkedDots(game);
+}
+
+/** How a linked Dots game finds its sides, for the results heading. */
+function linkedLabel(game: DotsGameDefinition): string {
+  if (isNassauLinkedDots(game)) return 'Linked to a Nassau · own price per dot';
+  return 'Linked sides';
 }
 
 /**
@@ -57,9 +63,11 @@ export function DotsResults({ game, result, highLow, players, stringRulesVersion
     ? 'unavailable' : highLow.status === 'complete' && result?.status === 'complete' ? 'complete' : 'in-progress';
   return <section className="game-results dots-results" aria-label={`${game.name} results`}>
     <h3>{game.name}</h3><p>{game.mode === 'individual' ? game.playerIds.length === 1 ? 'Solo stats only' : 'Individual' : game.mode === 'fixed' ? 'Fixed partners'
-      : game.mode === 'rotating' ? game.rotationHoles === 3 ? '3s · 3-hole partners' : 'Sixes · 6-hole partners' : 'Linked sides'}</p>
+      : game.mode === 'rotating' ? game.rotationHoles === 3 ? '3s · 3-hole partners' : 'Sixes · 6-hole partners'
+        : linkedLabel(game)}</p>
     <DotsGameDescription specials={game.specials} mode={game.mode} manualSweep={game.sweepRule === 'manual-v1'}
       highLowVersion={game.highLow?.version} linkedToNines={isLinkedToNines(game)}
+      linkedToNassau={isNassauLinkedDots(game)}
       legacyString={stringRulesVersion !== 2} categorySweeps={dotsCategorySweepsVersion === 1} />
     {!result ? <p>Saved Dots results unavailable. Refresh to retry.</p> : <>
       {game.mode === 'fixed' && <p className="game-hint">{game.partnerIds.slice(0, 2).map(name).join(' + ')}
