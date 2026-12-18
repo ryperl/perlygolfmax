@@ -1,9 +1,24 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { findBlockers, requiredWorkflow } from './pr-readiness.mjs';
+import { changedWhileReading, findBlockers, REQUIRED_JOBS, requiredWorkflows } from './pr-readiness.mjs';
 
 const HEAD = 'abc123';
 const COPILOT = 'copilot-pull-request-reviewer[bot]';
+
+function passingChecks(workflow) {
+  return REQUIRED_JOBS[workflow].map((name) => ({ name, state: 'SUCCESS', bucket: 'pass', workflow }));
+}
+
+/** Job names as GitHub shows them, read from a workflow file. Matrix jobs become one name per shard. */
+function jobsInWorkflow(file) {
+  const jobs = readFileSync(new URL(`../.github/workflows/${file}`, import.meta.url), 'utf8').split('\njobs:\n')[1];
+  return jobs.split(/^ {2}(?=[\w-]+:$)/m).slice(1).flatMap((job) => {
+    const name = job.slice(0, job.indexOf(':'));
+    const shardList = job.match(/shard: \[(.+)\]/)?.[1].split(', ');
+    return shardList ? shardList.map((shard) => `${name} (${shard}/${shardList.length})`) : [name];
+  });
+}
 
 /** A pull request with nothing in the way; each test breaks one thing. */
 function readyPullRequest() {
@@ -16,7 +31,7 @@ function readyPullRequest() {
       headRefOid: HEAD,
     },
     files: ['src/domain/dots.ts'],
-    checks: [{ name: 'static', state: 'SUCCESS', bucket: 'pass', workflow: 'CI' }],
+    checks: passingChecks('CI'),
     reviews: [{ login: COPILOT, commit: HEAD }],
     threads: [{ isResolved: true, path: 'src/domain/dots.ts' }],
   };
@@ -26,34 +41,63 @@ test('a clean, reviewed pull request has no blockers', () => {
   assert.deepEqual(findBlockers(readyPullRequest()), []);
 });
 
+test('the required jobs match the workflow files', () => {
+  assert.deepEqual([...REQUIRED_JOBS.CI].sort(), jobsInWorkflow('ci.yml').sort());
+  assert.deepEqual(REQUIRED_JOBS.Docs, jobsInWorkflow('docs.yml'));
+});
+
 test('a pull request whose CI never started is not ready', () => {
-  const details = { ...readyPullRequest(), checks: [] };
-  assert.deepEqual(findBlockers(details), ['No CI checks have been reported for the latest commit.']);
+  const blockers = findBlockers({ ...readyPullRequest(), checks: [] });
+  assert.equal(blockers.length, 1);
+  assert.match(blockers[0], /^CI has not reported: static, unit \(1\/4\)/);
 });
 
-test('a Docs pass does not stand in for CI on a code change', () => {
-  const docsOnly = [{ name: 'lint', state: 'SUCCESS', bucket: 'pass', workflow: 'Docs' }];
-  assert.match(findBlockers({ ...readyPullRequest(), checks: docsOnly })[0], /No CI checks/);
+test('one missing shard blocks even when every other job passed', () => {
+  const details = readyPullRequest();
+  details.checks = details.checks.filter((check) => check.name !== 'smoke (3/4)');
+  assert.deepEqual(findBlockers(details), ['CI has not reported: smoke (3/4).']);
 });
 
-test('a Markdown-only change needs Docs instead of CI', () => {
-  assert.equal(requiredWorkflow(['README.md', 'docs/game-rules.md']), 'Docs');
-  assert.equal(requiredWorkflow(['README.md', 'package.json']), 'CI');
-  assert.equal(requiredWorkflow([]), 'CI');
+test('a skipped required job blocks', () => {
+  const details = readyPullRequest();
+  details.checks[0] = { ...details.checks[0], state: 'SKIPPED', bucket: 'skipping' };
+  assert.deepEqual(findBlockers(details), ['Required check "static" was skipped.']);
 });
 
-test('pending, failed and cancelled checks each block, and skipped ones do not', () => {
+test('a change to code and Markdown needs both CI and Docs', () => {
+  const details = { ...readyPullRequest(), files: ['src/domain/dots.ts', 'README.md'] };
+  assert.deepEqual(findBlockers(details), ['Docs has not reported: lint.']);
+  details.checks.push(...passingChecks('Docs'));
+  assert.deepEqual(findBlockers(details), []);
+});
+
+test('the changed files decide which workflows are required', () => {
+  assert.deepEqual(requiredWorkflows(['README.md', 'docs/game-rules.md']), ['Docs']);
+  assert.deepEqual(requiredWorkflows(['package.json']), ['CI']);
+  assert.deepEqual(requiredWorkflows(['.markdownlint.json']), ['CI', 'Docs']);
+  assert.deepEqual(requiredWorkflows([]), ['CI']);
+});
+
+test('a push, new base or closing between reads is noticed', () => {
+  const { pr } = readyPullRequest();
+  assert.equal(changedWhileReading(pr, { ...pr }), false);
+  assert.equal(changedWhileReading(pr, { ...pr, headRefOid: 'def456' }), true);
+  assert.equal(changedWhileReading(pr, { ...pr, baseRefName: 'main' }), true);
+  assert.equal(changedWhileReading(pr, { ...pr, state: 'MERGED' }), true);
+});
+
+test('pending, failed and cancelled checks each block, and an optional skipped one does not', () => {
   const details = readyPullRequest();
   details.checks.push(
-    { name: 'build', state: 'IN_PROGRESS', bucket: 'pending', workflow: 'CI' },
-    { name: 'smoke', state: 'FAILURE', bucket: 'fail', workflow: 'CI' },
-    { name: 'unit', state: 'CANCELLED', bucket: 'cancel', workflow: 'CI' },
-    { name: 'optional', state: 'SKIPPED', bucket: 'skipping', workflow: 'CI' },
+    { name: 'waiting', state: 'IN_PROGRESS', bucket: 'pending', workflow: 'Other' },
+    { name: 'broken', state: 'FAILURE', bucket: 'fail', workflow: 'Other' },
+    { name: 'stopped', state: 'CANCELLED', bucket: 'cancel', workflow: 'Other' },
+    { name: 'optional', state: 'SKIPPED', bucket: 'skipping', workflow: 'Other' },
   );
   assert.deepEqual(findBlockers(details), [
-    'Check "build" is in_progress.',
-    'Check "smoke" is failure.',
-    'Check "unit" is cancelled.',
+    'Check "waiting" is in_progress.',
+    'Check "broken" is failure.',
+    'Check "stopped" is cancelled.',
   ]);
 });
 

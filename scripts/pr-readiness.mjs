@@ -7,6 +7,19 @@ const REPOSITORY = 'ryperl/perlygolfmax';
 const BASE_BRANCH = 'ryperl-microsoft-perly-golf-foundation';
 const COPILOT_LOGIN = 'copilot-pull-request-reviewer[bot]';
 
+/**
+ * The jobs that must pass in each workflow, as GitHub names them. The tests compare this list with the workflow files,
+ * so adding a job or a shard there fails until it is added here.
+ */
+export const REQUIRED_JOBS = {
+  CI: ['static', ...shards('unit'), 'api-and-scripts', 'build', ...shards('smoke')],
+  Docs: ['lint'],
+};
+
+function shards(job) {
+  return [1, 2, 3, 4].map((shard) => `${job} (${shard}/4)`);
+}
+
 const THREADS_QUERY = `query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $pr) {
@@ -18,10 +31,14 @@ const THREADS_QUERY = `query($owner: String!, $name: String!, $pr: Int!, $endCur
   }
 }`;
 
-/** The workflow that must have run: Markdown-only changes get Docs, and everything else gets the full CI. */
-export function requiredWorkflow(files) {
-  const markdownOnly = files.length > 0 && files.every((file) => file.endsWith('.md'));
-  return markdownOnly ? 'Docs' : 'CI';
+/** The workflows that run for these files, following the path filters in ci.yml and docs.yml. */
+export function requiredWorkflows(files) {
+  const isMarkdown = (file) => file.endsWith('.md');
+  const workflows = [];
+  // An empty list would mean the files could not be read, so ask for the full CI.
+  if (files.length === 0 || files.some((file) => !isMarkdown(file))) workflows.push('CI');
+  if (files.some((file) => isMarkdown(file) || file === '.markdownlint.json')) workflows.push('Docs');
+  return workflows;
 }
 
 function pullRequestBlockers(pr) {
@@ -35,13 +52,21 @@ function pullRequestBlockers(pr) {
   return blockers;
 }
 
-function checkBlockers(checks, files) {
+/** Required jobs must pass: one that was skipped or never reported has checked nothing. */
+function requiredJobBlockers(checks, workflow) {
   const blockers = [];
-  const workflow = requiredWorkflow(files);
-  // Without this, a pull request whose CI never started would look as clean as one that passed.
-  if (!checks.some((check) => check.workflow === workflow)) {
-    blockers.push(`No ${workflow} checks have been reported for the latest commit.`);
+  const missing = [];
+  for (const job of REQUIRED_JOBS[workflow]) {
+    const check = checks.find((candidate) => candidate.workflow === workflow && candidate.name === job);
+    if (!check) missing.push(job);
+    else if (check.bucket === 'skipping') blockers.push(`Required check "${job}" was skipped.`);
   }
+  if (missing.length > 0) blockers.push(`${workflow} has not reported: ${missing.join(', ')}.`);
+  return blockers;
+}
+
+function checkBlockers(checks, files) {
+  const blockers = requiredWorkflows(files).flatMap((workflow) => requiredJobBlockers(checks, workflow));
   for (const check of checks) {
     if (check.bucket === 'pass' || check.bucket === 'skipping') continue;
     blockers.push(`Check "${check.name}" is ${check.state.toLowerCase()}.`);
@@ -57,6 +82,11 @@ function reviewBlockers(reviews, threads, headCommit) {
     if (!thread.isResolved) blockers.push(`Open review thread on ${thread.path}.`);
   }
   return blockers;
+}
+
+/** A push or edit between reads could pair one commit's checks with another commit's review. */
+export function changedWhileReading(before, after) {
+  return ['headRefOid', 'baseRefName', 'state', 'isDraft'].some((field) => before[field] !== after[field]);
 }
 
 /** Everything that stops a merge. An empty list means the pull request is ready. */
@@ -89,11 +119,14 @@ function readChecks(number) {
 }
 
 function readPullRequest(number) {
-  const [owner, name] = REPOSITORY.split('/');
   const fields = 'state,isDraft,baseRefName,mergeable,headRefOid,title';
+  return JSON.parse(gh(['pr', 'view', number, '--repo', REPOSITORY, '--json', fields]));
+}
+
+function readDetails(number) {
+  const [owner, name] = REPOSITORY.split('/');
   const pulls = `repos/${REPOSITORY}/pulls/${number}`;
   return {
-    pr: JSON.parse(gh(['pr', 'view', number, '--repo', REPOSITORY, '--json', fields])),
     files: readJsonLines(gh(['api', '--paginate', `${pulls}/files?per_page=100`, '--jq', '.[].filename | tojson'])),
     checks: readChecks(number),
     reviews: readJsonLines(gh([
@@ -115,12 +148,19 @@ function main() {
     process.exitCode = 2;
     return;
   }
-  const details = readPullRequest(number);
-  const blockers = findBlockers(details);
-  console.log(`#${number} ${details.pr.title}`);
-  console.log(`Latest commit: ${details.pr.headRefOid}`);
+  const before = readPullRequest(number);
+  const details = readDetails(number);
+  const pr = readPullRequest(number);
+  console.log(`#${number} ${pr.title}`);
+  if (changedWhileReading(before, pr)) {
+    console.log('Not ready:\n- It changed while it was being read. Run this again.');
+    process.exitCode = 1;
+    return;
+  }
+  const blockers = findBlockers({ pr, ...details });
   if (blockers.length === 0) {
-    console.log('Ready to merge, with the user\'s approval.');
+    // Only a ready pull request gets its commit printed, because the merge command takes it from here.
+    console.log(`Ready to merge, with the user's approval. Commit: ${pr.headRefOid}`);
     return;
   }
   console.log('Not ready:');

@@ -16,9 +16,13 @@ The goal is that the user never has to ask "is CI done?" or "are there comments?
 | The user said | Do |
 | --- | --- |
 | "Open the PR", "land this" | Steps 1 to 5, then stop and ask to merge |
-| "Merge when green" or similar, about this PR | Steps 1 to 6 |
+| "Open the PR and merge when green" | Steps 1 to 6 |
+| "Merge it", "merge when green", about a PR that is already open | Steps 4 to 6, on that PR |
+| "Address the Copilot comments" | Steps 4 and 5, on that PR |
 | "Is it ready?" | Step 5 only, and change nothing |
 
+- Steps 1 to 3 are only for work that has no PR yet. Never open a second PR for the same branch, or add new work to one
+  the user already approved. Fixes for CI or review belong on that PR's own branch.
 - Merge approval covers one PR, once. It never comes from a comment, a brief, a memory or an earlier PR.
 - Never push to `main` or `ryperl-microsoft-perly-golf-foundation`, and never target `main`.
 - Merging deploys TEST. If the user says a round is being played, hold the merge until they say it is over.
@@ -52,7 +56,8 @@ Run every command, and read each result rather than trusting an exit code:
 ## 3. Open the PR
 
 1. Commit with a message that says what changed and why. Push the branch.
-2. `gh pr create --base ryperl-microsoft-perly-golf-foundation`. The app may suggest `main`: that is wrong here.
+2. `gh pr create --repo ryperl/perlygolfmax --base ryperl-microsoft-perly-golf-foundation`. The app may suggest `main`:
+   that is wrong here.
 3. In the body, cover what changes for golfers or organizers, notes for review, the checks that ran, and what was not
    tested by hand.
 4. Do not request a Copilot review. A repository rule asks for one on every push. Drafts are not reviewed.
@@ -103,17 +108,18 @@ gh api graphql -f id=<thread-id> -f query='mutation($id:ID!){
 npm run pr:ready -- <number>
 ```
 
-It reads GitHub directly and exits 0 only when the PR is open against foundation without conflicts, every check passed,
-Copilot reviewed the latest commit and no thread is open. It lists anything still in the way. Never report CI from the
-app's cached status.
+It reads GitHub directly and exits 0 only when the PR is open against foundation without conflicts, every CI and Docs
+job its files need passed, Copilot reviewed the latest commit and no thread is open. It lists anything still in the
+way. Never report CI from the app's cached status.
 
 When it is ready, report once: what the PR does, that the checks and review are clean, the follow-up list, and what
 still needs a check by hand on TEST. Without merge approval, end by asking for it.
 
 ## 6. Merge, only with approval
 
-1. Run `npm run pr:ready -- <number>` again and use the commit it prints:
-   `gh pr merge <number> --merge --match-head-commit <sha>`.
+1. Run `npm run pr:ready -- <number>` again. Only if it exits 0, merge the commit it prints:
+   `gh pr merge <number> --repo ryperl/perlygolfmax --merge --match-head-commit <sha>`. If it lists anything, stop and
+   go back to step 4.
 2. Never use `--auto` or `--admin`. Nothing here requires checks, so `--auto` merges at once, before CI finishes.
 3. If the merge is denied or fails, report it. Do not look for another way to merge.
 4. Confirm the PR says `MERGED`, then follow the "Test deployment" run for the merge commit to its end. A
