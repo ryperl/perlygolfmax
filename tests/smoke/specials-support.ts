@@ -31,9 +31,12 @@ function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** The button that opens the step: a choices-only step is the quieter Nassau and Match Play button. */
-function openStepLabel(step: string): string {
-  if (step === 'game choices') return 'Concede, halve or press';
+/**
+ * The button that opens the step. A game choices step opens from Next on a hole where a press can be declared, and
+ * from the quieter "Concede, halve or press" everywhere else.
+ */
+function openStepLabel(step: string): string | RegExp {
+  if (step === 'game choices') return /^(Next: game choices|Concede, halve or press)$/u;
   return `Next: ${step}`;
 }
 

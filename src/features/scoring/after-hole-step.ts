@@ -12,6 +12,11 @@ export interface AfterHoleStep {
   readonly title: 'Specials' | 'Game choices';
   /** Golfers with personal specials on this hole, in playing-group order. */
   readonly golferIds: readonly string[];
+  /**
+   * A Nassau or Match Play press (manual or turn) can be declared on this hole, from acknowledged results. Then the
+   * group has a real decision to make, so the step stays the leading action even when it holds only game choices.
+   */
+  readonly pressOffered?: boolean;
 }
 
 type SpecialsGame = Extract<RoundGameDefinition, { readonly kind: 'dots' | 'churchy' }>;
@@ -107,6 +112,18 @@ function hasGroupChoices(round: RoundScores, groupNumber: number): boolean {
     (game.kind === 'nassau' || game.kind === 'match-play') && game.groupNumber === groupNumber);
 }
 
+/** Whether a saved result offers a manual or turn press starting on this hole for one of the group's match games. */
+function pressOfferedOnHole(round: RoundScores, groupNumber: number, holeNumber: number): boolean {
+  for (const game of round.games?.configuration.games ?? []) {
+    const matchGame = game.kind === 'nassau' || game.kind === 'match-play';
+    if (!matchGame || game.groupNumber !== groupNumber) continue;
+    const result = round.games?.results.find((entry) => entry.gameId === game.id)?.nassau;
+    const options = [...result?.pressOptions ?? [], ...result?.turnPressOptions ?? []];
+    if (options.some((option) => option.startHole === holeNumber)) return true;
+  }
+  return false;
+}
+
 /**
  * Decides whether this group's hole entry has a second step, and for whom. Returns null when the group
  * plays nothing that is called after the hole, so entry stays one step with Save & Next. A golfer gets a tab
@@ -119,6 +136,7 @@ export function afterHoleStep(round: RoundScores, group: RoundGroup, hole: After
   if (games.length === 0 && !kpEligible && !choices) return null;
   const golferIds = group.playerIds.filter((playerId) => hasPersonalTab(round, games, playerId, hole));
   const title = games.length > 0 || kpEligible ? 'Specials' : 'Game choices';
+  if (choices && pressOfferedOnHole(round, group.number, hole.number)) return { title, golferIds, pressOffered: true };
   return { title, golferIds };
 }
 

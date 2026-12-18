@@ -146,4 +146,11 @@ describe('two-step group hole entry', () => {
     expect(screen.getByRole('button', { name: 'Save & Next Hole' })).not.toHaveClass('primary-score-action');
     expect(screen.queryByRole('button', { name: 'Concede, halve or press' })).not.toBeInTheDocument();
   });
+
+  it('keeps Next leading on a Nassau hole where a press can be declared', () => {
+    render(<GroupHoleEntry {...props()} afterHole={{ title: 'Game choices', golferIds: [], pressOffered: true }} />);
+    expect(screen.getByRole('button', { name: 'Next: game choices' })).toHaveClass('primary-score-action');
+    expect(screen.getByRole('button', { name: 'Save & Next Hole' })).not.toHaveClass('primary-score-action');
+    expect(screen.queryByRole('button', { name: 'Concede, halve or press' })).not.toBeInTheDocument();
+  });
 });

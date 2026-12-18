@@ -217,9 +217,10 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
   }
   const stepTitle = afterHole?.title.toLowerCase() ?? '';
   const opensSpecials = afterHole != null && !specialsShown;
-  // Nassau and Match Play holes are decided by the saved strokes; a concession, halve or press is the exception.
-  // So when step 2 holds only those choices, saving leads and the choices stay one quieter tap away.
-  const choicesOnly = opensSpecials && afterHole.title === 'Game choices';
+  // Nassau and Match Play holes are decided by the saved strokes; a concession or halve is the exception. So when
+  // step 2 holds only those choices, saving leads and the choices stay one quieter tap away. A hole where a press
+  // can be declared is a real decision, so Next keeps the lead there.
+  const choicesOnly = opensSpecials && afterHole.title === 'Game choices' && afterHole.pressOffered !== true;
   const nextLeads = opensSpecials && !choicesOnly;
   const tabGolfers = rows.filter((row) => golferIds.includes(row.playerId)).map((row) => ({
     playerId: row.playerId, name: row.displayName, scoreText: row.draft?.text ?? scoreEntryText(row.saved),
