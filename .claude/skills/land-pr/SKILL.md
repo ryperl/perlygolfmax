@@ -82,14 +82,16 @@ costs a full CI run and another review.
 - From round three, fix only real bugs: wrong results, lost or duplicated data, a crash or stuck screen, broken keyboard
   or screen-reader access, a security or privacy problem, or a broken project rule. Reply "Noted for follow-up" to the
   rest and keep a list.
-- Reply on every thread with what changed, then resolve it.
+- Reply on every Copilot thread with what changed, then resolve it.
+- Check who wrote a thread first. Answer a person's thread, but leave it open until they or the user say it is settled.
 - "Needs a closer look" with no open issues is not a blocker, but read it, check the concern and report the answer.
 
 List the threads, reply to one, and resolve it:
 
 ```bash
-gh api graphql -F pr=<number> -f query='query($pr:Int!){repository(owner:"ryperl",name:"perlygolfmax"){
-  pullRequest(number:$pr){reviewThreads(first:100){nodes{id isResolved path comments(first:20){nodes{body}}}}}}}'
+gh api graphql --paginate -F pr=<number> -f query='query($pr:Int!,$endCursor:String){
+  repository(owner:"ryperl",name:"perlygolfmax"){pullRequest(number:$pr){reviewThreads(first:100,after:$endCursor){
+  pageInfo{hasNextPage endCursor} nodes{id isResolved path comments(first:20){nodes{author{login} body}}}}}}}'
 ```
 
 ```bash
