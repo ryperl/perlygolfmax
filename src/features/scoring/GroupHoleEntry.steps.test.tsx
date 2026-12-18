@@ -123,12 +123,27 @@ describe('two-step group hole entry', () => {
     }
   });
 
-  it('opens a step with group choices only, such as KP, when no golfer has personal specials', async () => {
+  it('opens a step with group choices only, such as Nassau, when no golfer has personal specials', async () => {
     const input = props();
     render(<GroupHoleEntry {...input} afterHole={{ title: 'Game choices', golferIds: [] }} />);
-    await setupUser().click(screen.getByRole('button', { name: 'Next: game choices' }));
+    await setupUser().click(screen.getByRole('button', { name: 'Concede, halve or press' }));
     expect(screen.getByRole('heading', { name: 'Hole 1 · game choices' })).toHaveFocus();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(screen.getByText('Fictional contests')).toBeVisible();
+  });
+
+  it('leads with Save & Next Hole when the hole offers only Nassau game choices', () => {
+    render(<GroupHoleEntry {...props()} afterHole={{ title: 'Game choices', golferIds: [] }} />);
+    const save = screen.getByRole('button', { name: 'Save & Next Hole' });
+    expect(save).toHaveClass('primary-score-action');
+    expect(screen.getByRole('button', { name: 'Concede, halve or press' })).not.toHaveClass('primary-score-action');
+    expect(screen.queryByRole('button', { name: 'Next: game choices' })).not.toBeInTheDocument();
+  });
+
+  it('keeps Next leading when the hole has specials to call', () => {
+    render(<GroupHoleEntry {...twoStep()} />);
+    expect(screen.getByRole('button', { name: 'Next: specials' })).toHaveClass('primary-score-action');
+    expect(screen.getByRole('button', { name: 'Save & Next Hole' })).not.toHaveClass('primary-score-action');
+    expect(screen.queryByRole('button', { name: 'Concede, halve or press' })).not.toBeInTheDocument();
   });
 });

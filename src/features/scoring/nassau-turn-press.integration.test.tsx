@@ -33,7 +33,7 @@ describe('Nassau turn press in the scoring workflow', () => {
     await user.click(screen.getByRole('button', { name: 'Par for blanks' }));
     // The group enters every score first, then the after-hole step holds the match choices.
     expect(screen.queryByRole('button', { name: /Press the back/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Next: game choices' }));
+    await user.click(screen.getByRole('button', { name: 'Concede, halve or press' }));
     await user.click(await screen.findByRole('button', { name: 'Press the back: $5.00 → $10.00' }));
     expect(screen.getByText(/Not saved yet/)).toBeInTheDocument();
     expect(store.client.save).not.toHaveBeenCalled();
