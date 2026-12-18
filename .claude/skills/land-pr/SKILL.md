@@ -59,9 +59,10 @@ Run every command, and read each result rather than trusting an exit code:
 
 ## 4. Work through CI and review
 
-**Waiting.** In the desktop app, use its PR tools: check the PR is linked to the session, and turn on Auto-fix if the
-user asked for it, otherwise offer it once. If turning it on is denied, say so once and carry on. Without those tools,
-use one background `gh run watch <run-id> --exit-status`. Do not poll in a loop.
+**Waiting.** In the desktop app, use its PR tools: check the PR is linked to the session, then turn on Auto-fix for it
+without asking. The user wants that for every PR this skill opens. It does not cover auto-merge or auto-archive. If
+turning it on is denied, say so once, so the user can switch it on, and carry on. Without those tools, use one
+background `gh run watch <run-id> --exit-status`. Do not poll in a loop.
 
 **CI failures.** Read the failed log first (`gh run view <run-id> --log-failed`).
 
