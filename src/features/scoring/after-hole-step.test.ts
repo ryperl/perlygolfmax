@@ -17,6 +17,19 @@ function withGames(round: RoundScores, games: readonly RoundGameDefinition[]): R
   return { ...round, games: { configuration: { ...configuration, games }, results: [] } };
 }
 
+/** The round with its Nassau results offering one manual press that starts on the given hole. */
+function withPressOptionOnHole(round: RoundScores, startHole: number): RoundScores {
+  const games = round.games;
+  if (!games) throw new Error('Missing fictional games.');
+  const option = { parentBetId: 'fictional-front', matchId: 'fictional-match', startHole,
+    declaredAfterHole: startHole - 1, pressingSide: 'a' as const, proof: 'fictional-proof' };
+  const results = games.results.map((result) => {
+    if (!result.nassau) return result;
+    return { ...result, nassau: { ...result.nassau, pressOptions: [option] } };
+  });
+  return { ...round, games: { ...games, results } };
+}
+
 function firstGroup(round: RoundScores): RoundGroup {
   const group = round.groups[0];
   if (!group) throw new Error('Missing fictional group.');
@@ -56,6 +69,19 @@ describe('after-hole step', () => {
     const f = matchGamesFixture();
     const round = f.round(undefined, [f.nassau]);
     expect(afterHoleStep(round, firstGroup(round), anyHole)).toEqual({ title: 'Game choices', golferIds: [] });
+  });
+
+  it('marks a press offered only on the hole where a saved Nassau result lets one start', () => {
+    const f = matchGamesFixture();
+    const round = withPressOptionOnHole(f.round(f.cards, [f.nassau]), 5);
+    expect(afterHoleStep(round, firstGroup(round), { ...anyHole, number: 5 })?.pressOffered).toBe(true);
+    expect(afterHoleStep(round, firstGroup(round), { ...anyHole, number: 6 })?.pressOffered).not.toBe(true);
+  });
+
+  it('offers no press when the Nassau result is unavailable', () => {
+    const f = matchGamesFixture();
+    const round = withGames(f.round(f.cards, [f.nassau]), [f.nassau]);
+    expect(afterHoleStep(round, firstGroup(round), anyHole)?.pressOffered).not.toBe(true);
   });
 
   it('includes Churchie golfers only while Churchie is enabled', () => {

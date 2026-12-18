@@ -32,11 +32,20 @@ function escaped(text: string): string {
 }
 
 /**
+ * The button that opens the step. A game choices step opens from Next on a hole where a press can be declared, and
+ * from the quieter "Concede, halve or press" everywhere else.
+ */
+function openStepLabel(step: string): string | RegExp {
+  if (step === 'game choices') return /^(Next: game choices|Concede, halve or press)$/u;
+  return `Next: ${step}`;
+}
+
+/**
  * Moves hole entry to its specials step when it is still on the scores, waiting for either screen first so a
  * slow WebKit render never skips the move.
  */
 export async function openSpecialsStep(form: Page | Locator, step = 'specials') {
-  const next = form.getByRole('button', { name: `Next: ${step}`, exact: true });
+  const next = form.getByRole('button', { name: openStepLabel(step), exact: true });
   const heading = pageOf(form).getByRole('heading', { name: new RegExp(` · ${step}$`, 'u') });
   await expect(next.or(heading)).toBeVisible();
   if (await next.isVisible()) await next.click();
@@ -60,7 +69,8 @@ export async function openGolferSpecials(form: Page | Locator, golfer: string): 
 /** Moves hole entry from the specials step back to everyone's scores. */
 export async function backToScores(form: Page | Locator) {
   await pageOf(form).getByRole('button', { name: 'Back to scores', exact: true }).click();
-  await expect(form.getByRole('button', { name: /^Next: / })).toBeVisible();
+  // Back on the scores, either Next or the quieter Nassau and Match Play choices button opens the step again.
+  await expect(form.getByRole('button', { name: /^(Next: .+|Concede, halve or press)$/u })).toBeVisible();
 }
 
 /**

@@ -217,6 +217,11 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
   }
   const stepTitle = afterHole?.title.toLowerCase() ?? '';
   const opensSpecials = afterHole != null && !specialsShown;
+  // Nassau and Match Play holes are decided by the saved strokes; a concession or halve is the exception. So when
+  // step 2 holds only those choices, saving leads and the choices stay one quieter tap away. A hole where a press
+  // can be declared is a real decision, so Next keeps the lead there.
+  const choicesOnly = opensSpecials && afterHole.title === 'Game choices' && afterHole.pressOffered !== true;
+  const nextLeads = opensSpecials && !choicesOnly;
   const tabGolfers = rows.filter((row) => golferIds.includes(row.playerId)).map((row) => ({
     playerId: row.playerId, name: row.displayName, scoreText: row.draft?.text ?? scoreEntryText(row.saved),
     specialsHeld: row.specialsHeld,
@@ -372,10 +377,12 @@ export function GroupHoleEntry({ groups, groupNumber, layout, hole, rows, busy, 
             undoClicked.current = true;
             onUndo?.();
           }}>Undo</button>}
-        {opensSpecials && <button ref={primaryAction} type="button" className="primary-score-action next-step-action"
+        {nextLeads && <button ref={primaryAction} type="button" className="primary-score-action next-step-action"
           disabled={busy || groupConflict} onClick={openSpecials}>Next: {stepTitle}</button>}
-        <button ref={opensSpecials ? null : primaryAction} className={saveActionClass(opensSpecials)}
+        <button ref={nextLeads ? null : primaryAction} className={saveActionClass(nextLeads)}
           disabled={disabled}>{last ? 'Save Hole' : 'Save & Next Hole'}</button>
+        {choicesOnly && <button type="button" className="optional-choices-action"
+          disabled={busy || groupConflict} onClick={openSpecials}>Concede, halve or press</button>}
         </div>
         <div className="score-secondary-actions">
           <button className="refresh-score-action" type="button" aria-label="Refresh saved round" title="Refresh saved round" disabled={busy} onClick={onRefresh}>
@@ -464,9 +471,12 @@ function chosenSpecialsGolfer(golferIds: readonly string[], picked: string | nul
   return golferIds[0];
 }
 
-/** On the scores step of a two-step entry, saving skips the specials, so it is the quieter action. */
-function saveActionClass(opensSpecials: boolean): string {
-  if (opensSpecials) return 'skip-specials-action';
+/**
+ * On the scores step of a two-step entry where Next leads (specials are usually called), saving skips them, so it is
+ * the quieter action. Otherwise saving is the main action.
+ */
+function saveActionClass(nextLeads: boolean): string {
+  if (nextLeads) return 'skip-specials-action';
   return 'primary-score-action';
 }
 
