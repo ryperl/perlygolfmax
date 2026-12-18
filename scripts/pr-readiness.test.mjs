@@ -7,7 +7,8 @@ const HEAD = 'abc123';
 const COPILOT = 'copilot-pull-request-reviewer[bot]';
 
 function passingChecks(workflow) {
-  return REQUIRED_JOBS[workflow].map((name) => ({ name, state: 'SUCCESS', bucket: 'pass', workflow }));
+  const passed = { state: 'SUCCESS', bucket: 'pass', event: 'pull_request' };
+  return REQUIRED_JOBS[workflow].map((name) => ({ ...passed, name, workflow }));
 }
 
 /** Job names as GitHub shows them, read from a workflow file. Matrix jobs become one name per shard. */
@@ -56,6 +57,12 @@ test('one missing shard blocks even when every other job passed', () => {
   const details = readyPullRequest();
   details.checks = details.checks.filter((check) => check.name !== 'smoke (3/4)');
   assert.deepEqual(findBlockers(details), ['CI has not reported: smoke (3/4).']);
+});
+
+test('a manual CI run does not stand in for the pull request\'s own run', () => {
+  const details = readyPullRequest();
+  details.checks = details.checks.map((check) => ({ ...check, event: 'workflow_dispatch' }));
+  assert.match(findBlockers(details)[0], /^CI has not reported: static/);
 });
 
 test('a skipped required job blocks', () => {

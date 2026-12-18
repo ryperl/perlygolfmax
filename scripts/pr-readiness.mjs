@@ -52,12 +52,16 @@ function pullRequestBlockers(pr) {
   return blockers;
 }
 
-/** Required jobs must pass: one that was skipped or never reported has checked nothing. */
+/**
+ * Required jobs must pass: one that was skipped or never reported has checked nothing. Only the pull request's own runs
+ * count, because a manual run of the same commit tests the branch alone, not the branch merged into TEST.
+ */
 function requiredJobBlockers(checks, workflow) {
+  const ownChecks = checks.filter((check) => check.workflow === workflow && check.event === 'pull_request');
   const blockers = [];
   const missing = [];
   for (const job of REQUIRED_JOBS[workflow]) {
-    const check = checks.find((candidate) => candidate.workflow === workflow && candidate.name === job);
+    const check = ownChecks.find((candidate) => candidate.name === job);
     if (!check) missing.push(job);
     else if (check.bucket === 'skipping') blockers.push(`Required check "${job}" was skipped.`);
   }
@@ -108,7 +112,7 @@ function readJsonLines(text) {
 
 /** `gh pr checks` exits non-zero for failed (1) and pending (8) checks, but still prints them. */
 function readChecks(number) {
-  const args = ['pr', 'checks', number, '--repo', REPOSITORY, '--json', 'name,state,bucket,workflow'];
+  const args = ['pr', 'checks', number, '--repo', REPOSITORY, '--json', 'name,state,bucket,workflow,event'];
   try {
     return JSON.parse(gh(args));
   } catch (error) {
