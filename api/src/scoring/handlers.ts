@@ -21,6 +21,7 @@ import { ChurchieNamesClientUpdateRequired } from '../../../src/contracts/church
 import { CategorySweepsClientUpdateRequired } from '../../../src/contracts/category-sweeps.js';
 import { StringRulesClientUpdateRequired } from '../../../src/contracts/string-rules.js';
 import { DotsCallsClientUpdateRequired } from '../../../src/domain/murphy-transport.js';
+import { requireHoganMurphySupport } from '../game-negotiation.js';
 import { DotsCoexistenceClientUpdateRequired } from '../../../src/contracts/dot-coexistence.js';
 import { supportsDotCoexistence } from './murphy-transport.js';
 import { GameHandicapClientUpdateRequired } from '../../../src/contracts/game-handicaps.js';
@@ -117,6 +118,7 @@ export function createScoringHandler(resolveApi: () => ScoringApi, action: Scori
         requireDotsRulesV3InValue(round, dotsRulesV3);
         requireWolfOrdersInValue(round, wolfOrders);
         requireDotsHighLowInValue(round, dotsHighLow);
+        requireHoganMurphySupport(round);
         return response(200, lean ? privateReadResponse(request, leanRoundScores(round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)) : read(round));
       }
       if (action === 'round-kp') {
@@ -130,6 +132,7 @@ export function createScoringHandler(resolveApi: () => ScoringApi, action: Scori
         }
         if (!isKpSelection(body)) throw new ApiError(400, 'INVALID_KP_SETUP');
         const result = await api.scores.saveKp(identity, eventId, roundId, body, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+        if (lean) requireHoganMurphySupport(result);
         return lean ? response(200, { ...result, round: leanRoundScores(result.round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3) }) : send(result);
       }
       if (action === 'round-games') {
@@ -145,6 +148,7 @@ export function createScoringHandler(resolveApi: () => ScoringApi, action: Scori
           throw new ApiError(400, 'INVALID_GAME_SETUP');
         }
         const result = await api.scores.saveGames(identity, eventId, roundId, body.games, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+        if (lean) requireHoganMurphySupport(result);
         return lean ? response(200, { ...result, round: leanRoundScores(result.round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3) }) : send(result);
       }
       const playerId = uuid(request.params.playerId);
@@ -166,6 +170,7 @@ export function createScoringHandler(resolveApi: () => ScoringApi, action: Scori
       }
       const result = await api.scores.write(identity, eventId, roundId, playerId, Number(rawHole),
         parsed.score, expectedEtag, requestId, parsed.inputRevision, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+      if (lean) requireHoganMurphySupport(result);
       return lean ? response(200, leanScoreWriteResult(result, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)) : send(result);
     } catch (error) {
       if (error instanceof GameCalculationsClientUpdateRequired || error instanceof PullyMurphyClientUpdateRequired || error instanceof WolfOrdersClientUpdateRequired || error instanceof DotsHighLowClientUpdateRequired || error instanceof DotsRulesV3ClientUpdateRequired) {

@@ -10,6 +10,7 @@ import { coexistenceRoundScores, DotsCoexistenceClientUpdateRequired } from '../
 import { gameHandicapRoundScores, GameHandicapClientUpdateRequired, requireGameHandicapRulesInValue } from '../../../src/contracts/game-handicaps.js';
 import { GameCalculationsClientUpdateRequired, gameCalculationRoundScores } from '../../../src/contracts/game-calculations.js';
 import { requirePullyMurphyTargets } from '../../../src/contracts/pully-murphy.js';
+import { requireHoganMurphySupport } from '../game-negotiation.js';
 import { WolfOrdersClientUpdateRequired, requireWolfOrdersInValue, wolfOrderRoundScores } from '../../../src/contracts/wolf-orders.js';
 import { DotsHighLowClientUpdateRequired, requireDotsHighLowInValue, dotsHighLowRoundScores } from '../../../src/contracts/dots-high-low-rules.js';
 import { DotsRulesV3ClientUpdateRequired, requireDotsRulesV3InValue, dotsRulesV3RoundScores } from '../../../src/contracts/dots-rules-v3.js';
@@ -94,6 +95,8 @@ export function supportsSweepRules(request: HttpRequest): boolean {
 
 /** Also covers nested leaderboard/source wrappers without assuming that every response is a bare round. */
 export function murphyTransport(value: unknown, negotiated: boolean, pareeTargets = false, stringRules = false, dotsCalls = false, categorySweeps = false, churchieNames = false, sweepRules = false, dotCoexistence = false, gameHandicaps = false, gameCalculations = false, wolfOrders = false, dotsHighLow = false, dotsRulesV3 = false): unknown {
+  // Checked first: the projection below can drop the birdie target this looks for.
+  requireHoganMurphySupport(value);
   requireDotsRulesV3InValue(value, dotsRulesV3);
   requireWolfOrdersInValue(value, wolfOrders);
   requireDotsHighLowInValue(value, dotsHighLow);

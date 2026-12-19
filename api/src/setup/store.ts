@@ -1,5 +1,5 @@
 import type { TableClient, TransactionAction } from '@azure/data-tables';
-import { clientSupportsAllNegotiatedGames, requireGameSupport } from '../game-negotiation.js';
+import { clientSupportsAllNegotiatedGames, clientSupportsHoganMurphy, requireGameSupport, requireHoganMurphySupport } from '../game-negotiation.js';
 import { randomUUID } from 'node:crypto';
 import type { AccountIdentity, EventSummary } from '../../../src/domain/events.js';
 import type { ScoreActor } from '../../../src/domain/test-access.js';
@@ -23,7 +23,7 @@ import { metadata, profile } from '../catalog/projections.js';
 import { isIndexRefreshAudit } from './index-refresh.js';
 import type { IndexRefreshAudit } from './index-refresh.js';
 import { scoringLock } from '../scoring/lock.js';
-import type { ScoringLock } from '../scoring/lock.js';
+import type { ScoringLock, StoredScoringLock } from '../scoring/lock.js';
 import { configuredGameRounds, readGameConfiguration } from '../scoring/games.js';
 import { privateContent, stagePrivateContent } from '../private-values.js';
 import { receivePrivateWrite } from '../private-transport.js';
@@ -356,6 +356,15 @@ export class TableWorkspaceStore {
     return { access, workspace, round, roundRow, games, lock };
   }
 
+  /**
+   * Changing a scored round's captured inputs recomputes it, so a browser that predates a Hogan with a birdie
+   * Murphy is refused when a saved card holds the pair. Current browsers skip the extra card reads.
+   */
+  private async requireHoganMurphyClient(eventId: string, round: RoundSnapshot, lock: StoredScoringLock): Promise<void> {
+    if (clientSupportsHoganMurphy()) return;
+    requireHoganMurphySupport(await correctionAuditCards(this.table, eventId, round, lock));
+  }
+
   private reviewWarnings(before: RoundSnapshot, after: RoundSnapshot, gamesChanged: boolean, churchiePresent: boolean): readonly RoundReviewWarning[] {
     const warnings: RoundReviewWarning[] = [];
     if (kpCaptureIdentity(before) !== kpCaptureIdentity(after)) warnings.push({
@@ -404,6 +413,9 @@ export class TableWorkspaceStore {
         requireGameSupport(games?.games ?? []);
         requireWolfOrders(games?.games ?? [], wolfOrders);
         requireDotsHighLow(games?.games ?? [], dotsHighLow);
+        const lock = await scoringLock(this.table, eventId, round.id);
+        if (!lock) throw new ApiError(503, 'INVALID_STORED_SCORE_LOCK');
+        await this.requireHoganMurphyClient(eventId, round, lock);
       }
     }
     const replay = () => playerIndexRefreshReplay(this.table, identity, eventId, playerId, observationId, etag, requestId);
@@ -641,6 +653,7 @@ export class TableWorkspaceStore {
     requireDotsRulesV3(state.games?.games ?? [], dotsRulesV3);
     requireGameSupport(state.games?.games ?? []);
     requireDotsHighLow(state.games?.games ?? [], dotsHighLow);
+    await this.requireHoganMurphyClient(eventId, state.round, state.lock);
     const replayKey = `round-correction:${roundId}:${requestId}`;
     const replay = await optionalRow(this.table, eventId, replayKey);
     if (replay) {

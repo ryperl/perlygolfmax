@@ -1,9 +1,10 @@
-import { dotsCallResult } from '../../domain/dots';
+import { dotsCallResult, murphyForBirdieAllowed } from '../../domain/dots';
 import { dotsSpecialLabel } from '../../domain/dot-award-labels';
 import type { DotsCall } from '../../domain/dots';
 import type { HoleScore } from '../../domain/scoring';
 
-export function CalledSpecialControls({ kind, calls, name, score, par, blocked, onChange, hasOpponents = true, validateCalls }: {
+export function CalledSpecialControls({ kind, calls, name, score, par, blocked, onChange, hasOpponents = true, validateCalls,
+  newMurphyTarget = 'par' }: {
   readonly kind: 'murphy' | 'paree' | 'pully-murphy';
   readonly calls: readonly DotsCall[];
   readonly name: string;
@@ -13,16 +14,18 @@ export function CalledSpecialControls({ kind, calls, name, score, par, blocked, 
   readonly onChange: (calls: readonly DotsCall[]) => void;
   readonly hasOpponents?: boolean;
   readonly validateCalls?: ((calls: readonly DotsCall[]) => boolean) | undefined;
+  /** What a new Murphy is called for; a Hogan on the hole only leaves birdie. */
+  readonly newMurphyTarget?: 'par' | 'birdie';
 }) {
   const selected = calls.filter((call) => call.kind === kind);
   const label = dotsSpecialLabel(kind);
   function newCall(id: string = crypto.randomUUID()): DotsCall {
     return { id, kind, result: 'pending',
-      ...(kind === 'murphy' ? { murphyTarget: 'par', murphyPresses: 0 }
+      ...(kind === 'murphy' ? { murphyTarget: newMurphyTarget, murphyPresses: 0 }
         : kind === 'paree' ? { pareeTarget: 'par' } : { pullyMurphyTarget: 'par' }) };
   }
   function scoreTarget(call: DotsCall): DotsCall {
-    return { ...call, result: 'pending', ...(kind === 'murphy' ? { murphyTarget: 'par' }
+    return { ...call, result: 'pending', ...(kind === 'murphy' ? { murphyTarget: newMurphyTarget }
       : kind === 'paree' ? { pareeTarget: 'par' } : { pullyMurphyTarget: 'par' }) };
   }
   function replace(call: DotsCall, value: DotsCall) {
@@ -52,7 +55,7 @@ export function CalledSpecialControls({ kind, calls, name, score, par, blocked, 
         {call && <>
         {kind === 'murphy' && <label className="dots-special-choice">
           <input type="checkbox" checked={call.murphyTarget === 'birdie'}
-            disabled={par !== 4 && par !== 5 && call.murphyTarget !== 'birdie' || validateCalls?.(targetChange) === false}
+            disabled={!murphyForBirdieAllowed(par) && call.murphyTarget !== 'birdie' || validateCalls?.(targetChange) === false}
             aria-label={`Murphy for birdie${suffix} · ${name}`}
             onChange={(event) => { replace(call, { ...call, result: 'pending',
               murphyTarget: event.target.checked ? 'birdie' : 'par' }); }} />

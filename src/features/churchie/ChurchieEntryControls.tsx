@@ -74,6 +74,7 @@ export function ChurchieEntryControls({ round, game, holeNumber, saved, draft, d
     scoreDerivedParee={round.churchyPareeTargets === true}
     scoreDerivedPullyMurphy={round.pullyMurphyTargets === true}
     coexistenceRules={round.dotsCoexistenceRulesVersion === 2}
+    hoganBirdieMurphy={round.hoganBirdieMurphy === true}
     playerScores={playerScores ?? players.map((card) => ({ playerId: card.playerId,
       score: (card.playerId === playerId && playerScore !== undefined
         ? playerScore : card.holes.find((hole) => hole.number === holeNumber)?.score) ?? undefined }))}

@@ -77,7 +77,8 @@ function replacePlayer(players: readonly DotsPlayerDeclaration[],
 
 export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, saved, draft, players, context, disabled, onChange,
   playerId: selectedPlayerId, groupOnly = false, rotation, scoresExist = false, rotationLocked = false, specialLabels, contextLabel = 'Wolf',
-  contextPreview = false, allowMurphyPresses = false, scoreDerivedMurphy = false, scoreDerivedParee = false, scoreDerivedPullyMurphy = false, playerScores, showRotation = true, coexistenceRules = false }: {
+  contextPreview = false, allowMurphyPresses = false, scoreDerivedMurphy = false, scoreDerivedParee = false, scoreDerivedPullyMurphy = false, playerScores, showRotation = true, coexistenceRules = false,
+  hoganBirdieMurphy = false }: {
   readonly game: DotsGameDefinition;
   readonly holeNumber: number;
   readonly par: number;
@@ -105,6 +106,8 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
   readonly playerScores?: readonly { readonly playerId: string; readonly score: HoleScore | undefined }[] | undefined;
   readonly showRotation?: boolean;
   readonly coexistenceRules?: boolean;
+  /** The API accepts a Hogan or Dime beside a Murphy called for birdie (`hoganBirdieMurphy` on the round). */
+  readonly hoganBirdieMurphy?: boolean;
 }) {
   const record = draft ?? saved ?? { number: holeNumber, gameId: game.id, gameEtag: etag, players: [], contests: [] };
   // Switched-off claims stay in the emitted record, but only counted claims take part in conflict checks.
@@ -170,7 +173,7 @@ export function DotsHoleControls({ game, holeNumber, par, playerPars, etag, save
         saved={saved?.players.find((entry) => entry.playerId === playerId)} onChange={changePlayer} specialLabels={specialLabels}
         allowMurphyPresses={allowMurphyPresses} scoreDerivedMurphy={scoreDerivedMurphy} scoreDerivedParee={scoreDerivedParee}
         scoreDerivedPullyMurphy={scoreDerivedPullyMurphy}
-        coexistenceRules={coexistenceRules} contests={counted.contests} categoryPar={par}
+        coexistenceRules={coexistenceRules} hoganBirdieMurphy={hoganBirdieMurphy} contests={counted.contests} categoryPar={par}
         score={playerScores?.find((entry) => entry.playerId === playerId)?.score} />;
       return selectedPlayerId ? <div key={playerId}>{controls}</div>
         : <details key={playerId}><summary>{name(playerId)} · Specials and calls</summary>{controls}</details>;

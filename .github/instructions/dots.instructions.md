@@ -150,15 +150,22 @@ labels changed.
 
 Same-source-golfer and whole-hole exclusions, for new or changed declarations:
 
-- Blocked: Hogan with Seve; Poley with Dime or Super Dime; Hogan with Murphy or
-  Chippy; Chippy with Poley; Seve with a KP or Long Drive qualification; Sandy
-  with KP on a default-tee par 3. This includes first and second category
-  qualifiers, never historical carry ownership.
+- Blocked: Hogan with Seve; Poley with Dime or Super Dime; Hogan with Chippy or
+  with a Murphy not called for birdie; Chippy with Poley; Seve with a KP or Long
+  Drive qualification; Sandy with KP on a default-tee par 3. This includes first
+  and second category qualifiers, never historical carry ownership.
 - Allowed: Hogan or Seve with Walk (with a warning); Seve with Blue Plate or
   Gorilla. Awards shared from different teammates may differ.
+- Hogan with a Murphy called for birdie is allowed on a personal par 4 or 5,
+  because that chip reaches the green in regulation. The call decides, not the score. It requires
+  `hoganMurphy=1` and the advertised `hoganBirdieMurphy`, otherwise 426
+  `HOGAN_MURPHY_CLIENT_UPDATE_REQUIRED`. A new Murphy beside a Hogan starts as a
+  birdie call.
 - A failed Paree, Murphy or Poley Murphy excludes that golfer's same-hole
   par-or-better manual claims, made calls, earned automatic awards, and Dime,
-  Sticky and Super Dime.
+  Sticky and Super Dime. The exception is a Murphy called for birdie that ends
+  in par: those par-or-better claims and the Dime stand. Offer that Dime only
+  when `hoganBirdieMurphy` is advertised; older clients can still read it.
 - Enforce these in the UI, group preflight and API alike, including conflicts
   a score creates. Use personal gross score and par, and require an explicit
   repair in the same save when a score change invalidates a claim. Negotiate

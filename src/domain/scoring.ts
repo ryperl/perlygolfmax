@@ -82,6 +82,11 @@ export interface RoundScores {
   readonly nassauTurnPress?: true;
   /** The API can save and score Dots linked to a Nassau (`nassauDotPrice` on a linked Dots game). */
   readonly nassauDots?: true;
+  /**
+   * The API accepts a Hogan with a Murphy called for birdie by the same golfer, and a Dime beside such a Murphy
+   * that missed but ended in par.
+   */
+  readonly hoganBirdieMurphy?: true;
   /** The API lets an earned Wolf game change its Wolf order after scoring starts. */
   readonly scoredWolfOrder?: true;
   /** The API lets a Sixes or 3s game change its P1-P4 order after scoring starts. */

@@ -212,6 +212,26 @@ export function sameDotsPlayerDeclaration(left: DotsPlayerDeclaration | undefine
   return key(left) === key(right);
 }
 
+/**
+ * Hogan needs the green in regulation, which an up-and-down for par has already missed. An up-and-down for
+ * birdie has not: the chip reaches the green in regulation and one putt makes birdie. The call decides, not the
+ * score, because a Murphy called for par can still end in birdie with a chip-in.
+ */
+function hoganRulesOutCall(call: DotsCall): boolean {
+  return call.kind === 'murphy' && call.murphyTarget !== 'birdie';
+}
+
+/** True when the golfer claims a Hogan and also called a Murphy for birdie. */
+export function pairsHoganWithBirdieMurphy(declaration: DotsPlayerDeclaration): boolean {
+  return (declaration.counts.hogan ?? 0) > 0
+    && declaration.calls.some((call) => call.kind === 'murphy' && call.murphyTarget === 'birdie');
+}
+
+/** Murphy can be called for birdie on a par 4 or 5; on a par 3 an up-and-down always follows a missed green. */
+export function murphyForBirdieAllowed(par: number): boolean {
+  return par === 4 || par === 5;
+}
+
 /** Source declarations only: shared awards do not imply incompatible achievements. */
 export function dotsDeclarationIssues(declaration: DotsPlayerDeclaration): {
   readonly conflicts: readonly DotsDeclarationIssue[]; readonly warnings: readonly DotsDeclarationIssue[];
@@ -225,12 +245,38 @@ export function dotsDeclarationIssues(declaration: DotsPlayerDeclaration): {
   check('HOGAN_SEVE', ['hogan', 'seve']);
   check('PULLY_DIME', ['pully', 'dime']);
   check('PULLY_DIME', ['pully', 'super-dime']);
-  check('HOGAN_MURPHY', ['hogan', 'murphy']);
+  if (has('hogan') && declaration.calls.some(hoganRulesOutCall)) {
+    conflicts.push({ code: 'HOGAN_MURPHY', kinds: ['hogan', 'murphy'] });
+  }
   check('HOGAN_CHIPPY', ['hogan', 'chippy']);
   check('DIME_SUPER_DIME', ['dime', 'super-dime']);
   check('HOGAN_WALK', ['hogan', 'walk'], true);
   check('SEVE_WALK', ['seve', 'walk'], true);
   return { conflicts, warnings };
+}
+
+const dimeKinds: readonly DotsSpecialKind[] = ['dime', 'super-dime'];
+const parOrBetterKinds: readonly DotsSpecialKind[] = ['hogan', 'seve', 'sandy', 'haz-par', 'chippy',
+  'pully', 'paree', 'murphy', 'pully-murphy', 'string'];
+
+/** True when a Murphy called for birdie missed, but the golfer still made par. */
+function missedBirdieMadePar(call: DotsCall, score: HoleScore | undefined, par: number | undefined): boolean {
+  return call.murphyTarget === 'birdie' && score?.kind === 'strokes' && score.strokes === par;
+}
+
+/**
+ * A Murphy called for birdie that ends in par fails, but par itself was made and the approach was still close.
+ * So the golfer keeps par-or-better specials and the Dime.
+ */
+function survivesMissedBirdie(kind: DotsSpecialKind): boolean {
+  return parOrBetterKinds.includes(kind) || dimeKinds.includes(kind);
+}
+
+/** The Dime or Super Dime claimed beside a birdie Murphy that missed and ended in par, if any. */
+export function dimeBesideMissedBirdie(declaration: DotsPlayerDeclaration, score: HoleScore | undefined,
+  par: number | undefined): DotsSpecialKind | undefined {
+  if (!declaration.calls.some((call) => missedBirdieMadePar(call, score, par))) return undefined;
+  return dimeKinds.find((kind) => (declaration.counts[kind] ?? 0) > 0);
 }
 
 /** New or changed source declarations only; historical calculations retain their original rules. */
@@ -240,6 +286,11 @@ export function dotsDeclarationWriteIssues(declaration: DotsPlayerDeclaration,
 } {
   const issues = dotsDeclarationIssues(declaration);
   const conflicts = [...issues.conflicts];
+  const hoganBlocked = conflicts.some((issue) => issue.code === 'HOGAN_MURPHY');
+  if (!hoganBlocked && pairsHoganWithBirdieMurphy(declaration)
+    && context?.par !== undefined && !murphyForBirdieAllowed(context.par)) {
+    conflicts.push({ code: 'HOGAN_MURPHY', kinds: ['hogan', 'murphy'] });
+  }
   const result = (call: DotsCall) => context ? dotsCallResult(call, context.score, context.par) : call.result;
   const failedCalls = declaration.calls.filter((call) => result(call) === 'failure');
   const specials = new Set<DotsSpecialKind>([
@@ -251,8 +302,7 @@ export function dotsDeclarationWriteIssues(declaration: DotsPlayerDeclaration,
   const pairs = new Set<string>();
   for (const call of failedCalls) {
     for (const special of specials) {
-      if (call.murphyTarget === 'birdie' && context?.score?.kind === 'strokes' && context.score.strokes === context.par
-        && [...parQualified, 'pully', 'paree', 'murphy', 'pully-murphy', 'string'].some((kind) => kind === special)) continue;
+      if (missedBirdieMadePar(call, context?.score, context?.par) && survivesMissedBirdie(special)) continue;
       const key = `${call.kind}:${special}`;
       if (!pairs.has(key)) conflicts.push({ code: 'FAILED_CALL_SPECIAL', kinds: [call.kind, special] });
       pairs.add(key);

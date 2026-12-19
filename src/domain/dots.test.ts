@@ -504,6 +504,59 @@ describe('source-only Dots declaration review', () => {
     },
   );
 
+  it.each([
+    ['par', ['HOGAN_MURPHY']],
+    ['birdie', []],
+  ] as const)('lets a Hogan stand beside a Murphy only when it is called for birdie (called for %s)', (murphyTarget, codes) => {
+    const player = declaration('A', { hogan: 1, dime: 1 }, [{ id: 'call', kind: 'murphy', result: 'pending', murphyTarget }]);
+    expect(dotsDeclarationIssues(player).conflicts.map((issue) => issue.code)).toEqual(codes);
+  });
+
+  it.each([
+    [3, ['HOGAN_MURPHY']], [4, []], [5, []],
+  ] as const)('on a personal par %i, checks whether Murphy could be called for birdie beside a Hogan', (par, codes) => {
+    const player = declaration('A', { hogan: 1 }, [{ id: 'call', kind: 'murphy', result: 'pending', murphyTarget: 'birdie' }]);
+    expect(dotsDeclarationWriteIssues(player, { score: { kind: 'strokes', strokes: par - 1 }, par })
+      .conflicts.map((issue) => issue.code)).toEqual(codes);
+  });
+
+  it('still rules out a Hogan when any one of several Murphy calls is for par', () => {
+    const player = declaration('A', { hogan: 1 }, [
+      { id: 'birdie', kind: 'murphy', result: 'pending', murphyTarget: 'birdie' },
+      { id: 'par', kind: 'murphy', result: 'pending', murphyTarget: 'par' },
+    ]);
+    expect(dotsDeclarationIssues(player).conflicts.map((issue) => issue.code)).toEqual(['HOGAN_MURPHY']);
+  });
+
+  it('keeps the Hogan when a birdie Murphy misses but makes par, and drops it on a bogey', () => {
+    const player = declaration('A', { hogan: 1 }, [{ id: 'call', kind: 'murphy', result: 'pending', murphyTarget: 'birdie' }]);
+    const codes = (strokes: number) => dotsDeclarationWriteIssues(player, { score: { kind: 'strokes', strokes }, par: 5 })
+      .conflicts.map((issue) => issue.code);
+    expect(codes(4)).toEqual([]);
+    expect(codes(5)).toEqual([]);
+    expect(codes(6)).toEqual(['FAILED_CALL_SPECIAL']);
+  });
+
+  it.each(['dime', 'super-dime'] as const)('keeps a %s when a birdie Murphy misses but makes par, not on a bogey or a par Murphy', (kind) => {
+    const codes = (murphyTarget: 'par' | 'birdie', strokes: number) => dotsDeclarationWriteIssues(
+      declaration('A', { hogan: 1, [kind]: 1 }, [{ id: 'call', kind: 'murphy', result: 'pending', murphyTarget }]),
+      { score: { kind: 'strokes', strokes }, par: 5 }).conflicts.map((issue) => `${issue.code}:${issue.kinds.join('+')}`);
+    expect(codes('birdie', 5)).toEqual([]);
+    expect(codes('birdie', 6)).toContain(`FAILED_CALL_SPECIAL:murphy+${kind}`);
+    expect(codes('par', 6)).toContain(`FAILED_CALL_SPECIAL:murphy+${kind}`);
+  });
+
+  it('pays Hogan, Dime and a made birdie Murphy together on a par 5', () => {
+    const { game, round: parRound } = fixture([5], ['hogan', 'dime', 'murphy']);
+    const round: DotRoundInput = { ...parRound, cards: parRound.cards.map((card) => ({ ...card,
+      holes: card.holes.map((hole) => ({ ...hole, score: { kind: 'strokes', strokes: 4 } })) })) };
+    const player = declaration('A', { hogan: 1, dime: 1 },
+      [{ id: 'call-A', kind: 'murphy', result: 'pending', murphyTarget: 'birdie' }]);
+    const records = [record(1, [player])];
+    expect(dotsRecordsMatchGame(records, game, round)).toBe(true);
+    expect(calculateDots(game, round, records).awards.map((award) => award.kind).sort()).toEqual(['dime', 'hogan', 'murphy']);
+  });
+
   it('warns without forbidding Hogan/Seve and Walk, ignores zeros and unrelated calls', () => {
     expect(dotsDeclarationIssues(declaration('A', { hogan: 1, walk: 1 }))).toEqual({
       conflicts: [], warnings: [{ code: 'HOGAN_WALK', kinds: ['hogan', 'walk'] }],

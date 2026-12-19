@@ -308,9 +308,9 @@ permission or identity is needed. Old raw clients preserve hidden metadata;
 legacy tester projections still omit Dots and its controls.
 
 New/changed source-golfer declarations reject Hogan/Seve, Poley with
-Dime/Super Dime, and Hogan with Murphy/Chippy. These are not config exclusions
-or restrictions on teammates receiving shared awards. Hogan/Seve with Walk is
-an allowed warning. Historical version-1 declarations remain readable and
+Dime/Super Dime, Hogan with Chippy, and Hogan with a Murphy not called for
+birdie. These are not config exclusions or restrictions on teammates receiving
+shared awards. Hogan/Seve with Walk is an allowed warning. Historical version-1 declarations remain readable and
 unchanged raw-only extras are preserved; never make old rounds unreadable to
 enforce a newly introduced entry rule.
 
@@ -475,7 +475,7 @@ never makes the whole round unreadable or loses historical award evidence.
 Target-aware Churchie v3 Murphy calls persist the explicit par/birdie target and
 derive outcomes from captured personal gross par and current saved strokes.
 Canonical outcome stays pending; it is not rewritten on subsequent raw saves.
-Numeric par after a missed birdie target can still qualify for Sandy/Poley;
+Numeric par after a missed birdie target can still qualify for Hogan/Sandy/Poley and keep a Dime;
 bogey/pickup cannot use that exception. Unplayed remains pending, not missed.
 UI uses a called checkbox, optional For birdie and total-stakes 1×/2×/3× stepper.
 Manual legacy calls require explicit opt-in and retain identities/stages.
