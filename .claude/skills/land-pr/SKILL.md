@@ -112,8 +112,8 @@ gh api graphql -f id=<thread-id> -f query='mutation($id:ID!){
 npm run pr:ready -- <number>
 ```
 
-It reads GitHub directly and exits 0 only when the PR is open against foundation without conflicts, every CI and Docs
-job its files need passed, Copilot reviewed the latest commit and no thread is open. It lists anything still in the
+It reads GitHub directly and exits 0 only when the PR is open against foundation without conflicts, the CI `gate` job
+and every other check passed, Copilot reviewed the latest commit and no thread is open. It lists anything still in the
 way. Never report CI from the app's cached status.
 
 When it is ready, report once: what the PR does, that the checks and review are clean, the follow-up list, and what

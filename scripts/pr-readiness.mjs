@@ -7,18 +7,8 @@ const REPOSITORY = 'ryperl/perlygolfmax';
 const BASE_BRANCH = 'ryperl-microsoft-perly-golf-foundation';
 const COPILOT_LOGIN = 'copilot-pull-request-reviewer[bot]';
 
-/**
- * The jobs that must pass in each workflow, as GitHub names them. The tests compare this list with the workflow files,
- * so adding a job or a shard there fails until it is added here.
- */
-export const REQUIRED_JOBS = {
-  CI: ['static', ...shards('unit'), 'api-and-scripts', 'build', ...shards('smoke')],
-  Docs: ['lint'],
-};
-
-function shards(job) {
-  return [1, 2, 3, 4].map((shard) => `${job} (${shard}/4)`);
-}
+/** The CI job that passes only when every job that should have run has passed. See ci.yml. */
+const GATE = { workflow: 'CI', name: 'gate' };
 
 const THREADS_QUERY = `query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
@@ -31,16 +21,6 @@ const THREADS_QUERY = `query($owner: String!, $name: String!, $pr: Int!, $endCur
   }
 }`;
 
-/** The workflows that run for these files, following the path filters in ci.yml and docs.yml. */
-export function requiredWorkflows(files) {
-  const isMarkdown = (file) => file.endsWith('.md');
-  const workflows = [];
-  // An empty list would mean the files could not be read, so ask for the full CI.
-  if (files.length === 0 || files.some((file) => !isMarkdown(file))) workflows.push('CI');
-  if (files.some((file) => isMarkdown(file) || file === '.markdownlint.json')) workflows.push('Docs');
-  return workflows;
-}
-
 function pullRequestBlockers(pr) {
   // GitHub stops working out conflicts once a pull request closes, so nothing else here would be meaningful.
   if (pr.state !== 'OPEN') return [`The pull request is ${pr.state.toLowerCase()}, not open.`];
@@ -52,25 +32,17 @@ function pullRequestBlockers(pr) {
   return blockers;
 }
 
-/**
- * Required jobs must pass: one that was skipped or never reported has checked nothing. Only the pull request's own runs
- * count, because a manual run of the same commit tests the branch alone, not the branch merged into TEST.
- */
-function requiredJobBlockers(checks, workflow) {
-  const ownChecks = checks.filter((check) => check.workflow === workflow && check.event === 'pull_request');
-  const blockers = [];
-  const missing = [];
-  for (const job of REQUIRED_JOBS[workflow]) {
-    const check = ownChecks.find((candidate) => candidate.name === job);
-    if (!check) missing.push(job);
-    else if (check.bucket === 'skipping') blockers.push(`Required check "${job}" was skipped.`);
-  }
-  if (missing.length > 0) blockers.push(`${workflow} has not reported: ${missing.join(', ')}.`);
-  return blockers;
+/** Only the pull request's own run counts: a manual run tests the branch alone, not the branch merged into TEST. */
+function isOwnGate(check) {
+  return check.workflow === GATE.workflow && check.name === GATE.name && check.event === 'pull_request';
 }
 
-function checkBlockers(checks, files) {
-  const blockers = requiredWorkflows(files).flatMap((workflow) => requiredJobBlockers(checks, workflow));
+function checkBlockers(checks) {
+  const blockers = [];
+  const gate = checks.find(isOwnGate);
+  // Without this, a pull request whose CI never started would look as clean as one that passed.
+  if (!gate) blockers.push('The CI gate has not reported for the latest commit.');
+  if (gate?.bucket === 'skipping') blockers.push('The CI gate was skipped.');
   for (const check of checks) {
     if (check.bucket === 'pass' || check.bucket === 'skipping') continue;
     blockers.push(`Check "${check.name}" is ${check.state.toLowerCase()}.`);
@@ -94,10 +66,10 @@ export function changedWhileReading(before, after) {
 }
 
 /** Everything that stops a merge. An empty list means the pull request is ready. */
-export function findBlockers({ pr, files, checks, reviews, threads }) {
+export function findBlockers({ pr, checks, reviews, threads }) {
   return [
     ...pullRequestBlockers(pr),
-    ...checkBlockers(checks, files),
+    ...checkBlockers(checks),
     ...reviewBlockers(reviews, threads, pr.headRefOid),
   ];
 }
@@ -131,7 +103,6 @@ function readDetails(number) {
   const [owner, name] = REPOSITORY.split('/');
   const pulls = `repos/${REPOSITORY}/pulls/${number}`;
   return {
-    files: readJsonLines(gh(['api', '--paginate', `${pulls}/files?per_page=100`, '--jq', '.[].filename | tojson'])),
     checks: readChecks(number),
     reviews: readJsonLines(gh([
       'api', '--paginate', `${pulls}/reviews?per_page=100`,

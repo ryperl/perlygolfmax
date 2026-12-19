@@ -1,24 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { changedWhileReading, findBlockers, REQUIRED_JOBS, requiredWorkflows } from './pr-readiness.mjs';
+import { changedWhileReading, findBlockers } from './pr-readiness.mjs';
 
 const HEAD = 'abc123';
 const COPILOT = 'copilot-pull-request-reviewer[bot]';
 
-function passingChecks(workflow) {
-  const passed = { state: 'SUCCESS', bucket: 'pass', event: 'pull_request' };
-  return REQUIRED_JOBS[workflow].map((name) => ({ ...passed, name, workflow }));
-}
-
-/** Job names as GitHub shows them, read from a workflow file. Matrix jobs become one name per shard. */
-function jobsInWorkflow(file) {
-  const jobs = readFileSync(new URL(`../.github/workflows/${file}`, import.meta.url), 'utf8').split('\njobs:\n')[1];
-  return jobs.split(/^ {2}(?=[\w-]+:$)/m).slice(1).flatMap((job) => {
-    const name = job.slice(0, job.indexOf(':'));
-    const shardList = job.match(/shard: \[(.+)\]/)?.[1].split(', ');
-    return shardList ? shardList.map((shard) => `${name} (${shard}/${shardList.length})`) : [name];
-  });
+function passed(name) {
+  return { name, state: 'SUCCESS', bucket: 'pass', workflow: 'CI', event: 'pull_request' };
 }
 
 /** A pull request with nothing in the way; each test breaks one thing. */
@@ -31,8 +20,7 @@ function readyPullRequest() {
       mergeable: 'MERGEABLE',
       headRefOid: HEAD,
     },
-    files: ['src/domain/dots.ts'],
-    checks: passingChecks('CI'),
+    checks: [passed('static'), passed('gate')],
     reviews: [{ login: COPILOT, commit: HEAD }],
     threads: [{ isResolved: true, path: 'src/domain/dots.ts' }],
   };
@@ -42,47 +30,32 @@ test('a clean, reviewed pull request has no blockers', () => {
   assert.deepEqual(findBlockers(readyPullRequest()), []);
 });
 
-test('the required jobs match the workflow files', () => {
-  assert.deepEqual([...REQUIRED_JOBS.CI].sort(), jobsInWorkflow('ci.yml').sort());
-  assert.deepEqual(REQUIRED_JOBS.Docs, jobsInWorkflow('docs.yml'));
+test('the CI gate waits for every other job, so a new job cannot be left out', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const jobs = [...workflow.split('\njobs:\n')[1].matchAll(/^ {2}([\w-]+):$/gm)].map((match) => match[1]);
+  const needed = workflow.split('\n  gate:\n')[1].match(/needs: \[(.+)\]/)[1].split(', ');
+  assert.deepEqual(needed.sort(), jobs.filter((job) => job !== 'gate').sort());
 });
 
-test('a pull request whose CI never started is not ready', () => {
-  const blockers = findBlockers({ ...readyPullRequest(), checks: [] });
-  assert.equal(blockers.length, 1);
-  assert.match(blockers[0], /^CI has not reported: static, unit \(1\/4\)/);
-});
-
-test('one missing shard blocks even when every other job passed', () => {
-  const details = readyPullRequest();
-  details.checks = details.checks.filter((check) => check.name !== 'smoke (3/4)');
-  assert.deepEqual(findBlockers(details), ['CI has not reported: smoke (3/4).']);
+test('a pull request without its CI gate is not ready, even when other checks passed', () => {
+  const expected = ['The CI gate has not reported for the latest commit.'];
+  assert.deepEqual(findBlockers({ ...readyPullRequest(), checks: [] }), expected);
+  assert.deepEqual(findBlockers({ ...readyPullRequest(), checks: [passed('static')] }), expected);
 });
 
 test('a manual CI run does not stand in for the pull request\'s own run', () => {
-  const details = readyPullRequest();
-  details.checks = details.checks.map((check) => ({ ...check, event: 'workflow_dispatch' }));
-  assert.match(findBlockers(details)[0], /^CI has not reported: static/);
+  const checks = [{ ...passed('gate'), event: 'workflow_dispatch' }];
+  assert.deepEqual(findBlockers({ ...readyPullRequest(), checks }), [
+    'The CI gate has not reported for the latest commit.',
+  ]);
 });
 
-test('a skipped required job blocks', () => {
-  const details = readyPullRequest();
-  details.checks[0] = { ...details.checks[0], state: 'SKIPPED', bucket: 'skipping' };
-  assert.deepEqual(findBlockers(details), ['Required check "static" was skipped.']);
-});
-
-test('a change to code and Markdown needs both CI and Docs', () => {
-  const details = { ...readyPullRequest(), files: ['src/domain/dots.ts', 'README.md'] };
-  assert.deepEqual(findBlockers(details), ['Docs has not reported: lint.']);
-  details.checks.push(...passingChecks('Docs'));
-  assert.deepEqual(findBlockers(details), []);
-});
-
-test('the changed files decide which workflows are required', () => {
-  assert.deepEqual(requiredWorkflows(['README.md', 'docs/game-rules.md']), ['Docs']);
-  assert.deepEqual(requiredWorkflows(['package.json']), ['CI']);
-  assert.deepEqual(requiredWorkflows(['.markdownlint.json']), ['CI', 'Docs']);
-  assert.deepEqual(requiredWorkflows([]), ['CI']);
+test('a skipped gate blocks, but jobs skipped for a Markdown change do not', () => {
+  const skipped = { state: 'SKIPPED', bucket: 'skipping' };
+  const markdownOnly = [passed('static'), { ...passed('build'), ...skipped }, passed('gate')];
+  assert.deepEqual(findBlockers({ ...readyPullRequest(), checks: markdownOnly }), []);
+  const checks = [{ ...passed('gate'), ...skipped }];
+  assert.deepEqual(findBlockers({ ...readyPullRequest(), checks }), ['The CI gate was skipped.']);
 });
 
 test('a push, new base or closing between reads is noticed', () => {

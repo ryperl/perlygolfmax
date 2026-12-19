@@ -4,13 +4,11 @@ name: CI
 # push and its pull request have different refs and so never cancel each other
 # (two full runs per change). Merges are gated by the deploy workflows, which
 # call this one; use "Run workflow" for a branch that has no pull request yet.
-# A pull request that changes only Markdown skips this workflow; docs.yml lints
-# those files instead. Any other changed file still runs every check here.
+# Every pull request runs this workflow, so the "gate" job always reports and can be a required check. One that changes
+# only Markdown runs just the static checks, which lint those files; any other changed file runs every check here.
 on:
   workflow_call:
   pull_request:
-    paths-ignore:
-      - '**/*.md'
   workflow_dispatch:
 
 permissions:
@@ -23,6 +21,29 @@ concurrency:
 jobs:
   # The checks run as parallel jobs, each on its own runner, so CI takes about as long as the slowest one rather than
   # the sum of all. Every job must pass: the deploy workflows call this whole workflow and wait for all of it.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+    steps:
+      # A pull request is checked out as its merge commit, whose first parent is the base branch.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - name: Decide whether anything but Markdown changed
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          code=true
+          if [ "$EVENT" = pull_request ]; then
+            # Without rename detection, code renamed to Markdown still lists its old name.
+            files=$(git diff --no-renames --name-only HEAD^1 HEAD)
+            if [ -n "$files" ] && ! grep -qv '\.md$' <<< "$files"; then code=false; fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   static:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -44,6 +65,8 @@ jobs:
   # Vitest splits the web test files across the shards. Each shard prints its slowest tests and warns about any
   # single test over 2 seconds (src/test/slow-tests-reporter.ts).
   unit:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -64,6 +87,8 @@ jobs:
       - run: npm run test:web -- --shard=${{ matrix.shard }}/4
 
   api-and-scripts:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -80,6 +105,8 @@ jobs:
       - run: npm run test:scripts
 
   build:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -106,6 +133,8 @@ jobs:
   # runner with Playwright's default two workers. More workers on one 4-core runner only add the CPU contention that
   # makes slow WebKit checks time out.
   smoke:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -131,3 +160,23 @@ jobs:
           --volume "$PWD:/work" --workdir /work
           mcr.microsoft.com/playwright:v1.56.0-noble@sha256:35246d87a7c88ea9b771c65d33171b2611b02a8253b4b12ce6f94376c55f99f2
           npm run test:smoke -- --shard=${{ matrix.shard }}/4
+
+  # The one check the branch rules require. It always runs, because GitHub counts a skipped required check as passed.
+  # Skipped jobs are accepted only when the change is Markdown alone, and never for the static checks.
+  gate:
+    if: always()
+    needs: [changes, static, unit, api-and-scripts, build, smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job that should have run
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e --arg code "$CODE" '
+            to_entries | all(
+              .value.result == "success" or
+              (.value.result == "skipped" and $code == "false" and .key != "changes" and .key != "static")
+            )' <<< "$RESULTS"
