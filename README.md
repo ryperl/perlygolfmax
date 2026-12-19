@@ -1862,9 +1862,11 @@ workflow for that. Merges to the TEST and production branches run the same CI
 before they deploy. A pull request that changes only Markdown runs just the static
 checks, which include the Markdown lint, and a Markdown-only TEST merge does not
 deploy. The `gate` job always reports and passes only when every job that should
-have run has passed, so it is the one check that branch rules need to require. CI
-has read-only repository permissions and uses no production secrets. It uses
-ordinary `pull_request`, not privileged `pull_request_target`.
+have run has passed, so it is the one check that the TEST branch's rules require.
+Those rules also require a pull request with resolved review threads, and block
+force-pushes and deletion. `main` is locked until launch. CI has read-only
+repository permissions and uses no production secrets. It uses ordinary
+`pull_request`, not privileged `pull_request_target`.
 
 Hosted browser checks use the official Playwright image with browsers and OS
 dependencies preinstalled, pinned to the locked Playwright version and an
