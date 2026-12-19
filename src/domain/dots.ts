@@ -227,6 +227,11 @@ export function pairsHoganWithBirdieMurphy(declaration: DotsPlayerDeclaration): 
     && declaration.calls.some((call) => call.kind === 'murphy' && call.murphyTarget === 'birdie');
 }
 
+/** Murphy can be called for birdie on a par 4 or 5; on a par 3 an up-and-down always follows a missed green. */
+export function murphyForBirdieAllowed(par: number): boolean {
+  return par === 4 || par === 5;
+}
+
 /** Source declarations only: shared awards do not imply incompatible achievements. */
 export function dotsDeclarationIssues(declaration: DotsPlayerDeclaration): {
   readonly conflicts: readonly DotsDeclarationIssue[]; readonly warnings: readonly DotsDeclarationIssue[];
@@ -281,6 +286,11 @@ export function dotsDeclarationWriteIssues(declaration: DotsPlayerDeclaration,
 } {
   const issues = dotsDeclarationIssues(declaration);
   const conflicts = [...issues.conflicts];
+  const hoganBlocked = conflicts.some((issue) => issue.code === 'HOGAN_MURPHY');
+  if (!hoganBlocked && pairsHoganWithBirdieMurphy(declaration)
+    && context?.par !== undefined && !murphyForBirdieAllowed(context.par)) {
+    conflicts.push({ code: 'HOGAN_MURPHY', kinds: ['hogan', 'murphy'] });
+  }
   const result = (call: DotsCall) => context ? dotsCallResult(call, context.score, context.par) : call.result;
   const failedCalls = declaration.calls.filter((call) => result(call) === 'failure');
   const specials = new Set<DotsSpecialKind>([

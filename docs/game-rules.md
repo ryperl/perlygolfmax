@@ -530,8 +530,9 @@ Dots, so template routes need no marker for it.
 A Hogan with a Murphy called for birdie negotiates `hoganMurphy=1`, and the API
 advertises `hoganBirdieMurphy: true` on round scores. Older clients reading or
 writing a round that holds the pair receive 426
-`HOGAN_MURPHY_CLIENT_UPDATE_REQUIRED` before any change; rounds without it read
-exactly as before. The same capability lets a Dime stand beside a birdie Murphy
+`HOGAN_MURPHY_CLIENT_UPDATE_REQUIRED` before any change, including round
+corrections and Handicap Index refreshes; rounds without it read exactly as
+before. The same capability lets a Dime stand beside a birdie Murphy
 that missed but made par. Older clients can read that, so it needs no 426.
 
 Unmarked saved definitions retain their original rules: Stableford allowance,

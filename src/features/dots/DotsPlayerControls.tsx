@@ -1,6 +1,6 @@
 import {
   countedDotsDeclaration, dimeBesideMissedBirdie, dotsCallResult, dotsDeclarationWriteIssues, dotsCoexistenceWriteIssues, dotsManualKindsFor, dotsSpecialCatalog,
-  pairsHoganWithBirdieMurphy, withoutZeroCounts,
+  murphyForBirdieAllowed, pairsHoganWithBirdieMurphy, withoutZeroCounts,
 } from '../../domain/dots';
 import type { DotsCall, DotsContest, DotsDeclarationIssue, DotsGameDefinition, DotsPlayerDeclaration, DotsSpecialKind } from '../../domain/dots';
 import type { HoleScore } from '../../domain/scoring';
@@ -68,8 +68,7 @@ export function DotsPlayerControls({ game, declaration, saved, name, par, onChan
   const issues = validate(declaration);
   // A switched-off Hogan stays saved but is not counted, so it never blocks a Murphy call.
   const countedHogan = (countedDotsDeclaration(declaration, game).counts.hogan ?? 0) > 0;
-  // Murphy can be called for birdie on a par 4 or 5 only, so on a par 3 a Hogan still rules it out.
-  const birdieMurphyAllowed = hoganBirdieMurphy && scoreDerivedMurphy && (par === 4 || par === 5);
+  const birdieMurphyAllowed = hoganBirdieMurphy && scoreDerivedMurphy && murphyForBirdieAllowed(par);
   const hoganBlocksMurphy = countedHogan && !birdieMurphyAllowed;
   const failedCallConflict = issues.conflicts.some((issue) => issue.code === 'FAILED_CALL_SPECIAL');
   const hasFailedCall = countedDotsDeclaration(declaration, game).calls.some((call) => dotsCallResult(call, score, par) === 'failure'

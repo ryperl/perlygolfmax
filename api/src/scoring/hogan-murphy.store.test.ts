@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { HttpRequest, InvocationContext } from '@azure/functions';
+import { describe, expect, it, vi } from 'vitest';
 import { hoganMurphyClientUpdateCode } from '../../../src/contracts/hogan-murphy-negotiation.js';
 import { isRoundScores } from '../../../src/contracts/scoring.js';
 import type { ChurchieGameDefinitionV3 } from '../../../src/domain/churchie.js';
@@ -6,8 +7,15 @@ import type { DotsGameDefinition } from '../../../src/domain/dots.js';
 import type { HoleScore, RoundScores } from '../../../src/domain/scoring.js';
 import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event } from '../../test/fixtures.js';
+import { createPublicHandler } from '../public-access/handlers.js';
 import { publicFixture } from '../public-access/test-support.js';
-import { runWithHoganMurphySupport } from '../game-negotiation.js';
+import { runWithHoganMurphySupport, withGameNegotiation } from '../game-negotiation.js';
+
+/** Every other marker, but neither `murphy=score-v1` nor `hoganMurphy=1`: such a reader gets projected Murphy calls. */
+const rulesWithoutMurphy = 'paree=score-v1&stringRules=2&dotsCalls=score-v1&categorySweeps=1&churchyNames=1&sweepRules=2'
+  + '&dotCoexistence=2&gameHandicaps=1&gameCalculations=2&wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2&sixes=2'
+  + '&nassauStakes=1&gameSettings=1&gameRemoval=1&gameSides=1&wolfOrderChanges=1&sixesOrderChanges=1'
+  + '&rotationOrderChanges=1&nassauTurnPress=1&nassauDots=1';
 
 type GameKind = 'rotating Dots' | 'Churchie';
 
@@ -42,7 +50,16 @@ async function fixture(kind: GameKind) {
   const write = (playerId: string, hole: number, score: HoleScore, etag: string | null, operation: number, supported: boolean) =>
     runWithHoganMurphySupport(supported, () =>
       f.scores.write(f.actor, event.id, f.roundId, playerId, hole, score, etag, identifier(operation)));
-  return { ...f, game, playerIds, birdie, write };
+  const api = { publicEvents: f.publicEvents, workspace: f.workspace, scores: f.scores, purse: f.purse,
+    limiter: { check: vi.fn().mockResolvedValue(undefined) } };
+  /** Reads the round's scores through the real route wrapper with the given query. */
+  async function read(query: string) {
+    const request = new HttpRequest({ method: 'GET', url: `https://fictional.example.test/api/scores?${query}`,
+      params: { id: event.id, roundId: f.roundId } });
+    return withGameNegotiation(createPublicHandler(() => api, 'scores'))(request,
+      new InvocationContext({ invocationId: 'fictional-hogan-murphy', logHandler: () => undefined }));
+  }
+  return { ...f, game, playerIds, birdie, write, read };
 }
 
 describe.each(['rotating Dots', 'Churchie'] as const)('Hogan with a Murphy in %s', (kind) => {
@@ -95,6 +112,35 @@ describe.each(['rotating Dots', 'Churchie'] as const)('Hogan with a Murphy in %s
     await expect(f.write(peer, 2, { kind: 'strokes', strokes: 4 }, cardEtag(saved.round, peer), 43032, false))
       .rejects.toMatchObject(refused);
     expect(f.submit).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '&format=lean'])('refuses an old read whose Murphy targets would be projected away (%s)', async (format) => {
+    const f = await fixture(kind);
+    expect(await f.read(`${rulesWithoutMurphy}${format}`)).toMatchObject({ status: 200 });
+    await f.write(f.playerId, 1, f.birdie('birdie'), null, 43050, true);
+    expect(await f.read(`${rulesWithoutMurphy}${format}`))
+      .toMatchObject({ status: 426, jsonBody: { code: hoganMurphyClientUpdateCode } });
+    expect(await f.read(`${rulesWithoutMurphy}&murphy=score-v1&hoganMurphy=1${format}`)).toMatchObject({ status: 200 });
+  });
+
+  it('refuses an older browser that corrects the scored round or refreshes its Handicap Index, before any write', async () => {
+    const f = await fixture(kind);
+    await f.write(f.playerId, 1, f.birdie('birdie'), null, 43060, true);
+    const refused = { status: 426, code: hoganMurphyClientUpdateCode };
+    const model = await f.workspace.correctionModel(creator, event.id, f.roundId);
+    const body = { reason: 'Fictional correction',
+      expected: { eventEtag: model.eventEtag, roundEtag: model.roundEtag, gamesEtag: model.gamesEtag ?? null,
+        inputRevision: model.inputRevision ?? null },
+      correction: { teeProfileId: model.teeProfileId, groups: model.groups,
+        players: model.players.map((player) => ({ playerId: player.playerId, handicapIndexValue: '8.4' })) } };
+    const correct = (supported: boolean) => runWithHoganMurphySupport(supported, () =>
+      f.workspace.correctRound(creator, event.id, f.roundId, identifier(43061), body));
+    f.submit.mockClear();
+    await expect(correct(false)).rejects.toMatchObject(refused);
+    await expect(runWithHoganMurphySupport(false, () => f.workspace.refreshPlayerIndex(creator, event.id, f.playerId,
+      identifier(43062), model.eventEtag, identifier(43063)))).rejects.toMatchObject(refused);
+    expect(f.submit).not.toHaveBeenCalled();
+    await expect(correct(true)).resolves.toMatchObject({ applied: true });
   });
 
   it('lets an older browser keep scoring a round without the pair', async () => {

@@ -156,8 +156,8 @@ Same-source-golfer and whole-hole exclusions, for new or changed declarations:
   and second category qualifiers, never historical carry ownership.
 - Allowed: Hogan or Seve with Walk (with a warning); Seve with Blue Plate or
   Gorilla. Awards shared from different teammates may differ.
-- Hogan with a Murphy called for birdie is allowed, because that chip reaches
-  the green in regulation. The call decides, not the score. It requires
+- Hogan with a Murphy called for birdie is allowed on a personal par 4 or 5,
+  because that chip reaches the green in regulation. The call decides, not the score. It requires
   `hoganMurphy=1` and the advertised `hoganBirdieMurphy`, otherwise 426
   `HOGAN_MURPHY_CLIENT_UPDATE_REQUIRED`. A new Murphy beside a Hogan starts as a
   birdie call.

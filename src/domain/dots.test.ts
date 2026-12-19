@@ -512,6 +512,14 @@ describe('source-only Dots declaration review', () => {
     expect(dotsDeclarationIssues(player).conflicts.map((issue) => issue.code)).toEqual(codes);
   });
 
+  it.each([
+    [3, ['HOGAN_MURPHY']], [4, []], [5, []],
+  ] as const)('on a personal par %i, checks whether Murphy could be called for birdie beside a Hogan', (par, codes) => {
+    const player = declaration('A', { hogan: 1 }, [{ id: 'call', kind: 'murphy', result: 'pending', murphyTarget: 'birdie' }]);
+    expect(dotsDeclarationWriteIssues(player, { score: { kind: 'strokes', strokes: par - 1 }, par })
+      .conflicts.map((issue) => issue.code)).toEqual(codes);
+  });
+
   it('still rules out a Hogan when any one of several Murphy calls is for par', () => {
     const player = declaration('A', { hogan: 1 }, [
       { id: 'birdie', kind: 'murphy', result: 'pending', murphyTarget: 'birdie' },

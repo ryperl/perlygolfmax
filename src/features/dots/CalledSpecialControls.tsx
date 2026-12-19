@@ -1,4 +1,4 @@
-import { dotsCallResult } from '../../domain/dots';
+import { dotsCallResult, murphyForBirdieAllowed } from '../../domain/dots';
 import { dotsSpecialLabel } from '../../domain/dot-award-labels';
 import type { DotsCall } from '../../domain/dots';
 import type { HoleScore } from '../../domain/scoring';
@@ -55,7 +55,7 @@ export function CalledSpecialControls({ kind, calls, name, score, par, blocked, 
         {call && <>
         {kind === 'murphy' && <label className="dots-special-choice">
           <input type="checkbox" checked={call.murphyTarget === 'birdie'}
-            disabled={par !== 4 && par !== 5 && call.murphyTarget !== 'birdie' || validateCalls?.(targetChange) === false}
+            disabled={!murphyForBirdieAllowed(par) && call.murphyTarget !== 'birdie' || validateCalls?.(targetChange) === false}
             aria-label={`Murphy for birdie${suffix} · ${name}`}
             onChange={(event) => { replace(call, { ...call, result: 'pending',
               murphyTarget: event.target.checked ? 'birdie' : 'par' }); }} />

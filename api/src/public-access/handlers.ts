@@ -21,6 +21,7 @@ import { isKpSelection } from '../../../src/contracts/kp.js';
 import { isRoundGameDefinitions } from '../../../src/contracts/games.js';
 import { leanRoundScores, leanScoreWriteResult } from '../../../src/contracts/lean-round-scores.js';
 import { murphyTransport, supportsMurphyTargets, supportsPareeTargets, supportsStringRules, supportsDotsCalls, supportsCategorySweeps, supportsChurchieNames, supportsSweepRules, supportsDotCoexistence } from '../scoring/murphy-transport.js';
+import { requireHoganMurphySupport } from '../game-negotiation.js';
 import { DotsCoexistenceClientUpdateRequired } from '../../../src/contracts/dot-coexistence.js';
 import { SweepRulesClientUpdateRequired } from '../../../src/contracts/sweep-rules.js';
 import { ChurchieNamesClientUpdateRequired } from '../../../src/contracts/churchie-names.js';
@@ -147,6 +148,7 @@ export function createPublicHandler(resolveApi: () => PublicApi, action: PublicA
         requireDotsRulesV3InValue(round, dotsRulesV3);
         requireWolfOrdersInValue(round, wolfOrders);
         requireDotsHighLowInValue(round, dotsHighLow);
+        requireHoganMurphySupport(round);
         return response(200, lean ? privateReadResponse(request, leanRoundScores(round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)) : read(round));
       }
       if (action === 'kp') {
@@ -161,6 +163,7 @@ export function createPublicHandler(resolveApi: () => PublicApi, action: PublicA
         }
         if (!isKpSelection(body)) throw new ApiError(400, 'INVALID_KP_SETUP');
         const result = await api.scores.saveKp(identity, eventId, roundId, body, expectedEtag, requestId, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+        if (lean) requireHoganMurphySupport(result);
         return lean ? response(200, { ...result, round: leanRoundScores(result.round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3) }) : send(result);
       }
       if (action === 'games') {
@@ -172,6 +175,7 @@ export function createPublicHandler(resolveApi: () => PublicApi, action: PublicA
         if (!isRecord(received.value) || Object.keys(received.value).length !== 1
           || !isRoundGameDefinitions(received.value.games)) throw new ApiError(400, 'INVALID_GAME_SETUP');
         const result = await api.scores.saveGames(identity, eventId, roundId, received.value.games, etag, requestId, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+        if (lean) requireHoganMurphySupport(result);
         return lean ? response(200, { ...result, round: leanRoundScores(result.round, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3) }) : send(result);
       }
       const playerId = uuid(request.params.playerId);
@@ -191,6 +195,7 @@ export function createPublicHandler(resolveApi: () => PublicApi, action: PublicA
         throw new ApiError(400, 'INVALID_GAME_SCORE');
       }
       const result = await api.scores.write(identity, eventId, roundId, playerId, Number(hole), body.score, etag, requestId, body.inputRevision, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3);
+      if (lean) requireHoganMurphySupport(result);
       return lean ? response(200, leanScoreWriteResult(result, negotiated, pareeTargets, stringRules, dotsCalls, categorySweeps, churchieNames, sweepRules, dotCoexistence, gameHandicaps, gameCalculations, wolfOrders, dotsHighLow, dotsRulesV3)) : send(result);
     } catch (error) {
       if (error instanceof GameCalculationsClientUpdateRequired || error instanceof PullyMurphyClientUpdateRequired || error instanceof WolfOrdersClientUpdateRequired || error instanceof DotsHighLowClientUpdateRequired || error instanceof DotsRulesV3ClientUpdateRequired) {
