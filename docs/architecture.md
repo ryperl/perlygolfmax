@@ -343,3 +343,5 @@ section and [infra](../infra/README.md) for details.
 | Persistence or authority | `api/src/<area>/store.ts`, `handlers.ts` |
 | A new route | `api/src/functions.ts` (avoid `admin*`, `runtime*`) |
 | Limits or budgets | `api/src/limits.ts`, then operations docs |
+
+Temporary line to test Markdown-only CI. Not for merging.
