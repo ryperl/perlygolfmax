@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { hoganMurphyClientUpdateCode } from '../../../src/contracts/hogan-murphy-negotiation.js';
 import { isRoundScores } from '../../../src/contracts/scoring.js';
 import type { ChurchieGameDefinitionV3 } from '../../../src/domain/churchie.js';
-import type { DotsGameDefinition } from '../../../src/domain/dots.js';
+import type { DotsCall, DotsGameDefinition } from '../../../src/domain/dots.js';
 import type { HoleScore, RoundScores } from '../../../src/domain/scoring.js';
 import { identifier } from '../../test/catalog-fixtures.js';
 import { creator, event } from '../../test/fixtures.js';
@@ -111,6 +111,27 @@ describe.each(['rotating Dots', 'Churchie'] as const)('Hogan with a Murphy in %s
     f.submit.mockClear();
     await expect(f.write(peer, 2, { kind: 'strokes', strokes: 4 }, cardEtag(saved.round, peer), 43032, false))
       .rejects.toMatchObject(refused);
+    expect(f.submit).not.toHaveBeenCalled();
+  });
+
+  it('refuses an older browser that adds a Hogan while echoing a saved birdie Murphy without its target', async () => {
+    const f = await fixture(kind);
+    const withPlayer = (counts: { readonly hogan?: number }, call: Pick<DotsCall, 'result' | 'murphyTarget'>): HoleScore => {
+      const score = f.birdie('birdie');
+      const players = [{ playerId: f.playerId, counts, calls: [{ id: identifier(43002), kind: 'murphy' as const, ...call }] }];
+      return { ...score, ...(score.dots ? { dots: score.dots.map((record) => ({ ...record, players })) } : {}),
+        ...(score.churchy?.version === 3 ? { churchy: { ...score.churchy, players } } : {}) };
+    };
+    const murphyOnly = withPlayer({}, { result: 'pending', murphyTarget: 'birdie' });
+    const saved = await f.write(f.playerId, 1, murphyOnly, null, 43070, true);
+    const etag = cardEtag(saved.round, f.playerId);
+    // The API restores the saved birdie target, which is what completes the pair.
+    const echoed = withPlayer({ hogan: 1 }, { result: 'success' });
+    const refused = { status: 426, code: hoganMurphyClientUpdateCode };
+    f.submit.mockClear();
+    await expect(f.write(f.playerId, 1, echoed, etag, 43071, false)).rejects.toMatchObject(refused);
+    await expect(runWithHoganMurphySupport(false, () => f.scores.receiveGameScore(f.actor, event.id, f.roundId, f.playerId, 1,
+      { score: echoed }, etag, identifier(43072)))).rejects.toMatchObject(refused);
     expect(f.submit).not.toHaveBeenCalled();
   });
 

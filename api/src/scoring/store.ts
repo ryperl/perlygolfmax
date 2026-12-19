@@ -1106,6 +1106,9 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
       if (error instanceof GameDeclarationConflictError) throw new ApiError(409, error.code);
       throw error;
     }
+    // Checked again after merging: an older client can echo a saved birdie Murphy without the target restored here.
+    // A tester never sees these records, so a kept pair does not stop its raw score.
+    if (!state.testerLink) requireHoganMurphySupport(savedScore);
     if (!state.lock && state.games?.games.some((game) => game.kind === 'nassau' || game.kind === 'match-play'
       ? nassauConfigurationIssues(game, state.round).length > 0
       : game.kind === 'dots' ? !dotsDefinitionMatchesRound(game, dotRound(state.round, definitionCards(state.round)))
@@ -1494,6 +1497,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
         if (error instanceof GameDeclarationConflictError) throw new ApiError(409, error.code);
         throw error;
       }
+      requireHoganMurphySupport(saved);
       this.requireCoexistence(state, cards, playerId, holeNumber, saved, dotCoexistence);
     }
     return receivePrivateWrite(this.table, identity, eventId, `game-score:${roundId}:${playerId}:${String(holeNumber)}`, expected, requestId, body);
