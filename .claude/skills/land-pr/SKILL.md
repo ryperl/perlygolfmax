@@ -124,7 +124,8 @@ still needs a check by hand on TEST. Without merge approval, end by asking for i
 1. Run `npm run pr:ready -- <number>` again. Only if it exits 0, merge the commit it prints:
    `gh pr merge <number> --repo ryperl/perlygolfmax --merge --match-head-commit <sha>`. If it lists anything, stop and
    go back to step 4.
-2. Never use `--auto` or `--admin`. Nothing here requires checks, so `--auto` merges at once, before CI finishes.
+2. Never use `--auto` or `--admin`. GitHub requires the `gate` check and resolved threads, but not Copilot's review of the
+   latest commit, so `--auto` can merge before that review arrives.
 3. If the merge is denied or fails, report it. Do not look for another way to merge.
 4. Confirm the PR says `MERGED`, then follow the "Test deployment" run for the merge commit to its end. A
    Markdown-only merge does not deploy. If the deploy fails, read its log and tell the user.
