@@ -60,7 +60,7 @@ describe('score-derived Churchie Murphy targets', () => {
     expect(dotsDeclarationWriteIssues(declaration, { score: { kind: 'picked-up', reportedStrokes: 7 }, par: 4 }).conflicts)
       .toContainEqual({ code: 'FAILED_CALL_SPECIAL', kinds: ['murphy', 'pully'] });
     expect(dotsDeclarationWriteIssues({ ...declaration, counts: { dime: 1 } }, { score: strokes(4), par: 4 }).conflicts)
-      .toContainEqual({ code: 'FAILED_CALL_SPECIAL', kinds: ['murphy', 'dime'] });
+      .not.toContainEqual({ code: 'FAILED_CALL_SPECIAL', kinds: ['murphy', 'dime'] });
   });
 
   it('checks a pending call resolving to failure even when its manual specials and canonical card were unchanged', () => {

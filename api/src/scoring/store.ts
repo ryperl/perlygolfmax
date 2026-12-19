@@ -7,7 +7,7 @@ import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupp
   requireGameSidesSupport, requireGameSupport, clientSupportsWolfOrderChanges, requireWolfOrderChangesSupport,
   clientSupportsSixesOrderChanges, requireSixesOrderChangesSupport, clientSupportsRotationOrderChanges,
   requireRotationOrderChangesSupport, clientSupportsNassauTurnPress, requireNassauTurnPressSupport,
-  requireNassauDotsSupport }
+  requireNassauDotsSupport, clientSupportsHoganMurphy, requireHoganMurphySupport }
   from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
@@ -449,12 +449,14 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     const orderScan = !clientSupportsWolfOrderChanges() && !state.testerLink;
     // A deleted turn-press Nassau can leave its receipts on the cards.
     const turnPressScan = !clientSupportsNassauTurnPress() && !state.testerLink;
-    if (!pressScan && !claimScan && !removalScan && !orderScan && !turnPressScan) return;
+    const hoganMurphyScan = !clientSupportsHoganMurphy() && !state.testerLink;
+    if (!pressScan && !claimScan && !removalScan && !orderScan && !turnPressScan && !hoganMurphyScan) return;
     const value = { games, cards: cards ?? await this.cards(eventId, state.round, state.lock) };
     if (pressScan) requireGameSupport(value);
     if (claimScan) requireGameSettingsSupport(value);
     if (orderScan) requireWolfOrderChangesSupport(value);
     if (turnPressScan) requireNassauTurnPressSupport(value);
+    if (hoganMurphyScan) requireHoganMurphySupport(value);
     // The saved configuration goes in whole, so an emptied one (no games, a revision) is caught too.
     if (removalScan) requireGameSupport({ ...value, saved: { etag: state.games?.etag ?? null, games: state.games?.games ?? [] } });
   }
@@ -649,6 +651,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
         scoredGameSides: true as const,
         nassauTurnPress: true as const,
         nassauDots: true as const,
+        hoganBirdieMurphy: true as const,
         scoredWolfOrder: true as const,
         scoredSixesOrder: true as const,
         scoredRotationOrder: true as const,
@@ -988,7 +991,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     // A deleted Wolf game can leave versioned choices on the cards, and a deleted turn-press Nassau its receipts,
     // so a client without changed Wolf orders or the turn press is scanned too.
     if ((!clientSupportsNassauStakes() || !clientSupportsGameSettings() || !clientSupportsGameRemoval()
-      || !clientSupportsWolfOrderChanges() || !clientSupportsNassauTurnPress()) && head) {
+      || !clientSupportsWolfOrderChanges() || !clientSupportsNassauTurnPress() || !clientSupportsHoganMurphy()) && head) {
       const proposed = isRecord(body) && isRoundGameDefinitions(body.games) ? body.games : [];
       await this.requireScoredEditSupport(eventId, await this.snapshot(identity, eventId, roundId), undefined, proposed);
     }
@@ -1067,6 +1070,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     requireDotsHighLow((state.games?.games ?? []).filter((game) => !state.testerLink || game.kind !== 'dots'), dotsHighLow);
     requireDotsRulesV3InValue(score, dotsRulesV3);
     requireDotsHighLowInValue(score, dotsHighLow);
+    requireHoganMurphySupport(score);
     requireGameHandicapRules(state.games?.games ?? [], gameHandicaps);
     if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
     requireStringRules(state.games?.games ?? [], stringRules);
@@ -1450,6 +1454,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     requireDotsHighLow(state.games?.games ?? [], dotsHighLow);
     requireDotsRulesV3InValue(body, dotsRulesV3);
     requireDotsHighLowInValue(body, dotsHighLow);
+    requireHoganMurphySupport(body);
     if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
     await this.requireScoredEditSupport(eventId, state);
     requireStringRules(state.games?.games ?? [], stringRules);

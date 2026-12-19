@@ -361,6 +361,11 @@ All qualifications use personal gross score and par.
   par requirement.
 - A Birdie does not imply Hogan, but a qualifying manual Hogan may stack with
   it.
+- A Hogan may stack with a Murphy called for birdie: the chip reaches the green
+  in regulation (3 on a par 5, 2 on a par 4) and one putt makes birdie. If that
+  putt misses and the golfer makes par, the Murphy fails but the Hogan stands,
+  and so does a Dime or Super Dime. A
+  Murphy called for par has missed the green, so it never goes with a Hogan.
 - Super Dime replaces Dime. Eagle never also earns Birdie.
 - **String** pays on the third consecutive hole of gross par or better, then on
   every further qualifying hole in the run. **Birdie String** is the same with
@@ -521,6 +526,13 @@ Dots linked to a Nassau negotiates `nassauDots=1`, and the API advertises
 with one receive 426 `NASSAU_DOTS_CLIENT_UPDATE_REQUIRED` before any change;
 rounds without one read exactly as before. Game templates never hold linked
 Dots, so template routes need no marker for it.
+
+A Hogan with a Murphy called for birdie negotiates `hoganMurphy=1`, and the API
+advertises `hoganBirdieMurphy: true` on round scores. Older clients reading or
+writing a round that holds the pair receive 426
+`HOGAN_MURPHY_CLIENT_UPDATE_REQUIRED` before any change; rounds without it read
+exactly as before. The same capability lets a Dime stand beside a birdie Murphy
+that missed but made par. Older clients can read that, so it needs no 426.
 
 Unmarked saved definitions retain their original rules: Stableford allowance,
 full-CH stroke games, off-low Churchie/Wolf, and match-participant-low

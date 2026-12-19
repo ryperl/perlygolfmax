@@ -19,7 +19,7 @@ export function createRoundCorrectionsClient(apiUrl: string, getToken: () => Pro
     observationActorsQuery);
   function path(eventId: string, roundId: string) {
     if (!isUuid(eventId) || !isUuid(roundId)) throw new Error('Invalid correction target identifiers.');
-    return `events/${encodeURIComponent(eventId)}/rounds/${encodeURIComponent(roundId)}/corrections?gameCalculations=2&wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2&sixes=2&nassauStakes=1&gameSettings=1&gameRemoval=1&gameSides=1&wolfOrderChanges=1&sixesOrderChanges=1&rotationOrderChanges=1&nassauTurnPress=1&nassauDots=1`;
+    return `events/${encodeURIComponent(eventId)}/rounds/${encodeURIComponent(roundId)}/corrections?gameCalculations=2&wolfOrders=1&dotsHighLow=2&dotsRules=3&nines=2&ballDrop=2&sixes=2&nassauStakes=1&gameSettings=1&gameRemoval=1&gameSides=1&wolfOrderChanges=1&sixesOrderChanges=1&rotationOrderChanges=1&nassauTurnPress=1&nassauDots=1&hoganMurphy=1`;
   }
   return {
     async load(eventId, roundId, signal) {

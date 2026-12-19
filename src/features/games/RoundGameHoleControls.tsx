@@ -225,6 +225,7 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
       scoreDerivedMurphy={round.dotsCallTargets === true} scoreDerivedParee={round.dotsCallTargets === true}
       scoreDerivedPullyMurphy={round.pullyMurphyTargets === true}
       coexistenceRules={round.dotsCoexistenceRulesVersion === 2}
+      hoganBirdieMurphy={round.hoganBirdieMurphy === true}
       allowMurphyPresses={round.dotsCallTargets === true}
       playerScores={playerScores ?? round.cards.map((card) => ({ playerId: card.playerId,
         score: (card.playerId === playerId && playerScore !== undefined

@@ -69,7 +69,7 @@ How Churchie is played is in `docs/game-rules.md` ("How each game scores").
 - Target-aware Murphy is an explicit par or birdie choice per call, with the
   outcome derived from gross score against personal par. Blanks stay pending;
   pickup and DNF miss. A missed birdie Murphy followed by par may coexist with a
-  valid Sandy or Poley.
+  valid Hogan, Sticky, Sandy or Poley.
 - Use the called checkbox and 1x, 2x or 3x stakes. Never infer a call from a
   score.
 - Keep manual calls until explicit opt-in. Keep target identities and raw-only
