@@ -34,14 +34,61 @@ async function savePar(page: Page, hole: number) {
   await expect(page.getByRole('form', { name: `Group 1 hole ${String(hole + 1)} entry`, exact: true })).toBeVisible();
 }
 
-test('Churchie birdie Murphy permits par Sandy/Poley, retains target on retry/reload, and follows a raw-only score correction', async ({ page }, testInfo) => {
+/** Text at 125% on a 320px dark screen, where Churchie's controls are tightest. */
+async function setNarrowDarkScreen(page: Page) {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = 'dark';
+    document.documentElement.style.fontSize = '125%';
+  });
+}
+
+/** Raises golfer 2's Murphy from its starting stakes to the ×3 limit. */
+async function raiseMurphyToLimit(dialog: Locator) {
+  const increase = dialog.getByRole('button', { name: 'Increase Murphy stakes · Fictional golfer 2', exact: true });
+  await increase.click();
+  await increase.click();
+  await expect(increase).toBeDisabled();
+  await expect(dialog.getByLabel('Murphy stakes · Fictional golfer 2', { exact: true })).toHaveText('×3');
+}
+
+/** Golfer 2 calls Murphy for birdie at ×3, makes par with Sandy and Poley, and is ready to save hole 10. */
+async function enterMissedBirdieMurphy(page: Page) {
+  await setNarrowDarkScreen(page);
+  await order(page);
+  const form = page.getByRole('form', { name: 'Group 1 hole 10 entry', exact: true });
+  await openGolferSpecials(form, 'Fictional golfer 2');
+  const dialog = page.getByRole('group', { name: 'Dots · Fictional golfer 2', exact: true });
+  await dialog.getByRole('checkbox', { name: 'Murphy called · Fictional golfer 2', exact: true }).check();
+  await dialog.getByRole('checkbox', { name: 'Murphy for birdie · Fictional golfer 2', exact: true }).check();
+  await raiseMurphyToLimit(dialog);
+  await backToScores(form);
+  await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
+  await openGolferSpecials(form, 'Fictional golfer 2');
+  await expect(dialog.getByText('Missed · opponents earn · needs 3 or better', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Increase Sandy for Fictional golfer 2', exact: true }).click();
+  await dialog.getByRole('checkbox', { name: 'Poley for Fictional golfer 2', exact: true }).check();
+  return { form, dialog };
+}
+
+type ChurchieFixture = Awaited<ReturnType<typeof openChurchieV3Fixture>>;
+
+/** Hole 10's saved Churchie declaration on the group's first card. */
+function savedChurchie(fixture: ChurchieFixture) {
+  return fixture.read().cards[0]?.holes.find((hole) => hole.number === 10)?.score.churchy;
+}
+
+/** Hole 10's specials in the saved Churchie results. */
+function savedSpecials(fixture: ChurchieFixture) {
+  const churchie = fixture.read().games?.results.find((game) => game.kind === 'churchy')?.churchy;
+  return churchie?.holes.find((hole) => hole.number === 10)?.specials ?? [];
+}
+
+// Layout, retry and correction are separate tests: together they passed the time limit on CI WebKit.
+test('Churchie birdie Murphy controls keep their width, spacing and touch size on a narrow screen', async ({ page }, testInfo) => {
   const fixture = await openChurchieV3Fixture(page, testInfo, 'murphy-targets');
   try {
-    await page.setViewportSize({ width: 320, height: 900 });
-    await page.evaluate(() => {
-      document.documentElement.dataset.theme = 'dark';
-      document.documentElement.style.fontSize = '125%';
-    });
+    await setNarrowDarkScreen(page);
     await order(page);
     const form = page.getByRole('form', { name: 'Group 1 hole 10 entry', exact: true });
     await openGolferSpecials(form, 'Fictional golfer 2');
@@ -77,20 +124,19 @@ test('Churchie birdie Murphy permits par Sandy/Poley, retains target on retry/re
       expect(spacing.gap, `${theme}: Murphy and birdie controls need a visible gap`).toBeGreaterThanOrEqual(5);
       for (const height of spacing.heights) expect(height).toBeGreaterThanOrEqual(44);
     }
-    const increase = dialog.getByRole('button', { name: 'Increase Murphy stakes · Fictional golfer 2', exact: true });
-    await increase.click();
-    await increase.click();
-    await expect(increase).toBeDisabled();
-    await expect(dialog.getByLabel('Murphy stakes · Fictional golfer 2', { exact: true })).toHaveText('×3');
+    await raiseMurphyToLimit(dialog);
     for (const button of await dialog.locator('.murphy-call button').all()) {
       expect(await button.evaluate((element) => element.getBoundingClientRect().height >= 44)).toBe(true);
     }
-    await backToScores(form);
-    await form.getByRole('button', { name: 'Par for blanks', exact: true }).click();
-    await openGolferSpecials(form, 'Fictional golfer 2');
-    await expect(dialog.getByText('Missed · opponents earn · needs 3 or better', { exact: true })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Increase Sandy for Fictional golfer 2', exact: true }).click();
-    await dialog.getByRole('checkbox', { name: 'Poley for Fictional golfer 2', exact: true }).check();
+    expect(fixture.counters().pageErrors).toEqual([]);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { await fixture.close(); }
+});
+
+test('Churchie birdie Murphy permits par Sandy/Poley and retains its target on retry/reload', async ({ page }, testInfo) => {
+  const fixture = await openChurchieV3Fixture(page, testInfo, 'murphy-targets');
+  try {
+    const { form, dialog } = await enterMissedBirdieMurphy(page);
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     fixture.failNextAcknowledgement();
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
@@ -100,14 +146,12 @@ test('Churchie birdie Murphy permits par Sandy/Poley, retains target on retry/re
     await expect(page.getByRole('form', { name: 'Group 1 hole 11 entry', exact: true })).toBeVisible();
     expect(fixture.counters().requests[1]).toEqual(interrupted);
     expect(fixture.counters().writes).toBe(4);
-    const canonical = fixture.read().cards[0]?.holes.find((hole) => hole.number === 10)?.score.churchy;
+    const canonical = savedChurchie(fixture);
     expect(canonical).toMatchObject({ version: 3, players: [{
       playerId: churchiePlayers[1], counts: { sandy: 1, pully: 1 },
       calls: [{ kind: 'murphy', result: 'pending', murphyTarget: 'birdie', murphyPresses: 2 }],
     }] });
-    const specials = () => fixture.read().games?.results.find((game) => game.kind === 'churchy')
-      ?.churchy?.holes.find((hole) => hole.number === 10)?.specials ?? [];
-    expect(specials()).toEqual(expect.arrayContaining([
+    expect(savedSpecials(fixture)).toEqual(expect.arrayContaining([
       expect.objectContaining({ special: 'Sandy', playerId: churchiePlayers[1], dots: 1 }),
       expect.objectContaining({ special: 'Pully', playerId: churchiePlayers[1], dots: 1 }),
       expect.objectContaining({ special: 'Murphy', playerId: churchiePlayers[1], dots: 3,
@@ -118,15 +162,29 @@ test('Churchie birdie Murphy permits par Sandy/Poley, retains target on retry/re
     await openGolferSpecials(form, 'Fictional golfer 2');
     await expect(dialog.getByRole('checkbox', { name: 'Murphy for birdie · Fictional golfer 2', exact: true })).toBeChecked();
     await expect(dialog.getByLabel('Murphy stakes · Fictional golfer 2', { exact: true })).toHaveText('×3');
-    await backToScores(form);
+    expect(fixture.counters().pageErrors).toEqual([]);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { await fixture.close(); }
+});
+
+test('Churchie birdie Murphy follows a raw-only score correction', async ({ page }, testInfo) => {
+  const fixture = await openChurchieV3Fixture(page, testInfo, 'murphy-targets');
+  try {
+    const { form, dialog } = await enterMissedBirdieMurphy(page);
+    await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
+    await expect(page.getByRole('form', { name: 'Group 1 hole 11 entry', exact: true })).toBeVisible();
+    expect(fixture.counters().writes).toBe(4);
+    const canonical = savedChurchie(fixture);
+    expect(canonical).toBeDefined();
+    await page.getByRole('combobox', { name: 'Jump to hole', exact: true }).selectOption('10');
     await form.getByLabel('Fictional golfer 2 score', { exact: true }).fill('3');
     await openGolferSpecials(form, 'Fictional golfer 2');
     await expect(dialog.getByText('Made · needs 3 or better', { exact: true })).toBeVisible();
     await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
     await expect(page.getByRole('form', { name: 'Group 1 hole 11 entry', exact: true })).toBeVisible();
     expect(fixture.counters().writes).toBe(5);
-    expect(fixture.read().cards[0]?.holes.find((hole) => hole.number === 10)?.score.churchy).toEqual(canonical);
-    expect(specials()).toContainEqual(expect.objectContaining({ special: 'Murphy', dots: 3,
+    expect(savedChurchie(fixture)).toEqual(canonical);
+    expect(savedSpecials(fixture)).toContainEqual(expect.objectContaining({ special: 'Murphy', dots: 3,
       winners: expect.arrayContaining([churchiePlayers[0], churchiePlayers[1]]) }));
     expect(fixture.counters().pageErrors).toEqual([]);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -278,7 +336,7 @@ test('Churchie blocks failed-call combinations before saving and preserves expli
   } finally { await fixture.close(); }
 });
 
-test('Churchie approach order and Sticky/Sandy calls survive a failed lean acknowledgement and rotate after three played holes', async ({ page }, testInfo) => {
+test('Churchie approach order and Sticky/Sandy calls survive a failed lean acknowledgement', async ({ page }, testInfo) => {
   const fixture = await openChurchieV3Fixture(page, testInfo);
   try {
     await order(page);
@@ -326,6 +384,16 @@ test('Churchie approach order and Sticky/Sandy calls survive a failed lean ackno
       expect.objectContaining({ special: 'Sticky', playerId: churchiePlayers[1], dots: 1 }),
       expect.objectContaining({ special: 'Birdie', playerId: churchiePlayers[1], dots: 2 }),
     ]));
+    expect(fixture.counters().pageErrors).toEqual([]);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { await fixture.close(); }
+});
+
+test('Churchie approach-order partners rotate after three played holes', async ({ page }, testInfo) => {
+  const fixture = await openChurchieV3Fixture(page, testInfo);
+  try {
+    await order(page);
+    await savePar(page, 10);
     await savePar(page, 11);
     await savePar(page, 12);
     await openGolferSpecials(page, 'Fictional golfer 2');
@@ -336,7 +404,7 @@ test('Churchie approach order and Sticky/Sandy calls survive a failed lean ackno
   } finally { await fixture.close(); }
 });
 
-test('Churchie tee creation copies device presets, preserves custom units after reload and stores only specials configuration', async ({ page }, testInfo) => {
+test('Churchie tee creation saves the tapped order and fits its specials on a phone', async ({ page }, testInfo) => {
   const fixture = await openChurchieV3Fixture(page, testInfo, 'setup');
   try {
     if (testInfo.project.name !== 'desktop-chromium') {
@@ -348,7 +416,7 @@ test('Churchie tee creation copies device presets, preserves custom units after 
     }
     await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('button', { name: 'Add game', exact: true }).click();
-    let editor = page.getByRole('form', { name: 'Game settings', exact: true });
+    const editor = page.getByRole('form', { name: 'Game settings', exact: true });
     await editor.getByRole('combobox', { name: 'Game type', exact: true }).selectOption('churchy');
     await editor.getByRole('combobox', { name: 'Churchie playing group', exact: true }).selectOption('1');
     await editor.getByRole('combobox', { name: 'Choose Churchie partners', exact: true }).selectOption('tee');
@@ -374,6 +442,34 @@ test('Churchie tee creation copies device presets, preserves custom units after 
       })).toBe(1);
     await editor.getByRole('combobox', { name: 'Specials preset', exact: true }).selectOption('built-in:dots-common');
     await expectSpecialUnits(editor, 'Eagle', 4);
+    await editor.getByRole('button', { name: 'Save game', exact: true }).click();
+    await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
+    const first = fixture.read().games?.configuration.games.find((game) => game.kind === 'churchy');
+    expect(first?.version === 3 && first.orderMode).toBe('tee');
+    expect(first?.playerIds).toEqual([churchiePlayers[1], churchiePlayers[0], churchiePlayers[2], churchiePlayers[3]]);
+    expect(fixture.counters().pageErrors).toEqual([]);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { await fixture.close(); }
+});
+
+test('Churchie tee creation copies device presets, preserves custom units after reload and stores only specials configuration', async ({ page }, testInfo) => {
+  const fixture = await openChurchieV3Fixture(page, testInfo, 'setup');
+  try {
+    if (testInfo.project.name !== 'desktop-chromium') {
+      await page.setViewportSize({ width: 320, height: 900 });
+      await page.evaluate(() => {
+        document.documentElement.dataset.theme = 'dark';
+        document.documentElement.style.fontSize = '125%';
+      });
+    }
+    await page.getByRole('button', { name: 'Games', exact: true }).click();
+    await page.getByRole('button', { name: 'Add game', exact: true }).click();
+    let editor = page.getByRole('form', { name: 'Game settings', exact: true });
+    await editor.getByRole('combobox', { name: 'Game type', exact: true }).selectOption('churchy');
+    await editor.getByRole('combobox', { name: 'Churchie playing group', exact: true }).selectOption('1');
+    await editor.getByRole('combobox', { name: 'Choose Churchie partners', exact: true }).selectOption('tee');
+    await editor.getByText(/^Specials and presets ·/).click();
+    await editor.getByRole('combobox', { name: 'Specials preset', exact: true }).selectOption('built-in:dots-common');
     await setSpecialUnits(page, editor, 'Eagle', '7');
     await expect(editor.getByRole('button', { name: 'Select all', exact: true })).toBeDisabled();
     await expectSpecialUnits(editor, 'Eagle', 7);
@@ -388,8 +484,6 @@ test('Churchie tee creation copies device presets, preserves custom units after 
     await editor.getByRole('button', { name: 'Save game', exact: true }).click();
     await expect(page.getByText('Game settings saved.', { exact: true })).toBeVisible();
     const first = fixture.read().games?.configuration.games.find((game) => game.kind === 'churchy');
-    expect(first?.version === 3 && first.orderMode).toBe('tee');
-    expect(first?.playerIds).toEqual([churchiePlayers[1], churchiePlayers[0], churchiePlayers[2], churchiePlayers[3]]);
     expect(first?.version === 3 && first.specials.find((special) => special.kind === 'eagle')?.units).toBe(9);
     await page.reload();
     await page.getByRole('button', { name: 'Games', exact: true }).click();
