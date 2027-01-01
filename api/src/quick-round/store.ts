@@ -80,8 +80,10 @@ export class TableQuickRoundStore {
   async receive(eventId: string, etag: string | null, requestId: string, body: unknown) {
     if (!isUuid(eventId) || !isUuid(requestId)) throw new ApiError(400, 'INVALID_REQUEST_ID');
     const existing = await optionalRow(this.table, eventId, 'event');
-    if (etag !== null || existing) await this.load(eventId);
-    if (existing) await this.workspace.requireGameClientForEvent(eventId);
+    if (etag !== null || existing) {
+      const { event } = await this.load(eventId);
+      if (existing) await this.workspace.requireGameClientForEvent(event);
+    }
     return receivePrivateWrite(this.table, { kind: 'public-score', eventId }, eventId,
       etag === null ? 'quick-create' : 'workspace', etag, requestId, body);
   }

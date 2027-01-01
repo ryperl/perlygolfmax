@@ -360,9 +360,8 @@ export class TableWorkspaceStore {
   }
 
   /**
-   * Changing a scored round's captured inputs recomputes it, so a browser that predates a Hogan with a birdie
-   * Murphy, or a declined Wolf partner, is refused when a saved card holds one. Current browsers skip the extra
-   * card reads.
+   * Refuses a browser that predates a Hogan with a birdie Murphy, or a declined Wolf partner, when a saved card
+   * of this scored round holds one. Current browsers skip the extra card reads.
    */
   private async requireDeclarationsClient(eventId: string, round: RoundSnapshot, lock: StoredScoringLock): Promise<void> {
     if (clientSupportsHoganMurphy() && clientSupportsWolfDecline()) return;
@@ -899,13 +898,24 @@ export class TableWorkspaceStore {
    * Older browsers cannot see Nines or Ball Drop 3 Net, so they may not change setup for an event that has them.
    * Browsers that understand both skip this, so it costs them no reads.
    */
-  async requireGameClientForEvent(eventId: string): Promise<void> {
+  /**
+   * Refuses a setup write from a browser that cannot represent the event's saved games or declarations. Scored
+   * cards are checked too, since deleting a game keeps its declarations. Current browsers skip every extra read.
+   */
+  async requireGameClientForEvent(summary: EventSummary): Promise<void> {
     if (clientSupportsAllNegotiatedGames()) return;
+    const eventId = summary.id;
     const event = await optionalRow(this.table, eventId, 'event');
     const roundIds = configuredGameRounds(event?.gameRoundIds);
     for (const roundId of roundIds) {
       const games = await readGameConfiguration(this.table, eventId, roundId, roundIds);
       requireGameSupport(games?.games ?? []);
+    }
+    if (clientSupportsHoganMurphy() && clientSupportsWolfDecline()) return;
+    const workspace = await this.load(summary, false);
+    for (const round of workspace.rounds) {
+      const lock = round.scoringStarted ? await scoringLock(this.table, eventId, round.id) : undefined;
+      if (lock) await this.requireDeclarationsClient(eventId, round, lock);
     }
   }
 
@@ -913,7 +923,7 @@ export class TableWorkspaceStore {
     const access = await this.ownerAccess(identity, id);
     if (access.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
     requireManager(identity, this.allowed);
-    await this.requireGameClientForEvent(id);
+    await this.requireGameClientForEvent(access.summary);
     // A client may retry all immutable parts after losing the final response.
     if (access.summary.etag !== etag) {
       const upload = isRecord(body) ? body.privateUpload ?? body.privateCommit : undefined;
@@ -941,7 +951,7 @@ export class TableWorkspaceStore {
       requireManager(identity, this.allowed);
     }
     if (access.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
-    await this.requireGameClientForEvent(id);
+    await this.requireGameClientForEvent(access.summary);
     const receiptKey = publication ? `setup-receipt:${publication.id}` : undefined;
     const receipt = publication ? canonical({ identity, etag, sha256: publication.sha256, input }) : undefined;
     if (receiptKey) {

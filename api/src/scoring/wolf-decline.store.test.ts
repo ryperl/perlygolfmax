@@ -9,6 +9,7 @@ import { creator, event } from '../../test/fixtures.js';
 import { runWithWolfDeclineSupport, withGameNegotiation } from '../game-negotiation.js';
 import { createPublicHandler } from '../public-access/handlers.js';
 import { publicFixture } from '../public-access/test-support.js';
+import { TableQuickRoundStore } from '../quick-round/store.js';
 
 const refused = { status: 426, code: wolfDeclineClientUpdateCode };
 
@@ -118,6 +119,41 @@ describe('a Wolf partner who declines, saved through the API', () => {
     await expect(runWithWolfDeclineSupport(false, () => f.workspace.refreshPlayerIndex(creator, event.id, f.playerId,
       identifier(44052), model.eventEtag, identifier(44053)))).rejects.toMatchObject(refused);
     expect(f.submit).not.toHaveBeenCalled();
+  });
+
+  it('refuses an older browser editing the event setup, also after the Wolf game is deleted', async () => {
+    const f = await fixture();
+    const edited = { ...f.input, location: 'Fictional new location' };
+    const setupEtag = async () => (await f.workspace.get(creator, event.id)).etag;
+    const save = async (supported: boolean) => {
+      const etag = await setupEtag();
+      return runWithWolfDeclineSupport(supported, () => f.workspace.save(creator, event.id, edited, etag));
+    };
+    const quickRounds = new TableQuickRoundStore(f.table, f.workspace);
+    async function expectEveryWriteRefused() {
+      const etag = await setupEtag();
+      f.submit.mockClear();
+      await expect(save(false)).rejects.toMatchObject(refused);
+      await expect(runWithWolfDeclineSupport(false, () => f.workspace.receive(creator, event.id, edited, etag)))
+        .rejects.toMatchObject(refused);
+      f.row('event').quickRound = true;
+      f.row('event').quickRoundReady = true;
+      await expect(runWithWolfDeclineSupport(false, () =>
+        quickRounds.receive(event.id, etag, identifier(44071), edited))).rejects.toMatchObject(refused);
+      delete f.row('event').quickRound;
+      delete f.row('event').quickRoundReady;
+      expect(f.submit).not.toHaveBeenCalled();
+    }
+    await f.write(f.playerId, 2, { kind: 'strokes', strokes: 4 }, null, 44070);
+    // A scored round without a decline stays open to the older browser.
+    await expect(save(false)).resolves.toMatchObject({ location: edited.location });
+    const scores = await f.scores.get(creator, event.id, f.roundId);
+    await f.write(f.playerId, 1, f.holeOne('declined'), cardEtag(scores, f.playerId), 44072);
+    await expectEveryWriteRefused();
+    await runWithWolfDeclineSupport(true, () => f.scores.saveGames(creator, event.id, f.roundId, [],
+      scores.games?.configuration.etag ?? null, identifier(44073)));
+    await expectEveryWriteRefused();
+    await expect(save(true)).resolves.toMatchObject({ location: edited.location });
   });
 
   it.each(['', '&format=lean'])('refuses an older read of the round over HTTP (%s)', async (format) => {
