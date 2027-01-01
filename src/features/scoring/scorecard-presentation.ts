@@ -1,7 +1,7 @@
 import type { CourseHole } from '../../domain/catalog';
 import type { RoundScores, Scorecard } from '../../domain/scoring';
 import type { BallDropFormat, GamePlayerResult, GameTeamResult, RoundGameDefinition, RoundGameResult } from '../../domain/games';
-import { gameUnavailableMessage } from '../games';
+import { gameDisplayName, gameUnavailableMessage } from '../games';
 import { summarizeGross } from '../../domain/scoring';
 import { ballDropCountingBases, visibleGames } from '../../domain/games';
 import { handicapStrokesForHole } from '../../domain/stableford';
@@ -15,6 +15,7 @@ import { linkedNinesGame, linkedSixesGame } from '../../domain/linked-dots';
 import { isNassauLinkedDots } from '../../domain/dots';
 import type { SixesGameDefinition } from '../../domain/sixes';
 import { dotsSpecialCatalog } from '../../domain/dots';
+import { combinedGamePlayers } from '../../domain/dots-high-low';
 
 export function scorecardHandicapStrokes(
   handicap: number | null | undefined, layout: readonly CourseHole[], enabled: boolean | undefined,
@@ -71,6 +72,25 @@ export interface ScorecardGame {
     readonly definition: WolfGameDefinition | NinesGameDefinition | SixesGameDefinition;
     readonly result: RoundGameResult | undefined;
   };
+  /** Set when the result adds the linked base game to the Dots specials, rather than showing one game alone. */
+  readonly combined?: CombinedScorecardGame;
+}
+
+/** A base game and the Dots game linked to it, offered on the scorecard as one choice. */
+export interface CombinedScorecardGame {
+  readonly id: string;
+  readonly label: string;
+  /** Wolf counts dots; Nines, Sixes and 3s count points. */
+  readonly unit: 'dots' | 'points';
+}
+
+/** The value of this game in the scorecard's Game list. */
+export function scorecardGameId(game: ScorecardGame): string {
+  return game.combined?.id ?? game.definition.id;
+}
+
+export function scorecardGameName(game: ScorecardGame): string {
+  return game.combined?.label ?? gameDisplayName(game.definition);
 }
 
 export function scorecardUsesStrokesOff(game: ScorecardGame | undefined): boolean {
@@ -127,12 +147,54 @@ function scorecardShowsGame(game: RoundGameDefinition, playerIds: readonly strin
   return playerIds.length > 0 && playerIds.every((id) => golfers.includes(id));
 }
 
+function scorecardGames(round: RoundScores, playerIds: readonly string[] | undefined): readonly RoundGameDefinition[] {
+  return visibleGames(round.games?.configuration.games ?? [], round.churchyEnabled)
+    .filter((game) => scorecardShowsGame(game, playerIds));
+}
+
+/** Adds the linked base game to a Dots game's results, or undefined when the two do not count together. */
+function combinedGame(game: ScorecardGame): ScorecardGame | undefined {
+  const base = game.linkedBase;
+  if (!base || game.definition.kind !== 'dots') return undefined;
+  // Legacy Wolf keeps a signed transfer balance, which is not a count of earned dots.
+  if (base.definition.kind === 'wolf' && base.definition.version !== 2) return undefined;
+  const combined: CombinedScorecardGame = {
+    id: `combined:${base.definition.id}:${game.definition.id}`,
+    label: `${gameDisplayName(base.definition)} + ${gameDisplayName(game.definition)}`,
+    unit: base.definition.kind === 'wolf' ? 'dots' : 'points',
+  };
+  if (!game.result || !base.result) return { ...game, result: undefined, combined };
+  return { ...game, combined,
+    result: { ...game.result, players: combinedGamePlayers(game.result.players, base.result.players) } };
+}
+
+/** Every base game with linked Dots these golfers play, each as one combined scorecard choice. */
+export function combinedScorecardGames(round: RoundScores, playerIds?: readonly string[]): readonly ScorecardGame[] {
+  return scorecardGames(round, playerIds).flatMap((definition) => {
+    if (definition.kind !== 'dots' || definition.mode !== 'linked') return [];
+    const combined = combinedGame(singleGame(round, definition));
+    return combined ? [combined] : [];
+  });
+}
+
+/**
+ * The game a scorecard shows: the chosen one, or by default the combined total of a base game and its linked
+ * Dots, then the first game. Null means strokes only.
+ */
 export function scorecardGame(round: RoundScores, gameId?: string | null, playerIds?: readonly string[]): ScorecardGame | undefined {
   if (gameId === null) return undefined;
-  const games = visibleGames(round.games?.configuration.games ?? [], round.churchyEnabled)
-    .filter((game) => scorecardShowsGame(game, playerIds));
-  const definition = games.find((game) => game.id === gameId) ?? games.find((game) => game.kind !== 'nassau') ?? games[0];
-  if (!definition) return undefined;
+  const games = scorecardGames(round, playerIds);
+  const chosen = games.find((game) => game.id === gameId);
+  if (chosen) return singleGame(round, chosen);
+  const combinations = combinedScorecardGames(round, playerIds);
+  const combined = combinations.find((game) => scorecardGameId(game) === gameId) ?? combinations[0];
+  if (combined) return combined;
+  const first = games.find((game) => game.kind !== 'nassau') ?? games[0];
+  return first ? singleGame(round, first) : undefined;
+}
+
+/** One game alone, with the base game its linked Dots belongs to. */
+function singleGame(round: RoundScores, definition: RoundGameDefinition): ScorecardGame {
   const linked = definition.kind === 'dots' && definition.mode === 'linked'
     ? round.games?.configuration.games.find((game) => game.id === definition.linkedGameId) : undefined;
   const compatibleWolf = linked?.kind === 'wolf' && definition.kind === 'dots'

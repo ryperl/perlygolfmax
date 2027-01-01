@@ -9,7 +9,7 @@ import { gameDisplayName, gameScoringLabel } from '../games';
 import { PlayerScorecardRecap } from './PlayerScorecardRecap';
 import { ScorecardNine } from './ScorecardNine';
 import { cardFor } from './entry-state';
-import { ballDropCountingLegend, playsPartOfGroup, scorecardGame, scorecardGameWarnings, scorecardUsesStrokesOff, summarizeCard } from './scorecard-presentation';
+import { ballDropCountingLegend, combinedScorecardGames, playsPartOfGroup, scorecardGame, scorecardGameId, scorecardGameName, scorecardGameWarnings, scorecardUsesStrokesOff, summarizeCard } from './scorecard-presentation';
 import { MatchPlaySummary } from './MatchPlayScorecard';
 import { dotsPlayedHoles } from '../dots/dots-pending-notes';
 
@@ -30,6 +30,7 @@ export function SavedScorecards({ round, groupNumber, busy, onGroupChange, onEnt
     (playsPartOfGroup(game) ? 'groupNumber' in game && game.groupNumber === group.number
       : (game.kind !== 'churchy' && game.kind !== 'wolf' && game.kind !== 'dots' && game.kind !== 'nines'
         && game.kind !== 'sixes') || group.playerIds.every((id) => game.playerIds.includes(id))));
+  const combinations = combinedScorecardGames(round, group.playerIds);
   const cards = group.playerIds.map((id) => cardFor(round, id));
   const player = cards.find((card) => card.playerId === playerId);
   const layout = [...round.layout].sort((left, right) => left.number - right.number);
@@ -66,10 +67,13 @@ export function SavedScorecards({ round, groupNumber, busy, onGroupChange, onEnt
       <label>Scorecard<select value={player?.playerId ?? ''} onChange={(event) => { setPlayerId(event.target.value || null); }}>
         <option value="">Whole group</option>{cards.map((card) => <option value={card.playerId} key={card.playerId}>{card.displayName}</option>)}
       </select></label>
-      {games.length > 0 && <label>Game<select value={game?.definition.id ?? ''} onChange={(event) => {
+      {games.length > 0 && <label>Game<select value={game ? scorecardGameId(game) : ''} onChange={(event) => {
         setGameId(event.target.value || null);
       }}>
         <option value="">Strokes only</option>
+        {/* "Combined" leads, because a phone cuts the chosen option off after the first game's name. */}
+        {combinations.map((entry) => <option value={scorecardGameId(entry)} key={scorecardGameId(entry)}>
+          Combined · {scorecardGameName(entry)}</option>)}
         {games.map((entry) => <option value={entry.id} key={entry.id}>{gameDisplayName(entry)} · {gameScoringLabel(entry)}</option>)}
       </select></label>}
     </div>
@@ -79,7 +83,7 @@ export function SavedScorecards({ round, groupNumber, busy, onGroupChange, onEnt
     </p>}
     {player ? <>
       <button type="button" className="scorecard-back" onClick={() => { setPlayerId(null); }}>Back to group scorecard</button>
-      <PlayerScorecardRecap round={round} card={player} gameId={game?.definition.id ?? null} />
+      <PlayerScorecardRecap round={round} card={player} gameId={game ? scorecardGameId(game) : null} />
     </> : <>
       {(scorecardUsesStrokesOff(game) || cards.some((card) => (round.courseHandicaps?.find((entry) => entry.playerId === card.playerId)?.courseHandicap ?? 0) > 0))
         && <p className="scorecard-stroke-key">Stroke dots: {scorecardUsesStrokesOff(game) ? 'SO' : 'tee Course Handicap'}.</p>}
@@ -110,7 +114,7 @@ export function SavedScorecards({ round, groupNumber, busy, onGroupChange, onEnt
     </>}
     {game?.definition.kind === 'churchy' && <ChurchieResults game={game.definition} result={game.result} />}
     {game?.definition.kind === 'dots' && <DotsResults game={game.definition} result={game.result?.dots}
-      highLow={game.result?.dotsHighLow} players={game.result?.players}
+      highLow={game.result?.dotsHighLow} players={round.games?.results.find((entry) => entry.gameId === game.definition.id)?.players}
       stringRulesVersion={round.stringRulesVersion} dotsCategorySweepsVersion={round.dotsCategorySweepsVersion}
       layout={round.layout} playedHoles={dotsPlayedHoles(round.cards, game.definition.playerIds)} />}
   </section>;

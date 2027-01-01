@@ -2,10 +2,20 @@ import type { RoundScores, Scorecard } from '../../domain/scoring';
 import { scorecardHoles, scorecardTee } from '../../domain/tees';
 import { ScorecardNine } from './ScorecardNine';
 import { scorecardGame, scorecardGameWarnings, scorecardUsesStrokesOff, summarizeCard } from './scorecard-presentation';
+import type { ScorecardGame } from './scorecard-presentation';
 import './scorecard-recap.css';
 import { gameDisplayName, gameScoringLabel } from '../games';
 import { PlayerDifferential } from '../differentials';
 import { MatchPlaySummary } from './MatchPlayScorecard';
+
+/** The shown game and how it scores. A combined choice only names its games: each has its own rules. */
+function gameContext(game: ScorecardGame): string {
+  if (game.combined) return `${game.combined.label} · Combined`;
+  const definition = game.definition;
+  const stableford = definition.kind === undefined || definition.kind === 'stableford';
+  const scoring = stableford ? `${definition.basis === 'net' ? 'Net' : 'Gross'} points` : gameScoringLabel(definition);
+  return `${gameDisplayName(definition)} · ${scoring}`;
+}
 
 export function PlayerScorecardRecap({ round, card, gameId }: {
   readonly round: RoundScores;
@@ -25,9 +35,7 @@ export function PlayerScorecardRecap({ round, card, gameId }: {
       <div><h3>{card.displayName}</h3><p>{round.roundName} — {round.courseName}</p>
         <p>{tee?.name ?? round.teeName} / {tee?.category ?? round.teeCategory}{totalRating ? ` · Course rating ${String(totalRating.course)} · Slope ${String(totalRating.slope)}` : ''}
           {(round.playerTees?.length ?? 0) > 0 ? tee ? ' · personal tee' : ' · default tee' : ''}</p>
-        {game && <p className="scorecard-game-context">{gameDisplayName(game.definition)} · {game.definition.kind === 'ball-drop' || game.definition.kind === 'skins' || game.definition.kind === 'churchy' || game.definition.kind === 'stroke-play' || game.definition.kind === 'wolf' || game.definition.kind === 'dots' || game.definition.kind === 'match-play' || game.definition.kind === 'nassau'
-          || game.definition.kind === 'nines' || game.definition.kind === 'sixes'
-          ? gameScoringLabel(game.definition) : `${game.definition.basis === 'net' ? 'Net' : 'Gross'} points`}</p>}
+        {game && <p className="scorecard-game-context">{gameContext(game)}</p>}
       </div>
       <p className="recap-total">{summary.complete ? 'Gross total' : 'Recorded total'}:
         <strong>{summary.total ?? '—'}</strong>

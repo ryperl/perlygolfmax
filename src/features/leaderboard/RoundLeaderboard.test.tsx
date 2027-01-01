@@ -90,11 +90,23 @@ describe('round leaderboard', () => {
     expect(rows[0]).toHaveTextContent('3s 18/18 · Dots 18/18');
   });
 
-  it('keeps an event-wide game as the default and does not fabricate a combined view after its link disappears', async () => {
+  it('opens one group on its combined total even when another game is listed first', () => {
     const { f, round, wolf, dots } = linkedRound();
     if (!round.games) throw new Error('Missing fictional games');
     const games = [f.ballDrop, wolf, dots];
-    const withField = { ...round, games: { configuration: { ...round.games.configuration, games },
+    const oneGroup = { ...round, groups: round.groups.slice(0, 1), games: {
+      configuration: { ...round.games.configuration, games },
+      results: calculateGameResults(games, f.snapshot, round.cards) } };
+    render(<RoundLeaderboard round={oneGroup} busy={false} onManageGames={vi.fn()} />);
+    expect(screen.getByLabelText('Leaderboard game')).toHaveValue(`combined:${wolf.id}:${dots.id}`);
+  });
+
+  it('keeps an event-wide game as the default for several groups and does not fabricate a combined view after its link disappears', async () => {
+    const { f, round, wolf, dots } = linkedRound();
+    if (!round.games) throw new Error('Missing fictional games');
+    const games = [f.ballDrop, wolf, dots];
+    const otherGroup = { number: 2, playerIds: [fictionalId(980)], startingHole: 1 };
+    const withField = { ...round, groups: [...round.groups, otherGroup], games: { configuration: { ...round.games.configuration, games },
       results: calculateGameResults(games, f.snapshot, round.cards) } };
     const view = render(<RoundLeaderboard round={withField} busy={false} onManageGames={vi.fn()} />);
     expect(screen.getByLabelText('Leaderboard game')).toHaveValue(f.ballDrop.id);

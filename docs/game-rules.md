@@ -194,6 +194,12 @@ and the base High/Low comparison uses net 4. Distance and category qualification
 also remain unchanged. Score entry shows CH and applicable whole-group SO,
 not a hole's received-stroke count.
 
+When Dots is linked to Wolf version 2, Nines, Sixes or 3s, the scorecard opens on
+both games combined, as the Board and Games totals do. A hole stays pending until
+both games have it. Each game can still be chosen alone. The Board opens on the
+combined total too, unless several groups play and a field-wide game is listed
+first.
+
 Scorecard stroke dots follow the selected game's effective SO when applicable,
 including an explicitly linked Wolf context. Full/gross and strokes-only views
 retain CH dots. The full saved group supplies the minimum even in an individual
