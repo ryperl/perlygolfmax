@@ -334,6 +334,10 @@ captured CH; with one, it uses full CH or whole-group SO.
 
 - Partnered High and Low each earn 1 point per winning teammate.
 - Solo Blind Wolf earns 2 per player on the winning side; PIG earns 3.
+- A picked partner may decline the Wolf. They then play alone against the other
+  three, the Wolf included, on Low only, for 2 per player on the winning side,
+  like Blind Wolf. It counts as the decliner's solo turn, not the Wolf's, and
+  the rotation does not change. Linked Dots use the same sides and multiplier.
 
 ### Churchie
 
@@ -540,6 +544,12 @@ writing a round that holds the pair receive 426
 corrections and Handicap Index refreshes; rounds without it read exactly as
 before. The same capability lets a Dime stand beside a birdie Murphy
 that missed but made par. Older clients can read that, so it needs no 426.
+
+A Wolf partner who declined negotiates `wolfDecline=1`, and the API advertises
+`wolfPartnerDecline: true` on round scores. Older clients reading or writing a
+round that holds one receive 426 `WOLF_DECLINE_CLIENT_UPDATE_REQUIRED` before
+any change, including round corrections and Handicap Index refreshes; rounds
+without one read exactly as before.
 
 Unmarked saved definitions retain their original rules: Stableford allowance,
 full-CH stroke games, off-low Churchie/Wolf, and match-participant-low

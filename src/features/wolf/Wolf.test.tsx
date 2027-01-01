@@ -246,4 +246,31 @@ describe('Wolf declarations and ledger', () => {
     render(<WolfResults game={game} result={result} />);
     expect(screen.getByText(/Needs review: Hole 1 kept a declaration made for a different Wolf/)).toBeVisible();
   });
+
+  it('stages a declined partner and credits the solo turn to the decliner', () => {
+    const { f, game: legacy, wolfId } = fixture();
+    const game: WolfGameDefinition = { ...legacy, version: 2, stakeMinor: null };
+    const decliner = f.cards[1];
+    if (!decliner) throw new Error('Missing fictional golfer');
+    const onChange = vi.fn<(record: WolfHoleRecord) => void>();
+    const choice = { gameId: game.id, gameEtag: 'current', mode: 'partner' as const, partnerId: decliner.playerId };
+    const props = { game, wolfId, holeNumber: 1, etag: 'current', saved: undefined, draft: { number: 1, choice },
+      players: f.cards, disabled: false, onChange };
+    const view = render(<WolfHoleControls {...props} />);
+    // An API that does not advertise the decline is never offered it.
+    expect(screen.queryByRole('button', { name: /^Solo/ })).not.toBeInTheDocument();
+    view.rerender(<WolfHoleControls {...props} declineSupported />);
+    fireEvent.click(declarationChip('Solo ×2'));
+    expect(onChange).toHaveBeenLastCalledWith({ number: 1, choice: { ...choice, mode: 'declined' } });
+    view.unmount();
+
+    const round = { layout: f.snapshot.teeProfile.holes, groups: f.snapshot.groups,
+      players: f.snapshot.players.map((player) => ({ playerId: player.playerId, displayName: player.displayName,
+        layout: f.snapshot.teeProfile.holes, strokeAllocation: true, handicap: 0 })) };
+    const result = calculateWolf(game, round, f.cards, [{ number: 1, choice: { ...choice, mode: 'declined' } }]);
+    render(<WolfSoloProgress game={game} holes={result.holes} players={f.cards} />);
+    const stillNeeded = screen.getByText(/still needed/);
+    expect(stillNeeded).not.toHaveTextContent(decliner.displayName);
+    expect(stillNeeded).toHaveTextContent(f.cards[0]?.displayName ?? '');
+  });
 });

@@ -11,7 +11,7 @@ import { sixesGameName } from '../../domain/sixes';
 
 type BreakdownStatus = 'complete' | 'pending' | 'unavailable';
 type BreakdownLane = 'base' | 'specials';
-type WolfMode = 'partner' | 'blind' | 'pig';
+type WolfMode = 'partner' | 'declined' | 'blind' | 'pig';
 type Players = readonly Pick<Scorecard, 'playerId' | 'displayName'>[];
 
 /** One awarded line in a hole breakdown, with the golfer who earned it when the award is shared. */
@@ -70,6 +70,7 @@ function awardLabel(kind: string, mode?: WolfMode): string {
   // A solo Wolf's low-ball award is the Blind Wolf or PIG declaration, not an ordinary Low.
   if (kind === 'wolf-low' && mode === 'pig') return 'PIG';
   if (kind === 'wolf-low' && mode === 'blind') return 'Blind Wolf';
+  if (kind === 'wolf-low' && mode === 'declined') return 'Partner declined';
   const named = awardLabels[kind];
   if (named) return named;
   return dotsSpecialCatalog.find((special) => special.kind === kind)?.label ?? kind;

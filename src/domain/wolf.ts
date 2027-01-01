@@ -44,6 +44,8 @@ export type WolfHoleChoice = {
   readonly orderVersion?: number;
 } & (
   | { readonly mode: 'partner'; readonly partnerId: string }
+  /** Earned Wolf only: `partnerId` turned the Wolf down and plays alone against the other three. */
+  | { readonly mode: 'declined'; readonly partnerId: string }
   | { readonly mode: 'blind' | 'pig' | 'order'; readonly partnerId?: never }
 );
 
@@ -100,6 +102,7 @@ export interface WolfHoleResult {
   readonly number: number;
   readonly wolfId: string | null;
   readonly mode: Exclude<WolfHoleChoice['mode'], 'order'> | null;
+  /** The Wolf and any partner, or only the golfer who declined the Wolf and plays alone. */
   readonly wolfSide: readonly string[];
   readonly opponents: readonly string[];
   readonly status: 'pending' | 'unavailable' | 'tied' | 'won';
@@ -141,6 +144,19 @@ export function sameWolfChoice(left: WolfHoleChoice | undefined, right: WolfHole
   return left === undefined || right === undefined ? left === right
     : left.gameId === right.gameId && left.gameEtag === right.gameEtag
       && left.mode === right.mode && left.partnerId === right.partnerId && left.orderVersion === right.orderVersion;
+}
+
+/** True when the choice names a golfer who cannot be picked: the Wolf, or someone outside the game. */
+export function namesInvalidPartner(game: Pick<WolfGameDefinition, 'playerIds'>, wolfId: string, choice: WolfHoleChoice): boolean {
+  if (choice.mode !== 'partner' && choice.mode !== 'declined') return false;
+  return choice.partnerId === wolfId || !game.playerIds.includes(choice.partnerId);
+}
+
+/** The golfer who took a solo turn on the hole: the Wolf in Blind Wolf or PIG, or the partner who declined. */
+export function soloWolfId(hole: Pick<WolfHoleResult, 'mode' | 'wolfId' | 'wolfSide'>): string | null {
+  if (hole.mode === 'declined') return hole.wolfSide[0] ?? null;
+  if (hole.mode === 'blind' || hole.mode === 'pig') return hole.wolfId;
+  return null;
 }
 
 /** How many times the Wolf order changed after scoring started: 0 for the original order. */
@@ -326,8 +342,9 @@ export function calculateWolf(
     if (!record) return emptyHole(hole.number, wolfId);
     const choice = record.choice;
     if (choice.mode === 'order') return emptyHole(hole.number, wolfId);
-    if (choice.gameId !== game.id || choice.mode === 'pig' && !game.allowPig
-      || choice.mode === 'partner' && (choice.partnerId === wolfId || !game.playerIds.includes(choice.partnerId))) {
+    // Legacy Wolf keeps its original rules, which have no declined partner.
+    if (choice.gameId !== game.id || choice.mode === 'declined' || choice.mode === 'pig' && !game.allowPig
+      || namesInvalidPartner(game, wolfId, choice)) {
       return emptyHole(hole.number, wolfId, 'invalid-wolf-choice');
     }
     const wolfSide = choice.mode === 'partner' ? [wolfId, choice.partnerId] : [wolfId];

@@ -171,7 +171,7 @@ export function RoundGameHoleControls({ round, groupNumber, holeNumber, saved, d
         ? result?.holes.find((hole) => hole.number === holeNumber)?.wolfId ?? null
         : wolfForHole(game, round, holeNumber)} players={round.cards}
         firstHole={groupStartingHole(group, round.layout)} savedOrder={orderReceipt ?? undefined}
-        orderSupported={round.wolfOrderVersion === 1}
+        orderSupported={round.wolfOrderVersion === 1} declineSupported={round.wolfPartnerDecline === true}
         comeback={result?.comeback} holes={result?.holes} reviewMessages={reviewMessages}
         holeNumber={holeNumber} etag={etag ?? ''} disabled={locked || game.orderMode !== undefined && round.wolfOrderVersion !== 1 || game.version === 2
           && (!round.wolfRulesVersions?.includes(2) || game.highLowSweep === true && round.wolfHighLowSweep !== true)}

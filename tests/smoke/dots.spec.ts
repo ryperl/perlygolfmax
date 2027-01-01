@@ -3,7 +3,7 @@ import { expect, test } from './test';
 import { contrastRatio } from './contrast';
 import { dotsFixture, dotsPlayers, openDotsFixture, separateDotsGame } from './dots-fixture-data';
 import { golferButton, namesOf, orderPicker, tapGolfers } from './tap-order-support';
-import { declarationChip, wolfDeclaration } from './wolf-declaration-support';
+import { declarationChip, pickedDeclarationChip, wolfDeclaration } from './wolf-declaration-support';
 import {
   expectSpecialUnits, setSpecialUnits, specialUnitsButton, backToScores, contestChoice, noQualifierChoice, openGolferSpecials,
   openSpecialsStep, clearSpecials, openSpecialsGrid,
@@ -1329,6 +1329,41 @@ for (const [theme, mode] of [['light', 'individual'], ['dark', 'fixed']] as cons
     } finally { await fixture.close(); }
   });
 }
+
+test('a picked partner can decline the Wolf and play alone for double', async ({ page }, testInfo) => {
+  const fixture = await openDotsFixture(page, testInfo, 'linked');
+  try {
+    const form = page.getByRole('form', { name: 'Group 1 hole 1 entry', exact: true });
+    const declined = declarationChip(form, 'Solo ×2');
+    await expect(declined).toHaveCount(0);
+    await declarationChip(form, 'Fictional golfer 2').click();
+    await declined.click();
+    await expect(pickedDeclarationChip(form)).toHaveAccessibleName('Solo ×2, declined');
+    await expect(wolfDeclaration(form)).toContainText(
+      'Fictional golfer 2 alone vs Fictional golfer 1, Fictional golfer 3, Fictional golfer 4 · ×2');
+    // Every chip keeps the same size, also the one that appears after a partner is picked.
+    const sizes = await wolfDeclaration(form).getByRole('button').evaluateAll((chips) =>
+      chips.map((chip) => [Math.round(chip.getBoundingClientRect().width), Math.round(chip.getBoundingClientRect().height)].join('x')));
+    expect(new Set(sizes).size).toBe(1);
+    const clipped = await wolfDeclaration(form).locator('.wolf-declaration-chip > span').evaluateAll((lines) =>
+      lines.filter((line) => line.scrollHeight > line.clientHeight + 1 || line.scrollWidth > line.clientWidth + 1)
+        .map((line) => line.textContent));
+    expect(clipped).toEqual([]);
+    await wolfDeclaration(form).screenshot({ path: testInfo.outputPath('declined.png') });
+
+    await stageSpecials(form);
+    await backToScores(form);
+    for (const input of await form.locator('.group-entry-rows input[inputmode="numeric"]').all()) await input.fill('4');
+    await form.getByRole('button', { name: 'Save & Next Hole', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Hole 2', exact: true })).toBeVisible();
+    // The decliner took a solo turn; the Wolf still owes one.
+    const turns = page.getByRole('form', { name: 'Group 1 hole 2 entry', exact: true }).getByLabel('Saved solo Wolf turns');
+    await expect(turns).not.toContainText('Fictional golfer 2');
+    await expect(turns).toContainText('Fictional golfer 1');
+    expect(fixture.counters().requests[0]?.score.wolf).toMatchObject([{ choice: { mode: 'declined', partnerId: dotsPlayers[1] } }]);
+    expect(fixture.counters().pageErrors).toEqual([]);
+  } finally { await fixture.close(); }
+});
 
 test('linked earned Wolf and Dots retain separate ledgers and one individual settlement', async ({ page }, testInfo) => {
   test.setTimeout(30000);

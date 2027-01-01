@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HoleScore } from './scoring.js';
 import { strokeGameFixture, strokeGameId } from './stroke-games.test-support.js';
-import { calculateWolf, wolfForHole } from './wolf.js';
+import { calculateWolf, soloWolfId, wolfForHole } from './wolf.js';
 import type { WolfGameDefinition, WolfHoleChoice, WolfHoleRecord, WolfRoundInput } from './wolf.js';
 import { isWolfResults } from '../contracts/wolf.js';
 
@@ -16,7 +16,7 @@ function fixture(count: 9 | 18 = 9, startingHole = 1) {
   const choice = (number = startingHole, mode: WolfHoleChoice['mode'] = 'partner'): WolfHoleRecord => {
     const wolf = wolfForHole(game, round, number);
     const partnerId = game.playerIds.find((id) => id !== wolf) ?? '';
-    return { number, choice: mode === 'partner' ? { gameId: game.id, gameEtag: 'fictional-v2', mode, partnerId }
+    return { number, choice: mode === 'partner' || mode === 'declined' ? { gameId: game.id, gameEtag: 'fictional-v2', mode, partnerId }
       : { gameId: game.id, gameEtag: 'fictional-v2', mode } };
   };
   const cards = (scores: readonly HoleScore[], number = startingHole) => f.cards.map((card, index) => ({
@@ -29,6 +29,61 @@ function fixture(count: 9 | 18 = 9, startingHole = 1) {
   const prefixRecords = prefix.map((number) => choice(number));
   return { ...f, game, round, choice, cards, strokes, prefix, prefixRecords };
 }
+
+describe('a picked partner who declines the Wolf', () => {
+  /** Hole 1: the first golfer is Wolf and picks the second, who declines and plays alone. */
+  function declined(scores: readonly number[]) {
+    const f = fixture();
+    const records = [f.choice(1, 'declined')];
+    const cards = f.strokes(scores);
+    const result = calculateWolf(f.game, f.round, cards, records);
+    return { ...f, records, cards, result, hole: result.holes[0] };
+  }
+
+  it('plays the decliner alone against the Wolf and the other two, at the Blind Wolf stake', () => {
+    const f = declined([4, 3, 4, 5]);
+    const [wolf, decliner, third, fourth] = f.game.playerIds;
+    expect(f.hole).toMatchObject({ mode: 'declined', wolfId: wolf, wolfSide: [decliner], opponents: [wolf, third, fourth],
+      stake: 2, status: 'won', winner: 'wolf', wolfScore: 3, opponentScore: 4 });
+    expect(f.hole?.transfers.map((entry) => entry.dots)).toEqual([0, 2, 0, 0]);
+    expect(f.hole?.contests?.map((contest) => contest.kind)).toEqual(['low']);
+    expect(f.result.contexts?.[0]).toMatchObject({ status: 'ready', sides: [[decliner], [wolf, third, fourth]], multiplier: 2 });
+    expect(isWolfResults(f.result, f.game, { round: f.round, cards: f.cards, records: f.records })).toBe(true);
+  });
+
+  it('pays all three opponents, the Wolf included, when the decliner loses, and nobody on a tie', () => {
+    expect(declined([4, 5, 3, 4]).hole?.transfers.map((entry) => entry.dots)).toEqual([2, 0, 2, 2]);
+    expect(declined([4, 4, 5, 5]).hole).toMatchObject({ status: 'tied', winner: null });
+  });
+
+  it('counts as the solo turn of the decliner, not of the Wolf, and keeps the rotation', () => {
+    const f = declined([4, 3, 4, 5]);
+    if (!f.hole) throw new Error('Missing fictional hole');
+    expect(soloWolfId(f.hole)).toBe(f.game.playerIds[1]);
+    expect(f.result.holes[1]?.wolfId).toBe(f.game.playerIds[1]);
+  });
+
+  it('settles the opening holes, so the comeback Wolf can still be chosen', () => {
+    const f = fixture();
+    const cards = f.cards([]).map((card) => ({ ...card,
+      holes: card.holes.map((hole) => ({ ...hole, score: { kind: 'strokes' as const, strokes: 4 } })) }));
+    const records = f.prefix.map((number) => f.choice(number, number === 6 ? 'declined' : 'partner'));
+    expect(calculateWolf(f.game, f.round, cards, records).comeback?.status).toBe('available');
+  });
+
+  it('refuses the Wolf as decliner, and any decline in legacy Wolf', () => {
+    const f = fixture();
+    const wolfId = f.game.playerIds[0] ?? '';
+    const self: WolfHoleRecord = { number: 1,
+      choice: { gameId: f.game.id, gameEtag: 'fictional-v2', mode: 'declined', partnerId: wolfId } };
+    const cards = f.strokes([4, 3, 4, 5]);
+    const invalid = { status: 'unavailable', reason: 'invalid-wolf-choice' };
+    expect(calculateWolf(f.game, f.round, cards, [self]).holes[0]).toMatchObject(invalid);
+    const { stakeMinor: _stake, ...rest } = f.game;
+    void _stake;
+    expect(calculateWolf({ ...rest, version: 1 }, f.round, cards, [f.choice(1, 'declined')]).holes[0]).toMatchObject(invalid);
+  });
+});
 
 describe('version 2 Wolf earned dots', () => {
   it('waits for a saved first-tee order, rotates on a shotgun circuit and binds comeback ties/proofs to it', () => {

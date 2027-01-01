@@ -66,6 +66,12 @@ How Wolf scores is in `docs/game-rules.md` ("How each game scores").
   next golfer in the printed rotation. Once the final holes start, keep the
   chosen Wolf even if earlier corrections change standings.
 - Put the declaration before scores, with name-only partner options.
+- A picked partner may decline and play alone (`mode: 'declined'`, the decliner
+  as `partnerId`): stake 2, Low only, never in version 1. `wolfSide` is then the
+  decliner alone, while `wolfId` stays the rotation Wolf; use `soloWolfId` for
+  whose solo turn it was. Requires `wolfDecline=1` and the advertised
+  `wolfPartnerDecline`, otherwise 426 `WOLF_DECLINE_CLIENT_UPDATE_REQUIRED`
+  (cards are scanned, since a deleted game can leave such choices).
 - Remind who still needs a solo Wolf or PIG from acknowledged choices only.
   Never block play or override the comeback choice to enforce it.
 - First-tee-order games choose First to Fourth Wolf in score entry, at the
