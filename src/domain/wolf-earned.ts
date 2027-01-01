@@ -4,9 +4,9 @@ import { groupStartingHole } from './round-navigation.js';
 import { hasStrokeAllocation } from './tees.js';
 import { handicapStrokesForHole } from './handicap-strokes.js';
 import { compareHighLow } from './high-low.js';
-import { isEarlierOrderChoice, wolfForHole, wolfGroupMatchesRound, wolfOrder, wolfOrderVersion } from './wolf.js';
+import { isEarlierOrderChoice, namesInvalidPartner, wolfForHole, wolfGroupMatchesRound, wolfOrder, wolfOrderVersion } from './wolf.js';
 import type {
-  WolfComebackReceipt, WolfComebackState, WolfContestResult, WolfGameDefinition,
+  WolfComebackReceipt, WolfComebackState, WolfContestResult, WolfGameDefinition, WolfHoleChoice,
   WolfHoleRecord, WolfHoleResult, WolfResults, WolfRoundInput, WolfUnavailableReason,
 } from './wolf.js';
 
@@ -18,6 +18,20 @@ function empty(number: number, wolfId: string | null, reason?: WolfUnavailableRe
   return { number, wolfId, mode: null, wolfSide: [], opponents: [], status: reason ? 'unavailable' : 'pending',
     ...(reason ? { reason } : {}), source: 'scores', winner: null, wolfScore: null, opponentScore: null,
     stake: null, transfers: [], contests: [] };
+}
+
+/** The declaring side: the Wolf with a partner, the Wolf alone, or the golfer who declined the Wolf. */
+function declaringSide(wolfId: string, choice: WolfHoleChoice): readonly string[] {
+  if (choice.mode === 'partner') return [wolfId, choice.partnerId];
+  if (choice.mode === 'declined') return [choice.partnerId];
+  return [wolfId];
+}
+
+/** Dots per winning golfer and contest. Declining the Wolf is worth the same as Blind Wolf. */
+function holeStake(mode: WolfHoleChoice['mode']): 1 | 2 | 3 {
+  if (mode === 'pig') return 3;
+  if (mode === 'blind' || mode === 'declined') return 2;
+  return 1;
 }
 
 function receiptKey(receipt: WolfComebackReceipt): string {
@@ -85,11 +99,11 @@ export function calculateEarnedWolf(
     // A choice made for a different Wolf under an earlier order is kept for review; the hole waits for a new one.
     if (rotation && isEarlierOrderChoice(game, round, records, record)) return { ...empty(number, wolfId), earlierOrderChoice: true };
     if (choice.gameId !== game.id || choice.mode === 'pig' && !game.allowPig
-      || choice.mode === 'partner' && (choice.partnerId === wolfId || !game.playerIds.includes(choice.partnerId))
+      || namesInvalidPartner(game, wolfId, choice)
       || record.outcome !== undefined && record.outcome !== 'scores') return empty(number, wolfId, 'invalid-wolf-choice');
-    const wolfSide = choice.mode === 'partner' ? [wolfId, choice.partnerId] : [wolfId];
+    const wolfSide = declaringSide(wolfId, choice);
     const opponents = game.playerIds.filter((id) => !wolfSide.includes(id));
-    const stake = choice.mode === 'pig' ? 3 : choice.mode === 'blind' ? 2 : 1;
+    const stake = holeStake(choice.mode);
     const base: WolfHoleResult = { ...empty(number, wolfId), mode: choice.mode, wolfSide, opponents, stake,
       ...(record.recordedLate ? { recordedLate: true } : {}) };
     const raw = game.playerIds.map((id) => cards.find((card) => card.playerId === id)?.holes.find((hole) => hole.number === number)?.score);

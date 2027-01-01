@@ -13,7 +13,7 @@ function fixture() {
     players: f.snapshot.players.map((player) => ({ playerId: player.playerId, displayName: player.displayName,
       layout: f.snapshot.teeProfile.holes, strokeAllocation: true, handicap: 0 })) };
   function records(mode: WolfHoleChoice['mode'] = 'partner'): readonly WolfHoleRecord[] {
-    return [{ number: 1, choice: mode === 'partner'
+    return [{ number: 1, choice: mode === 'partner' || mode === 'declined'
       ? { gameId: game.id, gameEtag: 'fictional-game-v1', mode, partnerId: game.playerIds[1] ?? '' }
       : { gameId: game.id, gameEtag: 'fictional-game-v1', mode } }];
   }

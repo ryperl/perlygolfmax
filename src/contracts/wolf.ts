@@ -1,5 +1,5 @@
 import type { WolfComebackReceipt, WolfGameDefinition, WolfHoleChoice, WolfHoleRecord, WolfResults } from '../domain/wolf.js';
-import { calculateWolf, wolfForHole, wolfGroupMatchesRound, wolfOrder, wolfOrderVersion, wolfTransfers } from '../domain/wolf.js';
+import { calculateWolf, namesInvalidPartner, wolfForHole, wolfGroupMatchesRound, wolfOrder, wolfOrderVersion, wolfTransfers } from '../domain/wolf.js';
 import type { WolfRoundInput } from '../domain/wolf.js';
 import type { Scorecard } from '../domain/scoring.js';
 import { boundedText } from './catalog.js';
@@ -36,7 +36,7 @@ export function isWolfDefinition(value: unknown): value is WolfGameDefinition {
 export function isWolfChoice(value: unknown): value is WolfHoleChoice {
   return isRecord(value) && isUuid(value.gameId) && isEventRevision(value.gameEtag)
     && (value.orderVersion === undefined || integer(value.orderVersion) && value.orderVersion >= 1)
-    && (value.mode === 'partner'
+    && (value.mode === 'partner' || value.mode === 'declined'
       ? keys(value, ['gameId', 'gameEtag', 'mode', 'partnerId'], ['orderVersion']) && isUuid(value.partnerId)
       : (value.mode === 'blind' || value.mode === 'pig') && keys(value, ['gameId', 'gameEtag', 'mode'], ['orderVersion'])
         || value.mode === 'order' && keys(value, ['gameId', 'gameEtag', 'mode']));
@@ -79,7 +79,7 @@ export function wolfRecordMatchesGame(
   if (!isWolfRecord(record) || record.choice.gameId !== game.id || !wolfGroupMatchesRound(game, round)
     || !round.layout.some((hole) => hole.number === record.number)
     || record.choice.mode === 'pig' && !game.allowPig) return false;
-  if (game.version === 1 && record.comeback !== undefined
+  if (game.version === 1 && (record.comeback !== undefined || record.choice.mode === 'declined')
     || game.version === 2 && record.outcome !== undefined && record.outcome !== 'scores') return false;
   // New choices are made under the current order; once it changed after scoring it is no longer chosen on the tee.
   if (record.choice.mode !== 'order' && (record.choice.orderVersion ?? 0) !== wolfOrderVersion(game)
@@ -105,8 +105,7 @@ export function wolfRecordMatchesGame(
       && before.comeback?.status !== 'saved' && record.comeback === undefined) return false;
     if (!candidate && record.comeback !== undefined) return false;
   }
-  return wolfId !== null && (record.choice.mode !== 'partner'
-    || record.choice.partnerId !== wolfId && game.playerIds.includes(record.choice.partnerId));
+  return wolfId !== null && !namesInvalidPartner(game, wolfId, record.choice);
 }
 
 export function isWolfResults(value: unknown, game: WolfGameDefinition, context?: {

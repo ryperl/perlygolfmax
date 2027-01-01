@@ -7,7 +7,8 @@ import { clientSupportsAllNegotiatedGames, clientSupportsGameRemoval, clientSupp
   requireGameSidesSupport, requireGameSupport, clientSupportsWolfOrderChanges, requireWolfOrderChangesSupport,
   clientSupportsSixesOrderChanges, requireSixesOrderChangesSupport, clientSupportsRotationOrderChanges,
   requireRotationOrderChangesSupport, clientSupportsNassauTurnPress, requireNassauTurnPressSupport,
-  requireNassauDotsSupport, clientSupportsHoganMurphy, requireHoganMurphySupport }
+  requireNassauDotsSupport, clientSupportsHoganMurphy, requireHoganMurphySupport,
+  clientSupportsWolfDecline, requireWolfDeclineSupport }
   from '../game-negotiation.js';
 import type { PublicScoreIdentity } from '../../../src/domain/public-access.js';
 import type { AccountIdentity } from '../../../src/domain/events.js';
@@ -57,6 +58,7 @@ import type { NassauHoleRecord, NassauTurnPress, PressMatchGameDefinition } from
 import { nassauRecordsMatchGame } from '../../../src/contracts/nassau.js';
 import { isEarlierOrderChoice, wolfForHole, wolfGroupMatchesRound, wolfOrder, wolfOrderProblem, wolfOrderVersion }
   from '../../../src/domain/wolf.js';
+import { namesInvalidPartner } from '../../../src/domain/wolf.js';
 import type { WolfGameDefinition, WolfHoleRecord } from '../../../src/domain/wolf.js';
 import { ninesGroupMatches } from '../../../src/domain/nines.js';
 import { sixesGroupMatches, sixesOrderProblem } from '../../../src/domain/sixes.js';
@@ -450,13 +452,16 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     // A deleted turn-press Nassau can leave its receipts on the cards.
     const turnPressScan = !clientSupportsNassauTurnPress() && !state.testerLink;
     const hoganMurphyScan = !clientSupportsHoganMurphy() && !state.testerLink;
-    if (!pressScan && !claimScan && !removalScan && !orderScan && !turnPressScan && !hoganMurphyScan) return;
+    const declineScan = !clientSupportsWolfDecline() && !state.testerLink;
+    if (!pressScan && !claimScan && !removalScan && !orderScan && !turnPressScan && !hoganMurphyScan
+      && !declineScan) return;
     const value = { games, cards: cards ?? await this.cards(eventId, state.round, state.lock) };
     if (pressScan) requireGameSupport(value);
     if (claimScan) requireGameSettingsSupport(value);
     if (orderScan) requireWolfOrderChangesSupport(value);
     if (turnPressScan) requireNassauTurnPressSupport(value);
     if (hoganMurphyScan) requireHoganMurphySupport(value);
+    if (declineScan) requireWolfDeclineSupport(value);
     // The saved configuration goes in whole, so an emptied one (no games, a revision) is caught too.
     if (removalScan) requireGameSupport({ ...value, saved: { etag: state.games?.etag ?? null, games: state.games?.games ?? [] } });
   }
@@ -652,6 +657,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
         nassauTurnPress: true as const,
         nassauDots: true as const,
         hoganBirdieMurphy: true as const,
+        wolfPartnerDecline: true as const,
         scoredWolfOrder: true as const,
         scoredSixesOrder: true as const,
         scoredRotationOrder: true as const,
@@ -991,7 +997,8 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     // A deleted Wolf game can leave versioned choices on the cards, and a deleted turn-press Nassau its receipts,
     // so a client without changed Wolf orders or the turn press is scanned too.
     if ((!clientSupportsNassauStakes() || !clientSupportsGameSettings() || !clientSupportsGameRemoval()
-      || !clientSupportsWolfOrderChanges() || !clientSupportsNassauTurnPress() || !clientSupportsHoganMurphy()) && head) {
+      || !clientSupportsWolfOrderChanges() || !clientSupportsNassauTurnPress() || !clientSupportsHoganMurphy()
+      || !clientSupportsWolfDecline()) && head) {
       const proposed = isRecord(body) && isRoundGameDefinitions(body.games) ? body.games : [];
       await this.requireScoredEditSupport(eventId, await this.snapshot(identity, eventId, roundId), undefined, proposed);
     }
@@ -1071,6 +1078,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     requireDotsRulesV3InValue(score, dotsRulesV3);
     requireDotsHighLowInValue(score, dotsHighLow);
     requireHoganMurphySupport(score);
+    requireWolfDeclineSupport(score);
     requireGameHandicapRules(state.games?.games ?? [], gameHandicaps);
     if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
     requireStringRules(state.games?.games ?? [], stringRules);
@@ -1172,12 +1180,13 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
           || !wolfGroupMatchesRound(game, { layout: state.round.teeProfile.holes, groups: state.round.groups })
           || record.choice.mode === 'pig' && !game.allowPig
           || !madeUnderCurrentOrder(game, record)
-          || game.version === 1 && record.comeback !== undefined
+          || game.version === 1 && (record.comeback !== undefined || record.choice.mode === 'declined')
           || game.version === 2 && record.outcome !== undefined && record.outcome !== 'scores'
           || record.order && (!game.orderMode || !wolfOrder(game, wolfRound, orderRecords))
           || record.choice.mode === 'order' && (!game.orderMode || !record.order)
           || game.orderMode && record.choice.mode !== 'order' && !wolfId
-          || record.choice.mode === 'partner' && (!wolfId || record.choice.partnerId === wolfId || !game.playerIds.includes(record.choice.partnerId))) {
+          || (record.choice.mode === 'partner' || record.choice.mode === 'declined')
+            && (!wolfId || namesInvalidPartner(game, wolfId, record.choice))) {
           throw new ApiError(409, 'MATCH_SETUP_CHANGED');
         }
         if (game.version === 2 && record.choice.mode !== 'order') {
@@ -1458,6 +1467,7 @@ async saveKp(identity: AccountIdentity | PublicScoreIdentity, eventId: string, r
     requireDotsRulesV3InValue(body, dotsRulesV3);
     requireDotsHighLowInValue(body, dotsHighLow);
     requireHoganMurphySupport(body);
+    requireWolfDeclineSupport(body);
     if (state.summary.status !== 'active') throw new ApiError(409, 'EVENT_ARCHIVED');
     await this.requireScoredEditSupport(eventId, state);
     requireStringRules(state.games?.games ?? [], stringRules);

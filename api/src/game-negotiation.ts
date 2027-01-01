@@ -40,6 +40,8 @@ import { containsNassauDots, nassauDotsClientUpdateCode, nassauDotsMarker, nassa
   from '../../src/contracts/nassau-dots-negotiation.js';
 import { containsHoganBirdieMurphy, hoganMurphyClientUpdateCode, hoganMurphyMarker, hoganMurphyVersion }
   from '../../src/contracts/hogan-murphy-negotiation.js';
+import { containsWolfDecline, wolfDeclineClientUpdateCode, wolfDeclineMarker, wolfDeclineVersion }
+  from '../../src/contracts/wolf-decline-negotiation.js';
 import { ApiError } from './errors.js';
 import { response } from './http.js';
 
@@ -74,6 +76,8 @@ interface GameRequestState {
   readonly nassauDots: boolean;
   /** The client accepts a Hogan together with a Murphy called for birdie. */
   readonly hoganMurphy: boolean;
+  /** The client understands a Wolf partner who declined and plays alone. */
+  readonly wolfDecline: boolean;
   /** Set when a check refused this request, so the wrapper always answers 426 with this code. */
   updateCode: string | null;
 }
@@ -143,6 +147,11 @@ export function clientSupportsHoganMurphy(): boolean {
   return requestState.getStore()?.hoganMurphy ?? false;
 }
 
+/** The client understands a Wolf partner who declined and plays alone. */
+export function clientSupportsWolfDecline(): boolean {
+  return requestState.getStore()?.wolfDecline ?? false;
+}
+
 /** The client understands the Sixes game (Sixes and 3s); it may still predate Dots linked to Sixes. */
 export function clientSupportsSixes(): boolean {
   return sixesLevel() >= 1;
@@ -173,7 +182,8 @@ export function clientSupportsAllNegotiatedGames(): boolean {
   return ninesLevel() >= 2 && supportsBallDropThreeNet() && sixesLevel() >= 2 && supportsNassauStakes()
     && supportsGameSettings() && supportsGameRemoval() && clientSupportsGameSides()
     && clientSupportsWolfOrderChanges() && clientSupportsSixesOrderChanges() && clientSupportsRotationOrderChanges()
-    && clientSupportsNassauTurnPress() && clientSupportsNassauDots() && clientSupportsHoganMurphy();
+    && clientSupportsNassauTurnPress() && clientSupportsNassauDots() && clientSupportsHoganMurphy()
+    && clientSupportsWolfDecline();
 }
 
 /** The 426 code for something in the value this client cannot read, or null when it can read it all. */
@@ -194,6 +204,7 @@ function unreadableCode(value: unknown): string | null {
   if (!clientSupportsNassauTurnPress() && containsNassauTurnPress(value)) return nassauTurnPressClientUpdateCode;
   if (!clientSupportsNassauDots() && containsNassauDots(value)) return nassauDotsClientUpdateCode;
   if (!clientSupportsHoganMurphy() && containsHoganBirdieMurphy(value)) return hoganMurphyClientUpdateCode;
+  if (!clientSupportsWolfDecline() && containsWolfDecline(value)) return wolfDeclineClientUpdateCode;
   return null;
 }
 
@@ -273,6 +284,14 @@ export function requireHoganMurphySupport(value: unknown): void {
   if (!clientSupportsHoganMurphy() && containsHoganBirdieMurphy(value)) refuse(hoganMurphyClientUpdateCode);
 }
 
+/**
+ * Refuses the request before any change is made when it holds a Wolf partner who declined and the client
+ * predates that choice. Only this check runs.
+ */
+export function requireWolfDeclineSupport(value: unknown): void {
+  if (!clientSupportsWolfDecline() && containsWolfDecline(value)) refuse(wolfDeclineClientUpdateCode);
+}
+
 /** Refuses, before any change, a game save from a client that predates deleting games when it deletes one. */
 export function requireGameRemovalClient(): void {
   if (supportsGameRemoval()) return;
@@ -350,6 +369,11 @@ function requestedHoganMurphy(request: HttpRequest): boolean {
   return values.length === 1 && values[0] === hoganMurphyVersion;
 }
 
+function requestedWolfDecline(request: HttpRequest): boolean {
+  const values = request.query.getAll(wolfDeclineMarker);
+  return values.length === 1 && values[0] === wolfDeclineVersion;
+}
+
 /** Runs one request with its game support recorded, and guards the response it produces. */
 export function withGameNegotiation(handler: HttpHandler): HttpHandler {
   return async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit | HttpResponse> => {
@@ -367,6 +391,7 @@ export function withGameNegotiation(handler: HttpHandler): HttpHandler {
       nassauTurnPress: requestedNassauTurnPress(request),
       nassauDots: requestedNassauDots(request),
       hoganMurphy: requestedHoganMurphy(request),
+      wolfDecline: requestedWolfDecline(request),
       updateCode: null,
     };
     const result = await requestState.run(state, () => handler(request, context));
@@ -383,7 +408,7 @@ export function withGameNegotiation(handler: HttpHandler): HttpHandler {
  * Lets tests call stores directly as a client at a given Nines level (true means the newest).
  * Any supporting level also understands Ball Drop 3 Net, Sixes, repriced Nassau presses, switched-off
  * specials, deleted games, changed match sides, changed partner orders, the Nassau turn press, Dots linked
- * to a Nassau and a Hogan with a birdie Murphy; false understands none.
+ * to a Nassau, a Hogan with a birdie Murphy and a declined Wolf partner; false understands none.
  */
 export function runWithNinesSupport<T>(support: boolean | NinesLevel, run: () => T): T {
   let level: NinesLevel = 0;
@@ -392,14 +417,14 @@ export function runWithNinesSupport<T>(support: boolean | NinesLevel, run: () =>
   const newer = support !== false;
   return requestState.run({ ninesLevel: level, ballDropThreeNet: newer, sixesLevel: newer ? 2 : 0, nassauStakes: newer,
     gameSettings: newer, gameRemoval: newer, gameSides: newer, wolfOrderChanges: newer, sixesOrderChanges: newer, rotationOrderChanges: newer,
-    nassauTurnPress: newer, nassauDots: newer, hoganMurphy: newer, updateCode: null }, run);
+    nassauTurnPress: newer, nassauDots: newer, hoganMurphy: newer, wolfDecline: newer, updateCode: null }, run);
 }
 
 /** Lets tests call stores directly as a client that does or does not understand Ball Drop 3 Net. */
 export function runWithBallDropSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: supported, sixesLevel: 2, nassauStakes: true, gameSettings: true,
     gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, rotationOrderChanges: true,
-    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, updateCode: null }, run);
+    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, wolfDecline: true, updateCode: null }, run);
 }
 
 /**
@@ -412,7 +437,7 @@ export function runWithSixesSupport<T>(support: boolean | SixesLevel, run: () =>
   else if (support !== false) level = support;
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: level, nassauStakes: true,
     gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, rotationOrderChanges: true,
-    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, updateCode: null }, run);
+    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, wolfDecline: true, updateCode: null }, run);
 }
 
 /**
@@ -422,7 +447,7 @@ export function runWithSixesSupport<T>(support: boolean | SixesLevel, run: () =>
 export function runWithNassauStakesSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: supported,
     gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, rotationOrderChanges: true,
-    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, updateCode: null }, run);
+    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, wolfDecline: true, updateCode: null }, run);
 }
 
 /**
@@ -432,7 +457,7 @@ export function runWithNassauStakesSupport<T>(supported: boolean, run: () => T):
 export function runWithGameSettingsSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
     gameSettings: supported, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, rotationOrderChanges: true,
-    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, updateCode: null }, run);
+    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, wolfDecline: true, updateCode: null }, run);
 }
 
 /**
@@ -442,7 +467,7 @@ export function runWithGameSettingsSupport<T>(supported: boolean, run: () => T):
 export function runWithGameRemovalSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
     gameSettings: true, gameRemoval: supported, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true, rotationOrderChanges: true,
-    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, updateCode: null }, run);
+    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, wolfDecline: true, updateCode: null }, run);
 }
 
 /**
@@ -452,7 +477,7 @@ export function runWithGameRemovalSupport<T>(supported: boolean, run: () => T): 
 export function runWithGameSidesSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
     gameSettings: true, gameRemoval: true, gameSides: supported, wolfOrderChanges: true, sixesOrderChanges: true, rotationOrderChanges: true,
-    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, updateCode: null }, run);
+    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, wolfDecline: true, updateCode: null }, run);
 }
 
 /**
@@ -462,7 +487,7 @@ export function runWithGameSidesSupport<T>(supported: boolean, run: () => T): T 
 export function runWithWolfOrderChangesSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
     gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: supported, sixesOrderChanges: true, rotationOrderChanges: true,
-    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, updateCode: null }, run);
+    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, wolfDecline: true, updateCode: null }, run);
 }
 
 /**
@@ -473,7 +498,7 @@ export function runWithSixesOrderChangesSupport<T>(supported: boolean, run: () =
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
     gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: supported,
     rotationOrderChanges: true,
-    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, updateCode: null }, run);
+    nassauTurnPress: true, nassauDots: true, hoganMurphy: true, wolfDecline: true, updateCode: null }, run);
 }
 
 /**
@@ -483,7 +508,7 @@ export function runWithSixesOrderChangesSupport<T>(supported: boolean, run: () =
 export function runWithRotationOrderChangesSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
     gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true,
-    rotationOrderChanges: supported, nassauTurnPress: true, nassauDots: true, hoganMurphy: true, updateCode: null }, run);
+    rotationOrderChanges: supported, nassauTurnPress: true, nassauDots: true, hoganMurphy: true, wolfDecline: true, updateCode: null }, run);
 }
 
 /**
@@ -493,7 +518,7 @@ export function runWithRotationOrderChangesSupport<T>(supported: boolean, run: (
 export function runWithNassauTurnPressSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
     gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true,
-    rotationOrderChanges: true, nassauTurnPress: supported, nassauDots: true, hoganMurphy: true, updateCode: null }, run);
+    rotationOrderChanges: true, nassauTurnPress: supported, nassauDots: true, hoganMurphy: true, wolfDecline: true, updateCode: null }, run);
 }
 
 /**
@@ -503,7 +528,7 @@ export function runWithNassauTurnPressSupport<T>(supported: boolean, run: () => 
 export function runWithNassauDotsSupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
     gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true,
-    rotationOrderChanges: true, nassauTurnPress: true, nassauDots: supported, hoganMurphy: true, updateCode: null }, run);
+    rotationOrderChanges: true, nassauTurnPress: true, nassauDots: supported, hoganMurphy: true, wolfDecline: true, updateCode: null }, run);
 }
 
 /**
@@ -513,5 +538,16 @@ export function runWithNassauDotsSupport<T>(supported: boolean, run: () => T): T
 export function runWithHoganMurphySupport<T>(supported: boolean, run: () => T): T {
   return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
     gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true,
-    rotationOrderChanges: true, nassauTurnPress: true, nassauDots: true, hoganMurphy: supported, updateCode: null }, run);
+    rotationOrderChanges: true, nassauTurnPress: true, nassauDots: true, hoganMurphy: supported, wolfDecline: true, updateCode: null }, run);
+}
+
+/**
+ * Lets tests call stores directly as a client that does or does not understand a Wolf partner who declined;
+ * every other negotiated game is understood.
+ */
+export function runWithWolfDeclineSupport<T>(supported: boolean, run: () => T): T {
+  return requestState.run({ ninesLevel: 2, ballDropThreeNet: true, sixesLevel: 2, nassauStakes: true,
+    gameSettings: true, gameRemoval: true, gameSides: true, wolfOrderChanges: true, sixesOrderChanges: true,
+    rotationOrderChanges: true, nassauTurnPress: true, nassauDots: true, hoganMurphy: true, wolfDecline: supported,
+    updateCode: null }, run);
 }

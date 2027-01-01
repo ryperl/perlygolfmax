@@ -200,6 +200,7 @@ function validateRoundScores(value: unknown, lean = false): value is RoundScores
     || value.nassauTurnPress !== undefined && value.nassauTurnPress !== true
     || value.nassauDots !== undefined && value.nassauDots !== true
     || value.hoganBirdieMurphy !== undefined && value.hoganBirdieMurphy !== true
+    || value.wolfPartnerDecline !== undefined && value.wolfPartnerDecline !== true
     || value.scoredWolfOrder !== undefined && value.scoredWolfOrder !== true
     || value.kpStaleReplacement !== undefined && value.kpStaleReplacement !== true
     || value.kpPublicEntryToggle !== undefined && value.kpPublicEntryToggle !== true

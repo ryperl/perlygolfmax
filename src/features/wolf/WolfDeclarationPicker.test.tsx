@@ -67,4 +67,33 @@ describe('WolfDeclarationPicker', () => {
     renderPicker({ wolf: null, value: { mode: 'blind' } });
     expect(screen.queryByText(/alone vs/)).not.toBeInTheDocument();
   });
+
+  it('offers the declined chip only once a partner is picked, and sends that partner as the lone golfer', async () => {
+    const user = setupUser();
+    const { onPick, view } = renderPicker({ allowDecline: true });
+    expect(screen.queryByRole('button', { name: /^Solo/ })).not.toBeInTheDocument();
+    const picked = { wolf, partners, allowPig: true, allowDecline: true, locked: false, onPick };
+    view.rerender(<WolfDeclarationPicker {...picked} value={{ mode: 'partner', partnerId: 'fictional-moe' }} />);
+    expect(screen.getByRole('group', { name: 'Moe says no?' })).toBeVisible();
+    await user.click(declarationChip('Solo ×2'));
+    expect(onPick).toHaveBeenLastCalledWith({ mode: 'declined', partnerId: 'fictional-moe' });
+
+    view.rerender(<WolfDeclarationPicker {...picked} value={{ mode: 'declined', partnerId: 'fictional-moe' }} />);
+    expect(pickedDeclarationChip()).toHaveAccessibleName('Solo ×2, declined');
+    expect(screen.getByText('Moe alone vs Hank, Lou, Sal · ×2')).toBeVisible();
+    // Tapping the partner again takes the decline back.
+    await user.click(declarationChip('Moe'));
+    expect(onPick).toHaveBeenLastCalledWith({ mode: 'partner', partnerId: 'fictional-moe' });
+  });
+
+  it('hides the declined chip when it is unsupported or a partner is already saved, but shows a saved decline', () => {
+    const partner = { mode: 'partner', partnerId: 'fictional-moe' } as const;
+    const { view, onPick } = renderPicker({ value: partner });
+    expect(screen.queryByRole('button', { name: /^Solo/ })).not.toBeInTheDocument();
+    const saved = { wolf, partners, allowPig: true, allowDecline: true, locked: true, onPick };
+    view.rerender(<WolfDeclarationPicker {...saved} value={partner} />);
+    expect(screen.queryByRole('button', { name: /^Solo/ })).not.toBeInTheDocument();
+    view.rerender(<WolfDeclarationPicker {...saved} value={{ ...partner, mode: 'declined' }} />);
+    expect(declarationChip('Solo ×2')).toBeDisabled();
+  });
 });

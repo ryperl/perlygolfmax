@@ -979,6 +979,8 @@ no-numeric comparisons stay unavailable, never invented penalties.
 
 Blind Wolf after the drives is one solo best-ball contest, earning **2 per
 winning-side golfer**. Pre-drive PIG earns **3 per winning-side golfer**.
+A picked partner may decline and play alone against the other three for the same
+**2 per winning-side golfer**; it counts as the decliner's solo turn.
 There is no High contest for a solo hole or multiplication by opponent count.
 Net uses 100% captured CH off the lowest foursome member and personal tees.
 

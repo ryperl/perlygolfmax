@@ -588,6 +588,7 @@ export function GameSettings({
               Blind Wolf passes all after seeing drives (double); PIG is declared before any tee shots (triple).
               Timing is honor-system. Ties award zero; no carry.
               {draft.wolfVersion === 2 ? ' Partnered High and Low earn one dot each per winning teammate. Solo Blind Wolf earns two, PIG three, per winning golfer.'
+                + ' A picked partner may decline and play alone against the other three, for two; it counts as their solo turn.'
                 : ' Legacy transfer-balance rules are preserved; no dollar settlement.'}</p>
               {draft.wolfVersion === 2 && <p>Final two holes: the lowest earned total after the opening 7 or 16 holes chooses Wolf, including explicitly linked Dots.
                 Ties use the next printed rotation. Saved selection survives later corrections.</p>}
