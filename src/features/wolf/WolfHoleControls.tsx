@@ -5,16 +5,16 @@ import { wolfOrderVersion } from '../../domain/wolf';
 import { WolfSoloProgress } from './WolfSoloProgress';
 import { WolfDeclarationPicker, type WolfDeclarationPick } from './WolfDeclarationPicker';
 
-/** The chips show a partner, Blind or PIG choice; an order-only draft has no declaration yet. */
+/** The chips show a partner, declined partner, Blind or PIG choice; an order-only draft has no declaration yet. */
 function pickedDeclaration(choice: WolfHoleChoice | undefined): WolfDeclarationPick | undefined {
   if (!choice) return undefined;
-  if (choice.mode === 'partner') return { mode: 'partner', partnerId: choice.partnerId };
+  if (choice.mode === 'partner' || choice.mode === 'declined') return { mode: choice.mode, partnerId: choice.partnerId };
   if (choice.mode === 'order') return undefined;
   return { mode: choice.mode };
 }
 
 export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft, players, disabled, comeback, onChange, holes, reviewMessages = [],
-  firstHole, savedOrder, orderSupported = false, onClearOrder }: {
+  firstHole, savedOrder, orderSupported = false, declineSupported = false, onClearOrder }: {
   readonly game: WolfGameDefinition;
   readonly wolfId: string | null;
   readonly holeNumber: number;
@@ -30,6 +30,8 @@ export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft,
   readonly firstHole?: number | undefined;
   readonly savedOrder?: WolfOrderReceipt | undefined;
   readonly orderSupported?: boolean;
+  /** The API can record a picked partner who declined the Wolf (`wolfPartnerDecline` on the round). */
+  readonly declineSupported?: boolean;
   /**
    * Drops this hole's unsaved Wolf record when the scorer clears the first-tee order. An empty order would block
    * the save, raw scores included, and a declaration made under it has no Wolf any more.
@@ -49,11 +51,14 @@ export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft,
   // Once the order changed after scoring it lives in the game settings, so a declaration never carries one.
   const commonOrder = record?.order && orderVersion === 0 ? { order: record.order } : {};
   const receipt = game.version === 2 && comeback?.status === 'available' && comeback.receipt ? { comeback: comeback.receipt } : {};
+  const allowDecline = declineSupported && game.version === 2;
   const partners = game.playerIds.filter((id) => id !== wolfId).map((id) => ({ playerId: id, displayName: name(id) }));
 
   /** Stages the hole's declaration, keeping a drafted outcome and the receipts this hole carries. */
   function declare(pick: WolfDeclarationPick) {
-    if (pick.mode === 'partner' && !partners.some((golfer) => golfer.playerId === pick.partnerId)) return;
+    const namesPartner = pick.mode === 'partner' || pick.mode === 'declined';
+    if (namesPartner && !partners.some((golfer) => golfer.playerId === pick.partnerId)) return;
+    if (pick.mode === 'declined' && !allowDecline) return;
     if (pick.mode === 'pig' && !game.allowPig) return;
     const common = { gameId: game.id, gameEtag: etag, ...(orderVersion > 0 ? { orderVersion } : {}) };
     const outcome = record?.outcome ? { outcome: record.outcome } : {};
@@ -94,7 +99,7 @@ export function WolfHoleControls({ game, wolfId, holeNumber, etag, saved, draft,
     <fieldset disabled={disabled || wolfId === null}><legend>{game.name} · Hole {holeNumber}</legend>
     <p>Wolf: {wolfId ? name(wolfId) : comeback?.status === 'pending' ? 'Pending earlier entries' : 'Unavailable'} · Tees last</p>
     <WolfDeclarationPicker wolf={wolfId ? { playerId: wolfId, displayName: name(wolfId) } : null}
-      partners={partners} allowPig={game.allowPig} value={pickedDeclaration(choice)}
+      partners={partners} allowPig={game.allowPig} allowDecline={allowDecline} value={pickedDeclaration(choice)}
       locked={declarationLocked} onPick={declare} />
     {earlierOrderChoice && !draft && <p role="status">The saved declaration was made for a different Wolf before the order
       changed. It is kept but no longer counts; record this hole&apos;s declaration again.</p>}

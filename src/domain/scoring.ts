@@ -87,6 +87,8 @@ export interface RoundScores {
    * that missed but ended in par.
    */
   readonly hoganBirdieMurphy?: true;
+  /** The API can save and score an earned Wolf hole where the picked partner declined and plays alone. */
+  readonly wolfPartnerDecline?: true;
   /** The API lets an earned Wolf game change its Wolf order after scoring starts. */
   readonly scoredWolfOrder?: true;
   /** The API lets a Sixes or 3s game change its P1-P4 order after scoring starts. */

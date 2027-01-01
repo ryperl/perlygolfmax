@@ -144,7 +144,7 @@ describe.each(['rotating Dots', 'Churchie'] as const)('Hogan with a Murphy in %s
     expect(await f.read(`${rulesWithoutMurphy}&murphy=score-v1&hoganMurphy=1${format}`)).toMatchObject({ status: 200 });
   });
 
-  it('refuses an older browser that corrects the scored round or refreshes its Handicap Index, before any write', async () => {
+  it('refuses an older browser that corrects the scored round, refreshes its Handicap Index or edits the setup, before any write', async () => {
     const f = await fixture(kind);
     await f.write(f.playerId, 1, f.birdie('birdie'), null, 43060, true);
     const refused = { status: 426, code: hoganMurphyClientUpdateCode };
@@ -160,6 +160,8 @@ describe.each(['rotating Dots', 'Churchie'] as const)('Hogan with a Murphy in %s
     await expect(correct(false)).rejects.toMatchObject(refused);
     await expect(runWithHoganMurphySupport(false, () => f.workspace.refreshPlayerIndex(creator, event.id, f.playerId,
       identifier(43062), model.eventEtag, identifier(43063)))).rejects.toMatchObject(refused);
+    await expect(runWithHoganMurphySupport(false, () => f.workspace.save(creator, event.id, f.input, model.eventEtag)))
+      .rejects.toMatchObject(refused);
     expect(f.submit).not.toHaveBeenCalled();
     await expect(correct(true)).resolves.toMatchObject({ applied: true });
   });
