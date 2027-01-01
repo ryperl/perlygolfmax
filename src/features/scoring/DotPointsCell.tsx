@@ -135,6 +135,7 @@ export function DotPointsCell({ game, card, number, text, description, players }
     const anchor = trigger.current?.getBoundingClientRect();
     if (anchor) placePopover(popup.current, anchor);
   });
+  const unit = game.combined?.unit ?? 'dots';
   const closeAndRefocus = () => {
     setOpen(false);
     trigger.current?.focus({ preventScroll: true });
@@ -148,10 +149,10 @@ export function DotPointsCell({ game, card, number, text, description, players }
 
   return <>
     <button type="button" ref={trigger} className="scorecard-dot-detail" aria-haspopup="dialog" aria-expanded={open}
-      aria-controls={open ? id : undefined} aria-label={`${card.displayName}, hole ${String(number)} dots: ${description}. Show breakdown`}
+      aria-controls={open ? id : undefined} aria-label={`${card.displayName}, hole ${String(number)} ${unit}: ${description}. Show breakdown`}
       onClick={() => { setOpen((current) => !current); }}>{text}</button>
     {open && value && createPortal(<div ref={popup} id={id} role="dialog" tabIndex={-1}
-      aria-label={`${card.displayName} · Hole ${String(number)} dots`} className="scorecard-dot-popover"
+      aria-label={`${card.displayName} · Hole ${String(number)} ${unit}`} className="scorecard-dot-popover"
       onBlur={closeOnBlur}>
       <header>
         <strong>Hole {number} · {card.displayName}</strong>

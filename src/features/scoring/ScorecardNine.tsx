@@ -2,10 +2,10 @@ import { scoreEntryText } from '../../contracts/scoring';
 import type { CourseHole } from '../../domain/catalog';
 import type { HoleScore, PlayerCourseHandicap, Scorecard } from '../../domain/scoring';
 import type { PlayerTeeProfile } from '../../domain/tees';
-import { ballDropContribution, ballDropScoreText, cardTotalText, dotsRoundBonusNote, pointsTotalText, scorecardBallDropTeams, scorecardGamePlayer, scorecardHandicapStrokes, scorecardPlayerInGame, scorecardStrokeHandicap } from './scorecard-presentation';
+import { ballDropContribution, ballDropScoreText, cardTotalText, dotsRoundBonusNote, pointsTotalText, scorecardBallDropTeams, scorecardGameId, scorecardGameName, scorecardGamePlayer, scorecardHandicapStrokes, scorecardPlayerInGame, scorecardStrokeHandicap } from './scorecard-presentation';
 import type { RoundGroup } from '../../domain/setup';
 import type { ScorecardGame } from './scorecard-presentation';
-import { gameDisplayName, gameUnavailableMessage } from '../games';
+import { gameUnavailableMessage } from '../games';
 import { gameResultTotal, gameResultUnit } from '../../domain/games';
 import { CourseHandicap } from './CourseHandicap';
 import { MatchPlayRows } from './MatchPlayScorecard';
@@ -31,6 +31,12 @@ function StrokeDots({ count, holeNumber, basis }: { readonly count: number | und
     {Array.from({ length: count > 3 ? 1 : count }, (_, index) => <span className="score-stroke-dot" key={index} aria-hidden="true" />)}
     {count > 3 && <span className="score-stroke-count" aria-hidden="true">x{count}</span>}
   </span>;
+}
+
+function gameUnit(game: ScorecardGame | undefined): string {
+  if (!game) return 'points';
+  if (game.combined) return game.combined.unit;
+  return game.definition.kind === 'dots' ? 'dots' : gameResultUnit(game.definition);
 }
 
 function CourseRows({ layout, fullLayout, showTotal, prefix = '' }: {
@@ -66,7 +72,7 @@ export function ScorecardNine({ label, subtotal, layout, fullLayout, cards, game
 }) {
   const showTotal = subtotal === 'In' || fullLayout.length === layout.length;
   const mixed = (playerTees?.length ?? 0) > 0;
-  const unit = game?.definition.kind === 'dots' ? 'dots' : game ? gameResultUnit(game.definition) : 'points';
+  const unit = gameUnit(game);
   const ballDrop = game?.definition.kind === 'ball-drop';
   const matchPlay = game?.definition.kind === 'match-play' || game?.definition.kind === 'nassau';
   const teams = scorecardBallDropTeams(game, cards);
@@ -135,7 +141,7 @@ export function ScorecardNine({ label, subtotal, layout, fullLayout, cards, game
               <td className="recap-subtotal">{cardTotalText(card, layout)}</td>{showTotal && <td className="recap-subtotal">{cardTotalText(card, fullLayout)}</td>}
             </tr>
             {game && matchPlay && <MatchPlayRows game={game} card={card} players={matchPlayers} layout={layout} showTotal={showTotal} />}
-            {game && gameRow && <tr className="recap-game-row" aria-label={`${card.displayName} · ${gameDisplayName(game.definition)} ${unit}`}>
+            {game && gameRow && <tr className="recap-game-row" aria-label={`${card.displayName} · ${scorecardGameName(game)} ${unit}`}>
               <th scope="row" aria-label={`${card.displayName} game ${unit}`}
                 title={!available ? gameUnavailableMessage(player?.strokeGame?.unavailableReason ?? player?.unavailableReason) : undefined}>
                 {game.definition.kind === 'wolf' && game.definition.version === 1 ? 'DOT BALANCE' : unit === 'dots' ? 'Earned dots' : unit === 'points' ? 'Points' : unit === 'strokes' ? `${game.definition.basis === 'net' ? 'Net' : 'Gross'} strokes` : unit === 'skins' ? 'Skins' : 'Team to par'}
@@ -148,7 +154,7 @@ export function ScorecardNine({ label, subtotal, layout, fullLayout, cards, game
                 const description = !available ? 'unavailable' : typeof points === 'number' ? String(points) : 'pending';
                 return <td key={hole.number} aria-label={`${card.displayName}, hole ${String(hole.number)} game ${unit}: ${description}`}>
                   {game.definition.kind === 'dots' || game.definition.kind === 'wolf' || game.definition.kind === 'churchy'
-                    ? <DotPointsCell key={`${game.definition.id}:${card.playerId}:${String(hole.number)}`} game={game} card={card}
+                    ? <DotPointsCell key={`${scorecardGameId(game)}:${card.playerId}:${String(hole.number)}`} game={game} card={card}
                       number={hole.number} text={available ? points ?? '—' : '—'} description={description}
                       players={matchPlayers} />
                     : available ? points ?? '—' : '—'}

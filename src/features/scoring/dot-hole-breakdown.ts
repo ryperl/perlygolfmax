@@ -140,7 +140,23 @@ function addLinkedWolfBase(draft: Draft, target: HoleTarget, game: ScorecardGame
   draft.status = weakerStatus(draft.status, wolfHoleStatus(baseHole?.status));
   const baseDots = baseHole?.transfers.find((point) => point.playerId === target.playerId)?.dots;
   draft.total = draft.total !== null && baseDots !== undefined ? exactSum([draft.total, baseDots]) : null;
-  draft.context = `${base.definition.name} + ${game.definition.name} · Cell shows specials; breakdown includes linked base`;
+  const names = `${base.definition.name} + ${game.definition.name}`;
+  draft.context = game.combined ? names : `${names} · Cell shows specials; breakdown includes linked base`;
+}
+
+/** A combined Nines, Sixes or 3s cell counts the golfer's points in that game beside the Dots specials. */
+function addCombinedPointBase(draft: Draft, target: HoleTarget, game: ScorecardGame, baseName: string) {
+  const player = game.linkedBase?.result?.players.find((entry) => entry.playerId === target.playerId);
+  const points = player?.holes.find((hole) => hole.number === target.number)?.points ?? null;
+  draft.context = `${baseName} + ${game.definition.name}`;
+  if (points === null) {
+    const unavailable = !player || player.status === 'unavailable';
+    draft.status = weakerStatus(draft.status, unavailable ? 'unavailable' : 'pending');
+    draft.total = null;
+    return;
+  }
+  draft.entries.push({ label: `${baseName} points`, dots: points, lane: 'base', source: null });
+  draft.total = draft.total === null ? null : exactSum([draft.total, points]);
 }
 
 /**
@@ -174,6 +190,10 @@ function addDots(draft: Draft, target: HoleTarget, game: ScorecardGame, definiti
     return;
   }
   const pointBase = definition.mode === 'linked' ? pointGameName(game) : null;
+  if (pointBase && game.combined) {
+    addCombinedPointBase(draft, target, game, pointBase);
+    return;
+  }
   if (pointBase) {
     // Nines and Sixes points are settled with these dots, but the cell and this breakdown show the Dots specials only.
     draft.context = `${definition.name} · Specials only; ${pointBase} points are in the ${pointBase} game`;

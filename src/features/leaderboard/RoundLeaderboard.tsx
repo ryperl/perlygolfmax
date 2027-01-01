@@ -101,6 +101,20 @@ function combinedStandings(round: RoundScores, games: readonly RoundGameDefiniti
   });
 }
 
+/**
+ * The standings the Board opens on. One group sees its combined total, whatever game is listed first. With
+ * several groups a field-wide game listed first stays first, because one group's total is not everyone's.
+ */
+function defaultStandingsId(round: RoundScores, games: readonly RoundGameDefinition[],
+  combinations: ReturnType<typeof combinedStandings>): string | undefined {
+  const first = games[0];
+  if (!first) return undefined;
+  const withFirst = combinations.find((entry) => entry.settlement.gameIds.includes(first.id));
+  if (withFirst) return withFirst.id;
+  const onlyGroup = round.groups.length === 1 ? combinations[0] : undefined;
+  return onlyGroup?.id ?? first.id;
+}
+
 export function RoundLeaderboard({ round, busy, onManageGames }: {
   readonly round: RoundScores;
   readonly busy: boolean;
@@ -112,7 +126,7 @@ export function RoundLeaderboard({ round, busy, onManageGames }: {
   const games = visibleGames(round.games?.configuration.games ?? [], round.churchyEnabled);
   const canManage = round.eventStatus === 'active' && canManageRoundGames(round);
   const combinations = combinedStandings(round, games);
-  const fallback = combinations.find((entry) => games[0] && entry.settlement.gameIds.includes(games[0].id))?.id ?? games[0]?.id;
+  const fallback = defaultStandingsId(round, games, combinations);
   const selection = gameId !== null && (games.some((entry) => entry.id === gameId) || combinations.some((entry) => entry.id === gameId))
     ? gameId : fallback;
   const combined = combinations.find((entry) => entry.id === selection);

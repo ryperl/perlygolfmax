@@ -140,8 +140,17 @@ export function calculateDotsHighLow(game: DotsGameDefinition, context: RoundGam
 }
 
 export function combinedDotsPlayers(specials: DotsResults, base: DotsHighLowResults): readonly GamePlayerResult[] {
-  return specials.players.map((player) => {
-    const match = base.players.find((entry) => entry.playerId === player.playerId);
+  return combinedGamePlayers(specials.players, base.players);
+}
+
+/**
+ * Each golfer's specials plus their points in the base game those specials belong to. A hole has a value only
+ * once both parts do; subtotals and totals add what is known, and stay unfinished until both games are complete.
+ */
+export function combinedGamePlayers(specials: readonly GamePlayerResult[],
+  base: readonly GamePlayerResult[]): readonly GamePlayerResult[] {
+  return specials.map((player) => {
+    const match = base.find((entry) => entry.playerId === player.playerId);
     let status: GamePlayerResult['status'] = player.status === 'unavailable' || !match || match.status === 'unavailable' ? 'unavailable'
       : player.status === 'complete' && match.status === 'complete' ? 'complete' : 'in-progress';
     const sum = (a: number | null, b: number | null) => {

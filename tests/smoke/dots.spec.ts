@@ -1412,6 +1412,14 @@ test('linked earned Wolf and Dots retain separate ledgers and one individual set
     await expect(combined.locator(':scope > li').first()).toContainText('+$22.50');
     await narrowControls(page, leaderboard);
     if (testInfo.project.name === 'iphone-16-pro-webkit') await leaderboard.screenshot({ path: 'coverage/mobile-combined-leaderboard.png' });
+    // The scorecard opens on the same combined total as the Board.
+    await page.getByRole('button', { name: 'Scorecards', exact: true }).click();
+    const scorecards = page.getByRole('region', { name: 'Round scorecards', exact: true });
+    await expect(scorecards.getByRole('combobox', { name: 'Game', exact: true })).toHaveValue(/^combined:/);
+    await expect(scorecards.getByRole('row', { name: 'Fictional golfer 1 · Fictional earned Wolf + Fictional linked specials dots' }).first()
+      .getByRole('cell').first()).toHaveText('15');
+    await narrowControls(page, scorecards);
+    await scorecards.screenshot({ path: testInfo.outputPath('combined-scorecard.png') });
     expect(fixture.counters().pageErrors).toEqual([]);
   } finally { await fixture.close(); }
 });
