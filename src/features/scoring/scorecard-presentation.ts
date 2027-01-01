@@ -152,6 +152,23 @@ function scorecardGames(round: RoundScores, playerIds: readonly string[] | undef
     .filter((game) => scorecardShowsGame(game, playerIds));
 }
 
+/**
+ * Both games' points for each golfer. As on the Board, a subtotal or total stays unknown until both games have
+ * one, so a known part never passes for the combined number.
+ */
+function combinedPlayers(specials: readonly GamePlayerResult[],
+  base: readonly GamePlayerResult[]): readonly GamePlayerResult[] {
+  return combinedGamePlayers(specials, base).map((player) => {
+    const parts = [specials, base].map((players) => players.find((entry) => entry.playerId === player.playerId));
+    const bothKnow = (key: 'frontPoints' | 'backPoints' | 'totalPoints') =>
+      parts.every((part) => part !== undefined && part[key] !== null);
+    return { ...player,
+      frontPoints: bothKnow('frontPoints') ? player.frontPoints : null,
+      backPoints: bothKnow('backPoints') ? player.backPoints : null,
+      totalPoints: bothKnow('totalPoints') ? player.totalPoints : null };
+  });
+}
+
 /** Adds the linked base game to a Dots game's results, or undefined when the two do not count together. */
 function combinedGame(game: ScorecardGame): ScorecardGame | undefined {
   const base = game.linkedBase;
@@ -165,7 +182,7 @@ function combinedGame(game: ScorecardGame): ScorecardGame | undefined {
   };
   if (!game.result || !base.result) return { ...game, result: undefined, combined };
   return { ...game, combined,
-    result: { ...game.result, players: combinedGamePlayers(game.result.players, base.result.players) } };
+    result: { ...game.result, players: combinedPlayers(game.result.players, base.result.players) } };
 }
 
 /** Every base game with linked Dots these golfers play, each as one combined scorecard choice. */

@@ -5,6 +5,7 @@ import { calculateInternalSettlements } from '../../domain/internal-games';
 import { matchGamesFixture } from '../../domain/match-games.test-support';
 import { ninesLinkedRound } from '../../domain/nines-linked.test-support';
 import type { RoundScores } from '../../domain/scoring';
+import { calculateGameResults } from '../../domain/stableford';
 import { sixesLinkedRound } from '../../domain/sixes-linked.test-support';
 import type { WolfGameDefinition } from '../../domain/wolf';
 import { setupUser } from '../../test/user-event';
@@ -35,6 +36,23 @@ function wolfAndDots() {
   const round: RoundScores = { ...base,
     internalSettlements: calculateInternalSettlements(games, base.games?.results ?? [], base) };
   return { f, a, b, wolf, dots, round };
+}
+
+/** Nines has scored hole 1, a par 3, but its closest-to-the-pin decision is missing, so Dots has no total yet. */
+function ninesWithUndecidedKp() {
+  const { f, a, nines, dots } = ninesLinkedRound();
+  const withKp: DotsGameDefinition = { ...dots, specials: [{ kind: 'kp', units: 1 }] };
+  const games = [nines, withKp];
+  const cards = f.cards.map((card) => ({ ...card, holes: card.holes.map((hole) =>
+    hole.number === 1 ? hole : { ...hole, score: { kind: 'unplayed' as const } }) }));
+  const layout = f.snapshot.teeProfile.holes.map((hole) => hole.number === 1 ? { ...hole, par: 3 } : hole);
+  const snapshot = { ...f.snapshot, teeProfile: { ...f.snapshot.teeProfile, holes: layout } };
+  const base = f.round(cards, games);
+  if (!base.games) throw new Error('Missing fictional games');
+  const results = calculateGameResults(games, snapshot, cards);
+  const scored: RoundScores = { ...base, layout, ninesLinkedDots: true, games: { ...base.games, results } };
+  const round: RoundScores = { ...scored, internalSettlements: calculateInternalSettlements(games, results, scored) };
+  return { round, a, nines };
 }
 
 function combinedPlayer(round: RoundScores, playerId: string) {
@@ -77,8 +95,15 @@ describe('a scorecard for a game with linked Dots', () => {
     expect(player?.status).toBe('in-progress');
   });
 
+  it('leaves the total unknown, not partly counted, while Dots still waits for a decision', () => {
+    const { round, a, nines } = ninesWithUndecidedKp();
+    const ninesAlone = scorecardGame(round, nines.id)?.result?.players.find((player) => player.playerId === a);
+    expect(ninesAlone?.totalPoints).not.toBeNull();
+    expect(combinedPlayer(round, a)).toMatchObject({ frontPoints: null, backPoints: null, totalPoints: null });
+  });
+
   it('shows the same totals as the combined Board and settlement', () => {
-    for (const { round } of [wolfAndDots(), ninesLinkedRound(), sixesLinkedRound(), sixesLinkedRound({ rotationHoles: 3 })]) {
+    for (const { round } of [ninesWithUndecidedKp(), wolfAndDots(), ninesLinkedRound(), sixesLinkedRound(), sixesLinkedRound({ rotationHoles: 3 })]) {
       const settled = round.internalSettlements?.[0]?.players ?? [];
       expect(settled.length).toBeGreaterThan(0);
       for (const player of settled) expect(combinedPlayer(round, player.playerId)?.totalPoints).toBe(player.totalDots);
